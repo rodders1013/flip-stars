@@ -395,6 +395,7 @@ img.gp{display:block;height:100%;width:auto;max-width:100%;object-fit:contain;po
     </div>
     <div class="grp"><h3>Playing</h3>
       <button class="tg" role="switch" aria-checked="false" id="tgFull">Show full judge scores<span class="sw2"></span></button>
+      <button class="tg" role="switch" aria-checked="false" id="tgLefty">Left-handed (buttons on the left)<span class="sw2"></span></button><!-- controls thread -->
     </div>
     <div class="grp"><h3>Grown-ups</h3>
       <button class="hold" id="hold"><i></i><span>Hold for 2 seconds</span></button>
@@ -752,9 +753,10 @@ function drawOpts(){
   $$('#looks .look').forEach(b=>b.onclick=()=>{S.look=b.dataset.k;S.auto=false;save();drawOpts()});
   $('#tgAuto').setAttribute('aria-checked',S.auto);
   $('#tgFull').setAttribute('aria-checked',S.full);
+  $('#tgLefty').setAttribute('aria-checked',!!S.lefty);
   $('#tgSnd').setAttribute('aria-checked',S.snd!==false);
 }
-$$('.tg').forEach(t=>t.addEventListener('click',()=>{const v=t.getAttribute('aria-checked')!=='true';t.setAttribute('aria-checked',v);if(t.id==='tgAuto'){S.auto=v;save();drawOpts()}if(t.id==='tgFull'){S.full=v;save()}if(t.id==='tgSnd'){S.snd=v;save()}}));
+$$('.tg').forEach(t=>t.addEventListener('click',()=>{const v=t.getAttribute('aria-checked')!=='true';t.setAttribute('aria-checked',v);if(t.id==='tgAuto'){S.auto=v;save();drawOpts()}if(t.id==='tgFull'){S.full=v;save()}if(t.id==='tgLefty'){S.lefty=v;save()}if(t.id==='tgSnd'){S.snd=v;save()}}));
 const hold=$('#hold');let ht;
 hold.onpointerdown=()=>{hold.classList.add('down');ht=setTimeout(()=>{$('#grown').classList.add('on');hold.style.display='none'},2000)};
 hold.onpointerup=hold.onpointerleave=hold.onpointercancel=()=>{hold.classList.remove('down');clearTimeout(ht)};

@@ -6599,7 +6599,7 @@ function gzAct(kind, a = {}) {
 // ---------- reading the finger ----------
 function gzDown(e) {
   if (!GZ.on || paused || e.target.closest('button, .ovl, #tray, #sheet')) return;
-  if (GZ.padId === null && innerWidth > innerHeight && e.clientX < innerWidth * 0.3) {
+  if (GZ.padId === null && innerWidth > innerHeight && (GZ_LEFTY() ? e.clientX > innerWidth * 0.7 : e.clientX < innerWidth * 0.3)) {
     GZ.padId = e.pointerId; GZ.padHeld = true; gzUI().pad.classList.add('on'); return;
   }
   if (GZ.ptr) return;
@@ -6709,6 +6709,25 @@ function freeGestures(then) {
 }
 // route physics events to us while gestures are live (free.js's mvEvent handles tray moves as before)
 { const mv0 = mvEvent; mvEvent = ev => (G && G.mv && G.mv.gz) ? gzEvent(ev) : mv0(ev); }
+
+// ---------- left-handed swap (Options > Left-handed, saved by the menus in gymui-s.lefty) ----------
+// Mirrors the game for a left-handed player: the blue button and its pads go to the left, Free Play's HOLD pad
+// (and its touch zone) to the right, the move tray and pick cards make room on the other side.
+const GZ_LEFTY = () => { try { return !!JSON.parse(localStorage.getItem('gymui-s') || '{}').lefty; } catch { return false; } };
+{
+  const css = document.createElement('style');
+  css.textContent = `body.lefty #bottom{flex-direction:row-reverse}
+body.lefty #main{margin-left:0;margin-right:auto}
+body.lefty #gzPad{left:auto;right:calc(env(safe-area-inset-right) + 16px)}
+@media (max-height:520px){body.lefty #tray,body.lefty #pick{right:calc(max(env(safe-area-inset-right),var(--sar,0px)) + 10px);left:calc(max(env(safe-area-inset-left),var(--sal,0px)) + 150px)}}`;
+  document.head.appendChild(css);
+  const apply = () => document.body.classList.toggle('lefty', GZ_LEFTY());
+  apply();
+  // the menus live in the parent page: a change there fires 'storage' here; also re-check whenever play resumes
+  addEventListener('storage', e => { if (!e.key || e.key === 'gymui-s') apply(); });
+  addEventListener('focus', apply); document.addEventListener('visibilitychange', apply);
+  addEventListener('message', apply);
+}
 
 // ================= instant replay (polish thread) =================
 // Records every rigid body of the physics world (gymnast + moving apparatus such as rings) once per rendered

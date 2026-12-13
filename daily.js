@@ -42,77 +42,105 @@
     daily.onResult(r);
   }
 
-  /* ---------- daily challenge ---------- */
+  /* ---------- daily challenges: Easy, Medium, Hard (research doc, NoomiClone section) ---------- */
   const NAMES = { floor: 'Floor', vault: 'Vault', pommel: 'Pommel', rings: 'Rings', pbars: 'P‑bars', highbar: 'High bar' };
-  const LAND = [['floor', 'Back tuck'], ['floor', 'Back flick'], ['floor', 'Cartwheel'], ['floor', 'Round-off'], ['floor', 'Front tuck'], ['floor', 'Handstand']];
+  const LVL = [
+    { k: 'easy', n: 'Easy', land: ['Cartwheel', 'Forward roll', 'Handstand', 'Tuck jump'], combo: 2, stars: 0 },
+    { k: 'medium', n: 'Medium', land: ['Back tuck', 'Back flick', 'Round-off'], combo: 3, stars: 2 },
+    { k: 'hard', n: 'Hard', land: ['Front tuck', 'Back pike', 'Back layout'], combo: 4, stars: 3 },
+  ];
   const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
   const dayNum = n => Math.floor(Date.UTC((n / 10000) | 0, ((n / 100) | 0) % 100 - 1, n % 100) / 864e5);
   function hash(n) { let h = n * 2654435761 >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return h ^ (h >>> 13); }
-  function pick(n) {
-    const h = hash(n), apps = Object.keys(NAMES), canLand = st('landedOK', false);
-    const kinds = canLand ? ['stars', 'land', 'combo', 'stars', 'land', 'any'] : ['stars', 'combo', 'stars', 'any'];
-    const k = kinds[h % kinds.length], app = apps[(h >>> 4) % apps.length];
-    if (k === 'stars') { const need = (h >>> 8) % 3 ? 2 : 3; return { k, app, need, txt: `Get ${need} stars on ${NAMES[app]}`, play: 'routine' }; }
-    if (k === 'land') { const [a, nm] = LAND[(h >>> 8) % LAND.length]; return { k, app: a, name: nm, need: 3, txt: `Land 3 ${nm.toLowerCase()}s`, play: 'free' }; }
-    if (k === 'combo') return { k, app: 'floor', need: 3, txt: 'Get a ×3 combo in Free play', play: 'free' };
-    return { k: 'any', app, need: 1, txt: `Finish a routine on ${NAMES[app]}`, play: 'routine' };
+  const plural = w => /[sxh]$/.test(w) ? w + 'es' : w + 's';
+  function pick(n, li) {
+    const L = LVL[li], h = hash(n * 7 + li + 1), apps = Object.keys(NAMES);
+    const kinds = L.stars ? ['stars', 'land', 'combo'] : ['any', 'land', 'combo'];
+    const k = kinds[(hash(n) + li) % 3], app = apps[(h >>> 4) % apps.length]; // the three levels always get three different kinds
+    if (k === 'stars') return { k, app, need: L.stars, txt: `Get ${L.stars} stars on ${NAMES[app]}`, play: 'routine' };
+    if (k === 'any') return { k, app, need: 1, txt: `Finish a routine on ${NAMES[app]}`, play: 'routine' };
+    if (k === 'land') { const nm = L.land[(h >>> 8) % L.land.length]; return { k, app: 'floor', name: nm, need: 3, txt: `Land 3 ${plural(nm.toLowerCase())}`, play: 'free' }; }
+    return { k: 'combo', app: 'floor', need: L.combo, txt: `Get a ×${L.combo} combo in Free play`, play: 'free' };
   }
   function cur() {
     const n = today(); let D = st('daily', {});
-    if (D.date !== n) { D = { date: n, c: pick(n), prog: 0, done: false, streak: D.streak || 0, last: D.last || 0 }; put('daily', D); }
+    if (D.date !== n || !Array.isArray(D.list)) {
+      D = { date: n, list: LVL.map((L, i) => ({ lvl: L.k, c: pick(n, i), prog: 0, done: false })), streak: D.streak || 0, last: D.last || 0 };
+      put('daily', D);
+    }
     return D;
   }
-  function progress(D, v) {
-    if (D.done) return;
-    D.prog = Math.max(D.prog, Math.min(D.c.need, v));
-    if (D.prog >= D.c.need) {
-      D.done = true; D.streak = (D.last && dayNum(D.date) - dayNum(D.last) === 1 ? D.streak : 0) + 1; D.last = D.date; D.justDone = true;
-      SH().toast("Today's challenge done!");
+  const nDone = D => D.list.filter(x => x.done).length;
+  function progress(D, x, v) {
+    if (x.done) return;
+    x.prog = Math.max(x.prog, Math.min(x.c.need, v));
+    if (x.prog >= x.c.need) {
+      x.done = true; x.just = true;
+      if (D.last !== D.date) { D.streak = (D.last && dayNum(D.date) - dayNum(D.last) === 1 ? D.streak : 0) + 1; D.last = D.date; }
+      SH().toast(`${LVL.find(l => l.k === x.lvl).n} challenge done!`);
     }
     put('daily', D);
   }
   const resStars = r => r.free ? ((+r.bestCombo || 1) >= 4 ? 3 : (+r.bestCombo || 1) >= 2 ? 2 : 1) : (SH().resStarsN ? SH().resStarsN(r) : 1);
   const daily = {
     onLand(app, name) {
-      put('landedOK', true);
-      const D = cur(); if (D.done || D.c.k !== 'land' || app !== D.c.app || key(name) !== key(D.c.name)) return;
-      progress(D, D.prog + 1);
+      const D = cur();
+      for (const x of D.list) if (!x.done && x.c.k === 'land' && app === x.c.app && key(name) === key(x.c.name)) progress(D, x, x.prog + 1);
     },
     onResult(r) {
-      const D = cur(); if (D.done) return; const c = D.c, app = appOf(r.apparatus);
-      if (c.k === 'stars' && app === c.app && !r.free) progress(D, resStars(r) >= c.need ? c.need : D.prog);
-      else if (c.k === 'combo' && r.free) progress(D, +r.bestCombo || 0);
-      else if (c.k === 'any' && app === c.app && !r.free) progress(D, 1);
+      const D = cur(), app = appOf(r.apparatus);
+      for (const x of D.list) {
+        if (x.done) continue; const c = x.c;
+        if (c.k === 'stars' && app === c.app && !r.free) progress(D, x, resStars(r) >= c.need ? c.need : x.prog);
+        else if (c.k === 'combo' && r.free) progress(D, x, +r.bestCombo || 0);
+        else if (c.k === 'any' && app === c.app && !r.free) progress(D, x, 1);
+      }
     },
   };
 
-  /* ---------- home: the challenge pill ---------- */
+  /* ---------- home: one pill, opens the three challenges ---------- */
+  const COL = { easy: '#38d39f', medium: '#ffd23f', hard: '#ff5a6a' };
   function home() {
     const side = document.querySelector('#home .side'), play = document.getElementById('playBtn'); if (!side || !play) return;
     let b = document.getElementById('dailyBtn');
     if (!st('ff', false) && !Object.keys(st('best', {})).length) { b?.remove(); return; } // brand-new player: PLAY only, first flip first
-    if (!b) { b = document.createElement('button'); b.id = 'dailyBtn'; b.className = 'daily'; play.insertAdjacentElement('afterend', b); b.onclick = go; }
-    const D = cur(), c = D.c, esc = SH().esc;
-    const pr = c.need > 1 && !D.done ? `<span class="dp">${D.prog}/${c.need}</span>` : '';
-    b.classList.toggle('done', D.done);
-    b.innerHTML = D.done
-      ? `<span class="di">✓</span><span class="dt"><small>Today's challenge</small>Done! ${D.streak > 1 ? `🔥 ${D.streak} days in a row` : 'Come back tomorrow'}</span>`
-      : `<span class="di">★</span><span class="dt"><small>Today's challenge</small>${esc(c.txt)}</span>${pr}<span class="dg">▶</span>`;
-    b.setAttribute('aria-label', "Today's challenge: " + c.txt + (D.done ? ', done' : ''));
+    if (!b) { b = document.createElement('button'); b.id = 'dailyBtn'; b.className = 'daily'; play.insertAdjacentElement('afterend', b); b.onclick = openSheet; }
+    const D = cur(), k = nDone(D), all = k === 3;
+    const dots = D.list.map(x => `<i class="${x.done ? 'on' : ''}" style="--c:${COL[x.lvl]}"></i>`).join('');
+    b.classList.toggle('done', all);
+    b.innerHTML = `<span class="di">${all ? '✓' : '★'}</span><span class="dt"><small>Today's challenges</small>${all ? `All done! ${D.streak > 1 ? `🔥 ${D.streak} days in a row` : 'New ones tomorrow'}` : `Easy, Medium, Hard`}</span><span class="dd">${dots}</span><span class="dg">▶</span>`;
+    b.setAttribute('aria-label', `Today's challenges: ${k} of 3 done`);
   }
-  function go() {
-    const D = cur(), S = SH().S; if (D.done) { SH().toast('Done for today. New challenge tomorrow!'); return; }
-    S.app = D.c.app; S.play = D.c.play; if (D.c.k === 'land' || D.c.k === 'combo') { if (S.mode === 'real') S.mode = 'fun'; }
+  function openSheet() {
+    let sh = document.getElementById('dailySheet');
+    if (!sh) { sh = document.createElement('div'); sh.className = 'sheet'; sh.id = 'dailySheet'; document.body.append(sh); sh.onclick = e => { if (e.target === sh) SH().sheet('dailySheet', false); }; }
+    const D = cur(), esc = SH().esc;
+    sh.innerHTML = `<div class="dbox"><h3>Today's challenges</h3>${D.list.map((x, i) => `<button class="dch ${x.lvl}${x.done ? ' done' : ''}" data-i="${i}" style="--c:${COL[x.lvl]}"><span class="dl">${LVL[i].n}</span><span class="dt">${esc(x.c.txt)}</span><span class="dp">${x.done ? '✓' : x.c.need > 1 ? `${x.prog}/${x.c.need}` : '▶'}</span></button>`).join('')}
+      ${D.streak > 1 ? `<p class="lbl" style="text-align:center">🔥 ${D.streak} days in a row</p>` : ''}<button class="btn" id="dClose">Back</button></div>`;
+    sh.querySelectorAll('.dch').forEach(b => b.onclick = () => go(+b.dataset.i));
+    sh.querySelector('#dClose').onclick = () => SH().sheet('dailySheet', false);
+    SH().sheet('dailySheet');
+  }
+  function go(i) {
+    const x = cur().list[i], S = SH().S; if (x.done) { SH().toast('Done! Try another one.'); return; }
+    SH().sheet('dailySheet', false);
+    S.app = x.c.app; S.play = x.c.play; if ((x.c.k === 'land' || x.c.k === 'combo') && S.mode === 'real') S.mode = 'fun';
     SH().saveS(); SH().setRun?.(null); SH().startGame();
   }
 
   /* ---------- results: a progress line ---------- */
   function res(r) {
     if (!r) return; process(r);
-    const side = document.getElementById('resSide'); if (!side) return;
-    const D = cur(); if (r.lab || r.sandbox) return;
-    if (D.justDone) { D.justDone = false; put('daily', D); side.insertAdjacentHTML('afterbegin', `<div class="info dailyRes done"><span><b>Today's challenge done!</b> ${D.streak > 1 ? `🔥 ${D.streak} days in a row.` : 'New one tomorrow.'}</span></div>`); return; }
-    if (!D.done && D.c.need > 1 && D.prog > 0) side.insertAdjacentHTML('beforeend', `<div class="info dailyRes"><span><b>Today's challenge:</b> ${D.prog} of ${D.c.need}. ${SH().esc(D.c.txt)}.</span></div>`);
+    const side = document.getElementById('resSide'); if (!side || r.lab || r.sandbox) return;
+    const D = cur(), esc = SH().esc, just = D.list.filter(x => x.just);
+    if (just.length) {
+      just.forEach(x => delete x.just); put('daily', D);
+      const nm = just.map(x => LVL.find(l => l.k === x.lvl).n).join(' and ');
+      side.insertAdjacentHTML('afterbegin', `<div class="info dailyRes done"><span><b>${nm} challenge done!</b> ${nDone(D) === 3 ? 'All three today! ' : ''}${D.streak > 1 ? `🔥 ${D.streak} days in a row.` : ''}</span></div>`);
+      return;
+    }
+    const x = D.list.find(x => !x.done && x.c.need > 1 && x.prog > 0);
+    if (x) side.insertAdjacentHTML('beforeend', `<div class="info dailyRes"><span><b>${LVL.find(l => l.k === x.lvl).n} challenge:</b> ${x.prog} of ${x.c.need}. ${esc(x.c.txt)}.</span></div>`);
   }
 
   /* ---------- skills gallery: card progress ---------- */
