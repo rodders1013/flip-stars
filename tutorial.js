@@ -1,6 +1,5 @@
 /* menus thread: kid tutorial. Short, skippable, with practice taps.
-   Shown before the first play on each apparatus (young and older rules count separately),
-   and from Options > How to play. Talks to the shell only through window.__shell. */
+   Separate from play (Chris): opened only from the home Learn tile or Options > How to play, never before a game. Talks to the shell only through window.__shell. */
 (() => {
 const SH = window.__shell;
 if (!SH) return;
@@ -122,6 +121,7 @@ if (grp) {
   sh.querySelector('[data-close]').onclick = () => sh.classList.remove('on');
   sh.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { sh.classList.remove('on'); TUT.show(x.dataset.a, levelAge(), null); });
   b.onclick = () => sh.classList.add('on');
+  const lt = document.getElementById('learnTile'); if (lt) lt.onclick = () => sh.classList.add('on');
 }
 function levelAge() { return SH.S.level; }
 })();
