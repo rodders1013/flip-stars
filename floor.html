@@ -6435,6 +6435,7 @@ function dressGymnast() {
   for (const k in col) mats[k] = L.mat(col[k], { r: k === 'top' ? 0.45 : 0.6, ei: look === 'neon' ? (k === 'skin' ? 0.12 : 0.6) : 0 });
   for (const p of parts3) for (const m of p.meshes) { m.mesh.material = mats[m.role]; m.outline.visible = L.outline; }
   if (view2) {
+    view2.setLook?.(look); view2.setHair?.(KIT.hs || 'short'); view2.setLegwear?.(APP === 'floor' || APP === 'vault' ? 'shorts' : 'longs'); /* gymnast look thread: long gym pants on pommel, rings, p-bars and high bar */
     const VM = view2.materials;
     for (const k in col) if (VM[k]) { VM[k].color.set(col[k]); if (VM[k].emissive) VM[k].emissive.set(look === 'neon' ? col[k] : 0x000000); VM[k].emissiveIntensity = look === 'neon' ? (k === 'skin' ? 0.12 : 0.6) : 0; }
   }
