@@ -4947,7 +4947,7 @@ const APPMOD = (() => {
 // Flip Stars apparatus motion: force and body wave on pommel, rings, parallel bars and high bar.
 // Add-on for gymnast.js: call installApparatus(gym) once after createGymnast(). No imports: everything comes from gym.kit.
 // Owned by the apparatus-motion thread. gymnast.js keeps its own (older) runners as a fallback when this is not installed.
-const APPARATUS_VERSION = '0.2.0';
+const APPARATUS_VERSION = '0.2.1';
 function installApparatus(gym, cfg = {}) {
   const K = gym.kit; if (!K) { console.warn('apparatus.js: this gymnast.js has no gym.kit'); return gym; }
   const { R, world, dt, mode, parts, list, joints, st, cmd, as, touch, grips, sliding, queue, SKILLS, MASS, ARMS, pb, eX, laneQ } = K;
@@ -5142,7 +5142,9 @@ function installApparatus(gym, cfg = {}) {
   K.over.swingTick = (bar, sg, Et, k = 1, tap = true) => {
     const G = K.G, b = barState(bar), x = (((b.psi * sg) % TAU) + TAU) % TAU; // 0 = bottom, pi = top, rising in front
     const big = Et > MASS * G * b.R * 1.2;
-    const dirn = Math.abs(b.w) > 0.25 ? Math.sign(b.w) : sg;
+    const xw = x > Math.PI ? x - TAU : x; // signed angle from the bottom
+    // parked = nearly still away from the bottom: he is about to drop back, so no push at all, never hold him up there against gravity
+    const dirn = Math.abs(b.w) > 0.25 ? Math.sign(b.w) : sg, parked = Math.abs(b.w) <= 0.25 && Math.abs(xw) > 0.15 && Math.abs(xw) < 2.5;
     const size = clamp(Math.sqrt(Math.max(0, b.E) / (MASS * G * b.R * 1.4)), 0, 1);       // 0 still hang .. 1 swing to horizontal or more
     swAmp += ((tap ? Math.max(size, big ? 0.7 : 0) : 0) - swAmp) * Math.min(1, dt * 5);
     const xi = (x > Math.PI ? x - TAU : x) - 0.22 * dirn * sg * clamp(Math.abs(b.w) / 4, 0, 1); // the feet come through late
@@ -5153,8 +5155,8 @@ function installApparatus(gym, cfg = {}) {
     p.hipL += split; p.hipR -= split;
     cmd.pose = p; cmd.gain = 1.6; cmd.w = 6 / 0.1; st.pose = 'swing'; stiffen({});
     let push = clamp(1.4 * (Et - b.E), -380, 380) * k;
-    if (big && dirn !== sg) push = b.E > MASS * G * b.R * 1.5 ? -380 * k : Math.min(push, 0); // only build a giant in the wanted direction; brake a wrong-way one
-    let tq = -dirn * push;
+    if (big && dirn !== sg) push = b.E > MASS * G * b.R * 1.5 && xw * b.w * sg > 0 ? -380 * k : Math.min(push, 0); // only build a giant in the wanted direction; brake a wrong-way one while it climbs, never hold him up against gravity as he drops back
+    let tq = parked ? 0 : -dirn * push;
     if (Math.abs(x - Math.PI) < 0.6 && Math.abs(b.w) < 0.7) tq = -sg * 200 * k * (Et > MASS * G * b.R * 2 ? 1 : -1); // never stall balanced on top: over for a giant, back down otherwise
     torqueBoth([eX[0] * tq / 1.8, eX[1] * tq / 1.8, eX[2] * tq / 1.8]);
     return b;
@@ -5165,7 +5167,7 @@ function installApparatus(gym, cfg = {}) {
   function* barDismount(def, o) {
     const G = K.G, groundY = K.groundY, bar = K.hangBar, sg = face(), shape = o.shape || def.shape; hangAssist(); st.phase = 'giant';
     const relAt = def.release ?? 1.0, Is = poseInertia(shape), top = Is > 8 ? 0.99 : 0.96, away = bar.rings ? -9 : cfg.relAway ?? 1.3; // on the bar he must still be travelling away from it, or he flies straight up into it
-    let t = 0, Ek = def.energy ?? 1.04, pass = 0, seen = false, over = 0, under = 0, tries = 0, lastDir = 0, damp = 1;
+    let t = 0, Ek = def.energy ?? 1.04, pass = 0, seen = false, over = 0, under = 0, tries = 0, lastDir = 0, damp = 1, late = false, lates = 0, vz0 = 0, prevE = 0;
     // Let go when the spin he carries fits the dismount: enough to finish in the shape, not more than opening out can absorb.
     // The spin on offer falls as he rises, so a swing with too much is ridden a little higher before letting go. If nothing on
     // this swing fits, he builds or eases the swing by what was missing and goes round again.
@@ -5178,18 +5180,21 @@ function installApparatus(gym, cfg = {}) {
           const need = Math.abs(upright(st.theta) - TAU * def.saltos * sg + (def.aim ?? -0.2) * sg - st.theta);
           const rotOpen = Ls * T / I_PREP, rotMax = Ls * (Math.max(0, T - 0.34) / Is + 0.34 / ((Is + I_PREP) / 2));
           const lo = rotOpen * (0.99 + 0.22 * clamp((I_PREP - Is) / 8.7, 0, 1)); // tucked dismounts must need a real tuck, or he opens beside the bar and kicks it
-          if (K.opts.debug) K.opts.debug({ x, T, need, lo, rotMax, Ek, w: b.w, vz: toLane(b.c.v)[2] * sg });
-          const usable = toLane(b.c.v)[2] * sg > away;
+          if (K.opts.debug) K.opts.debug({ x, T, need, lo, rotMax, Ek, w: b.w, vz: toLane(b.c.v)[2] * sg, built: b.E / Et });
+          const vz = toLane(b.c.v)[2] * sg; if (!seen) vz0 = vz;
+          const usable = vz > Math.min(away, Math.max(0.7, 0.9 * vz0)); // a weak tap never reaches the usual speed away from the bar: then the start of the window is as good as it gets
           const eps = Math.min(0.3, 0.03 * Math.max(0, tries - 3)); // each swing that does not fit makes him less fussy, so he never swings for ever
           if (usable || !seen) { over = need < lo * (1 - eps) ? lo / need : 0; under = need > rotMax * top * (1 + eps) ? need / (rotMax * top) : 0; } // judge the swing by the part he could let go in
+          if (!seen) { late = !bar.rings && b.E < 0.97 * Et && b.E > 1.03 * prevE && lates < 3; prevE = b.E; } // the swing is still growing: whatever is missing is not the plan's fault
           seen = true;
-          if (T > 0.75 && !over && !under && usable) break;
+          if (T > 0.75 && !over && !under && usable && !late) break; // not off a half-built swing: it is low and short of time
         }
       } else {
         if (seen && pass === 0 && x > relAt + 0.75 && x < 3) {
+          if (late) { lates++; pass = 2; t += dt; yield; continue; } // the swing was still growing: no verdict on the plan yet
           const dirNow = over ? -1 : 1; if (lastDir && dirNow !== lastDir) damp *= 0.5; lastDir = dirNow; tries++; // overshot the other way: take half the step next time
           if (over) { // still too much at the end of the window: ease off (a bar swing never parks on top: either clearly over or clearly not)
-            let e = Ek * clamp(over ** (-0.6 * damp), 0.85, 1 - 0.03 * damp);
+            let e = Ek * clamp(over ** (-1.2 * damp), 0.85, 1 - 0.03 * damp);
             if (!bar.rings && e > 0.84 && e < 1.0) e = Ek > 1.0 ? 1.0 : 0.84;
             Ek = e;
           } else Ek = Math.min(bar.rings ? 1.9 : 1.6, Ek * clamp(Math.max(under, 1) ** (1.2 * damp), 1 + 0.04 * damp, 1.25));
