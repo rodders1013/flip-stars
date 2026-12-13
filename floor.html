@@ -2471,7 +2471,7 @@ const GYM2 = (() => {
 // Whole-body attitude is tracked as: theta = somersault angle about the lane's lateral axis
 // (backward rotation is negative), phi = twist about the body's long axis, tilt = lean out of plane.
 
-const VERSION = '0.18.0';
+const VERSION = '0.18.1';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -2831,6 +2831,7 @@ function createGymnast(R, world, opts = {}) {
     return { p: [x / MASS, y / MASS, z / MASS], v: [vx / MASS, vy / MASS, vz / MASS] };
   }
   // angular momentum and inertia about the lane's lateral axis through the COM
+  const GYRO = 1;
   function spin(c = com()) {
     let L = 0, I = 0;
     for (const p of list) {
@@ -2921,7 +2922,16 @@ function createGymnast(R, world, opts = {}) {
       }
       let t = [(K * e[0] - D * wv[0]) * k * s, (K * e[1] - D * wv[1]) * k * s, (K * e[2] - D * wv[2]) * k * s];
       const n = Math.hypot(...t); if (n > maxT) t = t.map(v => v * maxT / n);
-      if (air) { const tx = dot(t, eX); t = [t[0] - tx * eX[0], t[1] - tx * eX[1], t[2] - tx * eX[2]]; torqueBoth(t); } else b.applyTorqueImpulse({ x: t[0] * dt, y: t[1] * dt, z: t[2] * dt }, true);
+      if (air) {
+        const tx = dot(t, eX); t = [t[0] - tx * eX[0], t[1] - tx * eX[1], t[2] - tx * eX[2]];
+        if (Math.abs(as.phiRate) > 1 && GYRO) { // fast twist: the twist's angular momentum has to be carried round with the somersault, or the body tips over sideways
+          const c = com(), u = qrot(q, [0, 1, 0]); let Iu = 0;
+          for (const pp of list) { const tr = pp.body.translation(), r = [tr.x - c.p[0], tr.y - c.p[1], tr.z - c.p[2]], ru = dot(r, u); Iu += pp.mass * (dot(r, r) - ru * ru) + pp.It * 0.3; }
+          const wS = spin(c).w * GYRO, Lt = Iu * as.phiRate, g = cross([eX[0] * wS, eX[1] * wS, eX[2] * wS], [u[0] * Lt, u[1] * Lt, u[2] * Lt]);
+          t = [t[0] + g[0], t[1] + g[1], t[2] + g[2]];
+        }
+        torqueBoth(t);
+      } else b.applyTorqueImpulse({ x: t[0] * dt, y: t[1] * dt, z: t[2] * dt }, true);
     }
     if (as.com > 0 && (as.on === 'hands' ? touch.hands : as.on === 'feet' ? touch.feet : parts[as.on].touch)) { // keep the COM over the supporting feet or hands
       const c = com(); let tx, tz;
@@ -3236,7 +3246,7 @@ function createGymnast(R, world, opts = {}) {
   function* saltoSkill(def, o, ctx) {
     const back = def.saltos <= 0 && !def.front, shape = o.shape || def.shape;
     const pw = clamp(typeof o.power === 'function' ? o.power() : o.power ?? 1, 0, 1); // take-off quality from the player's timing
-    const P = mode.power * (0.84 + 0.16 * pw), d = face(), saltos = def.saltos * d, aim = (def.aim ?? 0) * d;
+    const P = mode.power * (0.84 + 0.16 * pw), d = face(), saltos = def.saltos * d, aim = ((ctx.entry === 'rebound' || ctx.entry === 'punchF' ? def.aimR : undefined) ?? def.aim ?? 0) * d;
     let vy, vz, T;
     if (ctx.entry === 'rebound' || ctx.entry === 'punchF') {
       st.phase = 'punch'; setPose('punch', { gain: 2.4, blend: 0.05 }); ground(0.6, 0);
@@ -4125,8 +4135,8 @@ function createGymnast(R, world, opts = {}) {
     S('backTuck', 'Back tuck', 'Salto backward tucked', { vy: 4.4, aim: -0.25 }),
     S('backPike', 'Back pike', 'Salto backward piked', { shape: 'pike', vy: 4.5, aim: -0.25 }),
     S('backLayout', 'Back layout', 'Salto backward stretched', { shape: 'layout', vy: 4.7, aim: -0.25 }),
-    S('backFull', 'Back full', 'Salto backward stretched with 1/1 twist', { shape: 'layout', twists: 1, vy: 4.8, aim: -0.25 }),
-    S('backDoubleFull', 'Double full', 'Salto backward stretched with 2/1 twist', { shape: 'layout', twists: 2, vy: 5.0, aim: -0.45 }),
+    S('backFull', 'Back full', 'Salto backward stretched with 1/1 twist', { shape: 'layout', twists: 1, vy: 4.8, aim: -0.25, aimR: 0.02 }),
+    S('backDoubleFull', 'Double full', 'Salto backward stretched with 2/1 twist', { shape: 'layout', twists: 2, vy: 5.0, aim: -0.15 }),
     S('doubleBack', 'Double back tuck', 'Double salto backward tucked', { saltos: -2, vy: 5.6, aim: -0.25 }),
     S('frontTuck', 'Front tuck', 'Salto forward tucked', { saltos: 1, front: true, vy: 4.4, vz: 1.0, vzR: 0.8, aim: -0.12 }),
     S('frontPike', 'Front pike', 'Salto forward piked', { saltos: 1, front: true, shape: 'pike', vy: 4.6, vz: 1.0, aim: -0.06 }),
@@ -4232,6 +4242,8 @@ function createGymnast(R, world, opts = {}) {
 
   const api = {
     VERSION, parts, list, joints, st, events, touch, mode, SKILLS, mass: MASS,
+    /** somersault spin about the lateral axis: { L angular momentum, I inertia, w = L / I } */
+    spin: () => spin(),
     /** advance the controller one tick; call just before world.step() */
     step,
     /** queue one or more skills: perform('backHandspring', 'backTuck') or perform({id, opts}) */
@@ -4320,16 +4332,16 @@ const MOVESMOD = (() => {
 // Flip Stars move library: extra skills on top of the physics module (gymnast.js), owned by the skill-library thread.
 // installMoves(gym, POSES) adds every move below to gym.SKILLS, reusing the physics module's own runners with new
 // parameters, so all moves get the same launch, flight, landing, judging events and player hooks as the built-in ones.
-// The physics thread owns gymnast.js; this file never changes it. New poses are prefixed mv_ so they cannot collide.
+// Tuned for physics 0.18.1+ (gyroscopic twist fix). The physics thread owns gymnast.js; this file never changes it. New poses are prefixed mv_ so they cannot collide.
 //
 // MOVES is the catalogue for menus, routines and the Skills gallery:
 //   { id, app: 'floor'|'vault'|'pommel'|'rings'|'pbars'|'hbar', name (common), fig (Code wording), v (FIG letter, or vault
 //     value), g (element group), min (youngest age group: 'sw2'|'u12'|'u14'|'junior'|'senior'), dis (dismount),
 //     named (who it is named after), how (plain words for kids), gesture (Free Play hint), lib (skills.js id it credits) }
-// wip: true = not passing every mode yet (twisting doubles lose somersault); installed only with { wip: true }.
+// wip: true = not passing every mode yet; installed only with { wip: true }.
 // Values are working values from the FIG MAG Code of Points 2025-2028 element tables as far as we could verify them;
 // floor and vault saltos are valued by judge.js from the result itself (saltos, shape, twists), so a value here is display only.
-const MOVES_VERSION = '1.1.0';
+const MOVES_VERSION = '1.2.0';
 
 const MOVE_POSES = {
   mv_split:   { sh: -2.6, ab: 0.75, el: -0.15, hipL: -1.45, knL: 0, hipR: 0.62, knR: 0, an: 1.2, spine: -0.05 },
@@ -4357,16 +4369,16 @@ const MOVES = [
   S('whip', 'floor', { base: 'backLayout', vy: 3.7, vyR: 3.9, vzR: -2.1, aim: -0.3, name: 'Whip back', fig: 'Tempo salto backward (whip)', v: 'A', g: 3, min: 'u12', how: 'A low, fast back flip with no hands, used to build speed in a tumble.', gesture: 'circle' }),
   S('backHalf', 'floor', { base: 'backLayout', twists: 0.5, vy: 4.7, name: 'Back half', fig: 'Salto backward stretched with 1/2 twist', v: 'A', g: 3, min: 'u12', how: 'A straight back flip turning half way round, so you land facing forward.', gesture: 'circle + slide' }),
   S('back1_5', 'floor', { base: 'backFull', twists: 1.5, vy: 4.9, aim: -0.35, name: 'Back 1½', fig: 'Salto backward stretched with 3/2 twist', v: 'B', g: 4, min: 'u14', how: 'A straight back flip with one and a half twists. Often followed by a front flip.', gesture: 'circle + slide' }),
-  S('back2_5', 'floor', { base: 'backDoubleFull', twists: 2.5, vy: 5.8, vyR: 6.0, aim: -0.8, name: 'Back 2½', fig: 'Salto backward stretched with 5/2 twist', v: 'C', g: 4, min: 'junior', how: 'Two and a half twists in one straight back flip.', gesture: 'circle + slide' }),
-  S('tripleFull', 'floor', { wip: true, base: 'backDoubleFull', twists: 3, vy: 5.4, aim: -0.5, name: 'Triple full', fig: 'Salto backward stretched with 3/1 twist', v: 'D', g: 4, min: 'senior', how: 'Three full twists in one straight back flip. Very fast spinning!', gesture: 'circle + slide' }),
+  S('back2_5', 'floor', { base: 'backDoubleFull', twists: 2.5, vy: 5.4, vyR: 5.6, aim: 0, name: 'Back 2½', fig: 'Salto backward stretched with 5/2 twist', v: 'C', g: 4, min: 'junior', how: 'Two and a half twists in one straight back flip.', gesture: 'circle + slide' }),
+  S('tripleFull', 'floor', { base: 'backDoubleFull', twists: 3, vy: 5.4, aim: 0.2, name: 'Triple full', fig: 'Salto backward stretched with 3/1 twist', v: 'D', g: 4, min: 'senior', how: 'Three full twists in one straight back flip. Very fast spinning!', gesture: 'circle + slide' }),
   S('doublePike', 'floor', { base: 'doubleBack', shape: 'pike', vy: 5.8, name: 'Double back pike', fig: 'Double salto backward piked', v: 'C', g: 3, min: 'u14', how: 'Two back flips with straight legs, folded at the hips.', gesture: '2 circles' }),
   S('doubleLayout', 'floor', { base: 'doubleBack', shape: 'layout', vy: 6.1, name: 'Double layout', fig: 'Double salto backward stretched', v: 'D', g: 3, min: 'junior', how: 'Two back flips with the body completely straight. Needs huge height.', gesture: '2 circles' }),
-  S('fullIn', 'floor', { base: 'doubleBack', twists: 1, vy: 5.8, aim: -1.1, name: 'Full-in', fig: 'Double salto backward tucked with 1/1 twist', v: 'D', g: 3, min: 'junior', how: 'A double back tuck with a full twist in the first flip.', gesture: '2 circles + slide' }),
-  S('fullInPike', 'floor', { base: 'doubleBack', shape: 'pike', twists: 1, vy: 6.3, aim: -0.9, name: 'Full-in pike', fig: 'Double salto backward piked with 1/1 twist', v: 'E', g: 3, min: 'senior', how: 'A double back pike with a full twist on the first flip.', gesture: '2 circles + slide' }),
-  S('doubleDouble', 'floor', { wip: true, base: 'doubleBack', twists: 2, vy: 6.1, name: 'Double-double', fig: 'Double salto backward tucked with 2/1 twist', v: 'E', g: 3, min: 'senior', how: 'Two back flips and two full twists at the same time.', gesture: '2 circles + slide' }),
+  S('fullIn', 'floor', { base: 'doubleBack', twists: 1, vy: 5.6, aim: 0.5, name: 'Full-in', fig: 'Double salto backward tucked with 1/1 twist', v: 'D', g: 3, min: 'junior', how: 'A double back tuck with a full twist in the first flip.', gesture: '2 circles + slide' }),
+  S('fullInPike', 'floor', { base: 'doubleBack', shape: 'pike', twists: 1, vy: 6.0, aim: 0.5, name: 'Full-in pike', fig: 'Double salto backward piked with 1/1 twist', v: 'E', g: 3, min: 'senior', how: 'A double back pike with a full twist on the first flip.', gesture: '2 circles + slide' }),
+  S('doubleDouble', 'floor', { aimR: 0.8, aim: 0.5, base: 'doubleBack', twists: 2, vy: 6.2, name: 'Double-double', fig: 'Double salto backward tucked with 2/1 twist', v: 'E', g: 3, min: 'senior', how: 'Two back flips and two full twists at the same time.', gesture: '2 circles + slide' }),
   // ---------- floor: forward saltos ----------
   S('frontLayout', 'floor', { base: 'frontPike', shape: 'layout', vy: 4.8, name: 'Front layout', fig: 'Salto forward stretched', v: 'A', g: 2, min: 'u12', how: 'A front flip with your body straight the whole way round.', gesture: 'circle forward' }),
-  S('barani', 'floor', { base: 'frontTuck', twists: 0.5, vy: 4.5, name: 'Barani', fig: 'Salto forward tucked with 1/2 twist', v: 'A', g: 2, min: 'u12', how: 'A front flip with a half twist, so you land facing back. Trampolinists love it.', gesture: 'circle forward + slide' }),
+  S('barani', 'floor', { aim: -0.3, base: 'frontTuck', twists: 0.5, vy: 4.5, name: 'Barani', fig: 'Salto forward tucked with 1/2 twist', v: 'A', g: 2, min: 'u12', how: 'A front flip with a half twist, so you land facing back. Trampolinists love it.', gesture: 'circle forward + slide' }),
   S('frontFull', 'floor', { base: 'frontPike', shape: 'layout', twists: 1, vy: 4.9, name: 'Front full', fig: 'Salto forward stretched with 1/1 twist', v: 'A', g: 4, min: 'u14', how: 'A straight front flip with one full twist.', gesture: 'circle forward + slide' }),
   S('rudi', 'floor', { base: 'frontPike', shape: 'layout', twists: 1.5, vy: 5.1, name: 'Rudi', fig: 'Salto forward stretched with 3/2 twist', v: 'C', g: 4, min: 'junior', how: 'A front flip with one and a half twists.', gesture: 'circle forward + slide' }),
   S('frontDoubleFull', 'floor', { base: 'frontPike', shape: 'layout', twists: 2, vy: 5.3, name: 'Front double full', fig: 'Salto forward stretched with 2/1 twist', v: 'D', g: 4, min: 'senior', how: 'A straight front flip with two full twists.', gesture: 'circle forward + slide' }),
@@ -4374,25 +4386,25 @@ const MOVES = [
   S('doubleFrontPike', 'floor', { base: 'frontPike', saltos: 2, vy: 6.0, vz: 1.1, name: 'Double front pike', fig: 'Double salto forward piked', v: 'E', g: 2, min: 'senior', how: 'Two front flips folded in a pike.', gesture: '2 circles forward' }),
   S('tuckJumpFull', 'floor', { base: 'jumpFullTurn', shape: 'tuck', twists: 1, vy: 3.9, name: 'Tuck jump full turn', fig: 'Tucked jump with 1/1 turn', v: '', g: 1, min: 'u12', how: 'A tuck jump that spins a full turn while you are tucked.', gesture: 'swipe up' }),
   S('frontHalfLayout', 'floor', { base: 'frontPike', shape: 'layout', twists: 0.5, vy: 4.8, name: 'Front layout half', fig: 'Salto forward stretched with 1/2 twist', v: 'A', g: 2, min: 'u12', how: 'A straight front flip with a half twist, landing facing back.', gesture: 'circle forward + slide' }),
-  S('backFullTuck', 'floor', { base: 'backTuck', twists: 1, vy: 4.7, aim: -0.4, name: 'Back tuck full', fig: 'Salto backward tucked with 1/1 twist', v: 'A', g: 4, min: 'u14', how: 'A tucked back flip with a full twist.', gesture: 'circle + slide' }),
-  S('doubleFrontHalf', 'floor', { base: 'frontTuck', saltos: 2, twists: 0.5, vy: 5.8, vz: 1.1, name: 'Double front half-out', fig: 'Double salto forward tucked with 1/2 twist', v: 'E', g: 2, min: 'senior', how: 'Two tucked front flips with a half twist at the end.', gesture: '2 circles forward + slide' }),
+  S('backFullTuck', 'floor', { base: 'backTuck', twists: 1, vy: 4.7, aim: 0.2, name: 'Back tuck full', fig: 'Salto backward tucked with 1/1 twist', v: 'A', g: 4, min: 'u14', how: 'A tucked back flip with a full twist.', gesture: 'circle + slide' }),
+  S('doubleFrontHalf', 'floor', { aim: -0.3, base: 'frontTuck', saltos: 2, twists: 0.5, vy: 5.8, vz: 1.1, name: 'Double front half-out', fig: 'Double salto forward tucked with 1/2 twist', v: 'E', g: 2, min: 'senior', how: 'Two tucked front flips with a half twist at the end.', gesture: '2 circles forward + slide' }),
   S('tripleBack', 'floor', { base: 'doubleBack', saltos: -3, vy: 7.0, name: 'Triple back (Liukin)', fig: 'Triple salto backward tucked', v: 'F', named: 'Valeri Liukin (URS)', g: 3, min: 'senior', how: 'Three back flips in one jump. Only the very best gymnasts can do it.', gesture: '3 circles' }),
   // ---------- floor: balance and strength ----------
   S('needleScale', 'floor', { base: 'arabesque', pose: 'mv_needle', name: 'Needle scale', fig: 'Needle scale (2 s)', v: '', g: 1, min: 'sw2', how: 'Fold forward with your hands near the floor and one leg pointing straight up.', gesture: 'swipe down' }),
   S('yScale', 'floor', { base: 'arabesque', pose: 'mv_yscale', name: 'Y scale', fig: 'Side scale (2 s)', v: '', g: 1, min: 'sw2', how: 'Stand on one leg and lift the other high out to the side.', gesture: 'swipe down' }),
   S('handstandLong', 'floor', { base: 'handstand', hold: 2, name: 'Handstand hold', fig: 'Handstand (2 s)', v: '', g: 1, min: 'sw2', how: 'Kick up and hold a straight handstand for two seconds.', gesture: 'swipe down' }),
-  S('handstandRoll', 'floor', { base: 'handstand', hold: 0.8, rollOut: true, name: 'Handstand forward roll', fig: 'Handstand, roll forward', v: '', g: 1, min: 'sw2', how: 'Kick to handstand, then tuck your head and roll out to stand.', gesture: 'swipe down' }),
-  S('pressRoll', 'floor', { base: 'pressHandstand', hold: 1, rollOut: true, name: 'Press and roll', fig: 'Straddle press to handstand, roll forward', v: 'A', g: 1, min: 'u12', how: 'Press up slowly to handstand, then roll out forward.', gesture: 'swipe down' }),
+  S('handstandRoll', 'floor', { dir: 1, base: 'handstand', hold: 0.8, rollOut: true, name: 'Handstand forward roll', fig: 'Handstand, roll forward', v: '', g: 1, min: 'sw2', how: 'Kick to handstand, then tuck your head and roll out to stand.', gesture: 'swipe down' }),
+  S('pressRoll', 'floor', { dir: 1, base: 'pressHandstand', hold: 1, rollOut: true, name: 'Press and roll', fig: 'Straddle press to handstand, roll forward', v: 'A', g: 1, min: 'u12', how: 'Press up slowly to handstand, then roll out forward.', gesture: 'swipe down' }),
 
   // ---------- vault (values on the FIG vault scale; judge.js values them from the result) ----------
   S('vaultFrontLayout', 'vault', { base: 'vaultFrontPike', shape: 'layout', vy: 4.5, name: 'Handspring front layout', fig: 'Handspring forward and salto forward stretched', v: '4.0', min: 'u14', how: 'Handspring off the table, then a straight front flip to land.' }),
-  S('vaultFrontTuckHalf', 'vault', { base: 'vaultFrontTuck', twists: 0.5, vy: 4.0, name: 'Handspring front tuck ½', fig: 'Handspring forward and salto forward tucked with 1/2 twist', v: '3.6', min: 'u14', how: 'Handspring, a tucked front flip, and a half twist to land facing the table.' }),
+  S('vaultFrontTuckHalf', 'vault', { base: 'vaultFrontTuck', twists: 0.5, vy: 3.8, name: 'Handspring front tuck ½', fig: 'Handspring forward and salto forward tucked with 1/2 twist', v: '3.6', min: 'u14', how: 'Handspring, a tucked front flip, and a half twist to land facing the table.' }),
   S('vaultFrontPikeHalf', 'vault', { wip: true, base: 'vaultFrontPike', twists: 0.5, vy: 4.4, name: 'Handspring front pike ½', fig: 'Handspring forward and salto forward piked with 1/2 twist', v: '4.0', min: 'junior', how: 'Handspring, a piked front flip with a half twist.' }),
   S('vaultFrontFull', 'vault', { wip: true, base: 'vaultFrontPike', shape: 'layout', twists: 1, vy: 4.6, name: 'Handspring front full', fig: 'Handspring forward and salto forward stretched with 1/1 twist', v: '4.4', min: 'junior', how: 'Handspring, then a straight front flip with a full twist.' }),
   S('vaultHalf', 'vault', { base: 'vaultFull', twists: 0.5, vy: 3.5, name: 'Handspring half turn', fig: 'Handspring forward with 1/2 turn', v: '2.2', min: 'sw2', how: 'A handspring over the table with a half turn, landing facing it.' }),
   S('vaultRoche', 'vault', { base: 'vaultFrontTuck', saltos: 3, vy: 5.0, name: 'Roche', fig: 'Handspring forward and double salto forward tucked', v: '5.2', named: 'Jorge Roche (CUB)', min: 'senior', how: 'Handspring, then two tucked front flips before landing.' }),
 
-  S('vaultFrontTuckFull', 'vault', { wip: true, base: 'vaultFrontTuck', twists: 1, vy: 4.1, name: 'Handspring front tuck full', fig: 'Handspring forward and salto forward tucked with 1/1 twist', v: '4.0', min: 'junior', how: 'Handspring, then a tucked front flip with a full twist.' }),
+  S('vaultFrontTuckFull', 'vault', { aim: -0.3, base: 'vaultFrontTuck', twists: 1, vy: 4.1, name: 'Handspring front tuck full', fig: 'Handspring forward and salto forward tucked with 1/1 twist', v: '4.0', min: 'junior', how: 'Handspring, then a tucked front flip with a full twist.' }),
   S('vaultFrontLayoutHalf', 'vault', { base: 'vaultFrontPike', shape: 'layout', twists: 0.5, vy: 4.5, name: 'Handspring front layout ½', fig: 'Handspring forward and salto forward stretched with 1/2 twist', v: '4.2', min: 'junior', how: 'Handspring, then a straight front flip with a half twist.' }),
   S('vaultPike', 'vault', { base: 'vaultFrontPike', saltos: 1, shape: 'pike', vy: 3.6, name: 'Handspring piked', fig: 'Handspring forward, piked second flight', v: '2.0', min: 'sw2', how: 'A handspring over the table, folding to a pike before landing.' }),
   // ---------- rings dismounts ----------
@@ -4410,7 +4422,7 @@ const MOVES = [
   S('hbDoubleFull', 'hbar', { base: 'hbFullTwist', twists: 2, energy: 0.9, name: 'Double full flyaway', fig: 'Salto backward stretched with 2/1 twist dismount', v: 'C', g: 4, dis: true, min: 'junior', lib: 'flyDoubleFull', how: 'A layout flyaway with two full twists.' }),
   S('hbDoublePike', 'hbar', { base: 'hbDoubleBack', shape: 'pike', energy: 1.1, name: 'Double back pike', fig: 'Double salto backward piked dismount', v: 'C', g: 4, dis: true, min: 'junior', lib: 'disPike', how: 'Two piked back flips from giants.' }),
   S('hbDoubleLayout', 'hbar', { wip: true, base: 'hbDoubleBack', shape: 'layout', energy: 1.2, name: 'Double layout', fig: 'Double salto backward stretched dismount', v: 'C', g: 4, dis: true, min: 'senior', lib: 'disLayout', how: 'Let go at the bottom of the swing, two stretched back flips, land.' }),
-  S('hbFullIn', 'hbar', { wip: true, base: 'hbDoubleBack', twists: 1, energy: 1.05, name: 'Full-in', fig: 'Double salto backward tucked with 1/1 twist dismount', v: 'D', g: 4, dis: true, min: 'senior', lib: 'disFullInTuck', how: 'A double back tuck with a full twist on the first flip.' }),
+  S('hbFullIn', 'hbar', { base: 'hbDoubleBack', twists: 1, energy: 1.05, name: 'Full-in', fig: 'Double salto backward tucked with 1/1 twist dismount', v: 'D', g: 4, dis: true, min: 'senior', lib: 'disFullInTuck', how: 'A double back tuck with a full twist on the first flip.' }),
   S('hbFullInLayout', 'hbar', { wip: true, base: 'hbDoubleBack', shape: 'layout', twists: 1, energy: 1.25, name: 'Full-in layout', fig: 'Double salto backward stretched with 1/1 twist dismount', v: 'D', g: 4, dis: true, min: 'senior', lib: 'disFullIn', how: 'A double layout with a full twist on the first flip.' }),
   S('hbDoubleDouble', 'hbar', { wip: true, base: 'hbDoubleBack', shape: 'layout', twists: 2, energy: 1.3, name: 'Double-double layout', fig: 'Double salto backward stretched with 2/1 twist dismount', v: 'E', g: 4, dis: true, min: 'senior', lib: 'disDoubleDouble', how: 'Two stretched back flips with two full twists.' }),
 
@@ -4447,7 +4459,7 @@ const LIB_EXTRA = {
   ],
 };
 
-const COPY = ['name', 'fig', 'shape', 'saltos', 'twists', 'vy', 'vz', 'vyR', 'vzR', 'aim', 'energy', 'hold', 'rollOut', 'pose', 'n'];
+const COPY = ['dir', 'aimR', 'name', 'fig', 'shape', 'saltos', 'twists', 'vy', 'vz', 'vyR', 'vzR', 'aim', 'energy', 'hold', 'rollOut', 'pose', 'n'];
 /** Add every move to this gymnast. POSES: the POSES export of gymnast.js (new mv_ poses are added to it once). */
 function installMoves(gym, POSES, { wip = false } = {}) {
   if (POSES) for (const k in MOVE_POSES) if (!POSES[k]) POSES[k] = MOVE_POSES[k];
