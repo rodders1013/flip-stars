@@ -2471,7 +2471,7 @@ const GYM2 = (() => {
 // Whole-body attitude is tracked as: theta = somersault angle about the lane's lateral axis
 // (backward rotation is negative), phi = twist about the body's long axis, tilt = lean out of plane.
 
-const VERSION = '0.18.1';
+const VERSION = '0.19.0';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -3108,6 +3108,7 @@ function createGymnast(R, world, opts = {}) {
     return res;
   }
   // Landing on the feet: absorb, balance, judge. Returns the landing record.
+  const STEP_T = 0.12, STEP_E = 0.42;
   function* land(res = {}, { lean } = {}) {
     st.phase = 'land'; landRes = res;
     emit('touchdown', { impact: -com().v[1] });
@@ -3130,7 +3131,7 @@ function createGymnast(R, world, opts = {}) {
     }
     { const a = parts.footL.body.translation(), b = parts.footR.body.translation(); res.feetApart = Math.hypot(a.x - b.x, a.z - b.z) - 0.18; }
     res.hands = false;
-    let peak = 0, t = 0, up = false, fin = false, adj = false, dir = 1; const watch = queue.length ? 0.3 : 0.6, lateFwd = toLane(com().v)[2] * face() > 0.3;
+    let peak = 0, t = 0, up = false, fin = false, adj = false, dir = 1, stepped = false; const watch = queue.length ? 0.3 : 0.6, lateFwd = toLane(com().v)[2] * face() > 0.3;
     while (t < watch) {
       if (touch.hands) res.hands = true;
       const k = Math.min(1, t / 0.06) * mode.assist; as.strength = k; as.com = k;
@@ -3142,12 +3143,12 @@ function createGymnast(R, world, opts = {}) {
       if (up && !fin && t > (adj ? 0.5 : 0.34) && peak < 0.3 * mode.tol && !queue.length) { fin = true; setPose('salute', { gain: 1.2, blend: 0.34 }); }
       const err = Math.abs((st.theta - as.thetaRef) * face() - as.leanNow) + Math.abs(st.tilt);
       if (t > 0.05 && err > peak) { peak = err; dir = Math.sign((st.theta - as.thetaRef) * face() - as.leanNow) || 1; }
-      if (t > 0.3 && peak >= 0.4 * mode.tol && opts.landingSteps !== false) break; // off balance: go and step it out
-      if (peak > mode.fall + 0.35) { res.landing = 'fall'; res.ded = 1.0; res.peak = peak; return res; }
+      if (t > STEP_T && peak >= Math.min(0.4 * mode.tol, STEP_E) && opts.landingSteps !== false) { stepped = true; break; } // off balance: a foot goes out to catch him straight away, before the lean looks impossible
+      if (peak > Math.min(mode.fall + 0.35, mode.power > 1.2 ? 1.2 : 1.05)) { res.landing = 'fall'; res.ded = 1.0; res.peak = peak; return res; }
       t += dt; yield;
     }
     res.peak = peak;
-    if (peak < 0.4 * mode.tol) { res.landing = 'stuck'; res.ded = 0; }
+    if (peak < 0.4 * mode.tol && !stepped) { res.landing = 'stuck'; res.ded = 0; }
     else if (peak < 0.65 * mode.tol) { res.landing = 'small step'; res.ded = 0.1; }
     else { res.landing = 'large step'; res.ded = 0.3; }
     if (res.landing !== 'stuck' && opts.landingSteps !== false) yield* landingStep(dir * face(), res.landing === 'large step');
@@ -3167,7 +3168,8 @@ function createGymnast(R, world, opts = {}) {
       const k = t / T, v = v0 * Math.sin(Math.PI * Math.min(1, k * 1.15)) ** 0.7 * (k < 0.87 ? 1 : 0);
       as.lean = 0.04 * f; as.drive = { vz: v * s, max: 700 }; as.liftY = y0 + (0.9 - y0) * smooth(k);
       const gt = gait(pose, p, Math.max(0.05, v), as.lean, as.liftY - 0.165, f); p += 1 / T * dt;
-      for (const sd of ['L', 'R']) { pose['sh' + sd] = -1.9; pose['ab' + sd] = 0.55; pose['el' + sd] = -0.25; }
+      // arms out for balance; stepping backward they circle back and up, one a little after the other
+      for (const [sd, ph] of [['L', 0], ['R', 0.9]]) { const c = f < 0 ? Math.sin(TAU * 1.3 * k + ph) * (1 - k) : 0; pose['sh' + sd] = -1.9 + 0.8 * c; pose['ab' + sd] = 0.55 + 0.25 * Math.abs(c); pose['el' + sd] = -0.25 - 0.3 * Math.abs(c); }
       pose.spine = 0.05; pose.neck = 0;
       yield;
     }
@@ -3204,19 +3206,44 @@ function createGymnast(R, world, opts = {}) {
     st.wantUp = false;
     yield* getUp();
   }
+  // Getting up the way a person does: from the back he sits up, tucks the feet in and rocks forward onto them; from the front he
+  // pushes up on the hands and draws the knees under; then both rise from a deep squat. No lift until the feet are under him.
   function* getUp() {
     st.phase = 'getup'; st.ragdoll = false;
-    // face the nearest way along the lane, stand where we are
-    as.phiRef = Math.PI * Math.round(st.phi / Math.PI); as.phiRate = 0;
-    as.att = 'full'; as.thetaRef = upright(st.theta); as.lean = 0.5; as.com = 0; as.steer = null;
-    setPose('crouch', { gain: 0.7, blend: 0.45 });
-    as.liftY = 0.6;
-    for (let t = 0; t < 0.8; t += dt) { const k = smooth(t / 0.5); as.strength = 2.2 * k; as.lift = k; as.com = t > 0.45 ? 1.2 : 0; yield; }
-    setPose('stand', { gain: 1, blend: 0.4 }); as.lean = null;
-    for (let t = 0; t < 0.7; t += dt) { as.liftY = 0.6 + 0.37 * smooth(t / 0.5); as.lift = 1 - smooth((t - 0.4) / 0.3); as.com = 1.6; yield; }
-    as.lift = 0; ground(1.6);
+    as.phiRef = Math.PI * Math.round(st.phi / Math.PI); as.phiRate = 0; // face the nearest way along the lane
+    const d = face(), up = upright(st.theta), e0 = clamp(st.theta - up, -1.9, 1.9), prone = e0 * d > 0;
+    const y0 = Math.max(0.1, parts.pelvis.body.translation().y - groundY);
+    as.att = 'full'; as.thetaRef = st.theta; as.lean = 0; as.com = 0; as.steer = null; as.on = 'feet'; as.liftY = y0; as.lift = 0; as.strength = 0;
+    const ramp = function* (T, f) { for (let t = 0; t < T; t += dt) { f(smooth(t / T), t); yield; } f(1, T); };
+    emit('getUp', { from: prone ? 'front' : 'back' });
+    if (prone) {
+      // hands under the shoulders, press the chest up
+      setPose({ spine: -0.15, neck: -0.35, sh: -1.35, ab: 0.25, el: -1.7, hip: -0.1, kn: 0.15, an: 0.6 }, { gain: 0.8, blend: 0.4 });
+      yield* ramp(0.4, k => { as.strength = 0.8 * k; });
+      setPose({ spine: -0.25, neck: -0.4, sh: -1.3, ab: 0.2, el: -0.25, hip: -0.25, kn: 0.3, an: 0.3 }, { gain: 1.2, blend: 0.5, stiff: ARMS });
+      yield* ramp(GU.a, k => { as.strength = 0.8 + 1.0 * k; as.thetaRef = up + e0 * (1 - 0.22 * k); as.lift = 0.5 * k; as.liftY = y0 + (0.3 - y0) * k; });
+      // knees come under, weight back onto the feet, hands still on the floor
+      setPose({ spine: 0.5, neck: 0.1, sh: -1.25, ab: 0.2, el: -0.2, hip: -2.15, kn: 2.35, an: -0.5 }, { gain: 1.2, blend: 0.55 });
+      const e1 = e0 * 0.78;
+      yield* ramp(GU.b, k => { as.strength = 1.8 + 0.4 * k; as.thetaRef = up + e1 * (1 - k); as.lean = 1.0 * k; as.lift = 0.5 + 0.4 * k; as.liftY = 0.3 + 0.06 * k; as.com = touch.feet ? 1.2 * k : 0; });
+    } else {
+      // sit up, hands on the floor beside the hips, knees bending
+      setPose({ spine: 0.45, neck: 0.35, sh: 0.45, ab: 0.3, el: -0.3, hip: -1.25, kn: 1.3, an: 0.1 }, { gain: 0.9, blend: 0.55 });
+      yield* ramp(GU.a + 0.15, k => { as.strength = 1.8 * k; as.thetaRef = up + e0 + (-0.45 * d - e0) * k; as.lift = 0.35 * k; as.liftY = y0 + (0.14 - y0) * k; });
+      // feet tuck in close, arms reach forward, rock over the feet
+      setPose({ spine: 0.5, neck: 0.15, sh: -1.2, ab: 0.15, el: -0.2, hip: -2.15, kn: 2.4, an: -0.5 }, { gain: 1.2, blend: 0.5 });
+      yield* ramp(GU.b, k => { as.strength = 1.8 + 0.4 * k; as.thetaRef = up - 0.45 * d * (1 - k); as.lean = 1.0 * k; as.lift = 0.35 + 0.55 * k; as.liftY = 0.14 + 0.22 * k; as.com = touch.feet ? 1.2 * k : 0; });
+    }
+    // rise from the squat: legs push, trunk comes up last, arms hang then settle
+    setPose('crouch', { gain: 1.0, blend: 0.5 });
+    yield* ramp(GU.c * 0.5, k => { as.lean = 1.0 + (0.55 - 1.0) * k; as.liftY = 0.36 + 0.3 * k; as.com = 1.4; as.lift = 0.9; });
+    setPose('stand', { gain: 1, blend: 0.5 });
+    yield* ramp(GU.c * 0.5, k => { as.lean = 0.55 * (1 - k); as.liftY = 0.66 + 0.31 * k; as.com = 1.6; as.lift = 0.9 * (1 - k * k); });
+    as.lift = 0; as.lean = null; ground(1.6);
+    yield* wait(0.2);
     emit('gotUp', {});
   }
+  const GU = { a: 0.6, b: 0.7, c: 0.9 };
 
   // ----- skills -----
   // Each skill: { name, fig (official wording), entry: which states it can start from, run }.
@@ -4187,7 +4214,7 @@ function createGymnast(R, world, opts = {}) {
   let cur = null, curDef = null, entry = 'stand';
   function* hangIdle() { st.phase = 'hang'; hangAssist(); const sg = face(); while (!queue.length) { swingTick(hangBar, sg, 0, 0.6); yield; } return 'hang'; }
   function* idle() { st.phase = 'idle'; ground(1.6); if (st.pose !== 'stand' && st.pose !== 'salute') setPose('stand', { blend: 0.35 }); while (!queue.length) yield; return 'stand'; }
-  const idleFor = () => entry === 'hang' ? hangIdle() : entry === 'support' ? supportIdle() : idle();
+  const idleFor = () => entry === 'hang' ? (kit.idles.hang || hangIdle)() : entry === 'support' ? (kit.idles.support || supportIdle)() : idle();
   function startNext() {
     st.allowBody = false;
     if (queue.length) {
@@ -4237,11 +4264,25 @@ function createGymnast(R, world, opts = {}) {
       if (r.value === 'fall') { cur = null; fall('landing'); cur.next(); }
       else { entry = lateRebound && r.value !== 'fall' ? lateRebound : r.value || 'stand'; lateRebound = false; startNext(); cur.next(); }
     }
-    driveJoints(); applyAssists();
+    driveJoints(); applyAssists(); if (kit.hooks.step) kit.hooks.step();
   }
 
+  // ----- kit: the internals, for add-on modules (apparatus.js replaces the apparatus runners; moves.js can build new motions) -----
+  const kit = {
+    R, world, dt, opts, mode, sb, parts, list, joints, st, cmd, as, touch, grips, sliding, queue, events, SKILLS, POSES, MASS, ARMS, pb, eX, laneQ,
+    math: { TAU, clamp, smooth, qmul, qconj, qaxis, qrot, rotvec, dot, cross },
+    expandPose, poseInertia, toLane, fromLane, emit, setPose, setPoseOnce, com, spin, timeTo, torqueBoth, nudge, wait, launch, ground, flight, land, recover, finish, quality,
+    face, upright, handPos, grab, release, releaseAll, barState, swingTick, kickOf, kickCue, giantE, hangAssist, ringBarUpdate, supportShape, supportTick, armAim, armsCollide, legsCollide,
+    idles: {}, // idles.hang / idles.support: generator functions that replace the built-in waiting on the bar / in support
+    hooks: {}, // hooks.step(): called every tick after the joints and assists, for extra forces
+    get G() { return G; }, get groundY() { return groundY; }, set groundY(v) { groundY = v; },
+    get hangBar() { return hangBar; }, set hangBar(v) { hangBar = v; },
+    get psiRaw() { return psiRaw; }, set psiRaw(v) { psiRaw = v; },
+    get kickArmed() { return kickArmed; }, set kickArmed(v) { kickArmed = v; },
+    get entry() { return entry; },
+  };
   const api = {
-    VERSION, parts, list, joints, st, events, touch, mode, SKILLS, mass: MASS,
+    kit, VERSION, parts, list, joints, st, events, touch, mode, SKILLS, mass: MASS,
     /** somersault spin about the lateral axis: { L angular momentum, I inertia, w = L / I } */
     spin: () => spin(),
     /** advance the controller one tick; call just before world.step() */
@@ -4266,7 +4307,7 @@ function createGymnast(R, world, opts = {}) {
         if (!resultDone) finish(curDef, { ...(landRes || {}), landing: 'rebound', ded: 0, interrupted: true });
         const vr = toLane(com().v)[2] * face();
         if (opts.autoLink !== false && travelOf(def) * vr < 0 && Math.abs(vr) > 0.6) { // still travelling the other way: bounce, turn (or round-off) and carry on
-          if (cur) cur.return(); queue.length = 0; queue.push(q); entry = vr > 0 ? 'punchF' : 'rebound'; lateRebound = false; st.adjust = null; startNext(); return true;
+          if (cur) cur.return(); queue.length = 0; queue.push(q); entry = vr > 0 ? 'punchF' : 'rebound'; lateRebound = false; st.adjust = null; legsCollide(true); as.hover = 0; as.drive = null; as.lift = 0; startNext(); return true;
         }
         const fwd = vr > 0.3, e = fwd && def.entry.includes('punchF') ? 'punchF' : def.entry.includes('rebound') ? 'rebound' : def.entry.includes('punchF') ? 'punchF' : 'stand';
         swap(q, e, 0.2); return true;
