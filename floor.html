@@ -2723,7 +2723,7 @@ const GYM2 = (() => {
 // Whole-body attitude is tracked as: theta = somersault angle about the lane's lateral axis
 // (backward rotation is negative), phi = twist about the body's long axis, tilt = lean out of plane.
 
-const VERSION = '0.19.1';
+const VERSION = '0.20.2';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -3041,8 +3041,19 @@ function createGymnast(R, world, opts = {}) {
   }
   // small life while he stands: breathing, a slow sway of the arms, soft knees
   function life(J) {
-    if (st.phase !== 'idle' || !soft) return 0;
+    if (!soft) return 0;
     const t = st.t, n = J.name, sd = n.endsWith('L') ? 1 : -1;
+    if (st.phase === 'hold' && curDef && !curDef.apparatus) { // a held balance is never still: the shoulders, hips and ankles keep correcting, each side a little differently
+      const w = st.wobble || 0;
+      if (n === 'spine') return (0.07 * w + 0.012 * Math.sin(t * 2.3)) * soft;
+      if (n.startsWith('sh')) return (0.13 * w + 0.02 * Math.sin(t * 1.7 + sd)) * soft;
+      if (n.startsWith('hip')) return (-0.17 * w + 0.03 * sd * Math.sin(t * 1.3 + 0.5)) * soft;
+      if (n.startsWith('kn')) return 0.025 * (1 + Math.sin(t * 2.1 + sd)) * soft;
+      if (n.startsWith('an')) return 0.09 * Math.sin(t * 2.9 + 2 * sd) * soft;
+      if (n === 'neck') return 0.04 * Math.sin(t * 0.9) * soft;
+      return 0;
+    }
+    if (st.phase !== 'idle') return 0;
     if (n === 'spine') return 0.018 * Math.sin(t * 1.9) * soft;
     if (n === 'neck') return 0.03 * Math.sin(t * 0.7 + 1) * soft;
     if (n.startsWith('sh')) return (0.035 * Math.sin(t * 1.9 + 0.6) + 0.03 * sd * Math.sin(t * 0.8)) * soft;
@@ -3051,21 +3062,24 @@ function createGymnast(R, world, opts = {}) {
     if (n.startsWith('kn')) return 0.03 * soft;
     return 0;
   }
+  const EASE0 = 0.4, EASEG = 4.0;
   function driveJoints() {
     const w = cmd.w;
     cmd.gainNow += (cmd.gain - cmd.gainNow) * Math.min(1, dt * 14);
     const g = cmd.gainNow, gd = Math.sqrt(g);
+    // how hard the joints may start and stop: gentle for ordinary pose changes (ease in, ease out), harder only for explosive ones (punch, push, snap)
+    const ease = EASE0 + (1 - EASE0) * clamp((cmd.gain - 1) / EASEG, 0, 1);
     for (const J of joints) {
-      const target = clamp(cmd.pose[J.name], J.lim[0], J.lim[1]);
+      const target = clamp(cmd.pose[J.name], J.lim[0], J.lim[1]), amax = J.amax * ease;
       // critically damped follower (implicit, so any blend time is stable) with a human speed limit
       // ... and a human limit on how hard a joint can start moving, so a new pose never snaps in within one frame:
       // speeding up is capped at amax; the speed is also capped so that braking into the target needs no more than amax
       // Looseness: arms, head and spine follow a little later than the legs and settle with a small overshoot
       // (overlapping action), unless the move has locked them stiff for support.
       const loose = J.boostTo > 1.5 || st.ragdoll || grips.L || grips.R ? 0 : J.loose * soft, bias = J.side ? sideBias(J, J.side) : [0, 1], wj = w * (1 - 0.3 * loose) * bias[1], z = 1 - 0.32 * loose;
-      const e = clamp(target + bias[0], J.lim[0], J.lim[1]) + life(J) - J.pos, cap = Math.min(J.vmax, Math.sqrt(2 * J.amax * Math.abs(e)) + J.amax * dt);
+      const e = clamp(target + bias[0], J.lim[0], J.lim[1]) + life(J) - J.pos, cap = Math.min(J.vmax, Math.sqrt(2 * amax * Math.abs(e)) + amax * dt);
       let v = clamp((J.vel + wj * wj * e * dt) / (1 + 2 * z * wj * dt + wj * wj * dt * dt), -cap, cap);
-      if (Math.abs(v) > Math.abs(J.vel) || v * J.vel < 0) v = clamp(v, J.vel - J.amax * dt, J.vel + J.amax * dt);
+      if (Math.abs(v) > Math.abs(J.vel) || v * J.vel < 0) v = clamp(v, J.vel - amax * dt, J.vel + amax * dt);
       J.vel = v; J.pos += J.vel * dt;
       J.boost += (J.boostTo - J.boost) * Math.min(1, dt * 14);
       const give = 1 - 0.28 * loose; // loose joints also give a little under load instead of holding like rods
@@ -3145,6 +3159,7 @@ function createGymnast(R, world, opts = {}) {
     parts.pelvis.body.applyTorqueImpulse(i, true);
     parts.chest.body.applyTorqueImpulse({ x: i.x * 0.8, y: i.y * 0.8, z: i.z * 0.8 }, true);
   }
+  const FFK = 0, SOFTK = 1; let ffTh = 0, ffW = 0; // the guide for supported moves is followed softly (half the old stiffness), with its turning speed fed forward
   function applyAssists() {
     if (as.att === 'off' || st.ragdoll) return;
     const air = as.att === 'air';
@@ -3153,8 +3168,13 @@ function createGymnast(R, world, opts = {}) {
     const lean = as.leanNow;
     const thRef = air ? st.theta : as.thetaRef;
     const qRef = !air && as.qRef ? as.qRef : qmul(qmul(qmul(laneQ, qaxis(1, 0, 0, thRef)), qaxis(0, 1, 0, as.phiRef)), qaxis(1, 0, 0, air ? 0 : lean));
-    const wR = !air && as.qRef && as.wRef ? as.wRef : null; // the reference's own turning speed (circles), so the damping does not drag behind it
-    const K = air ? 520 : 900, D = air ? 46 : 90, maxT = (air ? 300 : 260) * s;
+    // the reference's own turning speed, so the damping does not drag behind it: given for circles, measured from the moving guide otherwise
+    let wR = !air && as.qRef && as.wRef ? as.wRef : null;
+    if (!air && !as.qRef && FFK) {
+      const dth = clamp((thRef - ffTh) / dt, -12, 12); ffTh = thRef; ffW += (dth - ffW) * Math.min(1, dt * 30);
+      if (Math.abs(ffW) > 0.05) wR = [eX[0] * ffW * FFK, eX[1] * ffW * FFK, eX[2] * ffW * FFK];
+    } else { ffTh = thRef; ffW = 0; }
+    const K = air ? 520 : 900 * (as.qRef ? 1 : SOFTK), D = air ? 46 : 90, maxT = (air ? 300 : 260) * s;
     for (const [p, k, extra] of [[parts.pelvis, 1, 0], [parts.chest, 0.8, air ? null : cmd.pose.spine]]) {
       const b = p.body, q = b.rotation();
       let ref = qRef;
@@ -3415,13 +3435,14 @@ function createGymnast(R, world, opts = {}) {
     as.hover = 1; as.lift = 1; as.liftY = Math.max(0.78, parts.pelvis.body.translation().y - groundY);
     const y0 = as.liftY, pose = { ...cmd.pose }; cmd.pose = pose; cmd.gain = 1.5; cmd.w = 6 / 0.08; st.pose = 'step';
     for (const J of joints) J.boostTo = 1;
+    const arm0 = {}; for (const J of joints) if (/^(sh|ab|el)/.test(J.name)) arm0[J.name] = J.pos;
     let p = 0.52; // start with a foot just leaving the floor
     for (let t = 0; t < T; t += dt) {
       const k = t / T, v = v0 * Math.sin(Math.PI * Math.min(1, k * 1.15)) ** 0.7 * (k < 0.87 ? 1 : 0);
       as.lean = 0.04 * f; as.drive = { vz: v * s, max: 700 }; as.liftY = y0 + (0.9 - y0) * smooth(k);
       const gt = gait(pose, p, Math.max(0.05, v), as.lean, as.liftY - 0.165, f); p += 1 / T * dt;
       // arms out for balance; stepping backward they circle back and up, one a little after the other
-      for (const [sd, ph] of [['L', 0], ['R', 0.9]]) { const c = f < 0 ? Math.sin(TAU * 1.3 * k + ph) * (1 - k) : 0; pose['sh' + sd] = -1.9 + 0.8 * c; pose['ab' + sd] = 0.55 + 0.25 * Math.abs(c); pose['el' + sd] = -0.25 - 0.3 * Math.abs(c); }
+      for (const [sd, ph] of [['L', 0], ['R', 0.9]]) { const c = f < 0 ? Math.sin(TAU * 1.3 * k + ph) * (1 - k) : 0; const m = smooth(t / 0.28); pose['sh' + sd] = arm0['sh' + sd] + (-1.9 + 0.8 * c - arm0['sh' + sd]) * m; pose['ab' + sd] = arm0['ab' + sd] + (0.55 + 0.25 * Math.abs(c) - arm0['ab' + sd]) * m; pose['el' + sd] = arm0['el' + sd] + (-0.25 - 0.3 * Math.abs(c) - arm0['el' + sd]) * m; } // the arms travel there from where they were, they do not jump
       pose.spine = 0.05; pose.neck = 0;
       yield;
     }
@@ -3531,7 +3552,7 @@ function createGymnast(R, world, opts = {}) {
       st.phase = 'punch'; setPose('punch', { gain: 2.4, blend: 0.05 }); ground(0.6, 0);
       vy = (def.vyR ?? def.vy + (def.saltos ? 0.6 : 0.3)) * P; vz = def.vzR ?? (def.saltos ? (back ? -1.4 : 1.4) : ctx.entry === 'punchF' ? 0.9 : -0.9); T = 0.09; // a jump just carries on the way he was travelling
     } else {
-      st.phase = 'set'; ground(1.6); emit('cue', { what: 'takeoff', in: 0.37 }); setPose('crouch', { blend: o.quick ? 0.12 : 0.2 }); yield* wait(Math.max(0.03, (o.quick ? 0.13 : 0.26) - (ctx.skip || 0))); // one dip, arms swinging back, straight into the drive
+      st.phase = 'set'; ground(1.6); emit('cue', { what: 'takeoff', in: 0.37 }); setPose('crouch', { blend: o.quick ? 0.16 : 0.3 }); yield* wait(Math.max(0.03, (o.quick ? 0.13 : 0.26) - (ctx.skip || 0))); // one dip, arms swinging back, straight into the drive
       vy = def.vy * P; vz = def.vz ?? (back ? -0.5 : 0.7); T = 0.11;
       st.phase = 'push'; setPose(back ? 'push' : 'pushF', { gain: 2.2, blend: 0.08 }); ground(1.0, 0); as.lean = back ? -0.15 : 0.1;
     }
@@ -3687,7 +3708,7 @@ function createGymnast(R, world, opts = {}) {
     emit('cue', { what: 'hold', in: 0, hold });
     for (; t < hold; t += dt) {
       const u0 = o.input ? o.input().balance : undefined, player = u0 !== undefined;
-      const hard = (o.wobble ?? (player ? 1 : 0.3)) / mode.tol;
+      const hard = (o.wobble ?? (player ? 1 : 0.45)) / mode.tol;
       const n = 0.6 * Math.sin(3.1 * t + ph) + 0.4 * Math.sin(7.3 * t + 2.3 * ph);
       const u = player ? clamp(u0, -1, 1) : clamp(-3 * w - 1.2 * vw, -1, 1);
       vw += (2.2 * w + 1.5 * hard * n + 5 * u - 1.0 * vw) * dt; w += vw * dt;
@@ -4638,7 +4659,7 @@ const MOVESMOD = (() => {
 // wip: true = not passing every mode yet; installed only with { wip: true }.
 // Values are working values from the FIG MAG Code of Points 2025-2028 element tables as far as we could verify them;
 // floor and vault saltos are valued by judge.js from the result itself (saltos, shape, twists), so a value here is display only.
-const MOVES_VERSION = '1.4.1';
+const MOVES_VERSION = '1.5.0';
 
 const MOVE_POSES = {
   mv_split:   { sh: -2.6, ab: 0.75, el: -0.15, hipL: -1.45, knL: 0, hipR: 0.62, knR: 0, an: 1.2, spine: -0.05 },
@@ -4726,10 +4747,10 @@ const MOVES = [
   S('hbFlyawayPike', 'hbar', { base: 'hbFlyaway', shape: 'pike', energy: 0.7, name: 'Flyaway pike', fig: 'Salto backward piked dismount', v: 'A', g: 4, dis: true, min: 'u12', lib: 'flyPike', how: 'Let go at the front of the swing, one piked back flip, land.' }),
   S('hbDoubleFull', 'hbar', { base: 'hbFullTwist', twists: 2, energy: 0.9, name: 'Double full flyaway', fig: 'Salto backward stretched with 2/1 twist dismount', v: 'C', g: 4, dis: true, min: 'junior', lib: 'flyDoubleFull', how: 'A layout flyaway with two full twists.' }),
   S('hbDoublePike', 'hbar', { base: 'hbDoubleBack', shape: 'pike', energy: 1.1, name: 'Double back pike', fig: 'Double salto backward piked dismount', v: 'C', g: 4, dis: true, min: 'junior', lib: 'disPike', how: 'Two piked back flips from giants.' }),
-  S('hbDoubleLayout', 'hbar', { wip: true, base: 'hbDoubleBack', shape: 'layout', energy: 1.2, name: 'Double layout', fig: 'Double salto backward stretched dismount', v: 'C', g: 4, dis: true, min: 'senior', lib: 'disLayout', how: 'Let go at the bottom of the swing, two stretched back flips, land.' }),
+  S('hbDoubleLayout', 'hbar', { needs: 'apparatus', base: 'hbDoubleBack', shape: 'layout', energy: 1.2, name: 'Double layout', fig: 'Double salto backward stretched dismount', v: 'C', g: 4, dis: true, min: 'senior', lib: 'disLayout', how: 'Let go at the bottom of the swing, two stretched back flips, land.' }),
   S('hbFullIn', 'hbar', { base: 'hbDoubleBack', twists: 1, energy: 1.05, name: 'Full-in', fig: 'Double salto backward tucked with 1/1 twist dismount', v: 'D', g: 4, dis: true, min: 'senior', lib: 'disFullInTuck', how: 'A double back tuck with a full twist on the first flip.' }),
-  S('hbFullInLayout', 'hbar', { wip: true, base: 'hbDoubleBack', shape: 'layout', twists: 1, energy: 1.25, name: 'Full-in layout', fig: 'Double salto backward stretched with 1/1 twist dismount', v: 'D', g: 4, dis: true, min: 'senior', lib: 'disFullIn', how: 'A double layout with a full twist on the first flip.' }),
-  S('hbDoubleDouble', 'hbar', { wip: true, base: 'hbDoubleBack', shape: 'layout', twists: 2, energy: 1.3, name: 'Double-double layout', fig: 'Double salto backward stretched with 2/1 twist dismount', v: 'E', g: 4, dis: true, min: 'senior', lib: 'disDoubleDouble', how: 'Two stretched back flips with two full twists.' }),
+  S('hbFullInLayout', 'hbar', { needs: 'apparatus', base: 'hbDoubleBack', shape: 'layout', twists: 1, energy: 1.25, name: 'Full-in layout', fig: 'Double salto backward stretched with 1/1 twist dismount', v: 'D', g: 4, dis: true, min: 'senior', lib: 'disFullIn', how: 'A double layout with a full twist on the first flip.' }),
+  S('hbDoubleDouble', 'hbar', { needs: 'apparatus', base: 'hbDoubleBack', shape: 'layout', twists: 2, energy: 1.3, name: 'Double-double layout', fig: 'Double salto backward stretched with 2/1 twist dismount', v: 'E', g: 4, dis: true, min: 'senior', lib: 'disDoubleDouble', how: 'Two stretched back flips with two full twists.' }),
 
   S('hbFlyawayHalf', 'hbar', { base: 'hbFlyawayLayout', twists: 0.5, name: 'Half twist flyaway', fig: 'Salto backward stretched with 1/2 twist dismount', v: 'A', g: 4, dis: true, min: 'u12', lib: 'flyHalf', how: 'A layout flyaway turning half way to land facing the bar.' }),
   S('hbFull1_5', 'hbar', { base: 'hbFullTwist', twists: 1.5, energy: 0.85, name: '1½ twist flyaway', fig: 'Salto backward stretched with 3/2 twist dismount', v: 'B', g: 4, dis: true, min: 'u14', lib: 'fly1_5', how: 'A layout flyaway with one and a half twists.' }),
@@ -4885,13 +4906,14 @@ const MAKERS = {
 };
 
 const COPY = ['dir', 'aimR', 'wdir', 'make', 'bridge', 'sit', 'name', 'fig', 'shape', 'saltos', 'twists', 'vy', 'vz', 'vyR', 'vzR', 'aim', 'energy', 'hold', 'rollOut', 'pose', 'n'];
-/** Add every move to this gymnast. POSES: the POSES export of gymnast.js (new mv_ poses are added to it once). */
+/** Add every move to this gymnast. Call installApparatus(gym) (physics/apparatus.js) first, or moves marked needs: 'apparatus' are left out. POSES: the POSES export of gymnast.js (new mv_ poses are added to it once). */
 function installMoves(gym, POSES, { wip = false } = {}) {
   if (POSES) for (const k in MOVE_POSES) if (!POSES[k]) POSES[k] = MOVE_POSES[k];
   const added = [];
   for (const m of MOVES) {
     const base = gym.SKILLS[m.base];
     if (!base || gym.SKILLS[m.id] || (m.wip && !wip)) continue;
+    if (m.needs === 'apparatus' && !gym.apparatusVersion) continue; // needs physics/apparatus.js installed first
     const def = { ...base, id: m.id, moveLib: true };
     if (m.make) { if (!gym.kit || !MAKERS[m.make]) continue; def.run = MAKERS[m.make](gym.kit); }
     for (const k of COPY) if (m[k] !== undefined) def[k] = m[k];
@@ -4905,6 +4927,267 @@ const movesFor = (app, age) => {
 };
 
 return { installMoves, MOVES, LIB_EXTRA: typeof LIB_EXTRA !== 'undefined' ? LIB_EXTRA : {}, MOVES_VERSION: typeof MOVES_VERSION !== 'undefined' ? MOVES_VERSION : '' };
+})();
+const APPMOD = (() => {
+// Flip Stars apparatus motion: force and body wave on pommel, rings, parallel bars and high bar.
+// Add-on for gymnast.js: call installApparatus(gym) once after createGymnast(). No imports: everything comes from gym.kit.
+// Owned by the apparatus-motion thread. gymnast.js keeps its own (older) runners as a fallback when this is not installed.
+const APPARATUS_VERSION = '0.1.1';
+function installApparatus(gym, cfg = {}) {
+  const K = gym.kit; if (!K) { console.warn('apparatus.js: this gymnast.js has no gym.kit'); return gym; }
+  const { R, world, dt, mode, parts, list, joints, st, cmd, as, touch, grips, sliding, queue, SKILLS, MASS, ARMS, pb, eX, laneQ } = K;
+  const { TAU, clamp, smooth, qmul, qconj, qaxis, qrot, rotvec, dot, cross } = K.math;
+  const { expandPose, toLane, fromLane, emit, setPose, setPoseOnce, com, spin, torqueBoth, nudge, wait, launch, ground, flight, land, recover, finish, quality,
+    face, upright, handPos, grab, release, releaseAll, barState, kickOf, hangAssist, ringBarUpdate, armAim, armsCollide, legsCollide } = K;
+  const JN = Object.fromEntries(joints.map(J => [J.name, J]));
+  const fam = n => n.replace(/[LR]$/, '');
+  const stiffen = map => { for (const J of joints) J.boostTo = map[fam(J.name)] ?? 1; };
+  const norm = v => { const n = Math.hypot(...v) || 1; return v.map(c => c / n); };
+
+  function* circleSkill(def, o) {
+    const G = K.G, M = st.mushroom; if (!M) throw new Error('no mushroom set: call gym.useMushroom(mushroom) first');
+    const d = face(), th0 = upright(st.theta), n = o.n ?? def.n ?? 3, dirn = o.dir ?? 1;
+    const a0 = M.horse ? M.lean : Math.acos(clamp((M.height - K.groundY + 0.56) / 1.38, 0.3, 0.98)), a1 = def.tilt ?? 1.33;
+    const qF = qmul(laneQ, qaxis(0, 1, 0, as.phiRef)), G_ = { L: d > 0 ? M.L : M.R, R: d > 0 ? M.R : M.L }; // his left hand takes the grip on his left
+    const tgt = { L: G_.L.p, R: G_.R.p }, mid = [M.p[0], M.p[1] + 0.02, M.p[2]];
+    const hS = 0.58, ffH = M.horse ? (o.ff ?? 0.6) : 0, beMax = M.horse ? (o.be ?? 0.5) : 0.3; // shoulder height over the hands: lower on the wider pommels so the free hand can reach back down
+    const handGap = sd => { const h = handPos(sd); return Math.hypot(h[0] - tgt[sd][0], h[1] - tgt[sd][1], h[2] - tgt[sd][2]); };
+    const pose = expandPose({ neck: -0.35, an: 0.3 });
+    const usePose = (gain = 1.7) => { cmd.pose = pose; cmd.gain = gain; cmd.w = 6 / 0.09; st.pose = 'circle'; for (const J of joints) J.boostTo = ARMS[J.name.replace(/[LR]$/, '')] ?? 1; };
+    // 1. lean forward onto the hands (front support with the feet still on the floor)
+    st.phase = 'set'; ground(2.0, 0); as.lean = 0; st.allowBody = true;
+    let t = 0;
+    if (M.horse) { // hands on the pommels from the floor, then jump to front support with the thighs against the horse
+      armsCollide(false); // the arms swing up past the horse body to the pommels
+      for (; t < 0.9; t += dt) {
+        as.thetaRef = th0 + d * 0.16 * smooth(t / 0.35);
+        armAim(pose, 'L', tgt.L, true); armAim(pose, 'R', tgt.R, true); pose.spine = 0; pose.kn = 0.5 * smooth(t / 0.3); pose.hip = -0.35 * smooth(t / 0.3); pose.an = -0.15; usePose(1.4);
+        // lean in further if the pommels are still out of reach
+        const far = Math.max(handGap('L'), handGap('R')); if (t > 0.3 && far > 0.1) as.thetaRef += d * 0.5 * dt;
+        if (t > 0.32 && far < 0.1) break;
+        yield;
+      }
+      if (handGap('L') < 0.4 && handGap('R') < 0.4) { // the grip closes softly over the remaining gap
+        grab('L', G_.L); grab('R', G_.R); emit('hands', {}); emit('cue', { what: 'takeoff', in: 0 });
+        const a = parts.slL.body.translation(), b = parts.slR.body.translation(), s0 = [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2], s1 = [mid[0], mid[1] + hS, mid[2]], tr0 = as.thetaRef;
+        while (sliding.length) { armAim(pose, 'L', tgt.L, true); armAim(pose, 'R', tgt.R, true); usePose(1.4); yield; }
+        const sA = parts.slL.body.translation(), sB = parts.slR.body.translation(); s0[0] = (sA.x + sB.x) / 2; s0[1] = (sA.y + sB.y) / 2; s0[2] = (sA.z + sB.z) / 2;
+        as.on = 'hands'; as.com = 0; pose.kn = 0; pose.hip = 0; pose.an = 0.3;
+        for (t = 0; t < 0.5; t += dt) {
+          const k = smooth(t / 0.36); as.hold = { p: s0.map((c, i) => c + (s1[i] - c) * k) }; as.thetaRef = tr0 + (th0 + d * a0 - tr0) * k;
+          armAim(pose, 'L', tgt.L, true); armAim(pose, 'R', tgt.R, true); usePose(1.5); yield;
+        }
+      }
+      armsCollide(true);
+    } else for (; t < 1.4; t += dt) {
+      as.thetaRef = th0 + d * a0 * smooth(t / 0.9);
+      if (t > 0.45) as.hold = { p: [mid[0], mid[1] + 0.58, mid[2]], k: 0.6 * smooth((t - 0.45) / 0.3) }; // bring the shoulders in over the hands
+      armAim(pose, 'L', tgt.L); armAim(pose, 'R', tgt.R); pose.spine = 0; usePose(1.4);
+      if (t > 0.5 && handGap('L') < 0.12 && handGap('R') < 0.12) break;
+      yield;
+    }
+    if (handGap('L') > 0.25 || handGap('R') > 0.25) { // too far away to reach it
+      st.allowBody = false; finish(def, { shape: 'circle', circles: 0, landing: 'large step', ded: 0.3, missed: true }); yield* recover('stand', 0.6); return 'stand';
+    }
+    if (!M.horse) { grab('L', G_.L); grab('R', G_.R); emit('hands', {}); }
+    as.hold = { p: [mid[0], mid[1] + hS, mid[2]] };
+    for (t = 0; t < 0.3; t += dt) { armAim(pose, 'L', tgt.L); armAim(pose, 'R', tgt.R); usePose(1.5); yield; } // settle in front support
+    // 2. circles. The shoulders are placed by the arms and the trunk is steered round the cone; everything below the
+    // waist is thrown: soft hips, the legs trail the hips (hip lead), hang a little under gravity (pike in front, side
+    // bend at the sides, slight arch behind), each hand push speeds the circle up and it coasts in between.
+    st.phase = 'circle'; as.com = 0; as.strength = cfg.circleTrunk ?? 3; as.lift = 0;
+    let phi = Math.PI, w = 0, turns = 0, err = 0, cnt = 0, qPrev = null, cued = false, lost = 0, tc = 0, tEnd = 0;
+    const w0 = TAU / (o.period ?? def.period ?? 1.0), habLim = JN.habL.lim.slice();
+    const setHab = lo => { for (const n of ['habL', 'habR']) { JN[n].lim[0] = lo; JN[n].j.setLimits(lo, JN[n].lim[1]); } };
+    setHab(-0.6); // both legs may swing to one side together
+    const SOFT = { el: 5, sh: 3, ab: 3, hip: cfg.circleHip ?? 0.8, hab: cfg.circleHip ?? 0.8, spine: 0.7, neck: 0.6 };
+    const lagA = cfg.circleLag ?? 0.26, sagA = cfg.circleSag ?? 0.2, armT = { L: 0, R: 0 }, hipShare = cfg.circleShare ?? 0.75;
+    const coneQ = (p, a) => qmul(qF, qaxis(-Math.cos(p), 0, Math.sin(p), a));
+    try {
+    while (tEnd < 0.4) {
+      const q = kickOf(o), going = turns < n - 1e-6; tc += dt; if (!going) tEnd += dt;
+      const k = Math.min(smooth(tc / 0.3), 1 - smooth(tEnd / 0.35));           // legs lift into the circle plane first, come back down after the last circle
+      const al = a0 + (a1 - 0.35 * (1 - q) - a0) * k;
+      const surge = 1 + 0.16 * Math.cos(2 * (phi - Math.PI) - 1.0) * k;        // quicker as each hand pushes off, coasting over the front and back
+      const wt = !going || tc < 0.22 ? 0 : Math.min(w0 * (0.75 + 0.25 * q) * surge, 1.2 + 9 * (n - turns)); // slow into the last front support
+      w += clamp(wt - w, -30 * dt, 12 * dt); if (going) { phi = Math.min(phi + w * dt, Math.PI + n * TAU); turns = (phi - Math.PI) / TAU; } else w = 0;
+      const ph = phi * dirn;
+      const qc = coneQ(ph, al); // where the legs point
+      // legs relative to the trunk: behind the hips along the way they travel, and hanging a little
+      const bd = qrot(qc, [0, -1, 0]), bd2 = qrot(coneQ(ph + 0.02 * dirn, al), [0, -1, 0]);
+      const tv = norm([bd2[0] - bd[0], bd2[1] - bd[1], bd2[2] - bd[2]]), gd = -bd[1], gp = [bd[0] * gd, -1 + bd[1] * gd, bd[2] * gd]; // travel direction, 'down' across the body
+      const wk = clamp(w / w0, 0, 1.2), lg = lagA * wk * k * (0.6 + 0.4 * q), sg_ = sagA * k * (1.25 - 0.5 * q);
+      const dw = [gp[0] * sg_ - tv[0] * lg, gp[1] * sg_ - tv[1] * lg, gp[2] * sg_ - tv[2] * lg];
+      // the bend is shared: mostly the hips move the other way (up in front, ahead of the feet), the feet stay near their circle
+      const rv = cross(bd, dw).map(c => -c * hipShare), ra = Math.hypot(...rv);
+      const qr = ra > 1e-6 ? qmul(qaxis(rv[0] / ra, rv[1] / ra, rv[2] / ra, ra), qc) : qc;
+      const dv = qrot(qconj(qr), dw); // in the trunk's frame: z = to his front, x = to his left
+      as.wRef = qPrev ? rotvec(qmul(qr, qconj(qPrev))).map(c => c / dt) : null; qPrev = qr; as.qRef = qr;
+      const fw = qrot(qF, [Math.sin(ph), 0, Math.cos(ph)]), be = beMax * k; // shoulders lean away from the legs
+      const bob = 0.035 * k * Math.cos(2 * (phi - Math.PI));                   // the shoulders ride up over the front and back, sink as the weight goes onto one arm
+      as.hold = { p: [mid[0] - hS * Math.sin(be) * fw[0], mid[1] + hS * Math.cos(be) + bob, mid[2] - hS * Math.sin(be) * fw[2]], ff: ffH * k };
+      const sx = Math.sin(ph); // +1: legs passing his left hand
+      for (const [sd, sg, other] of [['L', 1, 'R'], ['R', -1, 'L']]) {
+        const over = sx * sg, leaving = Math.cos(ph) * sg * dirn < 0; // legs over this hand's side; leaving = already past it
+        if (over > (M.horse && Math.cos(ph) > 0 ? (o.rel ?? 0.15) : 0.42) && !leaving && k > 0.5 && grips[sd] && grips[other]) release(sd); // lift it out of the way of the legs
+        if (grips[sd]) { armAim(pose, sd, tgt[sd]); armT[sd] = 0; }
+        else if (over > (M.horse ? 0.15 : 0.42) && !(leaving && over < 0.78)) {
+          armT[sd] += dt; const up = smooth(armT[sd] / 0.12); // the free hand only lifts as far as the legs need, elbow soft, close to the body
+          if (M.horse) armAim(pose, sd, [tgt[sd][0] + sg * d * 0.25, tgt[sd][1] + 0.62, tgt[sd][2]]);
+          else armAim(pose, sd, [tgt[sd][0] + sg * d * 0.16 * up - fw[0] * 0.1, tgt[sd][1] + 0.46 * up, tgt[sd][2] - fw[2] * 0.1], true);
+        }
+        else { armAim(pose, sd, tgt[sd]); if (handGap(sd) < (over > 0.42 ? 0.07 : M.horse ? 0.11 : 0.2)) grab(sd, G_[sd]); } // reach back down behind the legs
+        const lead = sg * 0.035 * k; // the legs are never glued together: one a touch ahead
+        pose['hip' + sd] = clamp(-0.06 * k - dv[2] - lead * Math.cos(ph), -1.2, 0.5);
+        pose['hab' + sd] = clamp(sg * dv[0] + 0.02 - lead * sg * Math.sin(ph) * 0.5, -0.55, 0.7);
+      }
+      pose.spine = clamp(0.04 * k - 0.45 * dv[2], -0.3, 0.4); pose.neck = -0.35 + 0.25 * dv[2];
+      usePose(); stiffen(SOFT);
+      const e = rotvec(qmul(qr, qconj(parts.pelvis.body.rotation()))); err += Math.hypot(...e); cnt++; st.track = Math.hypot(...e); st.circlePhi = phi;
+      lost = grips.L || grips.R ? 0 : lost + dt;
+      if (lost > 0.15) { as.qRef = null; as.wRef = null; as.hold = null; st.allowBody = false; return 'fall'; } // both hands off: he comes off
+      const rem = TAU - (((phi - Math.PI) % TAU) + TAU) % TAU, wE = Math.max(w, w0 * 0.75); // cue about half a second before each pass through front support
+      if (rem > TAU - 1) cued = false; else if (!cued && going && rem / wE <= 0.5) { cued = true; emit('cue', { what: 'circle', in: rem / wE }); }
+      yield;
+    }
+    } finally { setHab(habLim[0]); }
+    pose.hipL = pose.hipR = 0; pose.habL = pose.habR = 0; pose.spine = 0; pose.neck = -0.35; as.strength = 3;
+    // 3. feet down, push back up to stand
+    as.qRef = null; as.wRef = null;
+    const thE = TAU * Math.round((st.theta - d * a0) / TAU);
+    st.phase = 'down'; as.thetaRef = thE + d * a0;
+    for (t = 0; t < (M.horse ? 0.3 : 0.6) && !(touch.feet && t > 0.15); t += dt) {
+      for (const sd of ['L', 'R']) { armAim(pose, sd, tgt[sd]); if (!grips[sd] && handGap(sd) < 0.2) grab(sd, G_[sd]); }
+      usePose(1.4); yield;
+    }
+    releaseAll(); st.phase = 'rise'; as.hold = null; as.on = 'feet'; as.com = 0.8; as.lift = 0.8; as.liftY = 0.9;
+    if (M.horse) { // push off the pommels and drop to the floor behind the horse
+      st.phase = 'air'; as.lift = 0; as.com = 0; nudge({ vz: -1.15 * d, vy: 0.6, w: 0 }, 1);
+      setPose('stick', { gain: 1.4, blend: 0.3 });
+      for (t = 0; t < 0.7 && !(touch.feet && t > 0.05); t += dt) { as.thetaRef = thE + d * a0 * (1 - smooth(t / 0.3)); yield; }
+      emit('touchdown', {}); st.allowBody = false; ground(2.0); as.lift = 0.6; as.liftY = 0.85;
+      setPose('stick', { gain: 1.3, blend: 0.25 }); yield* wait(0.3); setPose('stand', { blend: 0.3 }); as.liftY = 0.95; yield* wait(0.2); as.lift = 0;
+      finish(def, quality({ shape: 'circle', circles: n, track: err / Math.max(1, cnt) }, err / Math.max(1, cnt) * 0.5));
+      yield* recover(queue.length ? 'stand' : 'salute', 0.5);
+      return 'stand';
+    }
+    setPose('stick', { gain: 1.2, blend: 0.6 });
+    for (t = 0; t < 0.9; t += dt) { as.thetaRef = thE + d * a0 * (1 - smooth(t / 0.75)); as.lift = 0.8 * (1 - smooth((t - 0.55) / 0.35)); yield; }
+    as.lift = 0; st.allowBody = false; ground(1.6);
+    finish(def, quality({ shape: 'circle', circles: n, track: err / Math.max(1, cnt) }, err / Math.max(1, cnt) * 0.5));
+    yield* recover(queue.length ? 'stand' : 'salute', 0.5);
+    return 'stand';
+  }
+
+
+  // ----- parallel bars: support swing with a whip through the body -----
+  // Same reference swing as before, but the body is no longer one line: the feet trail the hips through the bottom (arch going
+  // forward, hollow going back), the shoulders counter-lean over the hands, the arms give under the load at the bottom and
+  // push tall at each end, and the legs are a touch apart in time.
+  const sw = { th: 0, v: 0, a: 0, t: -1 };
+  K.over.supportShape = (th, hip = 0, kn = 0) => {
+    const fresh = st.t - sw.t > 3 * dt; sw.t = st.t;
+    const v0 = fresh ? 0 : (th - sw.th) / dt; sw.th = th;
+    const vPrev = sw.v; sw.v = fresh ? 0 : sw.v + (v0 - sw.v) * Math.min(1, dt * 30); sw.a = fresh ? 0 : sw.a + ((sw.v - vPrev) / dt - sw.a) * Math.min(1, dt * 20);
+    pb.th = th; as.att = 'full'; as.strength = 2.8; as.com = 0; as.lift = 0; as.lean = 0; as.steer = null; as.drive = null; as.on = 'feet';
+    const up = clamp(th, 0, 1), fr = clamp(-th, 0, 1), top = clamp((th - 2) / 1, 0, 1);
+    const vn = clamp(sw.v / 3.2, -1.2, 1.2), low = 1 - clamp(Math.abs(th) / 2.2, 0, 1);          // speed (+ = legs going back), 1 near the bottom of the swing
+    const whip = (cfg.pbWhip ?? 0.34) * vn * (0.35 + 0.65 * low) * (1 - top);                        // + = hollow (feet trail while going back), - = arch
+    const drive = (cfg.pbDrive ?? 0.16) * clamp(sw.a / 9, -1, 1) * (1 - low) * (1 - top);           // at the ends the heels (back) or toes (front) lead the turn-round
+    const bend = whip - drive;                                                                     // + = hips flexed
+    const lean = (cfg.pbLean ?? 0.45) * Math.sin(clamp(th, -1.2, 1.57)) * (1 - top);                  // shoulders ahead of the hands when the legs are behind
+    const give = 0.14 * vn * vn * low;                                                             // elbows and shoulders sink under the load at the bottom
+    as.thetaRef = pb.th0 + face() * (th - 0.35 * bend);
+    const p = expandPose({ sh: clamp(-th + lean + 0.35 * bend, -3.1, 1.15), ab: 0.04, el: -0.03 - give,
+      spine: 0.1 * fr - 0.12 * up * (1 - top) + 0.45 * bend, neck: -0.25 * up + 0.1 * fr - 0.3 * bend,
+      hip: hip + 0.1 * up * (1 - top) - 0.8 * bend, kn: kn + 0.12 * Math.max(0, bend) * low, an: 1.2 });
+    const split = 0.05 * vn * (1 - top); p.hipL -= split; p.hipR += split;                         // one leg a touch ahead: never glued together
+    cmd.pose = p; cmd.gain = 1.7; cmd.w = 6 / 0.08; st.pose = 'support';
+    stiffen({ ...ARMS, el: 3.2, hip: 0.8, spine: 0.8 });
+  };
+
+  // ----- high bar and rings: one continuous wave instead of three fixed shapes -----
+  // The shape follows where he is in the swing: a stretch and arch as he drops behind the bar, the kick (hollow, shoulders closing)
+  // as he passes under it, opening out long again on the way up. How much depends on how big the swing is, and the feet arrive
+  // a touch after the hips whichever way he is travelling.
+  const bump = u => { u = Math.abs(u); return u >= 1 ? 0 : Math.cos(u * Math.PI / 2) ** 2; };
+  let swAmp = 0;
+  K.over.swingTick = (bar, sg, Et, k = 1, tap = true) => {
+    const G = K.G, b = barState(bar), x = (((b.psi * sg) % TAU) + TAU) % TAU; // 0 = bottom, pi = top, rising in front
+    const big = Et > MASS * G * b.R * 1.2;
+    const dirn = Math.abs(b.w) > 0.25 ? Math.sign(b.w) : sg;
+    const size = clamp(Math.sqrt(Math.max(0, b.E) / (MASS * G * b.R * 1.4)), 0, 1);       // 0 still hang .. 1 swing to horizontal or more
+    swAmp += ((tap ? Math.max(size, big ? 0.7 : 0) : 0) - swAmp) * Math.min(1, dt * 5);
+    const xi = (x > Math.PI ? x - TAU : x) - 0.22 * dirn * sg * clamp(Math.abs(b.w) / 4, 0, 1); // the feet come through late
+    const arch = swAmp * bump((xi + 0.42) / 0.62), kick = swAmp * (bump((xi - 1.05) / 1.35) + (big ? 0.15 : 0.4) * bump((xi + 1.75) / 0.85)); // also a little hollow at the top of the back swing
+    const rings = !!bar.rings, split = 0.04 * swAmp * Math.sin(xi);
+    const p = expandPose({ neck: -0.1 - 0.18 * arch + 0.22 * kick, sh: -3.05 - 0.05 * arch + (rings ? 0.3 : 0.42) * kick, ab: rings ? 0.02 + 0.1 * kick : 0,
+      spine: -0.36 * arch + 0.3 * kick, hip: 0.36 * arch - 0.55 * kick, kn: 0.1 * arch, an: 1.2 });
+    p.hipL += split; p.hipR -= split;
+    cmd.pose = p; cmd.gain = 1.6; cmd.w = 6 / 0.1; st.pose = 'swing'; stiffen({});
+    let push = clamp(1.4 * (Et - b.E), -380, 380) * k;
+    if (big && dirn !== sg) push = b.E > MASS * G * b.R * 1.5 ? -380 * k : Math.min(push, 0); // only build a giant in the wanted direction; brake a wrong-way one
+    let tq = -dirn * push;
+    if (Math.abs(x - Math.PI) < 0.6 && Math.abs(b.w) < 0.7) tq = -sg * 200 * k * (Et > MASS * G * b.R * 2 ? 1 : -1); // never stall balanced on top: over for a giant, back down otherwise
+    torqueBoth([eX[0] * tq / 1.8, eX[1] * tq / 1.8, eX[2] * tq / 1.8]);
+    return b;
+  };
+
+  const { giantE, kickCue, timeTo, poseInertia, LAND_H, I_PREP, planSpin, balanceHold, holdResult, pbCue } = K;
+  const swingTick = (...a) => K.over.swingTick(...a);
+  function* barDismount(def, o) {
+    const G = K.G, groundY = K.groundY, bar = K.hangBar, sg = face(), shape = o.shape || def.shape; hangAssist(); st.phase = 'giant';
+    const relAt = def.release ?? 1.0, Is = poseInertia(shape), top = Is > 8 ? 0.99 : 0.96, away = bar.rings ? -9 : cfg.relAway ?? 1.3; // on the bar he must still be travelling away from it, or he flies straight up into it
+    let t = 0, Ek = def.energy ?? 1.04, pass = 0, seen = false, over = 0, under = 0;
+    // Let go when the spin he carries fits the dismount: enough to finish in the shape, not more than opening out can absorb.
+    // The spin on offer falls as he rises, so a swing with too much is ridden a little higher before letting go. If nothing on
+    // this swing fits, he builds or eases the swing by what was missing and goes round again.
+    while (t < 20) {
+      const Et = giantE(barState(bar)) * Ek;
+      const b = swingTick(bar, sg, Et, mode.assist / 1.8, def.saltos > 1), x = (((b.psi * sg) % TAU) + TAU) % TAU; kickCue(b, sg); // only kick through the bottom for doubles
+      if (b.w * sg > 1.5 && x > relAt && x < relAt + 0.75) {
+        if (pass === 0) {
+          const T = timeTo(groundY + LAND_H, b.c), Ls = Math.abs(spin(b.c).L);
+          const need = Math.abs(upright(st.theta) - TAU * def.saltos * sg + (def.aim ?? -0.2) * sg - st.theta);
+          const rotOpen = Ls * T / I_PREP, rotMax = Ls * (Math.max(0, T - 0.34) / Is + 0.34 / ((Is + I_PREP) / 2));
+          const lo = rotOpen * (0.99 + 0.22 * clamp((I_PREP - Is) / 8.7, 0, 1)); // tucked dismounts must need a real tuck, or he opens beside the bar and kicks it
+          if (K.opts.debug) K.opts.debug({ x, T, need, lo, rotMax, Ek, w: b.w, vz: toLane(b.c.v)[2] * sg });
+          const usable = toLane(b.c.v)[2] * sg > away;
+          if (usable || !seen) { over = need < lo ? lo / need : 0; under = need > rotMax * top ? need / (rotMax * top) : 0; } // judge the swing by the part he could let go in
+          seen = true;
+          if (T > 0.75 && !over && !under && usable) break;
+        }
+      } else {
+        if (seen && pass === 0 && x > relAt + 0.75 && x < 3) {
+          if (over) { // still too much at the end of the window: ease off (a bar swing never parks on top: either clearly over or clearly not)
+            let e = Ek * clamp(over ** -0.6, 0.85, 0.97);
+            if (!bar.rings && e > 0.84 && e < 1.0) e = Ek > 1.0 ? 1.0 : 0.84;
+            Ek = e;
+          } else Ek = Math.min(bar.rings ? 1.9 : 1.6, Ek * clamp(Math.max(under, 1) ** 1.2, 1.04, 1.25));
+          pass = 2;
+        }
+        if (x > 3.3) { pass = 0; seen = false; }
+      }
+      t += dt; yield;
+    }
+    releaseAll(); emit('takeoff', { from: 'bar', energy: Ek, waited: t });
+    const res = yield* flight({ saltos: -def.saltos * sg, twists: def.twists || 0, shape, aim: (def.aim ?? -0.2) * sg, input: o.input });
+    res.saltos = -def.saltos;
+    yield* land(res);
+    finish(def, res);
+    if (res.landing === 'fall') return 'fall';
+    yield* recover('salute', 0.6);
+    return 'stand';
+  }
+
+
+  const swapRun = (ids, run) => { for (const id in SKILLS) if (ids.includes(SKILLS[id].run && SKILLS[id].run.name)) SKILLS[id].run = run; };
+  swapRun(['circleSkill'], circleSkill); swapRun(['barDismount'], barDismount);
+  gym.apparatusVersion = APPARATUS_VERSION;
+  return gym;
+}
+
+return { installApparatus, APPARATUS_VERSION };
 })();
 
 // Skill library and D-score rules for pommel horse, rings, parallel bars and high bar.
@@ -5308,6 +5591,7 @@ function newRun2() {
   if (APP === 'vault') v2VaultSetup();
   GY = GYM2.createGymnast(RAPIER, W2, { mode: modeKey, position: AP ? AP.start : [0, 0, 0], heading: 0 });
   if (AP && AP.use) GY[AP.use[0]](AP.use[1]);
+  if (APPMOD && APPMOD.installApparatus) try { APPMOD.installApparatus(GY); } catch (e) { console.warn('apparatus.js', e); }
   if (MOVESMOD && MOVESMOD.installMoves) try { MOVESMOD.installMoves(GY, GYM2.POSES); } catch (e) { console.warn('moves.js', e); }
   // the moves thread's extra skills.js entries, so D scores value them
   if (MOVESMOD && MOVESMOD.LIB_EXTRA) for (const app in MOVESMOD.LIB_EXTRA) for (const s of MOVESMOD.LIB_EXTRA[app]) if (SKILLS[app] && !SKILLS[app].some(x => x.id === s.id)) SKILLS[app].push(s);
@@ -6146,7 +6430,7 @@ function movesAdapt() {
   const holdBase = new Set(['arabesque', 'scale', 'handstand', 'pressHandstand']), jumpBase = new Set(['tuckJump', 'jumpFullTurn', 'jump', 'straddleJump', 'starJump']);
   for (const k in MOVESMOD.LIB_EXTRA || {}) A.skills[k] = MOVESMOD.LIB_EXTRA[k];
   for (const m of MOVESMOD.MOVES) {
-    if (m.wip) continue;
+    if (m.wip || !GY.SKILLS[m.id]) continue;   // skipped by installMoves (e.g. needs the apparatus add-on)
     const base = GY.SKILLS[m.base] || {}, sa = m.saltos ?? base.saltos;
     if (m.app === 'floor') {
       if (m.make) A.free.floor.push({ label: m.name, kind: 'move', id: m.id });   // brand-new motions (walkovers, aerial): from standing
@@ -6281,7 +6565,10 @@ body.replaying #rpl{display:block}
 const $ = id => document.getElementById(id);
 // Embed contract: the game shell (menus) loads this page in an iframe at #embed.
 const EMBED = /embed/.test(location.hash);
-const post = (m) => { if (m && m.type === 'gym:result' && sandboxOn()) m.sandbox = true; if (EMBED) try { parent.postMessage(m, '*'); } catch {} };
+const post = (m) => {
+  if (m && m.type === 'gym:result' && sandboxOn()) m.sandbox = true;
+  // points actually lost per deduction (after Fun's halving), plus neutral deductions, for the shell's stars and tips
+  if (m && m.type === 'gym:result' && !m.dedsV) m.dedsV = m.free || !G ? [] : [...G.deds.map(d => ({ label: d.label, v: +(d.v * (mode.eHalf ? 0.5 : 1)).toFixed(3) })), ...G.neutral.map(n => ({ label: n.label, v: n.v, neutral: true }))]; if (EMBED) try { parent.postMessage(m, '*'); } catch {} };
 // sandbox (Fun / Crazy only, from the menus): multipliers, 1 = normal. The physics applies gravity, bounce, spin, air;
 // the game applies slowmo (sim time per real second) and size (gymnast and apparatus drawn bigger or smaller).
 let SANDBOX = null, SBR = { timeScale: 1, drawScale: 1 };
@@ -7246,8 +7533,11 @@ function placeCam(c, wc, side, dt) {
   const add = (x, y, z) => { const p = CAM.pts[n++] || new THREE.Vector3(); p.set(x, y, z); P.push(p); };
   rig.updateMatrixWorld(true);
   const gb = CAM.box.setFromObject(rig);
-  if (!gb.isEmpty()) { gb.expandByScalar(0.35); add(gb.min.x, Math.max(0, gb.min.y), gb.min.z); add(gb.max.x, gb.max.y, gb.max.z); add(gb.min.x, gb.max.y, gb.max.z); add(gb.max.x, Math.max(0, gb.min.y), gb.min.z); }
-  else add(wc.x, wc.y, wc.z);
+  // guard: a body part flung far away (or NaN after a physics blow-up) must not drag the camera with it
+  const gbOk = !gb.isEmpty() && [gb.min.x, gb.min.y, gb.min.z, gb.max.x, gb.max.y, gb.max.z].every(Number.isFinite) && gb.max.distanceTo(gb.min) < 8;
+  if (gbOk) { gb.expandByScalar(0.35); add(gb.min.x, Math.max(0, gb.min.y), gb.min.z); add(gb.max.x, gb.max.y, gb.max.z); add(gb.min.x, gb.max.y, gb.max.z); add(gb.max.x, Math.max(0, gb.min.y), gb.min.z); }
+  else if ([wc.x, wc.y, wc.z].every(Number.isFinite)) add(wc.x, wc.y, wc.z);
+  else { camInit = false; return; }   // nothing sane to frame this frame: keep the last camera
   add(wc.x, 0, wc.z); add(wc.x, Math.max(wc.y + 1.0, yOff + 2.1), wc.z);   // floor under them, head room
   const lead = Math.max(-2.5, Math.min(2.5, CAM.uVel * 0.3));
   if (Math.abs(lead) > 0.2) { const p = line.o.clone().addScaledVector(line.d, u + lead * 1.6); add(p.x, Math.max(0.9, wc.y), p.z); }
@@ -7278,6 +7568,7 @@ function placeCam(c, wc, side, dt) {
     }
     if (!best || d < best.d) best = { d, R };
   }
+  if (!best || !Number.isFinite(best.d)) { camInit = false; return; }
   let d = Math.max(3, best.d * 1.04), fov = 42;
   // the stands sit at |z| >= 10 on both sides: if the camera would have to back into them, stay in front and widen the lens instead
   const dMax = Math.min(16, Math.abs(back.z) > 0.02 ? (9.4 - Math.sign(back.z) * look.z) / Math.abs(back.z) : 16);
@@ -7299,7 +7590,10 @@ function placeCam(c, wc, side, dt) {
   if (camInit) { CAM.look.copy(look); CAM.d = d; CAM.cx = cx; CAM.cy = cy; CAM.fov = fov; }
   CAM.fov += (fov - CAM.fov) * kz; if (Math.abs(camera.fov - CAM.fov) > 0.01) { camera.fov = CAM.fov; camera.updateProjectionMatrix(); }
   CAM.look.lerp(look, kp); CAM.d += (d - CAM.d) * kz; CAM.cx += (cx - CAM.cx) * kp; CAM.cy += (cy - CAM.cy) * kp;
+  if (![CAM.look.x, CAM.look.y, CAM.look.z, CAM.d, CAM.fov, CAM.cx, CAM.cy].every(Number.isFinite)) { camInit = true; return; }   // recover next frame
+  CAM.look.y = Math.max(CAM.look.y, yOff + 0.5);                 // never aim into the mat
   camPos.copy(CAM.look).addScaledVector(back, CAM.d); camPos.y += CAM.d * 0.07;
+  camPos.y = Math.max(camPos.y, yOff + 1.0);                     // camera always above the floor / mat
   camLook.copy(CAM.look);
   camera.setViewOffset(W, H, W / 2 - CAM.cx, H / 2 - CAM.cy, W, H);
   camInit = false;
@@ -7403,7 +7697,7 @@ window.__game.frameInfo = () => {
   rig.updateMatrixWorld(true);
   const gb = new THREE.Box3().setFromObject(rig);
   const ap = APP === 'floor' ? null : camAppPoints();
-  return { W, H, gym: proj(corners(gb)), app: ap && proj(ap), near: typeof CAM !== 'undefined' ? CAM.near : true, APP, phase: G?.phase, step: G?.i };
+  return { cam: camera.position.toArray(), look: camLook.toArray(), W, H, gym: proj(corners(gb)), app: ap && proj(ap), near: typeof CAM !== 'undefined' ? CAM.near : true, APP, phase: G?.phase, step: G?.i };
 };
 
 </script>

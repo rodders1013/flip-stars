@@ -216,6 +216,9 @@ body.at-home #nb{display:block}
 #play.ready #loading{display:none}
 #results{z-index:3;background:radial-gradient(120% 90% at 50% 0%,#2a63ff 0%,var(--sky) 35%,var(--deep) 75%,var(--night) 100%)}
 .app.soon{opacity:.6}
+#results .stars svg{width:52px;height:52px}
+#resSide .tip{background:#fff;color:var(--ink);font-size:18px;line-height:1.3}
+#resSide .tip b{color:var(--sky)}
 @media(max-width:560px){#pickSum{display:none}}
 .playkind{display:inline-flex;background:rgba(255,255,255,.14);border-radius:26px;padding:4px;gap:4px}
 .playkind button{min-height:48px;padding:0 16px;border-radius:22px;font-weight:600;font-size:17px}
@@ -610,27 +613,44 @@ const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const BEST=store.get('best',{});
 function resApp(r){const a=Object.keys(APPID).find(k=>APPID[k]===r.apparatus);return a||S.app}
 function saveBest(r){if(labRun||r.sandbox){r.lab=true;r.mine=false;r.best=false;return}const a=resApp(r),k=(r.free?'free-':'')+(r.modeKey||MODE_MAP[S.mode]);BEST[a]=BEST[a]||{};const v=+r.final||0;r.mine=v>(BEST[a][k]||0);if(r.mine){BEST[a][k]=v;store.set('best',BEST)}}
+/* menus thread: 1 to 3 stars and one tip (research report rec 3) */
+function resStarsN(r){const e=+r.e,ok=isFinite(e)&&e>0;const neat=ok?e:(+r.final||0)/(r.setworks?1:1.4);return neat>=9?3:neat>=8?2:1}
+function kidTip(label){const l=String(label||'').toLowerCase(),part=esc(String(label||'').split(':')[0].trim().toLowerCase());
+  if(/fall/.test(l))return `Stay on your feet in the ${part}`;
+  if(/step|hop|land|stick/.test(l))return `Stick the landing on your ${part}`;
+  if(/leg|knee|feet|foot|toe|apart|bent|straddle/.test(l))return `Keep your legs straight and together in the ${part}`;
+  if(/arm|elbow/.test(l))return `Keep your arms straight in the ${part}`;
+  if(/timing|early|late|rhythm/.test(l))return `Tap right as the ring closes in the ${part}`;
+  if(/balance|wobble|hold|short|second/.test(l))return `Hold still for the full count in the ${part}`;
+  if(/height|low|short of|amplitude/.test(l))return `Go bigger on your ${part}`;
+  if(/bound|out of|line|step out/.test(l))return `Stay inside the white lines`;
+  if(/missing|not credited|omitted/.test(l))return `Don't miss out the ${part}`;
+  return `Tidy up your ${part}`}
+function resTip(r){const v=(r.dedsV||[]).filter(d=>d&&d.v>0).sort((a,b)=>b.v-a.v);
+  if(v.length)return `<b>Next time:</b> ${kidTip(v[0].label)} for <b>+${(+v[0].v).toFixed(v[0].v<0.1?2:1)}</b>`;
+  const l=(r.deds||[]).map(d=>typeof d==='string'?d:d&&d.label).filter(Boolean);
+  return l.length?`<b>Next time:</b> ${kidTip(l[0])}`:'<b>No faults.</b> Perfect! Try a harder move next time.'}
 function drawRes(){
   const r=lastRes;if(!r){show('home',false);return}
   E()?.pause?.();
   hist=['home','pick'];
   $('#resTitle').textContent=APP[resApp(r)].n+(r.free?' free play!':' done!');
   if(r.free){const pts=Math.round(+r.points||+r.final||0),c=+r.bestCombo||1;
-    $('#resStars').innerHTML=[1,2,3,4,5].map(i=>star(i<=Math.max(1,Math.min(5,c)))).join('');
+    $('#resStars').innerHTML=[1,2,3].map(i=>star(i<=(c>=4?3:c>=2?2:1))).join('');
     $('#resTot').textContent=pts;$('#resNew').style.display=(r.best||r.mine)?'inline-block':'none';
     $('#resDE').innerHTML=`<span>Points</span><span>Best combo ×${c}</span>`;
     $('#resSide').innerHTML=`<div class="info"><span>${c>=3?'<b>Awesome combos!</b> ':''}Link moves fast for bigger combos, up to ×5.</span></div>`;
     if(r.lab)$('#resSide').insertAdjacentHTML('afterbegin','<div class="info"><span><b>Lab run.</b> Just for fun, so it isn\'t saved as a best.</span></div>');
     return}
   const f=+r.final||0,crazy=r.modeKey==='crazy';
-  const n=Math.max(1,Math.min(5,Math.round(f/(r.setworks?2:crazy?8:2.8))));
-  $('#resStars').innerHTML=[1,2,3,4,5].map(i=>star(i<=n)).join('');
+  const n=resStarsN(r);
+  $('#resStars').innerHTML=[1,2,3].map(i=>star(i<=n)).join('');
   $('#resTot').textContent=f.toFixed(r.setworks?2:3);
   $('#resNew').style.display=(r.best||r.mine)?'inline-block':'none';
   const fx=v=>(+v||0).toFixed(2);
   $('#resDE').innerHTML=(S.full||S.mode==='real')?(r.setworks?`<span>Parts: ${fx(r.d)}</span><span>Neat: ${fx(r.e)}</span>`:`<span>Hard: ${fx(r.d)}</span><span>Neat: ${fx(r.e)}</span>`):'';
   const ded=(r.deds||[]).map(d=>typeof d==='string'?d:d&&d.label).filter(Boolean);
-  $('#resSide').innerHTML=(ded.length?`<div class="info"><span>Watch out for: <b>${esc(ded[0])}</b>${ded.length>1?` and ${ded.length-1} more`:''}</span></div>`:`<div class="info"><span><b>No faults.</b> Perfect!</span></div>`)
+  $('#resSide').innerHTML=`<div class="info tip"><span>${resTip(r)}</span></div>`
     +`<div class="info"><span class="lbl">${esc(r.label||'')}</span></div><button class="btn" id="judges">See the judges' sheet</button>`;
   if(r.lab)$('#resSide').insertAdjacentHTML('afterbegin','<div class="info"><span><b>Lab run.</b> Just for fun, so it isn\'t saved as a best.</span></div>');
   $('#judges').onclick=()=>{hist=['home','pick'];show('play',false);$('#play').classList.add('ready');E()?.showSheet()};
