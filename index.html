@@ -265,6 +265,16 @@ body.at-home #nb{display:block}
   .strip button svg{width:40px;height:26px}
 }
 @media(max-width:820px) and (orientation:landscape){.strip{grid-template-columns:repeat(6,minmax(0,1fr))}}
+
+/* gymnast look thread: 3D gymnast pictures */
+img.gp{display:block;height:100%;width:auto;max-width:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+#homeGym canvas,#mkGym canvas,#demo canvas{position:absolute;inset:0}
+#homeGym,#mkGym{position:relative}
+#mkGym{width:100%}
+.stage .pod #homeGym{flex:1 1 0;min-height:min(52vh,300px);width:100%}
+.face img.gp{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.look .pv img.gp{height:92px}
+.cr-hero img.gp{height:100%;width:auto}
 </style>
 <link rel="stylesheet" href="career.css"><!-- career thread -->
 <style>/* build thread: six home tiles, two rows on narrow phones */@media (max-width:480px) and (orientation:portrait){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}</style>
@@ -440,6 +450,7 @@ const save=()=>store.set('s',S);
 /* ---------- drawings ---------- */
 function gym(o,st){
   o=o||S;st=st||'arena';
+  if(window.GP)return GP.img(o,{look:st}); /* gymnast look thread */
   const ln=st==='comic'?' stroke="#111" stroke-width="3"':'';
   const neon=st==='neon';
   const f=c=>neon?'none':c, s=c=>neon?` stroke="${c}" stroke-width="3"`:ln;
@@ -510,8 +521,9 @@ const look=()=>S.auto?MODES.find(m=>m.k===S.mode).look:S.look;
 
 /* ---------- home ---------- */
 function drawHome(){
-  $('#homeGym').innerHTML=gym(S,'arena');
-  $('#faceBtn').innerHTML=gym(S,'arena').replace('viewBox="0 0 100 160"','viewBox="30 14 40 40"');
+  if(window.GP){GP.live($('#homeGym'),S,{look:'arena',anim:'idle',pad:1.16});$('#faceBtn').innerHTML=GP.img(S,{frame:'face',w:200,h:200})} /* gymnast look thread */
+  else{$('#homeGym').innerHTML=gym(S,'arena');
+  $('#faceBtn').innerHTML=gym(S,'arena').replace('viewBox="0 0 100 160"','viewBox="30 14 40 40"');}
   $('#meName').textContent=S.name;$('#plinthName').textContent=S.name;
   $('#ageChip').textContent=lv().n;
   $('#playBtn').innerHTML=`PLAY`;
@@ -556,7 +568,7 @@ const hex=c=>parseInt(String(c).slice(1),16);
 let frame=null,ready=false,pending=false,lastRes=null,loadT=null;
 const E=()=>{try{return frame.contentWindow.__game.embed}catch(e){return null}};
 let RUN=null; /* career thread: a career routine overrides app/mode/age (apparatus locked to the age group) */
-function cfg(){const c={mode:MODE_MAP[S.mode],age:AGE_MAP[S.level]||'sw2',look:S.auto?'auto':S.look,kit:{top:hex(S.top),shorts:hex(S.pants),skin:hex(S.skin),hair:hex(S.hair)},sound:S.snd!==false,apparatus:APPID[S.app]};
+function cfg(){const c={mode:MODE_MAP[S.mode],age:AGE_MAP[S.level]||'sw2',look:S.auto?'auto':S.look,kit:{top:hex(S.top),shorts:hex(S.pants),skin:hex(S.skin),hair:hex(S.hair),hs:S.hs},sound:S.snd!==false,apparatus:APPID[S.app]};
   if(RUN)Object.assign(c,{apparatus:APPID[RUN.app],mode:RUN.mode,age:RUN.age,appLevel:RUN.appLevel,career:true,banner:RUN.banner,look:S.auto?'arena':S.look});
   /* menus thread: Lab sandbox, Fun and Crazy only, never Real or Career */
   c.play=RUN?'routine':(S.play||'routine');
@@ -637,7 +649,7 @@ const MK={
  Name:{k:'name'}};
 let mkTab='Kit';
 function drawMk(){
-  $('#mkGym').innerHTML=gym(S,'arena');
+  if(window.GP)GP.live($('#mkGym'),S,{look:look(),anim:'turn'});else $('#mkGym').innerHTML=gym(S,'arena'); /* gymnast look thread */
   $('#mkTabs').innerHTML=Object.keys(MK).map(t=>`<button class="tab${t===mkTab?' sel':''}" data-t="${t}">${t}</button>`).join('');
   $$('#mkTabs .tab').forEach(b=>b.onclick=()=>{mkTab=b.dataset.t;drawMk()});
   const m=MK[mkTab],box=$('#mkSw');
@@ -685,13 +697,14 @@ function drawSkills(){
 }
 function openSkill([n,d,how,v]){
   $('#skName').textContent=n;
-  $('#demo').innerHTML=gym(S,look());$('#demo').classList.remove('slow');
+  $('#demo').classList.remove('slow');
+  if(window.GP){$('#demo').innerHTML='';GP.live($('#demo'),S,{look:look(),anim:'skill',skill:{name:n,app:skApp},restart:true})}else $('#demo').innerHTML=gym(S,look()); /* gymnast look thread */
   $('#skDesc').textContent=how+(v?` Judges' value: ${v}.`:'');
   $('#tryBtn').style.display=AVAIL[skApp]?'flex':'none';
   sheet('skill');
 }
 $('#slow').onclick=()=>$('#demo').classList.toggle('slow');
-$('#spin').onclick=()=>{const s=$('#demo svg');s.style.scale=s.style.scale==='-1 1'?'1 1':'-1 1'};
+$('#spin').onclick=()=>{if(window.GP)return GP.spin(); /* gymnast look thread */const s=$('#demo svg');s.style.scale=s.style.scale==='-1 1'?'1 1':'-1 1'};
 $('#tryBtn').onclick=()=>{sheet('skill',false);S.app=skApp;save();startGame()};
 
 /* ---------- trophies ---------- */
@@ -736,6 +749,21 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(valid.inclu
 <script src="career.js"></script><!-- career thread -->
 <script src="gymsound.js"></script><script src="polish.js"></script><!-- polish thread -->
 <script src="tutorial.js"></script><script src="lab.js"></script><!-- menus thread -->
+<script type="module">/* gymnast look thread: menus show the same 3D gymnast as the game */
+import * as THREE from './vendor/three.module.js';
+import { createGymnastView } from './gymnast-view.js';
+import { poseFK } from './gymnast.js';
+import { createPortraits } from './portrait.js';
+try {
+  const P = createPortraits(THREE, { createGymnastView, poseFK });
+  const kit = o => ({ skin: o.skin, top: o.top, shorts: o.pants ?? o.shorts, hair: o.hair, hs: o.hs });
+  const esc = s => String(s).replace(/"/g, '&quot;');
+  window.GP = { img: (o, opt = {}) => { const u = P.picture(kit(o), opt); return u ? `<img class="gp" alt="" src="${esc(u)}">` : ''; },
+    live: (el, o, opt) => P.live(el, kit(o), opt), stopLive: P.stopLive, spin: P.spin };
+  const on = document.querySelector('.scr.on');
+  if (on) { const id = on.id; on.classList.remove('on'); window.__shell?.show ? window.__shell.show(id, false) : document.dispatchEvent(new CustomEvent('gp-ready', { detail: id })); }
+} catch (e) { console.warn('3D gymnast pictures off:', e); }
+</script>
 <script>/* release build: offline cache + update */
 if('serviceWorker' in navigator&&location.protocol!=='file:'){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(r=>{r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){const t=document.getElementById('toast');if(t){t.textContent='New version ready. It starts next time.';t.classList.add('on');setTimeout(()=>t.classList.remove('on'),4000)}}})})}).catch(()=>{})})}
 </script>
