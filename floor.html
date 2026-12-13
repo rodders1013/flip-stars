@@ -5209,9 +5209,18 @@ function installApparatus(gym, cfg = {}) {
   const { giantE, kickCue, timeTo, poseInertia, LAND_H, I_PREP, planSpin, balanceHold, holdResult, pbCue } = K;
   const swingTick = (...a) => K.over.swingTick(...a);
   function* barDismount(def, o) {
-    const G = K.G, groundY = K.groundY, bar = K.hangBar, sg = face(), shape = o.shape || def.shape; hangAssist(); st.phase = 'giant';
-    const relAt = def.release ?? 1.0, Is = poseInertia(shape), top = Is > 8 ? 0.99 : 0.96, away = bar.rings ? -9 : cfg.relAway ?? 1.3; // on the bar he must still be travelling away from it, or he flies straight up into it
-    let t = 0, Ek = def.energy ?? 1.04, pass = 0, seen = false, over = 0, under = 0, tries = 0, lastDir = 0, damp = 1, late = false, lates = 0, vz0 = 0, prevE = 0;
+    const G = K.G, groundY = K.groundY, bar = K.hangBar, sg = face(); hangAssist(); st.phase = 'giant';
+    let anyway = false, shape = o.shape || def.shape, saltos = def.saltos, twists = def.twists || 0, Is = poseInertia(shape), top = Is > 8 ? 0.99 : 0.96, down = false;
+    const relAt = def.release ?? 1.0, away = bar.rings ? -9 : cfg.relAway ?? 1.3; // on the bar he must still be travelling away from it, or he flies straight up into it
+    const cap = bar.rings ? 1.9 : 1.6, tMin = () => anyway ? 0 : (0.53 + 0.22 * saltos + (saltos > 1 ? 0.1 * twists : 0)) * (mode.air >= 1 ? 0.9 : 1); // air time the dismount needs
+    let t = 0, Ek = def.energy ?? 1.04, pass = 0, seen = false, over = 0, under = 0, short = false, tries = 0, lastDir = 0, damp = 1, late = false, lates = 0, vz0 = 0, prevE = 0, builtE = 0;
+    // When the swing cannot give the dismount he set out to do (not enough spin or height even at full swing, typically after
+    // poor timing or on low rings), he does the nearest one that fits instead of throwing it and falling: first without the
+    // twist, then tighter (layout, pike, tuck), then one somersault fewer. The result says what he really did.
+    const easier = () => {
+      if (twists > 0) twists = Math.max(0, twists - 1); else if (shape === 'layout') shape = 'pike'; else if (shape === 'pike') shape = 'tuck'; else if (saltos > 1) saltos--; else return false;
+      Is = poseInertia(shape); top = Is > 8 ? 0.99 : 0.96; down = true; tries = 0; damp = 1; lastDir = 0; builtE = 0; emit('downgrade', { saltos, twists, shape }); return true;
+    };
     // Let go when the spin he carries fits the dismount: enough to finish in the shape, not more than opening out can absorb.
     // The spin on offer falls as he rises, so a swing with too much is ridden a little higher before letting go. If nothing on
     // this swing fits, he builds or eases the swing by what was missing and goes round again.
@@ -5221,17 +5230,19 @@ function installApparatus(gym, cfg = {}) {
       if (b.w * sg > 1.5 && x > relAt && x < relAt + 0.75) {
         if (pass === 0) {
           const T = timeTo(groundY + LAND_H, b.c), Ls = Math.abs(spin(b.c).L);
-          const need = Math.abs(upright(st.theta) - TAU * def.saltos * sg + (def.aim ?? -0.2) * sg - st.theta);
+          const need = Math.abs(upright(st.theta) - TAU * saltos * sg + (def.aim ?? -0.2) * sg - st.theta);
           const rotOpen = Ls * T / I_PREP, rotMax = Ls * (Math.max(0, T - 0.34) / Is + 0.34 / ((Is + I_PREP) / 2));
           const lo = rotOpen * (0.99 + 0.22 * clamp((I_PREP - Is) / 8.7, 0, 1)); // tucked dismounts must need a real tuck, or he opens beside the bar and kicks it
           if (K.opts.debug) K.opts.debug({ x, T, need, lo, rotMax, Ek, w: b.w, vz: toLane(b.c.v)[2] * sg, built: b.E / Et });
           const vz = toLane(b.c.v)[2] * sg; if (!seen) vz0 = vz;
           const usable = vz > Math.min(away, Math.max(0.7, 0.9 * vz0)); // a weak tap never reaches the usual speed away from the bar: then the start of the window is as good as it gets
           const eps = Math.min(0.3, 0.03 * Math.max(0, tries - 3)); // each swing that does not fit makes him less fussy, so he never swings for ever
-          if (usable || !seen) { over = need < lo * (1 - eps) ? lo / need : 0; under = need > rotMax * top * (1 + eps) ? need / (rotMax * top) : 0; } // judge the swing by the part he could let go in
+          const low = T < tMin() * (1 - eps);
+          if (usable || !seen) { over = need < lo * (1 - eps) ? lo / need : 0; const hi = twists > 0 && saltos > 1 ? Math.min(rotMax * top, lo * (mode.air < 1 ? 1.2 : 1.5)) : rotMax * top; // a twisting double only works with nearly all the spin it needs (tucking harder over-rotates it)
+            under = need > hi * (1 + eps) ? need / hi : 0; short = low; } // judge the swing by the part he could let go in
           if (!seen) { late = !bar.rings && b.E < 0.97 * Et && b.E > 1.03 * prevE && lates < 3; prevE = b.E; } // the swing is still growing: whatever is missing is not the plan's fault
           seen = true;
-          if (T > 0.75 && !over && !under && usable && !late) break; // not off a half-built swing: it is low and short of time
+          if (!low && !over && !under && usable && !late) break; // not off a half-built swing: it is low and short of time
         }
       } else {
         if (seen && pass === 0 && x > relAt + 0.75 && x < 3) {
@@ -5241,7 +5252,8 @@ function installApparatus(gym, cfg = {}) {
             let e = Ek * clamp(over ** (-1.2 * damp), 0.85, 1 - 0.03 * damp);
             if (!bar.rings && e > 0.84 && e < 1.0) e = Ek > 1.0 ? 1.0 : 0.84;
             Ek = e;
-          } else Ek = Math.min(bar.rings ? 1.9 : 1.6, Ek * clamp(Math.max(under, 1) ** (1.2 * damp), 1 + 0.04 * damp, 1.25));
+          } else if ((under || short) && (Ek >= cap - 1e-6 || builtE && prevE < 1.04 * builtE)) { if (!easier()) anyway = true; } // the swing has no more to give: do the easier dismount, or the simplest one as it comes
+          else { builtE = prevE; Ek = Math.min(cap, Ek * clamp(Math.max(under, 1) ** (1.2 * damp), 1 + 0.04 * damp, 1.25)); }
           pass = 2;
         }
         if (x > 3.3) { pass = 0; seen = false; }
@@ -5249,8 +5261,8 @@ function installApparatus(gym, cfg = {}) {
       t += dt; yield;
     }
     releaseAll(); emit('takeoff', { from: 'bar', energy: Ek, waited: t });
-    const res = yield* flight({ saltos: -def.saltos * sg, twists: def.twists || 0, shape, aim: (def.aim ?? -0.2) * sg, input: o.input });
-    res.saltos = -def.saltos;
+    const res = yield* flight({ saltos: -saltos * sg, twists, shape, aim: (def.aim ?? -0.2) * sg, input: o.input });
+    res.saltos = -saltos; if (down) { res.twists = twists; res.shape = shape; res.downgraded = true; }
     yield* land(res);
     finish(def, res);
     if (res.landing === 'fall') return 'fall';
@@ -6230,13 +6242,22 @@ function vaultRec(move) {
   return recogniseVault(rules, 'hs', Math.max(0, (d.saltos || 1) - 1), d.shape || 'layout', Math.round((d.twists || 0) * 2));
 }
 function stVault2() {
-  if (rules.setworks) return v2VaultReady(VAULT_LIB[0]);
-  const ai = AGE_ORDER.indexOf(rules.id);
-  const all = [...VAULT_LIB, ...(movesExtra('vault') || [])].filter(o => rules.uncapped || !o.min || ai >= AGE_ORDER.indexOf(o.min));
-  // up to 2 of the hardest from each vault family (handsprings, Tsukaharas...) so new families don't push the others off the card
+  // Fun/Crazy outside Career: every vault can be picked at any age (Chris 19:20, wanted a Tsukahara at U10). Real and Career stay age-correct.
+  const open = !APP_LEVEL && modeKey !== 'realistic';
+  if (rules.setworks && !open) return v2VaultReady(VAULT_LIB[0]);
+  const ai = AGE_ORDER.indexOf(rules.id), ok = o => rules.uncapped || !o.min || ai >= AGE_ORDER.indexOf(o.min);
+  const all = [...VAULT_LIB, ...(movesExtra('vault') || [])];
+  // up to 2 from each vault family (handsprings, Tsukaharas...) so a new family doesn't push the others off the card:
+  // the hardest ones allowed at this age, topped up (Fun/Crazy only) with the easiest ones from older ages
   const fams = {};
   for (const o of all) { const r = vaultRec(o.move); (fams[r.family] = fams[r.family] || []).push([r.value, o]); }
-  const opts = Object.values(fams).flatMap(l => l.sort((x, y) => x[0] - y[0]).slice(-2)).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+  const opts = Object.values(fams).flatMap(l => {
+    l.sort((x, y) => x[0] - y[0]);
+    const mine = l.filter(x => ok(x[1])).slice(-2);
+    return open ? [...mine, ...l.filter(x => !ok(x[1]))].slice(0, 2) : mine;
+  }).sort((x, y) => x[0] - y[0]).map(x => x[1]);
+  // Setworks: the set vault (handspring into a dive roll) is always the first card
+  if (rules.setworks && !opts.includes(VAULT_LIB[0])) { const i = opts.findIndex(o => vaultRec(o.move).family === 'hs'); opts.splice(i < 0 ? 0 : i, i < 0 ? 0 : 1); opts.unshift(VAULT_LIB[0]); }
   G.phase = 'choose';
   prompt('', '<b>Vault</b>: pick your vault');
   const p = $('pick');
@@ -6246,7 +6267,7 @@ function stVault2() {
 }
 function v2VaultReady(choice) {
   G.phase = 'ready';
-  prompt('HOLD', `<b>${choice.label}${rules.setworks ? ' into a dive roll' : ''}</b><br>Hold blue to sprint · tap on the board · tap on the table`);
+  prompt('HOLD', `<b>${choice.label}${rules.setworks && choice.move === VAULT_LIB[0].move ? ' into a dive roll' : ''}</b><br>Hold blue to sprint · tap on the board · tap on the table`);
   G.onPress = () => {
     G.onPress = null; G.phase = 'run';
     const vmax = modeKey === 'crazy' ? 8.5 : 7.5;
@@ -6262,7 +6283,7 @@ function v2VaultReady(choice) {
     Object.defineProperty(vOpts, 'input', { get: () => (modeKey === 'realistic' || input.main) ? playerIn : null });
     const fair = q => modeKey === 'realistic' ? q : Math.max(0.45, q);
     vOpts.power = () => fair(P.bq * 0.7 + P.speedK * 0.3); vOpts.block = () => fair(P.tq);
-    GY.perform({ id: 'run', opts: { to: AP.v.boardZ, speed: () => P.speed } }, { id: choice.move, opts: vOpts }, ...(rules.setworks ? [{ id: 'diveRoll', opts: { power: 0.6 } }] : []));
+    GY.perform({ id: 'run', opts: { to: AP.v.boardZ, speed: () => P.speed } }, { id: choice.move, opts: vOpts }, ...(rules.setworks && choice.move === VAULT_LIB[0].move ? [{ id: 'diveRoll', opts: { power: 0.6 } }] : []));
     prompt('FASTER', 'Keep holding to sprint faster');
   };
 }
@@ -6313,7 +6334,7 @@ function v2VaultResult(r) {
 }
 function v2VaultEnd() {
   const P = G.pass2;
-  if (rules.setworks && !P.rollDone && !P.rollDed) { P.rollDed = true; addDed('Dive roll not performed', 0.5); }
+  if (rules.setworks && P.choice.move === VAULT_LIB[0].move && !P.rollDone && !P.rollDed) { P.rollDed = true; addDed('Dive roll not performed', 0.5); }
 }
 
 // Free Play: no set routine. The player picks any move from a tray, as many as they like, in any order,
@@ -6394,6 +6415,7 @@ function stFree() {
   G.phase = 'choose';
   G.clock = false;
   const then = st => { trayHide(); G.steps.splice(G.i + 1, 0, st, { kind: 'free', label: 'Free play' }); nextStep(); };
+  if (APP === 'floor' && (FREE_INPUT === 'gestures' || FREE_INPUT === 'balloons') && typeof freeStart === 'function') return freeStart(then); // balloon-pop thread: Balloons or Swipe (balloons.js)
   if (APP === 'floor' && FREE_INPUT === 'gestures' && typeof freeGestures === 'function') return freeGestures(then);
   if (APP === 'floor') {
     prompt('', 'Pick <b>any move</b> · as many as you like');
@@ -6526,6 +6548,7 @@ function vaultShort(fig) {
   const R = [[/double salto forward/gi, 'double front'], [/double salto backward/gi, 'double back'], [/double salto/gi, 'double'], [/salto backward/gi, 'back'], [/salto forward/gi, 'front'], [/stretched/g, 'layout'], [/tucked/g, 'tuck'], [/piked/g, 'pike'],
     [/ with 1\/1 twist/, ', full twist'], [/ with 2\/1 twist/, ', double full'], [/ with 1\/2 twist/, ', ½ twist'], [/ with 3\/2 twist/, ', 1½ twist'], [/ dismount$/, '']];
   for (const [a, b] of R) t = t.replace(a, b);
+  t = t.replace(/^Handspring forward,?\s*/i, '').replace(/1\/2 turn/, '½ turn');
   return t.length > 28 ? t.slice(0, 27) + '…' : t;
 }
 function movesAdapt() {
@@ -6810,6 +6833,233 @@ body.lefty #gzPad{left:auto;right:calc(env(safe-area-inset-right) + 16px)}
   addEventListener('message', apply);
 }
 window.__gz = { GZ, gzAct, gzInput }; // for tests
+
+// Free Play "Pop balloons" controls on the floor (balloon-pop thread). The other scheme is Swipe (gestures.js).
+// Little groups of balloons float up the screen, each one a random trick (bronze / silver / gold = cooler and more points).
+// Tap one and he does it at once, flowing out of whatever he is doing; the others pop away. Miss them and they float off.
+// A new group keeps coming, so the player can chain trick after trick. One tap on the tray chip swaps Balloons <-> Swipe.
+// Reuses gestures.js for the live step (scoring via gzEvent, floor-edge handling via gzTick); stFree calls freeBalloons(then).
+
+// [balloon name, move ids in order, tier 0 bronze / 1 silver / 2 gold]. Ids missing from GY.SKILLS are skipped.
+// Back saltos from standing get a round-off + flick in front; from a back tumble they go straight on (see blItems).
+const BL_TRICKS = [
+  ['Tuck jump', ['tuckJump'], 0], ['Straddle jump', ['straddleJump'], 0], ['Pike jump', ['pikeJump'], 0], ['Split leap', ['splitJump'], 0],
+  ['Wolf jump', ['wolfJump'], 0], ['Star jump', ['starJump'], 0], ['Cartwheel', ['cartwheel'], 0], ['Dive roll', ['diveRoll'], 0],
+  ['Back flick', ['backHandspring'], 0], ['Front handspring', ['frontHandspring'], 0], ['Round-off', ['roundoff'], 0], ['Forward roll', ['forwardRoll'], 0],
+  ['Full turn jump', ['jumpFullTurn'], 1], ['Ring jump', ['ringJump'], 1], ['Tuck jump full', ['tuckJumpFull'], 1], ['Double turn', ['jumpDoubleTurn'], 1],
+  ['Aerial', ['aerial'], 1], ['Front walkover', ['frontWalkover'], 1], ['Back walkover', ['backWalkover'], 1], ['Handstand roll', ['handstandRoll'], 1],
+  ['Back tuck', ['backTuck'], 1], ['Back pike', ['backPike'], 1], ['Back layout', ['backLayout'], 1], ['Whip back', ['whip'], 1], ['Back full', ['backFull'], 1],
+  ['Front tuck', ['frontTuck'], 1], ['Front pike', ['frontPike'], 1], ['Front layout', ['frontLayout'], 1], ['Barani', ['barani'], 1],
+  ['Double back', ['doubleBack'], 2], ['Double pike', ['doublePike'], 2], ['Double layout', ['doubleLayout'], 2], ['Full-in', ['fullIn'], 2],
+  ['Double full', ['backDoubleFull'], 2], ['Triple full!', ['tripleFull'], 2], ['Back 2½', ['back2_5'], 2], ['Double-double!', ['doubleDouble'], 2],
+  ['TRIPLE back!!', ['tripleBack'], 2], ['Front full', ['frontFull'], 2], ['Rudi', ['rudi'], 2], ['Double front', ['doubleFront'], 2],
+  ['Double front pike', ['doubleFrontPike'], 2], ['Front double full', ['frontDoubleFull'], 2],
+];
+const BL_COL = [['#ff8a3d', '#c45a12'], ['#3d9bff', '#1b5fc4'], ['#ffd23f', '#c99400']];
+const BL = { on: false, wave: [], waveT: 0.6, life: 0, recent: [], el: null, pops: 0, lastAt: 0 };
+const BL_KEY = 'fs-free-ctl';
+const blPref = () => { try { return localStorage.getItem(BL_KEY); } catch { return null; } };
+const blSave = v => { try { localStorage.setItem(BL_KEY, v); } catch {} };
+
+function blUI() {
+  if (BL.el) return BL.el;
+  const css = document.createElement('style');
+  css.textContent = `#blLayer{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.blB{position:absolute;width:var(--bw);height:calc(var(--bw)*1.25);margin-left:calc(var(--bw)/-2);border:0;padding:0;background:none;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent;
+  animation:blRise var(--life) linear forwards, blSway 1.6s ease-in-out infinite alternate;font-family:inherit;cursor:pointer}
+.blB svg{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 6px 10px #0006)}
+.blB .nm{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);width:118%;text-align:center;color:#fff;font-weight:800;line-height:1.05;
+  font-size:calc(var(--bw)*.17);text-shadow:0 2px 0 #0009,0 0 6px #000a;pointer-events:none}
+.blB.t2 .nm{top:58%}.blB.t2 .nm,.blB.t2 .nm{color:#fffbe6}
+.blB.pop{animation:blPop .32s ease-out forwards}.blB.gone{animation:blGone .45s ease-in forwards}
+@keyframes blRise{0%{transform:translateY(0) scale(.5);opacity:0}8%{transform:translateY(-4vh) scale(1);opacity:1}85%{opacity:1}100%{transform:translateY(calc(-1 * var(--rise)));opacity:0}}
+@keyframes blSway{from{rotate:-6deg}to{rotate:6deg}}
+@keyframes blPop{0%{transform:var(--at) scale(1);opacity:1}40%{transform:var(--at) scale(1.35);opacity:1}100%{transform:var(--at) scale(1.7);opacity:0}}
+@keyframes blGone{to{transform:var(--at) translateY(-30px) scale(.4);opacity:0}}
+#blBurst{position:fixed;pointer-events:none;z-index:31;font-size:44px;font-weight:900;color:#ffcf3a;text-shadow:0 2px 0 #000a;transform:translate(-50%,-50%);opacity:0}
+#blBurst.go{animation:blBurstA .6s ease-out forwards}
+@keyframes blBurstA{0%{opacity:1;transform:translate(-50%,-50%) scale(.6)}100%{opacity:0;transform:translate(-50%,-90%) scale(1.4)}}
+body.blOn #gzPad{display:none!important}
+#tray button.blTog{background:#ffcf3a;color:#1b1400;font-weight:800}
+@media (prefers-reduced-motion:reduce){.blB{animation:blRise var(--life) linear forwards}}`;
+  document.head.appendChild(css);
+  const layer = document.createElement('div'); layer.id = 'blLayer'; document.body.appendChild(layer);
+  const burst = document.createElement('div'); burst.id = 'blBurst'; burst.textContent = 'POP!'; document.body.appendChild(burst);
+  return (BL.el = { layer, burst });
+}
+function blSVG(tier) {
+  const [c, d] = BL_COL[tier];
+  return `<svg viewBox="0 0 80 100"><path d="M40 4C20 4 8 20 8 38c0 22 18 38 32 42 14-4 32-20 32-42C72 20 60 4 40 4z" fill="${c}" stroke="${d}" stroke-width="3"/><path d="M34 80h12l-6 8z" fill="${d}"/><path d="M40 88q-6 6 0 12" stroke="#fff8" stroke-width="2" fill="none"/><ellipse cx="28" cy="24" rx="7" ry="11" fill="#fff6" transform="rotate(-25 28 24)"/>${tier === 2 ? '<text x="40" y="34" font-size="20" text-anchor="middle">⭐</text>' : ''}</svg>`;
+}
+// the tricks this age and mode can have: juniors in Real mode do not get doubles yet; everything goes in Fun and Crazy
+function blPool() {
+  const S = GY && GY.SKILLS; if (!S) return [];
+  const young = /u8|u10/.test(String(typeof ageId !== 'undefined' ? ageId : '')) && modeKey === 'realistic';
+  return BL_TRICKS.filter(t => t[1].every(id => S[id]) && !(young && t[2] === 2));
+}
+// pick n different tricks: gold turns up more the longer he keeps going, and tricks just seen rarely come straight back
+function blPick(n) {
+  const pool = blPool(), pick = [], heat = Math.min(1, BL.pops / 12);
+  const w = t => [1, 0.9, 0.45 + 0.6 * heat][t[2]] * (BL.recent.includes(t[0]) ? 0.1 : 1);
+  while (pick.length < n && pick.length < pool.length) {
+    const avail = pool.filter(t => !pick.includes(t)); let x = Math.random() * avail.reduce((a, t) => a + w(t), 0), got = avail[0];
+    for (const t of avail) if ((x -= w(t)) <= 0) { got = t; break; }
+    pick.push(got);
+  }
+  // never a group with nothing cool in it: make sure there is at least one silver or gold
+  if (pick.length > 1 && pick.every(t => t[2] === 0)) { const c = pool.filter(t => t[2] > 0 && !pick.includes(t)); if (c.length) pick[pick.length - 1] = c[Math.floor(Math.random() * c.length)]; }
+  BL.recent = [...pick.map(t => t[0]), ...BL.recent].slice(0, 10);
+  return pick.sort(() => Math.random() - 0.5);
+}
+function blSpawn() {
+  const { layer } = blUI(), W = innerWidth, H = innerHeight, land = W > H;
+  const n = W < 500 ? 3 : land ? 4 : 3;
+  const bw = Math.round(Math.max(84, Math.min(130, Math.min(W / (n + 0.8), H * 0.2))));
+  const life = 3.6 + Math.random() * 0.6;
+  const pick = blPick(n);
+  // free band between the top HUD (and the tray when it sits up there) and the tray / bottom: balloons rise through it and fade before the HUD
+  const R = id => { const e = document.getElementById(id); if (!e || e.hidden) return null; const r = e.getBoundingClientRect(); return r.height ? r : null; };
+  const top = R('top'), tray = R('tray'), bh = bw * 1.25;
+  let yTop = (top ? top.bottom : 60) + 8, yBot = H - 12;
+  if (tray) { if (tray.top > H / 2) yBot = Math.min(yBot, tray.top - 8); else yTop = Math.max(yTop, tray.bottom + 8); }
+  const x0 = W * (land ? 0.1 : 0.06) + bw / 2, x1 = W * (land ? 0.9 : 0.94) - bw / 2;
+  const startY = Math.max(yTop, yBot - bh), rise = Math.max(bh * 0.4, startY - yTop);
+  BL.wave = pick.map((t, i) => {
+    const el = document.createElement('button'); el.className = 'blB t' + t[2]; el.setAttribute('aria-label', t[0]);
+    el.innerHTML = blSVG(t[2]) + `<span class="nm">${t[0]}</span>`;
+    const x = x0 + (x1 - x0) * (n === 1 ? 0.5 : i / (n - 1)) + (Math.random() - 0.5) * bw * 0.25;
+    const y = startY - Math.random() * Math.min(bh * 0.3, rise * 0.15);
+    el.style.cssText = `--bw:${bw}px;--life:${life}s;--rise:${Math.round(Math.max(bh * 0.4, y - yTop))}px;left:${x}px;top:${y}px;animation-delay:${(i * 0.12).toFixed(2)}s,${(Math.random() * 0.8).toFixed(2)}s`;
+    el.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); blPop(el, t, e); });
+    layer.appendChild(el); return el;
+  });
+  BL.life = life + 0.3;
+}
+function blClear(popped) {
+  for (const o of BL.wave) if (o !== popped) { const tr = getComputedStyle(o).transform; o.style.setProperty('--at', tr === 'none' ? 'none' : tr); o.classList.add('gone'); setTimeout(() => o.remove(), 500); }
+  BL.wave = [];
+}
+function blPop(el, t, e) {
+  if (!BL.on || el.classList.contains('pop') || el.classList.contains('gone')) return;
+  const tr = getComputedStyle(el).transform; el.style.setProperty('--at', tr === 'none' ? 'none' : tr);
+  el.classList.add('pop'); setTimeout(() => el.remove(), 350);
+  blClear(el); BL.waveT = 0.9; BL.pops++;
+  const b = blUI().burst; b.style.left = e.clientX + 'px'; b.style.top = e.clientY + 'px'; b.className = ''; void b.offsetWidth; b.className = 'go';
+  sfx('ui.select');
+  blDo(t);
+}
+// ---------- doing the trick ----------
+const BL_TRAVEL = { pass: 5.6, move: 2.6 };
+// the moves to perform for a balloon, from what he is doing now
+function blItems(t) {
+  const ids = t[1], id = ids[ids.length - 1], d = GY.SKILLS[id] || {}, sa = d.saltos || 0;
+  const busy = GY.busy && !GY.st.ragdoll, cur = GZ.pending || GZ.cur;
+  const fromBack = busy && GZ_BACK.has(cur), fromFront = busy && GZ_FRONT.has(cur);
+  if (sa < 0) { // back salto: straight on out of a back tumble, otherwise round-off + flick first
+    if (fromBack) return { seq: [id], travel: 0 };
+    return { seq: ['roundoff', 'backHandspring', id], travel: BL_TRAVEL.pass };
+  }
+  if (sa > 0) { // front salto: straight on out of a front handspring, otherwise a front handspring into it
+    if (fromFront || Math.abs(sa) === 1 && !busy && modeKey !== 'realistic') return { seq: [id], travel: BL_TRAVEL.move };
+    return { seq: ['frontHandspring', id], travel: BL_TRAVEL.pass - 1 };
+  }
+  return { seq: ids.slice(), travel: /Jump|jump|sissone|Turn/.test(id) ? 0 : BL_TRAVEL.move };
+}
+// room left in front of him along the floor line (metres)
+function blRoom() {
+  const u = fo + fs * GY.com().p[2], dir = fs * GY.facing;
+  return dir > 0 ? line.len - u : line.len + u;
+}
+function blDo(t) {
+  if (!GZ.on || GY.st.ragdoll || GY.st.phase === 'fall' || GY.st.phase === 'getup') { gzFlash('…', 'Getting up', 'hint'); return; }
+  const { seq, travel } = blItems(t);
+  const icon = t[2] === 2 ? '⭐' : '🎈';
+  const items = seq.map(id => ({ id, opts: { quick: true } }));
+  BL.want = { name: (GY.SKILLS[seq[seq.length - 1]] || {}).name, tier: t[2] };
+  const last = seq[seq.length - 1];
+  GZ.pendingKind = (GY.SKILLS[last] || {}).saltos ? 'flip' : 'move'; GZ.kind = GZ.pendingKind;
+  // in the air: a salto balloon changes the flight (more somersaults / twists); anything else is next, on landing
+  if (GY.canMorph) {
+    if (seq.length === 1 && GZ_SALTO_ANY(last) && GY.interrupt(items[0])) { GZ.pending = last; gzFlash(icon, t[0] + '!'); return; }
+    GY.clearQueue(); GY.perform(items); GZ.pending = seq[0]; gzFlash(icon, t[0] + ' next'); return;
+  }
+  // standing near the end of the floor and the trick travels: turn round first so he never runs off the mat
+  if (!GY.busy && travel && blRoom() < travel) items.unshift({ id: 'halfTurn', opts: { quick: true } });
+  if (GY.interrupt(items[0])) { if (items.length > 1) { GY.clearQueue(); GY.perform(items.slice(1)); } GZ.pending = items[0].id; gzFlash(icon, t[0]); return; }
+  GY.clearQueue(); GY.perform(items); GZ.pending = items[0].id; gzFlash(icon, t[0]);
+}
+// balloon bonus: the popped trick, once landed clean, scores its balloon's worth on top (bronze / silver / gold), times the combo.
+// (Gesture moves reach freePoints with no FIG letter, so every move there is worth the same 50 base: the balloon tier is what makes
+// a triple back worth far more than a tuck jump.)
+const BL_PTS = [150, 400, 1000];
+// Swipe and Balloons both: gesture moves reach freePoints with no FIG letter (flat 50 base), so harder tricks scored no more.
+// Value them here from what he really did: saltos by the Code (judge.js recogniseSalto: number, shape, twists, so a morph into a
+// double scores as a double), other moves A, the harder non-salto ones B.
+const BL_B = new Set(['aerial', 'jumpDoubleTurn', 'tuckJumpFull', 'ringJump', 'frontWalkover', 'backWalkover', 'handstandRoll', 'pressRoll', 'backRollHandstand', 'bridgeKickover', 'pressHandstand']);
+const BL_SHAPES = new Set(['tuck', 'pike', 'layout', 'straddle']);
+function blLetter(r) {
+  if (!r) return '';
+  const n = Math.round(Math.abs(r.saltos || 0)), shape = BL_SHAPES.has(r.shape) ? r.shape : null;
+  if (n >= 1 && shape) {
+    try { const k = recogniseSalto(rules, { dir: Math.sign(r.saltos), n, shape, halfTwists: Math.round(Math.abs(r.twists || 0) * 2) }); if (k.letter) return k.letter; } catch {}
+    return 'ABCDEFGHIJ'[Math.min(9, n * 2 - 2 + Math.round(Math.abs(r.twists || 0)))];
+  }
+  return BL_B.has(r.id) ? 'B' : 'A';
+}
+{ const ge0 = gzEvent; gzEvent = ev => { if (ev.type === 'result') BL.lastR = ev.result; ge0(ev); }; }
+{ const sc0 = showCall; showCall = (rec, r, lt) => { BL.flight = null; if (rec && !rec.letter && GZ.on && r && r.kind === 'ok' && BL.lastR) { rec = { ...rec, letter: blLetter(BL.lastR) }; const L = BL.lastR; if (BL_SHAPES.has(L.shape)) BL.flight = { n: Math.round(Math.abs(L.saltos || 0)), tw: Math.round(Math.abs(L.twists || 0) * 2) / 2 }; } BL.lastR = null; return sc0(rec, r, lt); }; }
+{ const fp0 = freePoints; freePoints = (rec, r, landingTxt) => {
+  const F = G && G.fp, n0 = F ? F.log.length : 0, fl = BL.flight; BL.flight = null;
+  fp0(rec, r, landingTxt);
+  if (!F || F.log.length === n0 || !GZ.on) return;
+  const e = F.log[F.log.length - 1]; if (!e.pts) { if (BL.want && rec && rec.name === BL.want.name) BL.want = null; return; }
+  const m = Math.min(5, Math.max(1, F.combo));
+  // flight bonus (Swipe and Balloons): every somersault and every twist he really did is worth more, so doubles beat singles beat jumps
+  const fb = fl ? (fl.n * 150 + fl.tw * 120 + (fl.n >= 2 ? 300 * (fl.n - 1) : 0)) * m : 0;
+  const w = BL.want, bb = BL.on && w && rec && rec.name === w.name ? BL_PTS[w.tier] * m : 0;
+  if (bb) BL.want = null;
+  if (!fb && !bb) return;
+  e.pts += fb + bb; F.points += fb + bb; if (bb) e.how = (e.how || '') + ' 🎈';
+  flash(`+${e.pts}${m > 1 ? '  ×' + m : ''}${bb ? (w.tier === 2 ? '  ⭐ GOLD!' : '  🎈') : ''}`, 'good');
+  updateScore();
+}; }
+const GZ_SALTO_ANY = id => !!(GY.SKILLS[id] || {}).saltos;
+// ---------- the loop ----------
+function blTick(dt) {
+  if (!BL.on) return;
+  if (!GZ.on || !G || G.phase !== 'freeLive') { blStop(); return; }
+  if (paused) return;
+  if (BL.wave.length && (BL.life -= dt) <= 0) { for (const o of BL.wave) o.remove(); BL.wave = []; BL.waveT = 0.35 + Math.random() * 0.4; }
+  if (!BL.wave.length && (BL.waveT -= dt) <= 0 && !GY.st.ragdoll && GY.st.phase !== 'getup') blSpawn();
+}
+let blLastT = 0;
+function blLoop(now) {
+  if (!BL.on) return;
+  const dt = Math.min(0.1, (now - (blLastT || now)) / 1000); blLastT = now;
+  blTick(dt); requestAnimationFrame(blLoop);
+}
+function blStop() {
+  BL.on = false; document.body.classList.remove('blOn');
+  if (BL.el) BL.el.layer.replaceChildren(); BL.wave = [];
+}
+// swipe gestures are switched off while balloons are on (taps on balloons and buttons still go through)
+addEventListener('pointerdown', e => { if (BL.on && !e.target.closest('button, .ovl, #tray, #sheet, #menu')) e.stopImmediatePropagation(); }, true);
+addEventListener('pointerup', e => { if (BL.on && GZ.ptr && e.pointerId === GZ.ptr.id) { GZ.ptr = null; GZ.held = false; } }, true);
+
+// the free step on the floor: Balloons or Swipe, with one chip on the tray to swap
+function freeStart(then) {
+  const mode = FREE_INPUT === 'balloons' ? 'balloons' : FREE_INPUT === 'gestures' ? (blPref() || 'gestures') : FREE_INPUT;
+  freeGestures(then); // the live step, scoring and the floor edge come from gestures.js
+  if (mode === 'balloons') {
+    blUI(); BL.on = true; BL.wave = []; BL.waveT = 0.4; BL.pops = 0; blLastT = 0;
+    document.body.classList.add('blOn');
+    prompt('', '<b>Tap a balloon</b> to do its trick! Gold ones are the coolest. Be quick, they float away!');
+    requestAnimationFrame(blLoop);
+  } else blStop();
+  // the swap chip next to End
+  trayShow([{ label: mode === 'balloons' ? '👆 Swipe' : '🎈 Balloons', cls: 'blTog', go: () => { const next = mode === 'balloons' ? 'gestures' : 'balloons'; blSave(next); FREE_INPUT = 'gestures'; blStop(); freeStart(then); } }]);
+}
+window.__bl = { BL, blDo, blItems, blPool, BL_TRICKS, room: () => blRoom(), u: () => fo + fs * GY.com().p[2], len: () => line.len }; // for tests
 
 // ================= instant replay (polish thread) =================
 // Records every rigid body of the physics world (gymnast + moving apparatus such as rings) once per rendered

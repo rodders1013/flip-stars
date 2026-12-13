@@ -681,7 +681,7 @@ const MK={
  Name:{k:'name'}};
 let mkTab='Kit';
 function drawMk(){
-  if(window.GP)GP.live($('#mkGym'),S,{look:look(),anim:'turn'});else $('#mkGym').innerHTML=gym(S,'arena'); /* gymnast look thread */
+  if(window.GP)GP.live($('#mkGym'),S,{look:'arena',anim:'turn'}); /* menus thread: always show his own colours (the Neon look repaints the kit, so picks looked ignored) */else $('#mkGym').innerHTML=gym(S,'arena'); /* gymnast look thread */
   $('#mkTabs').innerHTML=Object.keys(MK).map(t=>`<button class="tab${t===mkTab?' sel':''}" data-t="${t}">${t}</button>`).join('');
   $$('#mkTabs .tab').forEach(b=>b.onclick=()=>{mkTab=b.dataset.t;drawMk()});
   const m=MK[mkTab],box=$('#mkSw');

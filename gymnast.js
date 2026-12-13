@@ -8,7 +8,7 @@
 // Whole-body attitude is tracked as: theta = somersault angle about the lane's lateral axis
 // (backward rotation is negative), phi = twist about the body's long axis, tilt = lean out of plane.
 
-export const VERSION = '0.21.0';
+export const VERSION = '0.22.0';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -575,10 +575,17 @@ export function createGymnast(R, world, opts = {}) {
     as.steer = { target, h: groundY + LAND_H, k: mode.air };
     const res = { saltos, twists, shape, T, shapeTime: 0, opened: null, peakY: 0 };
     let cued = false;
-    let t = 0, open = false, half = false, saved = false, lateTw = false, cur = '', thB = st.theta; // thB: whole-body angle (pelvis angle swings about when the shape changes)
+    let t = 0, open = false, half = false, saved = false, cur = '', thB = st.theta; const shapeT = {}; // thB: whole-body angle (pelvis angle swings about when the shape changes)
     st.phase = 'air';
     // Changing the move in mid-air (gym.interrupt): another salto if the height allows, more twist, a new shape.
-    fl = !morphable ? null : { try(def, o) {
+    const actual = () => { const main = Object.keys(shapeT).sort((a, b) => shapeT[b] - shapeT[a])[0] || shape, d0 = Math.cos(ph0) >= 0 ? 1 : -1;
+      return { shape: main, saltos: Math.round((st.theta - th0) / TAU * d0 * 4) / 4, twists: Math.round(Math.abs(st.phi - ph0) / TAU * 2) / 2, shapes: Object.fromEntries(Object.entries(shapeT).map(([k, v]) => [k, +v.toFixed(2)])) }; };
+    fl = !morphable ? null : { actual, shape(n) { // the player changes body shape in the air: the spin follows from the new inertia, nothing is added
+      if (!POSES[n] || !['tuck', 'pike', 'layout', 'straddle', 'star'].includes(n)) return false;
+      const tr = timeTo(groundY + LAND_H); if (tr < 0.15) return false;
+      if (n !== shape) { shape = n; res.shaped = (res.shaped || 0) + 1; if (open && tr > 0.3) { open = false; half = false; res.opened = null; } emit('shape', { shape: n }); }
+      return true;
+    }, try(def, o) {
       const c = com(), tr = timeTo(groundY + LAND_H, c), sp = spin(c); if (tr < 0.24) return false;
       const tw = def.twists || 0, nShape = o.shape || def.shape;
       // the same plain salto again = one more somersault; a different shape or a twisting salto = change this one
@@ -655,13 +662,15 @@ export function createGymnast(R, world, opts = {}) {
       } else half = false;
       const want = open ? (again ? shape : half ? 'halfOpen' : 'prep') : t < 0.07 ? 'set' : twisting && shape === 'layout' ? 'twist' : shape;
       if (want !== cur) { cur = want; setPose(want, { gain: want === 'prep' ? 1.3 : 1.7, blend: want === 'prep' || want === 'halfOpen' ? 0.16 : want === 'set' ? 0.08 : 0.2 }); }
-      if (!open) res.shapeTime += dt;
+      if (!open) { res.shapeTime += dt; if (t > 0.07) shapeT[shape] = (shapeT[shape] || 0) + dt; }
       t += dt; yield;
     }
     if (input && input().twist !== undefined) { res.twists = (as.phiRef - ph0) / TAU; as.phiRef = Math.PI * Math.round(as.phiRef / Math.PI); res.twistErr = st.phi - as.phiRef; }
     else { as.phiRef = ph1; res.twistErr = st.phi - ph1; }
     as.phiRate = 0; as.steer = null; fl = null;
     res.rot = (st.theta - th0) / TAU; res.err = st.theta - (th0 + TAU * saltos); res.air = t;
+    // what the body really did, for naming the trick: the shape held longest, somersaults to the nearest quarter (in his own forward sense), twists to the nearest half
+    res.actual = actual(); res.shape = saltos === 0 && !res.shaped ? res.shape : res.actual.shape;
     return res;
   }
   // Landing on the feet: absorb, balance, judge. Returns the landing record.
@@ -1822,7 +1831,7 @@ export function createGymnast(R, world, opts = {}) {
     emit('skillStart', { id: q.id, name: def.name, entry: e, interrupt: true });
     cur = def.run(def, q.opts || {}, { entry: e, skip });
   }
-  function fall(reason) { if (st.ragdoll) return; fl = null; releaseAll(); entry = 'stand'; if (cur) cur.return(); if (curDef && !curDef.link && !resultDone) finish(curDef, { landing: 'fall', ded: 1.0, reason }); /* every move started gives a result, also when he comes off half way */ curDef = null; st.skill = null; cur = goFall(reason); }
+  function fall(reason) { if (st.ragdoll) return; const act = fl ? fl.actual() : null; fl = null; releaseAll(); entry = 'stand'; if (cur) cur.return(); if (curDef && !curDef.link && !resultDone) finish(curDef, { landing: 'fall', ded: 1.0, reason, ...(act ? { actual: act, shape: act.shape } : {}) }); /* every move started gives a result, also when he comes off half way */ curDef = null; st.skill = null; cur = goFall(reason); }
   function step() {
     st.t += dt;
     readContacts(); measure();
@@ -1871,6 +1880,8 @@ export function createGymnast(R, world, opts = {}) {
      *  Wind-up: the take-off is swapped without restarting the dip. In the air: the flight changes (extra salto if the height
      *  allows, more twist, new shape). Landing or recovering: straight into the new move as a rebound, no stand. Mid-tumble
      *  (hands on the floor): it launches from the next foot contact. Returns false if it cannot be done (then queue it). */
+    /** change body shape during a flight ('tuck' | 'pike' | 'layout' | 'straddle' | 'star'); true if taken. The spin speeds up or slows by real inertia. */
+    shape(n) { return fl ? fl.shape(n) : false; },
     interrupt(item) {
       const q0 = typeof item === 'string' ? { id: item } : item, def = SKILLS[q0.id]; if (!def) throw new Error('unknown skill ' + q0.id);
       const q = { id: q0.id, opts: { quick: true, ...(q0.opts || {}) } };
