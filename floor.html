@@ -5348,7 +5348,7 @@ const APPMOD = (() => {
 // Flip Stars apparatus motion: force and body wave on pommel, rings, parallel bars and high bar.
 // Add-on for gymnast.js: call installApparatus(gym) once after createGymnast(). No imports: everything comes from gym.kit.
 // Owned by the apparatus-motion thread. gymnast.js keeps its own (older) runners as a fallback when this is not installed.
-const APPARATUS_VERSION = '0.2.6';
+const APPARATUS_VERSION = '0.2.7';
 // Sizes every move is tested at (test/grips.mjs with SIZES / WIDTH / PGAP), in metres. Heights are above the surface he stands on
 // (the mat top), as passed to createBar / createRings / createPBars / createMushroom / createPommelHorse.
 const APPARATUS_LIMITS = { bar: { height: [2.1, 2.8] }, rings: { height: [2.19, 3.0], width: [0.4, 0.6] }, pbars: { height: [1.3, 2.0], width: [0.4, 0.6] },
@@ -5515,7 +5515,7 @@ function installApparatus(gym, cfg = {}) {
         }
         else { const reach = armAim(pose, sd, tgt[sd], true); (st.reach ??= {})[sd] = [reach, handGap(sd), over]; if (handGap(sd) < (n - turns < 0.3 ? 0.3 : over > 0.42 ? 0.07 : over < 0 ? 0.5 : over < 0.2 ? 0.32 : M.horse ? cfg.horseCatch ?? 0.16 : 0.2)) grab(sd, G_[sd]); } // the later it gets, the further the grip closes by itself (never a whole circle on one arm); (coming into the last front support the hand goes straight down) // reach back down behind the legs
         const lead = sg * (strad ? 0.1 : 0.035) * k; // the legs are never glued together: one a touch ahead
-        pose['hip' + sd] = clamp(-0.06 * k - dv[2] - lead * Math.cos(ph), -1.2, 0.5);
+        pose['hip' + sd] = clamp(-0.06 * k - dv[2] - lead * Math.cos(ph) - strad * (cfg.flairLift ?? 1) * Math.cos(ph) * k, -1.2, 0.6); // flairs: legs carried higher in front (piked) and behind (arched), where they cross the horse
         pose['hab' + sd] = clamp(sg * dv[0] + 0.02 + strad * k * (1 - (cfg.flairLow ?? 1) * Math.max(0, (cfg.flairSign ?? -1) * sg * Math.sin(ph))) - lead * sg * Math.sin(ph) * 0.5, -0.55, strad ? 1.1 : 0.7); // straddled: at the sides the legs are one above the other, and the lower one stays in so it clears the horse
       }
       pose.spine = clamp(0.04 * k - 0.45 * dv[2], -0.3, 0.4); pose.neck = -0.35 + 0.25 * dv[2];
@@ -9075,7 +9075,7 @@ function placeCam(c, wc, side, dt) {
   const P = []; let n = 0;
   const add = (x, y, z) => { const p = CAM.pts[n++] || new THREE.Vector3(); p.set(x, y, z); P.push(p); };
   rig.updateMatrixWorld(true);
-  const gb = CAM.box.setFromObject(rig);
+  const gb = rigBox(CAM.box);
   // guard: a body part flung far away (or NaN after a physics blow-up) must not drag the camera with it
   const gbOk = !gb.isEmpty() && [gb.min.x, gb.min.y, gb.min.z, gb.max.x, gb.max.y, gb.max.z].every(Number.isFinite) && gb.max.distanceTo(gb.min) < 8;
   if (gbOk) { gb.expandByScalar(0.35); add(gb.min.x, Math.max(0, gb.min.y), gb.min.z); add(gb.max.x, gb.max.y, gb.max.z); add(gb.min.x, gb.max.y, gb.max.z); add(gb.max.x, Math.max(0, gb.min.y), gb.min.z); }
@@ -9235,14 +9235,22 @@ const embed = {
   replay(opts) { return REPLAY.play(opts || {}); }, /* polish thread */
   hideSheet() { $('sheet').hidden = true; },
 };
-window.__game = { get beat() { return beat; }, embed, get G() { return G; }, get sim() { return sim; }, get GY() { return GY; }, press, newRun, get anim() { return anim; }, setDrag: v => { dragX = v; }, get mode() { return modeKey; }, get appLevel() { return appLevel(); }, get AP() { return AP; } };
+window.__game = { get beat() { return beat; }, embed, get G() { return G; }, get sim() { return sim; }, get GY() { return GY; }, press, newRun, get anim() { return anim; }, setDrag: v => { dragX = v; }, get mode() { return modeKey; }, get appLevel() { return appLevel(); }, get AP() { return AP; }, get rig() { return rig; } };
 // layout test hook: where the gymnast and the apparatus land on screen (CSS px)
+// box around the gymnast's visible meshes only: hidden helpers parked on the rig (e.g. the chalk cloud left at the start corner)
+// must not stretch it (it pulled the camera framing and the layout check across the floor)
+function rigBox(box) {
+  box.makeEmpty();
+  const vis = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
+  rig.traverse(o => { if (o.geometry && vis(o)) box.expandByObject(o, false); });
+  return box;
+}
 window.__game.frameInfo = () => {
   const W = innerWidth, H = innerHeight, v = new THREE.Vector3();
   const proj = (pts) => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const p of pts) { v.copy(p).project(camera); const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { x0, y0, x1, y1 }; };
   const corners = b => { const r = []; for (let i = 0; i < 8; i++) r.push(new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z)); return r; };
   rig.updateMatrixWorld(true);
-  const gb = new THREE.Box3().setFromObject(rig);
+  const gb = rigBox(new THREE.Box3());
   const ap = APP === 'floor' ? null : camAppPoints();
   return { cam: camera.position.toArray(), look: camLook.toArray(), W, H, gym: proj(corners(gb)), app: ap && proj(ap), near: typeof CAM !== 'undefined' ? CAM.near : true, APP, phase: G?.phase, step: G?.i };
 };
