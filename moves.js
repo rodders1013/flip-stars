@@ -10,7 +10,7 @@
 // wip: true = not passing every mode yet; installed only with { wip: true }.
 // Values are working values from the FIG MAG Code of Points 2025-2028 element tables as far as we could verify them;
 // floor and vault saltos are valued by judge.js from the result itself (saltos, shape, twists), so a value here is display only.
-export const MOVES_VERSION = '1.7.0';
+export const MOVES_VERSION = '1.8.3';
 
 export const MOVE_POSES = {
   mv_split:   { sh: -2.6, ab: 0.75, el: -0.15, hipL: -1.45, knL: 0, hipR: 0.62, knR: 0, an: 1.2, spine: -0.05 },
@@ -89,6 +89,11 @@ export const MOVES = [
   S('vaultTsukLayout', 'vault', { make: 'tsuk', base: 'vaultFrontPike', inner: 'vaultFrontPike', family: 'tsuk', shape: 'layout', vy: 4.5, name: 'Tsukahara layout', fig: 'Round-off onto the table, salto backward stretched', v: '4.0', named: 'Mitsuo Tsukahara (JPN)', min: 'junior', how: 'A Tsukahara with a straight back flip off the table.' }),
   S('vaultTsukFull', 'vault', { make: 'tsuk', base: 'vaultFrontPike', inner: 'vaultFrontPike', family: 'tsuk', shape: 'layout', twists: 1, vy: 4.6, name: 'Tsukahara full', fig: 'Round-off onto the table, salto backward stretched with 1/1 twist', v: '4.4', min: 'senior', how: 'A layout Tsukahara with a full twist before landing.' }),
   // ---------- rings dismounts ----------
+  S('rgFrontLever', 'rings', { make: 'ringHold', base: 'rgInverted', u: 0.5, hold: 2, holdName: 'front lever', name: 'Front lever', fig: 'Front lever (2 s)', v: 'A', g: 2, min: 'u14', lib: 'frontLever', how: 'From a still hang, lift your straight body up until it is flat, face up, and hold it.' }),
+  S('rgRearLever', 'rings', { make: 'ringHold', base: 'rgInverted', u: 1.5, hold: 2, holdName: 'back lever', name: 'Back lever', fig: 'Back lever (2 s)', v: 'A', g: 2, min: 'u12', lib: 'backLever', how: 'Turn upside down, then lower your straight body until it is flat, face down, and hold it.' }),
+  S('rgSupport', 'rings', { make: 'ringSupport', base: 'rgInverted', sup: 'support', hold: 2, holdName: 'support', name: 'Muscle-up to support', fig: 'Kip to support, support (2 s)', v: 'A', g: 1, min: 'sw2', lib: 'kip', how: 'Pull up hard, bend your arms, push down to straight arms above the rings and hold still.' }),
+  S('rgLsit', 'rings', { make: 'ringSupport', base: 'rgInverted', sup: 'lsit', hold: 2, holdName: 'L-sit', name: 'L-sit', fig: 'L-sit (2 s)', v: 'A', g: 2, min: 'sw2', lib: 'lsit', how: 'Up into support, then lift your straight legs level in front and hold.' }),
+  S('rgCross', 'rings', { make: 'ringSupport', base: 'rgInverted', sup: 'cross', hold: 2, holdName: 'iron cross', name: 'Iron cross', fig: 'Cross (2 s)', v: 'B', g: 2, min: 'junior', lib: 'cross', how: 'From support, lower slowly with straight arms out to the sides and hold the cross.' }),
   S('rgFlyawayPike', 'rings', { base: 'rgFlyaway', shape: 'pike', energy: 0.8, name: 'Pike flyaway', fig: 'Salto backward piked dismount', v: 'A', g: 4, dis: true, min: 'u12', lib: 'rgFlyPike', how: 'Swing, let go at the front, one piked back flip, land.' }),
   S('rgFullTwist', 'rings', { needs: 'apparatus', base: 'rgFlyawayLayout', twists: 1, name: 'Full twist flyaway', fig: 'Salto backward stretched with 1/1 twist dismount', v: 'B', g: 4, dis: true, min: 'u14', lib: 'rgFlyFull', how: 'A straight flyaway with a full twist.' }),
   S('rgDoubleBack', 'rings', { base: 'rgFlyaway', saltos: 2, energy: 1.0, name: 'Double back', fig: 'Double salto backward tucked dismount', v: 'B', g: 4, dis: true, min: 'u14', lib: 'disTuck', how: 'Swing, let go, two back flips tucked, land.' }),
@@ -99,6 +104,9 @@ export const MOVES = [
   S('rgFlyawayHalf', 'rings', { needs: 'apparatus', base: 'rgFlyawayLayout', twists: 0.5, name: 'Half twist flyaway', fig: 'Salto backward stretched with 1/2 twist dismount', v: 'A', g: 4, dis: true, min: 'u12', lib: 'rgFlyHalf', how: 'A layout flyaway turning half way.' }),
   S('rgDoubleFull', 'rings', { needs: 'apparatus', base: 'rgFlyawayLayout', twists: 2, energy: 0.95, name: 'Double full flyaway', fig: 'Salto backward stretched with 2/1 twist dismount', v: 'C', g: 4, dis: true, min: 'junior', lib: 'rgFlyDoubleFull', how: 'A layout flyaway with two full twists.' }),
   // ---------- high bar dismounts ----------
+  S('hbKip', 'hbar', { make: 'barKip', base: 'hbSwing', cast: 'hs', name: 'Kip, cast to handstand', fig: 'Kip to support, cast to handstand', v: 'A', g: 1, min: 'u12', lib: 'hbKipHs', how: 'Bring your ankles to the bar, pull up into support, kick back up to handstand and swing round.' }),
+  S('hbKipCast', 'hbar', { make: 'barKip', base: 'hbSwing', cast: 'swing', name: 'Kip to support', fig: 'Kip to front support, cast', v: 'A', g: 1, min: 'sw2', lib: 'hbKip', how: 'Bring your ankles to the bar, pull up into support, push the bar away a little, then lower back down.' }),
+  S('hbTkatchev', 'hbar', { make: 'barRelease', base: 'hbGiant', shape: 'straddle', name: 'Tkatchev', fig: 'Reverse hecht straddled over the bar to hang', v: 'C', g: 2, min: 'junior', lib: 'tkatchev', named: 'Alexander Tkatchev (URS)', how: 'Giant round, let go as you rise in front, fly backward over the bar with legs wide, and catch.' }),
   S('hbFlyawayPike', 'hbar', { base: 'hbFlyaway', shape: 'pike', energy: 0.7, name: 'Flyaway pike', fig: 'Salto backward piked dismount', v: 'A', g: 4, dis: true, min: 'u12', lib: 'flyPike', how: 'Let go at the front of the swing, one piked back flip, land.' }),
   S('hbDoubleFull', 'hbar', { base: 'hbFullTwist', twists: 2, energy: 0.9, name: 'Double full flyaway', fig: 'Salto backward stretched with 2/1 twist dismount', v: 'C', g: 4, dis: true, min: 'junior', lib: 'flyDoubleFull', how: 'A layout flyaway with two full twists.' }),
   S('hbDoublePike', 'hbar', { base: 'hbDoubleBack', shape: 'pike', energy: 1.1, name: 'Double back pike', fig: 'Double salto backward piked dismount', v: 'C', g: 4, dis: true, min: 'junior', lib: 'disPike', how: 'Two piked back flips from giants.' }),
@@ -115,18 +123,27 @@ export const MOVES = [
   S('pbHandstandLong', 'pbars', { base: 'pbHandstand', hold: 3, name: 'Handstand (3 s)', fig: 'Swing to handstand (3 s)', v: 'A', g: 1, min: 'sw2', lib: 'swingHs', how: 'Swing up to a handstand on the bars and hold it still.' }),
 
   // ---------- pommel ----------
+  S('mrFlairs3', 'pommel', { needs: 'apparatus', base: 'mrFlairs', n: 3, name: 'Flairs on the mushroom', fig: 'Flairs (3) on the mushroom', v: 'B', g: 2, min: 'sw2', lib: 'flair', how: 'Circles with your legs wide apart and high, three in a row.' }),
+  S('phFlairs3', 'pommel', { needs: 'apparatus', base: 'phFlairs', n: 3, name: '3 flairs', fig: 'Thomas flairs (3)', v: 'B', g: 2, min: 'u12', lib: 'flair', named: 'Kurt Thomas (USA)', how: 'Circles with your legs wide apart and high, three in a row.' }),
+  S('phFlairs5', 'pommel', { needs: 'apparatus', base: 'phFlairs', n: 5, name: '5 flairs', fig: 'Thomas flairs (5)', v: 'B', g: 2, min: 'u14', lib: 'flair', named: 'Kurt Thomas (USA)', how: 'Five big straddled circles in a row.' }),
+  S('phScissors2', 'pommel', { needs: 'apparatus', base: 'phScissors', n: 2, name: 'Scissors', fig: 'Scissors forward (2)', v: 'A', g: 1, min: 'sw2', lib: 'scissorF', how: 'Swing your legs from side to side and switch them over the horse, one forward, one back.' }),
+  S('phScissors4', 'pommel', { needs: 'apparatus', base: 'phScissors', n: 4, name: '4 scissors', fig: 'Scissors (4)', v: 'A', g: 1, min: 'u12', lib: 'scissorF', how: 'Four scissors in a row, keeping your hips high.' }),
   S('phCircles5', 'pommel', { base: 'phCircles', n: 5, name: '5 circles', fig: 'Double leg circles (5)', v: 'A', g: 2, min: 'sw2', lib: 'circle', how: 'Five double leg circles in a row.' }),
 ];
 
 // Library entries (skills.js shape) for apparatus moves the game's library does not have yet.
 export const LIB_EXTRA = {
   rings: [
+    { id: 'frontLever', name: 'Front lever (2 s)', g: 2, v: 'A', hold: 2, how: 'From a still hang, lift your straight body up until it is flat, face up, and hold it.' },
+    { id: 'backLever', name: 'Back lever (2 s)', g: 2, v: 'A', hold: 2, how: 'Turn upside down, then lower your straight body until it is flat, face down, and hold it.' },
     { id: 'rgFlyHalf', name: 'Half twist flyaway', g: 4, v: 'A', dis: true, how: 'A layout flyaway turning half way.' },
     { id: 'rgFlyDoubleFull', name: 'Double full flyaway', g: 4, v: 'C', dis: true, how: 'A layout flyaway with two full twists.' },
     { id: 'rgFlyPike', name: 'Flyaway pike', g: 4, v: 'A', dis: true, how: 'Swing, let go at the front, one piked back flip, land.' },
     { id: 'rgFlyFull', name: 'Full twist flyaway', g: 4, v: 'B', dis: true, how: 'A straight flyaway with a full twist.' },
   ],
   hbar: [
+    { id: 'hbKip', name: 'Kip to support', g: 1, v: 'A', how: 'Bring your ankles to the bar, pull up into support, push the bar away a little, then lower back down.' },
+    { id: 'hbKipHs', name: 'Kip, cast to handstand', g: 1, v: 'A', how: 'Bring your ankles to the bar, pull up into support, kick back up to handstand and swing round.' },
     { id: 'flyHalf', name: 'Half twist flyaway', g: 4, v: 'A', dis: true, how: 'A layout flyaway turning half way to land facing the bar.' },
     { id: 'fly1_5', name: '1½ twist flyaway', g: 4, v: 'B', dis: true, how: 'A layout flyaway with one and a half twists.' },
     { id: 'flyPike', name: 'Flyaway pike', g: 4, v: 'A', dis: true, how: 'Let go at the front of the swing, one piked back flip, land.' },
@@ -183,6 +200,159 @@ export const MAKERS = {
     finish(def, quality({ shape: 'headstand', hold }, dev * 0.5));
     yield* recover('stand', 0.4);
     return 'stand';
+  },
+  // Rings lever holds from a still hang: def.u = how far round he turns (0.5 front lever face up, 1 inverted, 1.5 back lever face down).
+  // The back lever goes through a piked inverted hang first and comes back the same way. Arms stay straight; the shoulder angle follows the turn.
+  ringHold: K => function* ringHold(def, o) {
+    const { as, st, cmd, joints, ARMS, expandPose, swingTick, balanceHold, holdResult, setPose, hangAssist, barState, finish, face, upright, math: { smooth } } = K, dt = K.dt;
+    const bar = K.hangBar, sg = face(); let t = 0; st.phase = 'settle'; hangAssist();
+    while (t < 5) { const b = swingTick(bar, sg, 0, 0.8, false); t += dt; if (Math.abs(b.w) < 0.35 && Math.abs(Math.sin(b.psi)) < 0.12 && t > 0.2) break; yield; }
+    const th0 = upright(st.theta), d = face(), U = def.u, PI = Math.PI;
+    const shape = (u, fold, w = 0) => {
+      as.att = 'full'; as.strength = 2.8; as.com = 0; as.lean = 0; as.lift = 0; as.steer = null;
+      as.thetaRef = th0 - d * (PI * u + 0.12 * w);
+      cmd.pose = expandPose({ sh: -3.05 * (1 - u), ab: 0.03, el: -0.03, spine: 0.25 * fold, neck: 0.1 * fold - 0.1 * (1 - fold), hip: -1.75 * fold, kn: 0.1 * fold, an: 1.2 });
+      cmd.gain = 1.7; cmd.w = 6 / 0.09; st.pose = 'lever';
+      for (const J of joints) J.boostTo = ARMS[J.name.replace(/[LR]$/, '')] ?? 1;
+    };
+    const fold1 = u => U > 1 ? Math.sin(PI * Math.min(1, u * 0.5)) * (u < 1 ? 1 : Math.max(0, 1 - (u - 1) * 4)) : 0; // pike on the way up to inverted only
+    const path = U > 1 ? [[0, 1, 1.4], [1, U, 1.1]] : [[0, U, 1.3]];
+    st.phase = 'lift';
+    for (const [a, b, T] of path) for (t = 0; t < T; t += dt) { const u = a + (b - a) * smooth(t / (T * 0.92)); shape(u, fold1(u)); yield; }
+    st.phase = 'hold'; let dev = 0;
+    const bal = yield* balanceHold(o.hold ?? def.hold ?? 2, o, w => { shape(U, 0, w); dev = Math.max(dev, Math.abs(st.tilt)); });
+    st.phase = 'lower';
+    for (const [b, a, T] of [...path].reverse()) for (t = 0; t < T; t += dt) { const u = a + (b - a) * smooth(t / (T * 0.92)); shape(u, fold1(u)); yield; }
+    setPose('hang', { gain: 1.5, blend: 0.2 }); hangAssist(); st.psi = 0; K.psiRaw = 0; barState(bar);
+    finish(def, holdResult({ shape: def.holdName || 'lever', hold: o.hold ?? def.hold ?? 2 }, bal, dev));
+    return 'hang';
+  },
+  // Rings support elements from a still hang: pull up through bent arms to support (a muscle-up style kip), then def.sup = 'support' | 'lsit' | 'cross',
+  // hold, and lower back to the hang the same way. The shoulders are carried by as.hold toward a point over the rings, which move with him.
+  ringSupport: K => function* ringSupport(def, o) {
+    const { as, st, cmd, joints, ARMS, expandPose, swingTick, balanceHold, holdResult, setPose, hangAssist, barState, ringBarUpdate, finish, face, upright, math: { smooth } } = K, dt = K.dt;
+    const bar = K.hangBar, sg = face(); let t = 0; st.phase = 'settle'; hangAssist();
+    while (t < 5) { const b = swingTick(bar, sg, 0, 0.8, false); t += dt; if (Math.abs(b.w) < 0.35 && Math.abs(Math.sin(b.psi)) < 0.12 && t > 0.2) break; yield; }
+    const th0 = upright(st.theta), d = face(), sup = def.sup || 'support';
+    const sh0 = () => { const a = K.parts.slL.body.translation(), b = K.parts.slR.body.translation(); return [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2]; };
+    const P = { hang: { sh: -3.05, el: -0.03, hip: 0, an: 1.2, up: null }, pull: { sh: -0.35, el: -2.3, hip: -0.45, kn: 0.15, spine: 0.15, neck: 0.1, an: 1.2, up: 0.12 },
+      support: { sh: 0.08, el: -0.03, ab: 0.06, hip: 0, an: 1.2, up: 0.56 }, lsit: { sh: 0.12, el: -0.03, ab: 0.06, hip: -1.62, kn: 0, an: 1.2, spine: 0.1, up: 0.56 },
+      cross: { sh: 0, ab: 1.5, el: -0.03, hip: 0, an: 1.2, up: 0.03 } };
+    let cur = { ...P.hang }, hy0 = null;
+    const apply = (a, b, k, w = 0) => {
+      ringBarUpdate(bar); const m = bar.p; cur = {};
+      for (const key of ['sh', 'el', 'ab', 'hip', 'kn', 'an', 'spine', 'neck']) cur[key] = (a[key] ?? 0) + ((b[key] ?? 0) - (a[key] ?? 0)) * k;
+      as.att = 'full'; as.strength = 2.8; as.com = 0; as.lean = 0; as.lift = 0; as.steer = null; as.thetaRef = th0 + d * 0.06 * w;
+      const ua = a.up ?? hy0, ub = b.up ?? hy0, up = ua + (ub - ua) * k;
+      as.hold = { p: [m[0], m[1] + up, m[2]], k: 1.2, ff: 0.9 };
+      cmd.pose = expandPose(cur); cmd.gain = 1.6; cmd.w = 6 / 0.09; st.pose = 'support';
+      for (const J of joints) J.boostTo = ARMS[J.name.replace(/[LR]$/, '')] ?? 1;
+    };
+    ringBarUpdate(bar); hy0 = sh0()[1] - bar.p[1];
+    const go = function* (a, b, T) { for (let t = 0; t < T; t += dt) { apply(a, b, smooth(t / (T * 0.9))); yield; } };
+    st.phase = 'pull'; yield* go(P.hang, P.pull, 0.9);
+    st.phase = 'press'; yield* go(P.pull, P.support, 0.7);
+    if (sup !== 'support') { st.phase = 'set'; yield* go(P.support, P[sup], sup === 'cross' ? 1.4 : 0.6); }
+    st.phase = 'hold'; let dev = 0;
+    const bal = yield* balanceHold(o.hold ?? def.hold ?? 2, o, w => { apply(P[sup], P[sup], 1, w); dev = Math.max(dev, Math.abs(st.tilt)); });
+    if (sup !== 'support') { st.phase = 'back'; yield* go(P[sup], P.support, sup === 'cross' ? 1.2 : 0.5); }
+    st.phase = 'lower'; yield* go(P.support, P.pull, 0.8); yield* go(P.pull, P.hang, 0.8);
+    as.hold = null; setPose('hang', { gain: 1.5, blend: 0.2 }); hangAssist(); st.psi = 0; K.psiRaw = 0; barState(bar);
+    finish(def, holdResult({ shape: def.holdName || sup, hold: o.hold ?? def.hold ?? 2 }, bal, dev));
+    return 'hang';
+  },
+  // High bar release (Tkatchev family): giant swings, let go rising in front, fly backward over the bar straddled (def.shape 'straddle' | 'pike'),
+  // catch on the far side and swing on down. The flight is ballistic; a light guide keeps the hands on course for the catch.
+  barRelease: K => function* barRelease(def, o) {
+    const { as, st, cmd, joints, ARMS, expandPose, swingTick, giantE, barState, kickCue, hangAssist, grab, releaseAll, emit, finish, quality, face, handPos, com, spin, nudge, toLane, fromLane, math: { smooth, clamp, TAU } } = K, dt = K.dt, G = K.G;
+    const bar = K.hangBar, sg = face(); hangAssist(); st.phase = 'giant';
+    const relAt = def.relAt ?? 2.05, Tf = def.tf ?? 0.62, Rc = def.rc ?? 0.86, psiC = Math.PI + (def.catchAt ?? 0.8);
+    let t = 0, tops = 0, lastX = 0, prevTh = st.theta, b;
+    while (t < 16) { // at least one full giant, then let go at relAt on the way up in front
+      b = swingTick(bar, sg, giantE(barState(bar)) * 1.02, K.mode.assist / 1.8); kickCue(b, sg);
+      const x = (((b.psi * sg) % TAU) + TAU) % TAU;
+      if (lastX > 4 && x < 1) tops++;
+      if (tops >= 1 && b.w * sg > 1.8 && x >= relAt && x < relAt + 0.4) break;
+      lastX = x; prevTh = st.theta; t += dt; yield;
+    }
+    const thRate = (st.theta - prevTh) / dt, c0 = com(), w0 = spin(c0).w, kw = Math.abs(thRate) > 0.3 ? w0 / thRate : 1;
+    const psi0 = b.psi, th0 = st.theta, dPsi = (psiC - ((((psi0 * sg) % TAU) + TAU) % TAU)) * sg; // psi still to go, signed
+    const P0 = toLane([c0.p[0] - bar.p[0], c0.p[1] - bar.p[1], c0.p[2] - bar.p[2]]);
+    const Pc = [P0[0], -Rc * Math.cos(psiC), Rc * Math.sin(psiC) * sg]; // lane offsets from the bar
+    const vAt = (P, tl) => [(Pc[1] - P[1]) / tl + 0.5 * G * tl, (Pc[2] - P[2]) / tl];
+    const thC = th0 - dPsi * (def.flip ?? 1); // body angle at the catch: the same turn as the swing would make
+    releaseAll(); emit('takeoff', { from: 'bar', release: true }); st.phase = 'air'; st.allowBody = true;
+    const ph = (u) => { // straddle / pike with the arms reaching for the bar
+      const k = smooth(u);
+      cmd.pose = expandPose({ sh: -3.0 + 0.4 * Math.sin(Math.PI * Math.min(1, u)), el: -0.05, ab: 0.15, spine: 0.15 * k, neck: 0.3 * k, hip: -1.35 * Math.sin(Math.PI * Math.min(1, u * 0.85)), hab: def.shape === 'pike' ? 0 : 1.2 * Math.sin(Math.PI * Math.min(1, u * 0.85)), kn: 0, an: 1.2 });
+      cmd.gain = 1.8; cmd.w = 6 / 0.08; st.pose = 'release';
+      for (const J of joints) J.boostTo = ARMS[J.name.replace(/[LR]$/, '')] ?? 1;
+    };
+    as.att = 'air'; as.strength = 1.4; as.com = 0; as.lift = 0; as.lean = null; as.steer = null;
+    { const v = vAt(P0, Tf); nudge({ vx: 0, vy: v[0], vz: v[1], w: kw * (thC - th0) / Tf }, 1); }
+    const near = sd => { const h = handPos(sd), r = toLane([h[0] - bar.p[0], h[1] - bar.p[1], h[2] - bar.p[2]]); return Math.hypot(r[1], r[2]); };
+    let got = false; t = 0;
+    for (; t < Tf + 0.35; t += dt) {
+      ph(t / Tf);
+      const c = com(), P = toLane([c.p[0] - bar.p[0], c.p[1] - bar.p[1], c.p[2] - bar.p[2]]), tl = Tf - t;
+      if (tl > 0.06) { const v = vAt(P, tl), th = st.theta; nudge({ vx: 0, vy: v[0], vz: v[1], w: kw * (thC - th) / tl }, 0.08 * K.mode.assist); }
+      if (t > Tf * 0.6 && near('L') < 0.2 && near('R') < 0.2) { got = true; break; }
+      yield;
+    }
+    if (!got && near('L') < 0.45 && near('R') < 0.45) got = true; // the grip closes softly over a small gap
+    if (!got) { st.allowBody = false; finish(def, { shape: 'release', landing: 'fall', ded: 1, missed: true, ok: false }); return 'fall'; }
+    grab('L', bar); grab('R', bar); emit('catch', {}); st.allowBody = false;
+    hangAssist(); st.phase = 'giant'; barState(bar);
+    const res = quality({ shape: def.shape || 'straddle', release: true }, Math.max(near('L'), near('R')) * 0.5);
+    for (t = 0; t < 1.0; t += dt) { const bb = swingTick(bar, sg, giantE(barState(bar)), K.mode.assist / 1.8); kickCue(bb, sg); yield; }
+    finish(def, res);
+    return 'hang';
+  },
+  // High bar kip: from the hang, ankles to the bar, pull up into front support, then def.cast: 'hs' casts to handstand and swings down
+  // into giants, 'swing' casts to horizontal and drops back into a swing. Shoulders carried by as.hold over the bar.
+  barKip: K => function* barKip(def, o) {
+    const { as, st, cmd, joints, ARMS, expandPose, swingTick, giantE, barState, hangAssist, finish, quality, face, upright, com, nudge, toLane, legsCollide, math: { smooth, TAU } } = K, dt = K.dt;
+    const bar = K.hangBar, sg = face(); let t = 0; st.phase = 'settle'; hangAssist();
+    while (t < 5) { const b = swingTick(bar, sg, 0, 0.8, false); t += dt; if (Math.abs(b.w) < 0.4 && Math.abs(Math.sin(b.psi)) < 0.15 && t > 0.2) break; yield; }
+    const th0 = upright(st.theta), d = face(), PI = Math.PI, B = bar.p;
+    const fz = z => { const v = K.fromLane([0, 0, z * d]); return v; };
+    let A = { th: 0, sh: -3.05, hip: 0, kn: 0, up: null, fwd: 0, spine: 0 }, hy0 = null;
+    const sh0 = () => { const a = K.parts.slL.body.translation(), b = K.parts.slR.body.translation(); return [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2]; };
+    const apply = (a, b, k) => {
+      const c = {}; for (const key in b) c[key] = (a[key] ?? 0) + (b[key] - (a[key] ?? 0)) * k;
+      as.att = 'full'; as.strength = 2.8; as.com = 0; as.lean = 0; as.lift = 0; as.steer = null; as.thetaRef = th0 + d * c.th;
+      if (b.up !== null && b.up !== undefined) { const ua = a.up ?? hy0, f = fz(c.fwd); as.hold = { p: [B[0] + f[0], B[1] + ua + (b.up - ua) * k, B[2] + f[2]], k: 1.3, ff: 0.9 }; }
+      cmd.pose = expandPose({ sh: c.sh, el: -0.03, ab: 0.06, spine: c.spine, neck: 0.1, hip: c.hip, kn: c.kn, an: 1.2 }); cmd.gain = 1.7; cmd.w = 6 / 0.09; st.pose = 'kip';
+      for (const J of joints) J.boostTo = ARMS[J.name.replace(/[LR]$/, '')] ?? 1;
+      return c;
+    };
+    const go = function* (b, T) { const a = A; for (let t = 0; t < T; t += dt) { apply(a, b, smooth(t / (T * 0.9))); yield; } A = { ...a, ...b }; };
+    hy0 = sh0()[1] - B[1]; st.allowBody = true;
+    st.phase = 'pike'; yield* go({ th: -0.55, sh: -2.7, hip: -2.5, kn: 0, spine: 0.2, up: null, fwd: 0 }, 0.8); // ankles to the bar
+    legsCollide(false);
+    st.phase = 'kip'; yield* go({ th: 0.15, sh: 0.25, hip: -0.35, kn: 0, spine: 0.05, up: 0.48, fwd: 0.08 }, 0.75); // pull the bar up the legs into front support
+    st.phase = 'support'; yield* go({ th: 0.2, sh: 0.3, hip: -0.15, up: 0.5, fwd: 0.1 }, 0.4);
+    legsCollide(true);
+    const res = quality({ shape: 'kip' }, Math.abs(st.tilt) * 0.5);
+    if (def.cast === 'hs') {
+      st.phase = 'cast'; yield* go({ th: 1.2, sh: -0.9, hip: -0.2, spine: 0, up: 0.5, fwd: 0.12 }, 0.5);
+      yield* go({ th: PI, sh: -3.0, hip: 0, up: 0.6, fwd: 0 }, 0.8);
+      st.phase = 'handstand'; yield* go({ th: PI, sh: -3.05, hip: 0, up: 0.62, fwd: 0 }, 0.35);
+      as.hold = null; hangAssist(); st.allowBody = false;
+      const c = com(), rl = toLane([c.p[0] - B[0], c.p[1] - B[1], c.p[2] - B[2]]); K.psiRaw = Math.atan2(rl[2], -rl[1]); st.psi = K.psiRaw + TAU * Math.round((PI * sg - K.psiRaw) / TAU);
+      nudge({ vx: 0, vy: 0, vz: -0.5 * sg, w: 0 }, 0.3);
+      st.phase = 'giant'; for (t = 0; t < 1.6; t += dt) { swingTick(bar, sg, giantE(barState(bar)), K.mode.assist / 1.8); yield; }
+    } else {
+      st.phase = 'cast'; yield* go({ th: 0.75, sh: -0.45, hip: 0, spine: 0, up: 0.5, fwd: 0.12 }, 0.5); // a small cast, back to the bar
+      yield* go({ th: 0.2, sh: 0.3, hip: -0.15, up: 0.5, fwd: 0.1 }, 0.5);
+      st.phase = 'lower'; legsCollide(false);
+      yield* go({ th: -0.5, sh: -2.6, hip: -2.3, kn: 0, spine: 0.2, up: hy0 + 0.25, fwd: 0 }, 0.9);
+      legsCollide(true); yield* go({ th: 0, sh: -3.05, hip: 0, kn: 0, spine: 0, up: hy0, fwd: 0 }, 0.7);
+      as.hold = null; hangAssist(); st.allowBody = false; K.psiRaw = 0; st.psi = 0; barState(bar);
+      for (t = 0; t < 0.6; t += dt) { swingTick(bar, sg, 0, 0.8, false); yield; }
+    }
+    finish(def, res);
+    return 'hang';
   },
   // Floor holds sitting on the floor: front splits ('split') or straddle sit ('straddle'). Lower slowly, hold, come back up.
   floorSit: K => function* floorSit(def, o) {
@@ -275,7 +445,7 @@ export const MAKERS = {
   },
 };
 
-const COPY = ['dir', 'aimR', 'wdir', 'make', 'bridge', 'sit', 'inner', 'family', 'name', 'fig', 'shape', 'saltos', 'twists', 'vy', 'vz', 'vyR', 'vzR', 'aim', 'energy', 'hold', 'rollOut', 'pose', 'n'];
+const COPY = ['dir', 'aimR', 'wdir', 'make', 'bridge', 'sit', 'inner', 'family', 'name', 'fig', 'shape', 'saltos', 'twists', 'vy', 'vz', 'vyR', 'vzR', 'aim', 'energy', 'hold', 'rollOut', 'pose', 'n', 'u', 'holdName', 'pre', 'sup', 'relAt', 'tf', 'rc', 'catchAt', 'flip', 'cast', 'legs'];
 /** Add every move to this gymnast. Call installApparatus(gym) (physics/apparatus.js) first, or moves marked needs: 'apparatus' are left out. POSES: the POSES export of gymnast.js (new mv_ poses are added to it once). */
 export function installMoves(gym, POSES, { wip = false } = {}) {
   if (POSES) for (const k in MOVE_POSES) if (!POSES[k]) POSES[k] = MOVE_POSES[k];

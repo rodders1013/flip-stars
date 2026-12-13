@@ -8,7 +8,7 @@
 // Whole-body attitude is tracked as: theta = somersault angle about the lane's lateral axis
 // (backward rotation is negative), phi = twist about the body's long axis, tilt = lean out of plane.
 
-export const VERSION = '0.22.0';
+export const VERSION = '0.24.1';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -277,13 +277,13 @@ export function createGymnast(R, world, opts = {}) {
     const j = world.createImpulseJoint(jd, pa.body, pb.body, true);
     j.setContactsEnabled(false);
     j.configureMotorModel(R.MotorModel.ForceBased);
-    return { name, j, k, lim, pos: 0, vel: 0, vmax: /^(sh|ab|el)/.test(name) ? 15 : 13, amax: (opts.jointAccel ?? 1) * (/^(sh|ab|el)/.test(name) ? 520 : /^(neck|spine)/.test(name) ? 300 : 460), boost: 1, boostTo: 1, loose: /^(el|neck)/.test(name) ? 1 : /^(sh|ab)/.test(name) ? 0.8 : name === 'spine' ? 0.45 : /^an/.test(name) ? 1 : 0, fam: name.replace(/[LR]$/, ''), side: /L$/.test(name) ? 1 : /R$/.test(name) ? -1 : 0 };
+    return { name, j, k, lim, pos: 0, vel: 0, vmax: /^(sh|ab|el)/.test(name) ? 15 : 13, amax: (opts.jointAccel ?? 1) * (/^(sh|ab|el)/.test(name) ? 520 : /^(neck|spine)/.test(name) ? 300 : 460), boost: 1, boostTo: 1, loose: /^(el|neck)/.test(name) ? 1 : /^(sh|ab)/.test(name) ? 0.8 : name === 'spine' ? 0.45 : /^an/.test(name) ? 1 : 0, fam: name.replace(/[LR]$/, ''), arm: /^(sh|ab|el)/.test(name), side: /L$/.test(name) ? 1 : /R$/.test(name) ? -1 : 0 };
   });
   const MASS = list.reduce((s, p) => s + p.mass, 0);
   const I_PREP = poseInertia('prep'), I_HALF = poseInertia('halfOpen');
 
   // ----- state -----
-  const st = {
+  const st = { ext: { lift: 0, push: 0, torque: 0 },
     t: 0, mode: opts.mode || 'arcade', skill: null, phase: 'idle', ragdoll: false,
     theta: 0, phi: 0, tilt: 0, thetaRate: 0, grounded: true, airTime: 0, psi: 0, bar: null,
     pose: 'stand', lastResult: null,
@@ -299,7 +299,7 @@ export function createGymnast(R, world, opts = {}) {
   // stiff: optional extra stiffness per joint family, e.g. { el: 4, sh: 2.5 } to lock the arms for support
   function setPose(pose, { gain = 1, blend = 0.18, stiff = null } = {}) {
     st.pose = typeof pose === 'string' ? pose : 'custom';
-    cmd.pose = expandPose(pose); cmd.gain = gain; cmd.w = 6 / Math.max(0.03, blend); rollAsym();
+    cmd.pose = expandPose(pose); cmd.gain = gain; cmd.w = 6 / Math.max(0.03, blend); cmd.track = false; rollAsym();
     for (const J of joints) J.boostTo = stiff ? stiff[J.name.replace(/[LR]$/, '')] ?? 1 : 1;
   }
   const soft = opts.looseness ?? 1, asymK = opts.asymmetry ?? 1;
@@ -347,15 +347,16 @@ export function createGymnast(R, world, opts = {}) {
     if (n.startsWith('kn')) return 0.03 * soft;
     return 0;
   }
-  const EASE0 = 0.4, EASEG = 4.0, OPENT = 0.08; // OPENT: seconds of extra turn while he opens out
+  const EASE0 = 0.4, EASEG = 4.0, OPENT = 0.08, BRAKE = 1, ARMEASE = 0.42, ARMPH = new Set(['air', 'land', 'step', 'punch', 'run', 'hurdle']); // OPENT: seconds of extra turn while he opens out. BRAKE: braking limit as a share of the start-up limit. ARMEASE: arm limit in the phases where arms only follow
   function driveJoints() {
     const w = cmd.w;
     cmd.gainNow += (cmd.gain - cmd.gainNow) * Math.min(1, dt * 14);
     const g = cmd.gainNow, gd = Math.sqrt(g);
     // how hard the joints may start and stop: gentle for ordinary pose changes (ease in, ease out), harder only for explosive ones (punch, push, snap)
     const ease = grips.L || grips.R ? 1 : EASE0 + (1 - EASE0) * clamp((cmd.gain - 1) / EASEG, 0, 1); // on the apparatus the swing needs its full speed (the apparatus module shapes that motion)
+    const armSoft = ease === 1 && (grips.L || grips.R) ? false : ARMPH.has(st.phase); // arms carry little of the move in the air and on landing, so they never need to whip
     for (const J of joints) {
-      const target = clamp(cmd.pose[J.name], J.lim[0], J.lim[1]), amax = J.amax * ease;
+      const target = clamp(cmd.pose[J.name], J.lim[0], J.lim[1]), amax = J.amax * (armSoft && J.arm ? Math.min(ease, ARMEASE) : cmd.track && !J.arm ? 1 : ease);
       // critically damped follower (implicit, so any blend time is stable) with a human speed limit
       // ... and a human limit on how hard a joint can start moving, so a new pose never snaps in within one frame:
       // speeding up is capped at amax; the speed is also capped so that braking into the target needs no more than amax
@@ -365,7 +366,9 @@ export function createGymnast(R, world, opts = {}) {
       const e = clamp(target + bias[0], J.lim[0], J.lim[1]) + life(J) - J.pos, cap = Math.min(J.vmax, Math.sqrt(2 * amax * Math.abs(e)) + amax * dt);
       let v = clamp((J.vel + wj * wj * e * dt) / (1 + 2 * z * wj * dt + wj * wj * dt * dt), -cap, cap);
       if (Math.abs(v) > Math.abs(J.vel) || v * J.vel < 0) v = clamp(v, J.vel - amax * dt, J.vel + amax * dt);
+      else if (BRAKE > 0) { const ab = amax * BRAKE * dt; v = clamp(v, J.vel - ab, J.vel + ab); } // a new pose that asks a moving limb to stop or turn back: it slows down first, it never stops dead
       J.vel = v; J.pos += J.vel * dt;
+      if (J.pos < J.lim[0] - 0.05) { J.pos = J.lim[0] - 0.05; J.vel = Math.max(0, J.vel); } else if (J.pos > J.lim[1] + 0.05) { J.pos = J.lim[1] + 0.05; J.vel = Math.min(0, J.vel); }
       J.boost += (J.boostTo - J.boost) * Math.min(1, dt * 14);
       const give = 1 - 0.28 * loose; // loose joints also give a little under load instead of holding like rods
       J.j.configureMotor(J.pos, J.vel, J.k[0] * g * J.boost * give, J.k[1] * gd * Math.sqrt(J.boost) * give);
@@ -444,8 +447,10 @@ export function createGymnast(R, world, opts = {}) {
     parts.pelvis.body.applyTorqueImpulse(i, true);
     parts.chest.body.applyTorqueImpulse({ x: i.x * 0.8, y: i.y * 0.8, z: i.z * 0.8 }, true);
   }
-  const FFK = 0, SOFTK = 1; let ffTh = 0, ffW = 0; // the guide for supported moves is followed softly (half the old stiffness), with its turning speed fed forward
+  const FFK = 0, SOFTK = 1, AXD = 0.45; let ffTh = 0, ffW = 0; // AXD: share of the guide's damping used about the body's own long axis (chatter starts near 0.7); the guide for supported moves is followed softly (half the old stiffness), with its turning speed fed forward
+  const LIFTK = { rise: 0, press: 0, support: 0, hold: 0, roll: 0, down: 0.5 }; // share of the helper lift left in each floor phase: rolls, the rise out of a roll and the handstand are carried by his own arms and legs
   function applyAssists() {
+    st.ext.lift = 0; st.ext.push = 0; st.ext.torque = 0;
     if (as.att === 'off' || st.ragdoll) return;
     const air = as.att === 'air';
     const s = as.strength;
@@ -466,7 +471,8 @@ export function createGymnast(R, world, opts = {}) {
       if (extra === null) { // chest in the air: follow the pelvis reference but keep its own pitch
         ref = null;
       } else if (extra) ref = qmul(qRef, qaxis(1, 0, 0, extra));
-      const w = b.angvel(); let wv = wR ? [w.x - wR[0], w.y - wR[1], w.z - wR[2]] : [w.x, w.y, w.z];
+      const w = b.angvel();
+      let wv = wR ? [w.x - wR[0], w.y - wR[1], w.z - wR[2]] : [w.x, w.y, w.z];
       let e;
       if (ref) e = rotvec(qmul(ref, qconj(q)));
       else { // air + chest: only use twist/tilt error of the pelvis (shared), skip
@@ -476,6 +482,9 @@ export function createGymnast(R, world, opts = {}) {
         const ex = dot(e, eX); e = [e[0] - ex * eX[0], e[1] - ex * eX[1], e[2] - ex * eX[2]];
         const wx = dot(wv, eX); wv = [wv[0] - wx * eX[0], wv[1] - wx * eX[1], wv[2] - wx * eX[2]];
         const u = qrot(q, [0, 1, 0]); wv = [wv[0] - as.phiRate * u[0], wv[1] - as.phiRate * u[1], wv[2] - as.phiRate * u[2]];
+      }
+      if (!air) { // about his own long axis the body is light: full damping there overshoots within one tick and chatters at 60 Hz, using up the whole guide torque
+        const u = qrot(q, [0, 1, 0]), wu = dot(wv, u) * (1 - AXD); wv = [wv[0] - wu * u[0], wv[1] - wu * u[1], wv[2] - wu * u[2]];
       }
       let t = [(K * e[0] - D * wv[0]) * k * s, (K * e[1] - D * wv[1]) * k * s, (K * e[2] - D * wv[2]) * k * s];
       const n = Math.hypot(...t); if (n > maxT) t = t.map(v => v * maxT / n);
@@ -488,7 +497,7 @@ export function createGymnast(R, world, opts = {}) {
           t = [t[0] + g[0], t[1] + g[1], t[2] + g[2]];
         }
         torqueBoth(t);
-      } else b.applyTorqueImpulse({ x: t[0] * dt, y: t[1] * dt, z: t[2] * dt }, true);
+      } else { b.applyTorqueImpulse({ x: t[0] * dt, y: t[1] * dt, z: t[2] * dt }, true); st.ext.torque += Math.hypot(...t); }
     }
     if (as.com > 0 && (as.on === 'hands' ? touch.hands : as.on === 'feet' ? touch.feet : parts[as.on].touch)) { // keep the COM over the supporting feet or hands
       const c = com(); let tx, tz;
@@ -500,7 +509,7 @@ export function createGymnast(R, world, opts = {}) {
       }
       let fx = (1400 * (tx - c.p[0]) - 260 * c.v[0]) * as.com, fz = (1400 * (tz - c.p[2]) - 260 * c.v[2]) * as.com;
       const n = Math.hypot(fx, fz), mx = 500 * as.com; if (n > mx) { fx *= mx / n; fz *= mx / n; }
-      parts.pelvis.body.applyImpulse({ x: fx * dt, y: 0, z: fz * dt }, true);
+      parts.pelvis.body.applyImpulse({ x: fx * dt, y: 0, z: fz * dt }, true); st.ext.push = Math.hypot(fx, fz) / (MASS * G);
     }
     if (st.adjust) { st.adjust.t += dt; if (st.adjust.t >= st.adjust.T) st.adjust = null; }
     if (sliding.length) slideGrips();
@@ -517,8 +526,8 @@ export function createGymnast(R, world, opts = {}) {
     }
     if (as.lift > 0) {
       const b = parts.pelvis.body, y = b.translation().y - groundY, vy = b.linvel().y;
-      const F = clamp((as.hover ? MASS * G : 0) + 3000 * (as.liftY - y) - 300 * vy, 0, (as.hover ? 2.4 : 1.7) * MASS * G) * as.lift;
-      b.applyImpulse({ x: 0, y: F * dt, z: 0 }, true);
+      const F = clamp((as.hover ? MASS * G : 0) + 3000 * (as.liftY - y) - 300 * vy, 0, (as.hover ? 2.4 : 1.7) * MASS * G) * as.lift * (as.hover || !CORE.has(curDef) ? 1 : LIFTK[st.phase] ?? 1);
+      b.applyImpulse({ x: 0, y: F * dt, z: 0 }, true); st.ext.lift = F / (MASS * G);
     }
     if (as.steer) { // nudge the somersault so the predicted contact angle hits the target
       const c = com(), tr = timeTo(as.steer.h, c);
@@ -1133,7 +1142,7 @@ export function createGymnast(R, world, opts = {}) {
     if (!fast) {
       st.phase = 'set'; ground(1.6); setPose('lunge', { blend: 0.3 }); yield* wait(0.32);
     } else ground(1.6, 0);
-    st.phase = 'wheel'; as.com = 0; as.lean = 0; as.strength = 2.8; as.lift = 0.6;
+    st.phase = 'wheel'; as.com = 0; as.lean = 0; as.strength = 2.8; as.lift = !touch.feet || (!fast && Math.abs(com().v[1]) > 0.8) ? 0.6 : 0.6 * clamp((0.9 - (parts.pelvis.body.translation().y - groundY)) / 0.08, 0, 1); // from his feet the legs and arms carry the wheel with no helper lift; arriving in the air or deep in a landing he still gets it (to do: a real dive onto the hands)
     setPose('wheel', { gain: 1.7, blend: 0.3, stiff: ARMS });
     as.drive = { vz: (fast ? 3.8 : round ? 3.0 : 2.2) * d, max: 600 };
     const T = (round ? 0.62 : 0.95) * (fast ? 0.85 : 1), end = round ? 4.1 : 5.2; let t = 0, hands = false;
@@ -1182,6 +1191,7 @@ export function createGymnast(R, world, opts = {}) {
   }
   // Running gait, feet placed by IK in the hip frame. Each leg: touch down just ahead of the hip, drive back to a straight leg behind it,
   // heel flicks up toward the seat, knee drives through high, then the foot reaches down for the next step. Short flight between steps.
+  const RUNB = 0.07, RUNTRACK = true;
   function gait(pose, p, v, lean, hipY, dirn = 1) {
     const f = clamp(0.9 + 0.25 * v, 1.7, 2.3), sf = clamp(0.62 * f / Math.max(v, 0.5), 0.2, 0.5), D = v * sf / f;
     const aF = 0.32 * D + 0.03, aB = 0.68 * D, L = 0.80, lift = clamp(0.12 + 0.075 * v, 0.14, 0.5);
@@ -1211,7 +1221,7 @@ export function createGymnast(R, world, opts = {}) {
     st.phase = 'run'; legsCollide(false);
     as.att = 'full'; as.thetaRef = upright(st.theta); as.strength = 2.4; as.com = 0; as.steer = null; as.on = 'feet';
     as.hover = 1; as.lift = 1; as.liftY = 0.9;
-    const pose = { ...cmd.pose }; cmd.pose = pose; cmd.gain = 1.5; cmd.w = 6 / 0.07; st.pose = 'run';
+    const pose = { ...cmd.pose }; cmd.pose = pose; cmd.gain = 1.5; cmd.w = 6 / RUNB; cmd.track = RUNTRACK; st.pose = 'run'; // track: the legs follow the gait exactly (a stance foot must stand still on the floor), no easing
     for (const J of joints) J.boostTo = 1;
     let p = 0.1, v = toLane(com().v)[2] * d, z0 = lz(), f = 1, leanS = 0.05;
     const tick = vt => {
@@ -1219,7 +1229,7 @@ export function createGymnast(R, world, opts = {}) {
       leanS += ((0.08 + 0.035 * v + (acc > 0 ? 0.16 : acc < 0 ? -0.2 : 0)) - leanS) * Math.min(1, dt * 8); // into the run when speeding up, sit back to stop
       const lean = leanS; as.lean = lean; as.drive = { vz: v * d, max: 1100 };
       const base = 0.935 - 0.012 * Math.min(v, 6), bob = 0.012 + 0.006 * Math.min(v, 6);
-      const gt = gait(pose, p, v, lean, as.liftY - 0.165); f = gt.f; p += f * dt;
+      const gt = gait(pose, p, v, lean, as.liftY - 0.178); f = gt.f; p += f * dt;
       as.liftY = base + bob * Math.cos(2 * TAU * (p - (gt.sf + 0.5) / 2)); // highest in the middle of each flight
     };
     const backNext = () => { const n = nextDef(); return !!n && opts.autoLink !== false && travelOf(n) < 0 && n.entry.includes('rebound'); }; // run into a backward move: a round-off links them
@@ -1793,6 +1803,7 @@ export function createGymnast(R, world, opts = {}) {
     { id: 'hbFullTwist', name: 'Full twist dismount', fig: 'Salto backward stretched with 1/1 twist dismount', entry: ['hang'], run: barDismount, apparatus: 'bar', saltos: 1, twists: 1, shape: 'layout', energy: 0.79 },
     { id: 'halfTurn', name: 'Half turn', fig: 'Jump 1/2 turn', entry: ['stand'], run: turnSkill },
   ].map(s => [s.id, s]));
+  const CORE = new Set(Object.values(SKILLS).filter(d => !d.apparatus)); // the built-in floor moves: only these run on the reduced helper lift (added library moves keep theirs)
 
   // ----- runner -----
   const queue = [];

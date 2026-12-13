@@ -1,0 +1,58 @@
+// ================= frame rate + battery (polish thread) =================
+// Works as a classic script (game/perf.js for build.html) and inlined in the game module (build.py events).
+// FSPerf(renderer, { sun, idle }) returns { tick(dt) -> true when this frame should be drawn }.
+// - Older iPads: if frames run slower than ~45 fps for 1.5 s, lower the render resolution a step
+//   (2 -> 1.5 -> 1.25 -> 1x), then halve the shadow map, then switch shadows off. It steps back up after 8 s of
+//   smooth 57+ fps, and stops trying to step up if the step up made it slow again.
+// - Battery: nothing is drawn while the page is hidden or the frame is not on screen (0 px wide, e.g. the game frame
+//   behind the menus); idle moments (opts.idle(), e.g. paused with no replay) draw at 30 fps.
+// - Debug: add "fps" to the URL hash to see fps / resolution / shadows in the corner.
+(function () {
+  if (typeof window === 'undefined' || window.FSPerf) return;
+  window.FSPerf = function (renderer, o = {}) {
+    const top = Math.min(window.devicePixelRatio || 1, o.maxPR || 2);
+    const steps = [top, ...[1.5, 1.25, 1].filter(x => x < top - 0.01)];
+    let lvl = 0, avg = 1 / 60, slowT = 0, fastT = 0, shadow = 2, lockUp = false, lastUpT = -1e9, t = 0, odd = false;
+    let fps = 60, fc = 0, fT = 0, hud = null;
+    const sun = o.sun;
+    function setShadow(s) {
+      if (!sun) return;
+      shadow = s;
+      if (s === 0) { sun.castShadow = false; }
+      else { sun.castShadow = true; const m = s === 2 ? 1024 : 512; if (sun.shadow.mapSize.x !== m) { sun.shadow.mapSize.set(m, m); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
+    }
+    function down() {
+      if (lvl < steps.length - 1) { lvl++; renderer.setPixelRatio(steps[lvl]); }
+      else if (shadow > 0) setShadow(shadow - 1);
+      else return;
+      slowT = 0; fastT = 0; avg = 1 / 60;
+      if (t - lastUpT < 10) lockUp = true;     // the last step up was too much for this device: stay here
+    }
+    function up() {
+      if (lockUp) return;
+      if (shadow < 2 && sun) setShadow(shadow + 1);
+      else if (lvl > 0) { lvl--; renderer.setPixelRatio(steps[lvl]); }
+      else return;
+      fastT = 0; lastUpT = t;
+    }
+    const api = {
+      tick(dt) {
+        if (document.hidden || window.innerWidth === 0) return false;
+        t += dt;
+        if (dt < 0.25) {                       // ignore resumes after a pause / tab switch
+          avg += (dt - avg) * 0.06;
+          if (avg > 1 / 45) { slowT += dt; fastT = 0; if (slowT > 1.5) down(); }
+          else if (avg < 1 / 57) { fastT += dt; slowT = Math.max(0, slowT - dt); if (fastT > 8) up(); }
+          else { slowT = Math.max(0, slowT - dt); fastT = 0; }
+        }
+        fc++; fT += dt; if (fT >= 1) { fps = fc / fT; fc = 0; fT = 0; if (hud) hud.textContent = `${fps.toFixed(0)} fps · ${steps[lvl]}x · shadows ${['off', 'low', 'on'][shadow]}`; }
+        if (o.idle && o.idle()) { odd = !odd; if (odd) return false; }
+        return true;
+      },
+      get stats() { return { fps, pixelRatio: steps[lvl], shadows: ['off', 'low', 'on'][shadow], lockUp }; },
+    };
+    if (/fps/.test(location.hash)) { hud = document.createElement('div'); hud.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:99999;background:rgba(0,0,0,.6);color:#0f0;font:12px monospace;padding:3px 6px;border-radius:4px;pointer-events:none'; document.body.appendChild(hud); }
+    window.__perf = api;
+    return api;
+  };
+})();
