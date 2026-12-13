@@ -45,6 +45,8 @@ body.playing #build{display:none}
 #call{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 78px);text-align:center;pointer-events:none}
 #skill{font-size:clamp(26px,5.6vw,44px);font-weight:700;text-shadow:0 3px 16px #000a;line-height:1.05}
 #combo{font-size:clamp(18px,3.6vw,28px);font-weight:700;color:var(--acc);text-shadow:0 2px 10px #000a;min-height:1.2em}
+#pTime.low{background:#ff5a6acc;animation:pop .5s infinite alternate}
+@keyframes pop{to{transform:scale(1.08)}}
 #hint{margin:0 auto;text-align:center;font-size:clamp(16px,2.8vw,21px);background:#000a;border-radius:16px;padding:8px 16px;max-width:640px;transition:opacity .4s}
 #hint b{color:var(--acc)}
 #hint.off{opacity:0}
@@ -52,7 +54,7 @@ body.playing #build{display:none}
 /* overlays */
 .sheet{position:fixed;inset:0;background:#050a22d9;display:none;align-items:center;justify-content:center;padding:20px;z-index:4}
 .sheet.on{display:flex}
-.card{background:#16205a;border-radius:28px;padding:20px;max-width:640px;width:100%;box-shadow:0 10px 40px #000c;text-align:center}
+.card{max-height:calc(100dvh - 24px);overflow:auto;background:#16205a;border-radius:28px;padding:20px;max-width:640px;width:100%;box-shadow:0 10px 40px #000c;text-align:center}
 .card h2{margin:0 0 12px;font-size:30px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .grid button{border-radius:20px;background:#ffffff14;padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:16px;min-height:108px}
@@ -67,7 +69,7 @@ body.playing #build{display:none}
 #load p{color:var(--dim);margin:0;font-size:18px}
 @media (max-width:620px){.tool{width:60px;height:64px;font-size:12px}.tool svg,.tool .em{width:30px;height:30px;font-size:26px;line-height:30px}.go{min-width:96px;height:70px;font-size:21px}.pill .lbl{display:none}.slots button{width:42px}#kit{bottom:calc(env(safe-area-inset-bottom) + 92px)}}
 @media (max-width:420px){#kit{bottom:calc(env(safe-area-inset-bottom) + 170px)}.bottom{flex-direction:column;align-items:stretch}.go{margin-left:0;height:60px}.tools{justify-content:space-between}}
-@media (max-height:500px){.tool{height:58px}.go{height:62px}.grid button{min-height:80px}.grid button .em{font-size:34px}}
+@media (max-height:500px){#shareSheet .card{padding:12px 16px}#shareSheet h2{font-size:22px;margin:4px 0}#shCode{font-size:20px!important;margin:6px 0!important}#shareSheet .row{margin-top:8px}#shareSheet .btn{min-height:50px}.tool{height:58px}.go{height:62px}.grid button{min-height:80px}.grid button .em{font-size:34px}}
 /* gesture flash: same as Free Play (controls thread, gestures.js) */
 #gzFlash{position:fixed;left:50%;top:max(24%,120px);transform:translate(-50%,-50%);display:flex;align-items:center;gap:12px;padding:8px 20px 8px 10px;border-radius:999px;background:#0b1233d9;color:#fff;font-weight:800;font-size:clamp(22px,4.6vw,36px);pointer-events:none;opacity:0;white-space:nowrap;z-index:30;box-shadow:0 6px 22px #0008}
 #gzFlash .gi{display:grid;place-items:center;min-width:1.6em;height:1.6em;padding:0 .25em;border-radius:999px;background:#ffcf3a;color:#1b1400;font-size:.8em}
@@ -92,7 +94,9 @@ body.playing #build{display:none}
     <button class="round" id="bBack" aria-label="Back">⬅</button>
     <div class="slots" id="slots" role="group" aria-label="My courses"></div>
     <div class="grow"></div>
+    <button class="pill" id="bEndless" aria-label="Endless run"><span class="ic">♾️</span><span class="lbl">Endless</span></button>
     <button class="pill" id="bArena" aria-label="Choose arena"><span class="ic" id="arenaIc">🏟️</span><span class="lbl" id="arenaName">Club Gym</span></button>
+    <button class="round" id="bShare" aria-label="Share a course">📤</button>
     <button class="round" id="bNew" aria-label="Start a new course">🧹</button>
   </div>
   <div class="bottom">
@@ -107,6 +111,7 @@ body.playing #build{display:none}
   <div class="top">
     <button class="round" id="pEdit" aria-label="Back to building">✏️</button>
     <div class="pill score" id="pStars">⭐ 0/0</div>
+    <div class="pill score" id="pTime" hidden>⏱ 30</div>
     <div class="grow"></div>
     <button class="round" id="pAgain" aria-label="Start again">↺</button>
   </div>
@@ -117,6 +122,14 @@ body.playing #build{display:none}
 <div class="sheet" id="arenaSheet"><div class="card"><h2>Pick an arena</h2><div class="grid" id="arenaGrid"></div><div class="row"><button class="btn" id="arenaClose">Done</button></div></div></div>
 <div class="sheet" id="doneSheet"><div class="card"><div class="big" id="dStars">⭐⭐⭐</div><h2 id="dTitle">Course complete!</h2><p id="dInfo" style="font-size:20px;margin:0;color:var(--dim)"></p>
   <div class="row"><button class="btn" id="dEdit">✏️ Build</button><button class="btn y" id="dAgain">↺ Again</button></div></div></div>
+<div class="sheet" id="shareSheet"><div class="card"><h2>Share your course</h2>
+  <p style="margin:0;color:var(--dim);font-size:18px">Course <span id="shN">1</span> as a code. Send it to a friend!</p>
+  <div id="shCode" style="font:700 clamp(22px,5vw,34px)/1.3 ui-monospace,Menlo,monospace;letter-spacing:2px;margin:12px 0;user-select:text;-webkit-user-select:text;word-break:normal"></div>
+  <div class="row" style="margin-top:4px"><button class="btn y" id="shCopy">📋 Copy code</button></div>
+  <h2 style="margin-top:22px;font-size:24px">Got a code from a friend?</h2>
+  <input id="shIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Type the code here" style="width:100%;font:600 22px ui-monospace,Menlo,monospace;padding:12px 14px;border-radius:16px;border:3px solid #ffffff44;background:#0b1238;color:#fff;text-transform:uppercase">
+  <p id="shMsg" style="margin:8px 0 0;color:var(--dim);font-size:17px;min-height:1.3em"></p>
+  <div class="row"><button class="btn" id="shClose">Close</button><button class="btn y" id="shLoad">⬇ Put it in course <span id="shN2">1</span></button></div></div></div>
 <div class="sheet" id="newSheet"><div class="card"><h2>Start a new course?</h2><p style="font-size:19px;color:var(--dim);margin:0">This clears course <span id="newN">1</span>.</p>
   <div class="row"><button class="btn" id="newNo">Keep it</button><button class="btn y" id="newYes">🧹 Clear it</button></div></div></div>
 
@@ -166,7 +179,7 @@ const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(store)); } 
 let course = store.slots[store.slot];
 
 const pieceAt = (c, list = course.pieces) => list.find(p => c >= p.c && c < p.c + TYPES[p.t].w);
-const courseEnd = () => Math.max(12, ...course.pieces.map(p => p.c + TYPES[p.t].w + 3), ...course.stars.map(s => Math.ceil(s.z) + 3));
+const courseEnd = () => course.endless ? E.genTo + 3 : Math.max(12, ...course.pieces.map(p => p.c + TYPES[p.t].w + 3), ...course.stars.map(s => Math.ceil(s.z) + 3));
 function fits(t, c, ignore) { for (let k = 0; k < TYPES[t].w; k++) { const p = pieceAt(c + k); if ((p && p !== ignore) || c + k < 2 || c + k > 70) return false; } return true; }
 // height of the surface you stand on at lane position z
 function surf(z) {
@@ -195,7 +208,7 @@ let ringsVis = null, trampVis = [], starVis = [];
 
 function setArena(id) {
   if (arena) arena.dispose();
-  arena = createArena(THREE, scene, id, { from: -15, to: Math.max(60, courseEnd() + 20) });
+  arena = createArena(THREE, scene, id, { from: -15, to: course.endless ? 1200 : Math.max(60, courseEnd() + 20) });
   $('arenaIc').textContent = arena.A.icon; $('arenaName').textContent = arena.A.name;
   drawCourse();
 }
@@ -222,66 +235,78 @@ function textTex(text, bg, fg) {
 }
 const add = (parent, g, m, x, y, z, sh = true) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = sh; o.receiveShadow = true; parent.add(o); return o; };
 
+function drawStar(s) { const gold = mat('gold', 0xffd23f, { emissive: 0xffa800, emissiveIntensity: 0.6, metalness: 0.3, roughness: 0.3 }); const m = add(courseG, geo.star, gold, 0, s.y, s.z); m.userData.star = s; starVis.push(m); }
+// endless mode: a time gate across the lane (+ seconds when he runs through)
+function drawGate(gt) {
+  const g = new THREE.Group(); g.userData.gate = gt; courseG.add(g);
+  const pole = mat('m', arena.A.accent, { emissive: arena.A.accent, emissiveIntensity: 0.25 });
+  for (const s of [-1, 1]) { const po = add(g, geo.post, pole, s * 1.3, 1.5, gt.z); po.scale.set(1.6, 3, 1.6); }
+  const ban = add(g, new THREE.BoxGeometry(0.06, 0.55, 2.8), [mat('fin', 0xffffff), new THREE.MeshStandardMaterial({ map: textTex('+' + gt.bonus + 's', '#111827', '#2fd27a') }), mat('fin', 0xffffff), mat('fin', 0xffffff), mat('fin', 0xffffff), mat('fin', 0xffffff)], 0, 2.9, gt.z);
+  gt.vis = g;
+}
+function drawPiece(p) {
+  const pal = arena.A, metal = mat('metal', pal.bar, { metalness: 0.6, roughness: 0.3 });
+  const g = new THREE.Group(); g.userData.piece = p; courseG.add(g);
+  const z0 = p.c;
+  if (p.t === 'block') {
+    for (let i = 0; i < p.h; i++) add(g, geo.block, mat('m', pal.mats[i % 3], { roughness: 0.85 }), 0, i * LV + LV / 2, z0 + 0.5);
+  } else if (p.t === 'tramp') {
+    const T = TYPES.tramp.top, pad = mat('m', pal.mats[1], { roughness: 0.8 });
+    add(g, new THREE.BoxGeometry(1.7, 0.08, 0.14), pad, 0, T, z0 + 0.07); add(g, new THREE.BoxGeometry(1.7, 0.08, 0.14), pad, 0, T, z0 + 0.93);
+    add(g, new THREE.BoxGeometry(0.14, 0.08, 1), pad, 0.78, T, z0 + 0.5); add(g, new THREE.BoxGeometry(0.14, 0.08, 1), pad, -0.78, T, z0 + 0.5);
+    const bed = add(g, new THREE.BoxGeometry(1.42, 0.02, 0.72), mat('bed', 0x15151c, { roughness: 0.9 }), 0, T - 0.02, z0 + 0.5, false);
+    for (const x of [-0.75, 0.75]) for (const z of [0.1, 0.9]) add(g, new THREE.CylinderGeometry(0.03, 0.03, T, 6), metal, x, T / 2, z0 + z);
+    trampVis.push({ p, bed, base: T - 0.02, dip: 0 });
+  } else if (p.t === 'bar') {
+    const H = TYPES.bar.H, z = z0 + 0.8;
+    for (const s of [-1, 1]) { const po = add(g, geo.post, metal, s * 1.25, H / 2, z); po.scale.y = H; }
+    const r = add(g, geo.rail, mat('steel', 0xe8edf5, { metalness: 0.8, roughness: 0.25 }), 0, H, z); r.rotation.z = Math.PI / 2;
+    add(g, new THREE.BoxGeometry(2, 0.06, 3), mat('m', pal.mats[0], { roughness: 0.9 }), 0, 0.03, z0 + 1.5, false);
+  } else if (p.t === 'rings') {
+    const H = TYPES.rings.H, top = H + 3, z = z0 + 0.8;
+    for (const s of [-1, 1]) { const po = add(g, geo.post, metal, s * 1.6, top / 2, z); po.scale.y = top; }
+    const beam = add(g, geo.rail, metal, 0, top, z); beam.rotation.z = Math.PI / 2; beam.scale.y = 1.3;
+    add(g, new THREE.BoxGeometry(2, 0.06, 3), mat('m', pal.mats[2], { roughness: 0.9 }), 0, 0.03, z0 + 1.5, false);
+    const rv = []; for (const s of [1, -1]) {
+      const ring = add(g, geo.ring, mat('wood', 0xc8935a, { roughness: 0.5 }), s * 0.25, H, z); ring.rotation.y = Math.PI / 2;
+      const strap = add(g, geo.strap, mat('strap', 0x222831), s * 0.25, H + 1.5, z, false); rv.push({ ring, strap, s, top, z });
+    }
+    g.userData.rings = rv;
+  } else if (p.t === 'vault') {
+    const v = vaultGeo(p);
+    const board = add(g, new THREE.BoxGeometry(0.6, 0.12, 1.2), mat('board', 0xf2f2f2), 0, 0.1, v.boardZ - 0.2); board.rotation.x = -0.09;
+    add(g, new THREE.BoxGeometry(0.6, 0.03, 1.2), mat('m', pal.mats[0]), 0, 0.17, v.boardZ - 0.2);
+    add(g, new RoundedBoxGeometry(0.95, 0.2, 1.2, 3, 0.08), mat('m', pal.accent, { roughness: 0.7 }), 0, v.H - 0.1, v.tableZ + 0.6);
+    add(g, new THREE.CylinderGeometry(0.1, 0.12, v.H - 0.2, 12), metal, 0, (v.H - 0.2) / 2, v.tableZ + 0.6);
+    add(g, new THREE.BoxGeometry(1.2, 0.05, 0.9), metal, 0, 0.025, v.tableZ + 0.6);
+    add(g, new RoundedBoxGeometry(2.2, 0.2, v.matZ1 - v.matZ0, 2, 0.04), mat('m', pal.mats[1], { roughness: 0.9 }), 0, 0.1, (v.matZ0 + v.matZ1) / 2);
+  } else if (p.t === 'mush') {
+    const H = TYPES.mush.H, z = z0 + 0.9;
+    add(g, new THREE.CylinderGeometry(0.16, 0.42, H - 0.18, 16), mat('m', pal.mats[0], { roughness: 0.8 }), 0, (H - 0.18) / 2, z);
+    add(g, new THREE.SphereGeometry(0.32, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat('leather', 0x7a4a2a, { roughness: 0.6 }), 0, H - 0.2, z).scale.y = 0.6;
+  }
+}
 function drawCourse() {
   courseG.clear(); trampVis = []; starVis = []; ringsVis = null;
-  const pal = arena.A, metal = mat('metal', pal.bar, { metalness: 0.6, roughness: 0.3 });
   // start pad
   const start = add(courseG, new THREE.PlaneGeometry(1.6, 1.4), new THREE.MeshStandardMaterial({ map: textTex('START', '#2fd27a', '#ffffff') }), 0, 0.006, 0.9, false);
   start.rotation.set(-Math.PI / 2, -Math.PI / 2, 0, 'YXZ'); // text reads left to right from the camera side
-  for (const p of course.pieces) {
-    const g = new THREE.Group(); g.userData.piece = p; courseG.add(g);
-    const z0 = p.c;
-    if (p.t === 'block') {
-      for (let i = 0; i < p.h; i++) add(g, geo.block, mat('m', pal.mats[i % 3], { roughness: 0.85 }), 0, i * LV + LV / 2, z0 + 0.5);
-    } else if (p.t === 'tramp') {
-      const T = TYPES.tramp.top, pad = mat('m', pal.mats[1], { roughness: 0.8 });
-      add(g, new THREE.BoxGeometry(1.7, 0.08, 0.14), pad, 0, T, z0 + 0.07); add(g, new THREE.BoxGeometry(1.7, 0.08, 0.14), pad, 0, T, z0 + 0.93);
-      add(g, new THREE.BoxGeometry(0.14, 0.08, 1), pad, 0.78, T, z0 + 0.5); add(g, new THREE.BoxGeometry(0.14, 0.08, 1), pad, -0.78, T, z0 + 0.5);
-      const bed = add(g, new THREE.BoxGeometry(1.42, 0.02, 0.72), mat('bed', 0x15151c, { roughness: 0.9 }), 0, T - 0.02, z0 + 0.5, false);
-      for (const x of [-0.75, 0.75]) for (const z of [0.1, 0.9]) add(g, new THREE.CylinderGeometry(0.03, 0.03, T, 6), metal, x, T / 2, z0 + z);
-      trampVis.push({ p, bed, base: T - 0.02, dip: 0 });
-    } else if (p.t === 'bar') {
-      const H = TYPES.bar.H, z = z0 + 0.8;
-      for (const s of [-1, 1]) { const po = add(g, geo.post, metal, s * 1.25, H / 2, z); po.scale.y = H; }
-      const r = add(g, geo.rail, mat('steel', 0xe8edf5, { metalness: 0.8, roughness: 0.25 }), 0, H, z); r.rotation.z = Math.PI / 2;
-      add(g, new THREE.BoxGeometry(2, 0.06, 3), mat('m', pal.mats[0], { roughness: 0.9 }), 0, 0.03, z0 + 1.5, false);
-    } else if (p.t === 'rings') {
-      const H = TYPES.rings.H, top = H + 3, z = z0 + 0.8;
-      for (const s of [-1, 1]) { const po = add(g, geo.post, metal, s * 1.6, top / 2, z); po.scale.y = top; }
-      const beam = add(g, geo.rail, metal, 0, top, z); beam.rotation.z = Math.PI / 2; beam.scale.y = 1.3;
-      add(g, new THREE.BoxGeometry(2, 0.06, 3), mat('m', pal.mats[2], { roughness: 0.9 }), 0, 0.03, z0 + 1.5, false);
-      const rv = []; for (const s of [1, -1]) {
-        const ring = add(g, geo.ring, mat('wood', 0xc8935a, { roughness: 0.5 }), s * 0.25, H, z); ring.rotation.y = Math.PI / 2;
-        const strap = add(g, geo.strap, mat('strap', 0x222831), s * 0.25, H + 1.5, z, false); rv.push({ ring, strap, s, top, z });
-      }
-      g.userData.rings = rv;
-    } else if (p.t === 'vault') {
-      const v = vaultGeo(p);
-      const board = add(g, new THREE.BoxGeometry(0.6, 0.12, 1.2), mat('board', 0xf2f2f2), 0, 0.1, v.boardZ - 0.2); board.rotation.x = -0.09;
-      add(g, new THREE.BoxGeometry(0.6, 0.03, 1.2), mat('m', pal.mats[0]), 0, 0.17, v.boardZ - 0.2);
-      add(g, new RoundedBoxGeometry(0.95, 0.2, 1.2, 3, 0.08), mat('m', pal.accent, { roughness: 0.7 }), 0, v.H - 0.1, v.tableZ + 0.6);
-      add(g, new THREE.CylinderGeometry(0.1, 0.12, v.H - 0.2, 12), metal, 0, (v.H - 0.2) / 2, v.tableZ + 0.6);
-      add(g, new THREE.BoxGeometry(1.2, 0.05, 0.9), metal, 0, 0.025, v.tableZ + 0.6);
-      add(g, new RoundedBoxGeometry(2.2, 0.2, v.matZ1 - v.matZ0, 2, 0.04), mat('m', pal.mats[1], { roughness: 0.9 }), 0, 0.1, (v.matZ0 + v.matZ1) / 2);
-    } else if (p.t === 'mush') {
-      const H = TYPES.mush.H, z = z0 + 0.9;
-      add(g, new THREE.CylinderGeometry(0.16, 0.42, H - 0.18, 16), mat('m', pal.mats[0], { roughness: 0.8 }), 0, (H - 0.18) / 2, z);
-      add(g, new THREE.SphereGeometry(0.32, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat('leather', 0x7a4a2a, { roughness: 0.6 }), 0, H - 0.2, z).scale.y = 0.6;
-    }
-  }
+  for (const p of course.pieces) drawPiece(p);
+  if (course.endless) { for (const g of E.gates) drawGate(g); }
+  else {
   // finish arch
-  const end = courseEnd(), arch = new THREE.Group(); courseG.add(arch);
+  const arch = new THREE.Group(); courseG.add(arch);
   const pole = mat('m', arena.A.accent);
-  for (const s of [-1, 1]) { const po = add(arch, geo.post, pole, s * 1.4, 1.6, end); po.scale.set(2, 3.2, 2); }
+  const end = courseEnd(); for (const s of [-1, 1]) { const po = add(arch, geo.post, pole, s * 1.4, 1.6, end); po.scale.set(2, 3.2, 2); }
   const ban = add(arch, new THREE.BoxGeometry(0.06, 0.6, 3.1), [mat('fin', 0xffffff), new THREE.MeshStandardMaterial({ map: textTex('FINISH', '#111827', '#ffcf3a') }), mat('fin', 0xffffff), mat('fin', 0xffffff), mat('fin', 0xffffff), mat('fin', 0xffffff)], 0, 3.0, end);
   ban.material[1].map.rotation = 0; ban.material[1].map.center.set(0.5, 0.5);
+  }
   // stars
-  const gold = mat('gold', 0xffd23f, { emissive: 0xffa800, emissiveIntensity: 0.6, metalness: 0.3, roughness: 0.3 });
-  for (const s of course.stars) { const m = add(courseG, geo.star, gold, 0, s.y, s.z); m.userData.star = s; starVis.push(m); }
+  for (const s of course.stars) drawStar(s);
   // build grid (only while building)
   if (!playing) {
     const gm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22 });
-    for (let c = 2; c <= end; c++) add(courseG, new THREE.PlaneGeometry(1.9, 0.03), gm, 0, 0.004, c, false).rotation.x = -Math.PI / 2;
+    for (let c = 2; c <= courseEnd(); c++) add(courseG, new THREE.PlaneGeometry(1.9, 0.03), gm, 0, 0.004, c, false).rotation.x = -Math.PI / 2;
   }
 }
 
@@ -299,25 +324,30 @@ function addSkills(g) {
   K.trampBack = { ...K.backTuck, id: 'trampBack', name: 'Super back flip', vy: 6.4, vyR: 6.4, vz: 1.6, vzR: 1.6, entry: ['stand', 'rebound', 'punchF'] };
   K.trampDouble = { ...K.doubleBack, id: 'trampDouble', name: 'Super double!', vy: 7.2, vyR: 7.2, vz: 1.6, vzR: 1.6, entry: ['stand', 'rebound', 'punchF'] };
 }
+function addPhys(p) {
+  const fixed = (x, y, z) => world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z));
+  const box = (hx, hy, hz, x, y, z, f = 1.2) => world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setFriction(f).setCollisionGroups(GROUP_WORLD), fixed(x, y, z));
+  if (p.t === 'block') box(0.8, p.h * LV / 2, 0.5, 0, p.h * LV / 2, p.c + 0.5);
+  else if (p.t === 'tramp') box(0.8, TYPES.tramp.top / 2, 0.5, 0, TYPES.tramp.top / 2, p.c + 0.5);
+  else if (p.t === 'bar') bars[p.c] = createBar(RAPIER, world, { height: TYPES.bar.H, z: p.c + 0.8 });
+  else if (p.t === 'rings') ringsOf[p.c] = createRings(RAPIER, world, { height: TYPES.rings.H, z: p.c + 0.8 });
+  else if (p.t === 'mush') mushOf[p.c] = createMushroom(RAPIER, world, { height: TYPES.mush.H, z: p.c + 0.9, collider: false });
+  else if (p.t === 'vault') {
+    const v = vaultGeo(p);
+    box(0.475, 0.1, 0.6, 0, v.H - 0.1, v.tableZ + 0.6, 1); box(0.18, (v.H - 0.2) / 2, 0.25, 0, (v.H - 0.2) / 2, v.tableZ + 0.6, 1);
+    box(0.3, 0.06, 0.6, 0, 0.06, v.boardZ - 0.2, 1.3); box(1.1, 0.1, (v.matZ1 - v.matZ0) / 2, 0, 0.1, (v.matZ0 + v.matZ1) / 2, 1.3);
+  }
+}
 function buildWorld() {
   if (view) { scene.remove(view.group); view = null; }
   if (world) world.free();
-  world = createWorld(RAPIER);
-  const fixed = (x, y, z) => world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z));
-  const box = (hx, hy, hz, x, y, z, f = 1.2) => world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setFriction(f).setCollisionGroups(GROUP_WORLD), fixed(x, y, z));
-  bars = {}; ringsOf = {}; mushOf = {};
-  for (const p of course.pieces) {
-    if (p.t === 'block') box(0.8, p.h * LV / 2, 0.5, 0, p.h * LV / 2, p.c + 0.5);
-    else if (p.t === 'tramp') box(0.8, TYPES.tramp.top / 2, 0.5, 0, TYPES.tramp.top / 2, p.c + 0.5);
-    else if (p.t === 'bar') bars[p.c] = createBar(RAPIER, world, { height: TYPES.bar.H, z: p.c + 0.8 });
-    else if (p.t === 'rings') ringsOf[p.c] = createRings(RAPIER, world, { height: TYPES.rings.H, z: p.c + 0.8 });
-    else if (p.t === 'mush') mushOf[p.c] = createMushroom(RAPIER, world, { height: TYPES.mush.H, z: p.c + 0.9, collider: false });
-    else if (p.t === 'vault') {
-      const v = vaultGeo(p);
-      box(0.475, 0.1, 0.6, 0, v.H - 0.1, v.tableZ + 0.6, 1); box(0.18, (v.H - 0.2) / 2, 0.25, 0, (v.H - 0.2) / 2, v.tableZ + 0.6, 1);
-      box(0.3, 0.06, 0.6, 0, 0.06, v.boardZ - 0.2, 1.3); box(1.1, 0.1, (v.matZ1 - v.matZ0) / 2, 0, 0.1, (v.matZ0 + v.matZ1) / 2, 1.3);
-    }
+  world = createWorld(RAPIER, { floor: false });
+  { // the module's floor stops at 40 m: ours runs the whole length (Endless goes on and on)
+    const fb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.1, 0));
+    world.createCollider(RAPIER.ColliderDesc.cuboid(40, 0.1, 5000).setFriction(1.2).setCollisionGroups(GROUP_WORLD), fb);
   }
+  bars = {}; ringsOf = {}; mushOf = {};
+  for (const p of course.pieces) addPhys(p);
   gym = createGymnast(RAPIER, world, { mode: GMODE, position: [0, 0, 0.9] });
   addSkills(gym);
   view = createGymnastView(THREE, gym, { colors: DRESS }); scene.add(view.group);
@@ -381,8 +411,9 @@ function go(withFlip) {
   } else if (s.kind === 'mush') {
     gym.useMushroom(mushOf[s.p.c]);
     P.station = { p: s.p, phase: 'mush' };
-    queue(...(Math.abs(s.at - z) > 0.2 ? [run(s.at)] : []), { id: 'mrCircles', opts: { n: 2 } });
-  } else {
+    queue(...(Math.abs(s.at - z) > 0.2 ? [run(s.at)] : []), { id: 'mrCircles', opts: { n: course.endless ? 1 : 2 } });
+  } else if (course.endless) queue(run(z + 4));
+  else {
     queue(run(s.at));
     P.station = { phase: 'finish' };
   }
@@ -499,10 +530,10 @@ function starsTick() {
   for (const m of starVis) {
     const s = m.userData.star; if (P.got.has(s)) continue;
     const d = Math.min(Math.hypot(c[1] - s.y, c[2] - s.z), Math.hypot(hd.y - s.y, hd.z - s.z));
-    if (d < 0.65) { P.got.add(s); m.userData.pop = 0; grade('⭐', 'var(--acc)'); updStars(); }
+    if (d < 0.65) { P.got.add(s); m.userData.pop = 0; grade('⭐', 'var(--acc)'); updStars(); if (course.endless) { E.time += 2; gzFlash('⭐', '+2 seconds'); } }
   }
 }
-const updStars = () => { $('pStars').textContent = `⭐ ${P.got.size}/${course.stars.length}`; };
+const updStars = () => { $('pStars').textContent = course.endless ? `⭐ ${P.got.size}` : `⭐ ${P.got.size}/${course.stars.length}`; };
 function finish() {
   if (P.done) return; P.done = true; P.station = null;
   const n = P.got.size, N = course.stars.length, t = (performance.now() - P.t0) / 1000;
@@ -511,6 +542,134 @@ function finish() {
   $('dInfo').textContent = `${P.flips} flip${P.flips === 1 ? '' : 's'} · ${t.toFixed(1)} seconds`;
   setTimeout(() => $('doneSheet').classList.add('on'), 900);
 }
+
+// ====================================================================================
+// Endless: a course that keeps building itself ahead of him and slowly gets harder.
+// A clock runs down; stars (+2 s) and time gates (+5..12 s) top it up. Score = metres.
+// Every segment starts and ends on the floor with room to land, so it is always passable.
+// ====================================================================================
+const E = { seed: 0, rnd: null, genTo: 4, gates: [], nextGate: 26, time: 30, dist: 0, best: 0, last: null, newP: [], newS: [], newG: [], cullT: 0 };
+try { E.best = +localStorage.getItem('fs-endless-best') || 0; } catch {}
+const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+function genSeg() {
+  const r = E.rnd, c = E.genTo, d = Math.min(1, c / 400);
+  const put = p => { course.pieces.push(p); E.newP.push(p); }, star = (z, y) => { const st = { z, y }; course.stars.push(st); E.newS.push(st); };
+  if (c >= E.nextGate) { const g = { z: c + 0.5, bonus: Math.max(8, Math.round(15 - 7 * d)), hit: false }; E.gates.push(g); E.newG.push(g); E.nextGate = c + 26 + Math.floor(r() * 8); E.genTo = c + 2; return; }
+  const W = [['flat', 2.4 - d], ['stairs', 2 + d], ['bounce', 1.3], ['bar', 0.8 + d], ['rings', 0.7 + d], ['vault', 0.5 + 0.3 * d], ['mush', 0.8]];
+  let x = r() * W.reduce((a, w) => a + w[1], 0), kind = 'flat';
+  for (const [k, w] of W) if ((x -= w) <= 0) { kind = k; break; }
+  if (kind === E.last && kind !== 'stairs') kind = 'flat';
+  E.last = kind;
+  if (kind === 'flat') { const w = 2 + Math.floor(r() * 3); if (r() < 0.6) star(c + w / 2, 1.5 + r() * 0.6); E.genTo = c + w; }
+  else if (kind === 'stairs') {
+    const n = 2 + Math.floor(r() * (2 + 3 * d)), maxH = d > 0.35 ? 3 : 2; let h = 0, top = 0;
+    for (let i = 0; i < n; i++) {
+      if (i < Math.ceil(n / 2)) h = Math.min(maxH, h + (d > 0.6 && r() < 0.35 ? 2 : 1)); else if (r() < 0.5) h = Math.max(1, h - 1);
+      put({ t: 'block', c: c + i, h }); top = Math.max(top, h);
+    }
+    star(c + n / 2, LV * top + 1.8 + r() * 0.5); E.genTo = c + n + 2;
+  } else if (kind === 'bounce') {
+    const n = d > 0.2 && r() < 0.6 ? 2 : 1;
+    for (let i = 0; i < n; i++) { put({ t: 'tramp', c: c + 2 + 3 * i }); star(c + 3.6 + 3 * i, 3.0 + r() * 0.6); }
+    E.genTo = c + 2 + 3 * (n - 1) + 5;
+  } else if (kind === 'bar' || kind === 'rings') { put({ t: kind, c: c + 2 }); star(c + 4.3, 2.0 + r() * 0.5); E.genTo = c + 7; }
+  else if (kind === 'vault') { put({ t: 'vault', c: c + 5 }); star(c + 9.6, 2.4); E.genTo = c + 13; }
+  else if (kind === 'mush') { put({ t: 'mush', c: c + 2 }); E.genTo = c + 7; }
+}
+// keep the course 60 m ahead of him; draw and add physics for the new bits only
+function extendEndless(z) {
+  E.newP = []; E.newS = []; E.newG = [];
+  while (E.genTo < z + 60) genSeg();
+  for (const p of E.newP) { drawPiece(p); if (world) addPhys(p); }
+  for (const st of E.newS) drawStar(st);
+  for (const g of E.newG) drawGate(g);
+}
+function startEndless(seed) {
+  E.seed = typeof seed === 'number' ? seed : (Math.random() * 1e9) | 0; E.rnd = mulberry(E.seed);
+  Object.assign(E, { genTo: 4, gates: [], nextGate: 24, time: 40, dist: 0, last: null, cullT: 0 });
+  const ar = ARENAS[Math.floor(Math.random() * ARENAS.length)].id;
+  course = { arena: ar, pieces: [], stars: [], endless: true };
+  E.newP = []; E.newS = []; E.newG = []; while (E.genTo < 64) genSeg();
+  playing = true; document.body.classList.add('playing', 'endless'); $('kit').classList.remove('on'); $('doneSheet').classList.remove('on');
+  setArena(ar); buildWorld(); P.t0 = performance.now(); updStars();
+  $('pTime').hidden = false; updTime();
+  $('hint').innerHTML = '<b>Run as far as you can!</b> ⭐ = +2 seconds, gates = more time<br><b>Swipe ➡</b> to run · <b>⬆</b> jump · <b>draw ⟲</b> to flip';
+  $('hint').classList.remove('off'); cam.z = cam.tz = 3; say(arenaById(ar).name + '!');
+}
+const updTime = () => { $('pTime').textContent = `⏱ ${Math.max(0, Math.ceil(E.time))} · ${Math.floor(E.dist)} m`; $('pTime').classList.toggle('low', E.time < 6); };
+function endlessTick(dt) {
+  const z = comZ();
+  E.dist = Math.max(E.dist, z - 0.9);
+  E.time -= dt;
+  for (const g of E.gates) if (!g.hit && z > g.z) { g.hit = true; E.time += g.bonus; gzFlash('⏱', `+${g.bonus} seconds!`); }
+  if (z > E.genTo - 60) extendEndless(z);
+  if ((E.cullT += dt) > 1) { E.cullT = 0; for (const o of courseG.children) { const pz = o.userData.piece ? o.userData.piece.c : o.userData.gate ? o.userData.gate.z : o.userData.star ? o.userData.star.z : null; if (pz !== null) o.visible = pz > z - 25; } }
+  updTime();
+  if (E.time <= 0) endEndless();
+}
+function endEndless() {
+  if (P.done) return; P.done = true; P.station = null; E.time = 0; updTime();
+  const m = Math.floor(E.dist), isBest = m > E.best;
+  if (isBest) { E.best = m; try { localStorage.setItem('fs-endless-best', String(m)); } catch {} }
+  $('dStars').textContent = isBest ? '🏆' : '🏃';
+  $('dTitle').textContent = `${m} metres!`;
+  $('dInfo').textContent = (isBest ? 'New best! ' : `Best: ${E.best} m · `) + `${P.got.size} ⭐ · ${P.flips} flip${P.flips === 1 ? '' : 's'}`;
+  gzFlash('⏱', 'Time!', 'bad');
+  setTimeout(() => $('doneSheet').classList.add('on'), 1100);
+}
+
+// ====================================================================================
+// Share codes: a course packed into ~30 letters (no 0/O/1/I), last letter is a check letter
+// ====================================================================================
+const ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', TCODE = ['block', 'tramp', 'bar', 'rings', 'vault', 'mush'];
+const csum = (bits, n) => { let s = 7; for (let i = 0; i < n; i++) s = (s * 5 + bits[i] * (i % 11 + 1)) % 32; return s; };
+function encodeCourse(cr) {
+  const bits = [], put = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >> i) & 1); };
+  const ps = [...cr.pieces].sort((a, b) => a.c - b.c).slice(0, 63), ss = [...cr.stars].sort((a, b) => a.z - b.z).slice(0, 15);
+  put(0, 2); put(Math.max(0, ARENAS.findIndex(a => a.id === cr.arena)), 3); put(ps.length, 6);
+  let pc = 0; for (const p of ps) { const dc = Math.min(63, p.c - pc); put(TCODE.indexOf(p.t), 3); put(p.t === 'block' ? p.h - 1 : 0, 2); put(dc, 6); pc += dc; }
+  put(ss.length, 4); let pz = 0;
+  for (const st of ss) { const dz = Math.max(0, Math.min(127, Math.round((st.z - pz) * 2))); put(dz, 7); pz += dz / 2; put(Math.max(0, Math.min(15, Math.round((st.y - 0.8) * 4))), 4); }
+  const n = bits.length, sum = csum(bits, n);
+  while (bits.length % 5) bits.push(0);
+  let out = ''; for (let i = 0; i < bits.length; i += 5) { let v = 0; for (let k = 0; k < 5; k++) v = v * 2 + bits[i + k]; out += ALPH[v]; }
+  return out + ALPH[sum];
+}
+function decodeCourse(text) {
+  const t = String(text).toUpperCase().replace(/O/g, '0').replace(/[^23456789A-Z]/g, '').replace(/[IO]/g, '');
+  if (t.length < 4) return null;
+  const bits = []; for (const ch of t.slice(0, -1)) { const v = ALPH.indexOf(ch); if (v < 0) return null; for (let i = 4; i >= 0; i--) bits.push((v >> i) & 1); }
+  let pos = 0; const get = n => { let v = 0; for (let i = 0; i < n; i++) { if (pos >= bits.length) throw 0; v = v * 2 + bits[pos++]; } return v; };
+  try {
+    if (get(2) !== 0) return null;
+    const cr = { arena: (ARENAS[get(3)] || ARENAS[0]).id, pieces: [], stars: [] };
+    let n = get(6), pc = 0;
+    for (let i = 0; i < n; i++) { const t3 = get(3), h = get(2) + 1; pc += get(6); const ty = TCODE[t3]; if (!ty) return null; cr.pieces.push(ty === 'block' ? { t: ty, c: pc, h } : { t: ty, c: pc }); }
+    n = get(4); let pz = 0;
+    for (let i = 0; i < n; i++) { pz += get(7) / 2; cr.stars.push({ z: pz, y: 0.8 + get(4) / 4 }); }
+    if (ALPH[csum(bits, pos)] !== t.slice(-1)) return null;
+    // keep only pieces that fit (a typo that slipped through must not break the game)
+    const ok = []; for (const p of cr.pieces) { let free = p.c >= 2 && p.c + TYPES[p.t].w <= 72; for (let k = 0; k < TYPES[p.t].w && free; k++) if (pieceAt(p.c + k, ok)) free = false; if (free) ok.push(p); }
+    cr.pieces = ok; cr.stars = cr.stars.filter(st => st.z >= 2 && st.y <= 4.6);
+    return cr;
+  } catch { return null; }
+}
+const prettyCode = c => c.match(/.{1,4}/g).join(' ');
+function openShare(prefill = '') {
+  $('shN').textContent = $('shN2').textContent = store.slot + 1;
+  $('shCode').textContent = prettyCode(encodeCourse(course));
+  $('shIn').value = prefill; $('shMsg').textContent = ''; $('shareSheet').classList.add('on');
+}
+$('bShare').onclick = () => openShare();
+$('shClose').onclick = () => $('shareSheet').classList.remove('on');
+$('shCopy').onclick = async () => { const code = $('shCode').textContent; try { await navigator.clipboard.writeText(code); toast('Code copied!'); } catch { toast('Press and hold the code to copy it'); } };
+$('shLoad').onclick = () => {
+  const cr = decodeCourse($('shIn').value);
+  if (!cr) { $('shMsg').textContent = 'Hmm, that code does not work. Check each letter and try again.'; return; }
+  store.slots[store.slot] = course = cr; save(); setArena(cr.arena); resetBuildCam();
+  $('shareSheet').classList.remove('on'); toast(`Got it! It's in course ${store.slot + 1}`);
+};
+$('bEndless').onclick = () => startEndless();
 
 // ---------- HUD feedback ----------
 // the instant a gesture is read: icon + the move it means (same pill as Free Play)
@@ -682,11 +841,14 @@ function fitDist(width, height) {
 function resetBuildCam() { cam.z = cam.tz = Math.max(4, fitWidth() / 2 - 1.2); }
 const fitWidth = () => Math.min(14, Math.max(7, 14 * Math.min(1, camera.aspect / 1.2)));
 function enterBuild() {
+  const wasEndless = course.endless; course = store.slots[store.slot]; $('pTime').hidden = true; document.body.classList.remove('endless');
+  if (wasEndless) setArena(course.arena);
   playing = false; document.body.classList.remove('playing'); $('doneSheet').classList.remove('on');
   ptr = null; buildWorld(); drawCourse(); $('skill').textContent = ''; $('combo').textContent = '';
 }
 function enterPlay() {
-  playing = true; document.body.classList.add('playing'); $('kit').classList.remove('on'); $('doneSheet').classList.remove('on');
+  if (course.endless) return startEndless();
+  playing = true; $('pTime').hidden = true; document.body.classList.add('playing'); $('kit').classList.remove('on'); $('doneSheet').classList.remove('on');
   drawCourse(); buildWorld(); P.t0 = performance.now(); updStars();
   $('hint').innerHTML = HINT; $('hint').classList.remove('off');
   cam.z = cam.tz = 3; say('Go!');
@@ -718,7 +880,7 @@ function frame(now) {
     for (const ev of gym.events.splice(0)) { if (ev.type === 'skillStart') onStartFlight(); if (playing) handle(ev); }
   }
   if (n === 6) acc = 0;
-  if (playing && !P.done) { stationTick(dt); starsTick(); }
+  if (playing && !P.done) { stationTick(dt); starsTick(); if (course.endless) endlessTick(dt); }
   view.update();
   // rings follow their bodies
   for (const g of courseG.children) if (g.userData.rings) {
@@ -748,10 +910,11 @@ function frame(now) {
 }
 
 drawTools(); drawSlots();
+if (/^#c-[0-9A-Za-z]+$/.test(location.hash)) setTimeout(() => openShare(location.hash.slice(3)), 300);
 arena = null; setArena(course.arena); buildWorld(); resetBuildCam();
 $('load').remove();
 requestAnimationFrame(frame);
-window.__cam = { camera, V: THREE.Vector3 }; window.__build = { get gym() { return gym; }, get P() { return P; }, act, enterPlay, enterBuild, get course() { return course; }, nextStop, surf };
+window.__cam = { camera, V: THREE.Vector3 }; window.__build = { E, encodeCourse, decodeCourse, startEndless,  get gym() { return gym; }, get P() { return P; }, act, enterPlay, enterBuild, get course() { return course; }, nextStop, surf };
 </script>
 </body>
 </html>

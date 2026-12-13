@@ -8,7 +8,7 @@
 // Whole-body attitude is tracked as: theta = somersault angle about the lane's lateral axis
 // (backward rotation is negative), phi = twist about the body's long axis, tilt = lean out of plane.
 
-export const VERSION = '0.20.2';
+export const VERSION = '0.21.0';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -347,13 +347,13 @@ export function createGymnast(R, world, opts = {}) {
     if (n.startsWith('kn')) return 0.03 * soft;
     return 0;
   }
-  const EASE0 = 0.4, EASEG = 4.0;
+  const EASE0 = 0.4, EASEG = 4.0, OPENT = 0.08; // OPENT: seconds of extra turn while he opens out
   function driveJoints() {
     const w = cmd.w;
     cmd.gainNow += (cmd.gain - cmd.gainNow) * Math.min(1, dt * 14);
     const g = cmd.gainNow, gd = Math.sqrt(g);
     // how hard the joints may start and stop: gentle for ordinary pose changes (ease in, ease out), harder only for explosive ones (punch, push, snap)
-    const ease = EASE0 + (1 - EASE0) * clamp((cmd.gain - 1) / EASEG, 0, 1);
+    const ease = grips.L || grips.R ? 1 : EASE0 + (1 - EASE0) * clamp((cmd.gain - 1) / EASEG, 0, 1); // on the apparatus the swing needs its full speed (the apparatus module shapes that motion)
     for (const J of joints) {
       const target = clamp(cmd.pose[J.name], J.lim[0], J.lim[1]), amax = J.amax * ease;
       // critically damped follower (implicit, so any blend time is stable) with a human speed limit
@@ -575,7 +575,7 @@ export function createGymnast(R, world, opts = {}) {
     as.steer = { target, h: groundY + LAND_H, k: mode.air };
     const res = { saltos, twists, shape, T, shapeTime: 0, opened: null, peakY: 0 };
     let cued = false;
-    let t = 0, open = false, half = false, saved = false, cur = '', thB = st.theta; // thB: whole-body angle (pelvis angle swings about when the shape changes)
+    let t = 0, open = false, half = false, saved = false, lateTw = false, cur = '', thB = st.theta; // thB: whole-body angle (pelvis angle swings about when the shape changes)
     st.phase = 'air';
     // Changing the move in mid-air (gym.interrupt): another salto if the height allows, more twist, a new shape.
     fl = !morphable ? null : { try(def, o) {
@@ -631,13 +631,13 @@ export function createGymnast(R, world, opts = {}) {
         const i = input(); shape = i.shape || shape;
         // left too late: he opens by himself once he would over-rotate too far to save (later in Realistic) (costs a step or worse, not a crash on his back)
         const wo = sp.L / I_PREP;
-        if (!saved && saltos !== 0 && t > 0.12 && sg * (thB + wo * tr + (sp.w - wo) * 0.08 - target) > 0.8 - 0.9 * (mode.tol - 1)) { saved = true; res.saved = true; }
-        if (res.ideal === undefined && saltos !== 0 && t > 0.12 && sg * (thB + wo * tr + (sp.w - wo) * 0.08 - target) >= 0) res.ideal = t; // when he would have opened by himself
-        const auto = i.open === undefined && (saltos === 0 ? tr < 0.2 : sg * (thB + wo * tr + (sp.w - wo) * 0.08 - target) >= 0 && t > 0.12); // no open given: he opens by himself, the player only shapes or twists
+        if (!saved && saltos !== 0 && t > 0.12 && sg * (thB + wo * tr + (sp.w - wo) * OPENT - target) > 0.8 - 0.9 * (mode.tol - 1)) { saved = true; res.saved = true; }
+        if (res.ideal === undefined && saltos !== 0 && t > 0.12 && sg * (thB + wo * tr + (sp.w - wo) * OPENT - target) >= 0) res.ideal = t; // when he would have opened by himself
+        const auto = i.open === undefined && (saltos === 0 ? tr < 0.2 : sg * (thB + wo * tr + (sp.w - wo) * OPENT - target) >= 0 && t > 0.12); // no open given: he opens by himself, the player only shapes or twists
         const was = open; open = (i.open === undefined ? open || auto : !!i.open) || saved || (tr < 0.13); if (open && !was && res.opened === null) res.opened = t;
         if (i.twist !== undefined) { as.phiRate = TAU * i.twist; as.phiRef += as.phiRate * dt; }
       } else if (!open) {
-        const wo = sp.L / I_PREP, pred = thB + wo * tr + (sp.w - wo) * 0.08; // 0.08 s: extra turn while opening
+        const wo = sp.L / I_PREP, pred = thB + wo * tr + (sp.w - wo) * OPENT; // 0.08 s: extra turn while opening
         if (saltos === 0 ? tr < 0.2 : (sg * (pred - target) >= 0 && t > 0.12) || tr < 0.13) { open = true; res.opened = t; }
       }
       // twist reference
@@ -751,14 +751,25 @@ export function createGymnast(R, world, opts = {}) {
     emit('result', { result: res });
     return res;
   }
+  const FALL = { still: 0.1, tmin: 0.3, v: 1.0 };
   function* goFall(reason) {
-    st.ragdoll = true; st.phase = 'fall'; emit('fall', { reason }); armsCollide(true);
+    st.ragdoll = true; st.phase = 'fall'; emit('fall', { reason }); armsCollide(true); legsCollide(true); as.hover = 0; as.drive = null; as.hold = null; st.adjust = null; // whatever he was in the middle of (a landing step has the leg colliders off) is over
     queue.length = 0;
     setPose('limp', { gain: 0.012, blend: 0.12 });
     as.att = 'off'; as.steer = null; as.lift = 0;
-    let still = 0, t = 0;
-    while (t < 5 && (still < 0.45 || t < 0.9)) {
-      const c = com(); still = Math.hypot(...c.v) < 0.3 ? still + dt : 0; t += dt; yield;
+    let still = 0, t = 0, down = false; const ph = rnd() * 3, fun = opts.funnyFalls !== false;
+    const pose = { ...cmd.pose }; cmd.pose = pose; st.pose = 'flail';
+    while (t < 5 && (still < FALL.still || t < FALL.tmin)) {
+      const c = com(); still = down && Math.hypot(...c.v) < FALL.v ? still + dt : 0;
+      if (!down && (touch.body || touch.hands) && t > 0.05) { down = true; emit('splat', { impact: Math.hypot(...c.v) }); }
+      // going over: arms windmill and legs pedal, each side out of step, until he hits the floor; then he flops, with one last twitch of the legs
+      const k = fun ? (down ? Math.max(0, 1 - (t - 0) * 2.2) * 0.35 : 1) : 0;
+      cmd.gain = 0.012 + 0.2 * k;
+      for (const [sd, o] of [['L', 0], ['R', 2.1]]) {
+        pose['sh' + sd] = -0.3 + k * (-1.3 + 1.5 * Math.sin(19 * t + ph + o)); pose['el' + sd] = -0.4 - 0.5 * k * (1 + Math.sin(23 * t + o));
+        pose['ab' + sd] = 0.1 + 0.7 * k; pose['hip' + sd] = -0.2 - k * (0.5 + 0.6 * Math.sin(15 * t + ph + o + 1)); pose['kn' + sd] = 0.3 + k * (0.7 + 0.6 * Math.sin(15 * t + ph + o));
+      }
+      t += dt; yield;
     }
     if (opts.autoGetUp === false) { while (!st.wantUp) yield; }
     st.wantUp = false;
@@ -777,7 +788,7 @@ export function createGymnast(R, world, opts = {}) {
     if (prone) {
       // hands under the shoulders, press the chest up
       setPose({ spine: -0.15, neck: -0.35, sh: -1.35, ab: 0.25, el: -1.7, hip: -0.1, kn: 0.15, an: 0.6 }, { gain: 0.8, blend: 0.4 });
-      yield* ramp(0.4, k => { as.strength = 0.8 * k; });
+      yield* ramp(0.2, k => { as.strength = 0.8 * k; });
       setPose({ spine: -0.25, neck: -0.4, sh: -1.3, ab: 0.2, el: -0.25, hip: -0.25, kn: 0.3, an: 0.3 }, { gain: 1.2, blend: 0.5, stiff: ARMS });
       yield* ramp(GU.a, k => { as.strength = 0.8 + 1.0 * k; as.thetaRef = up + e0 * (1 - 0.22 * k); as.lift = 0.5 * k; as.liftY = y0 + (0.3 - y0) * k; });
       // knees come under, weight back onto the feet, hands still on the floor
@@ -787,7 +798,7 @@ export function createGymnast(R, world, opts = {}) {
     } else {
       // sit up, hands on the floor beside the hips, knees bending
       setPose({ spine: 0.45, neck: 0.35, sh: 0.45, ab: 0.3, el: -0.3, hip: -1.25, kn: 1.3, an: 0.1 }, { gain: 0.9, blend: 0.55 });
-      yield* ramp(GU.a + 0.15, k => { as.strength = 1.8 * k; as.thetaRef = up + e0 + (-0.45 * d - e0) * k; as.lift = 0.35 * k; as.liftY = y0 + (0.14 - y0) * k; });
+      yield* ramp(GU.a + 0.12, k => { as.strength = 1.8 * k; as.thetaRef = up + e0 + (-0.45 * d - e0) * k; as.lift = 0.35 * k; as.liftY = y0 + (0.14 - y0) * k; });
       // feet tuck in close, arms reach forward, rock over the feet
       setPose({ spine: 0.5, neck: 0.15, sh: -1.2, ab: 0.15, el: -0.2, hip: -2.15, kn: 2.4, an: -0.5 }, { gain: 1.2, blend: 0.5 });
       yield* ramp(GU.b, k => { as.strength = 1.8 + 0.4 * k; as.thetaRef = up - 0.45 * d * (1 - k); as.lean = 1.0 * k; as.lift = 0.35 + 0.55 * k; as.liftY = 0.14 + 0.22 * k; as.com = touch.feet ? 1.2 * k : 0; });
@@ -798,10 +809,14 @@ export function createGymnast(R, world, opts = {}) {
     setPose('stand', { gain: 1, blend: 0.5 });
     yield* ramp(GU.c * 0.5, k => { as.lean = 0.55 * (1 - k); as.liftY = 0.66 + 0.31 * k; as.com = 1.6; as.lift = 0.9 * (1 - k * k); });
     as.lift = 0; as.lean = null; ground(1.6);
-    yield* wait(0.2);
-    emit('gotUp', {});
+    emit('gotUp', {}); st.phase = 'recover';
+    if (opts.funnyFalls !== false) { // shakes his head clear as he straightens (does not hold anything up: a queued move starts over it)
+      const p2 = { ...cmd.pose }; cmd.pose = p2;
+      for (let t = 0; t < 0.4 && !queue.length; t += dt) { p2.neck = 0.3 * Math.sin(t * 34) * (1 - t / 0.4); yield; }
+      p2.neck = 0;
+    }
   }
-  const GU = { a: 0.6, b: 0.7, c: 0.9 };
+  const GU = { a: 0.33, b: 0.4, c: 0.46 }; // quick but still through every stage: about 1.5 s from the floor to standing
 
   // ----- skills -----
   // Each skill: { name, fig (official wording), entry: which states it can start from, run }.
@@ -1807,7 +1822,7 @@ export function createGymnast(R, world, opts = {}) {
     emit('skillStart', { id: q.id, name: def.name, entry: e, interrupt: true });
     cur = def.run(def, q.opts || {}, { entry: e, skip });
   }
-  function fall(reason) { if (st.ragdoll) return; fl = null; releaseAll(); entry = 'stand'; if (cur) cur.return(); curDef = null; st.skill = null; cur = goFall(reason); }
+  function fall(reason) { if (st.ragdoll) return; fl = null; releaseAll(); entry = 'stand'; if (cur) cur.return(); if (curDef && !curDef.link && !resultDone) finish(curDef, { landing: 'fall', ded: 1.0, reason }); /* every move started gives a result, also when he comes off half way */ curDef = null; st.skill = null; cur = goFall(reason); }
   function step() {
     st.t += dt;
     readContacts(); measure();
