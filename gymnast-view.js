@@ -252,6 +252,7 @@ void main() {`)
     focus: { lid: -0.22, brow: 0.32, by: -0.005, mouth: 'line' },
     grin: { lid: -0.42, brow: -0.12, by: 0.006, mouth: 'grin' },
     wince: { lid: 1.35, brow: -0.42, by: 0.002, mouth: 'clench' },
+    oops: { lid: -0.85, brow: -0.38, by: 0.009, mouth: 'o' },
   };
   let face = null, faceName = 'happy', faceUntil = 0, faceAuto = opts.autoFace !== false, lastRes = null, lidNow = FACE.happy.lid, browNow = FACE.happy.brow, byNow = 0;
   function buildFace(big) {
@@ -272,6 +273,7 @@ void main() {`)
     const grin = new THREE.Group(); g.add(grin); F.mouths.grin = grin;
     mk(new THREE.SphereGeometry(0.021, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 'mouth', [0, -0.033, 0.096], [-0.25, 0, 0], [1.55, 0.95, 0.44], grin);
     mk(new THREE.SphereGeometry(0.019, 12, 6), 'eyeWhite', [0, -0.0365, 0.0985], [-0.25, 0, 0], [1.45, 0.2, 0.46], grin);
+    F.mouths.o = mk(new THREE.SphereGeometry(0.012, 12, 8), 'mouth', [0, -0.043, 0.0985], [0, 0, 0], [0.9, 1.15, 0.45]);
     const cl = new THREE.Group(); g.add(cl); F.mouths.clench = cl;
     mk(new THREE.SphereGeometry(0.02, 14, 8), 'mouth', [0, -0.043, 0.097], [0, 0, 0], [1.2, 0.36, 0.4], cl);
     mk(new THREE.SphereGeometry(0.0185, 12, 6), 'eyeWhite', [0, -0.043, 0.0985], [0, 0, 0], [1.15, 0.13, 0.4], cl);
@@ -293,9 +295,11 @@ void main() {`)
     const now = performance.now();
     if (st.lastResult && st.lastResult !== lastRes) {
       lastRes = st.lastResult;
-      if (lastRes.landing === 'stuck') { faceName = 'grin'; faceUntil = now + 2600; }
+      if (lastRes.landing === 'stuck' && !(lastRes.ded > 0.05)) { faceName = 'grin'; faceUntil = now + 2600; }
+      else if (lastRes.landing !== 'fall' && lastRes.ded > 0.05) { faceName = 'oops'; faceUntil = now + 1300; fxSweat(1.3); }
     }
     if (st.ragdoll || st.phase === 'fall' || st.phase === 'getup') { faceName = 'wince'; faceUntil = now + 900; return; }
+    if (Math.abs(st.wobble || 0) > 0.45) { faceName = 'oops'; faceUntil = now + 500; return; }
     if (now < faceUntil) return;
     faceName = BUSY.test(st.phase || '') ? 'focus' : 'happy';
   }
@@ -316,7 +320,7 @@ void main() {`)
       chPos[i * 3] = h.x + r() * 0.06; chPos[i * 3 + 1] = h.y + r() * 0.06; chPos[i * 3 + 2] = h.z + r() * 0.06;
       chVel[i * 3] = r() * 0.9; chVel[i * 3 + 1] = 0.15 + Math.random() * 0.5; chVel[i * 3 + 2] = r() * 0.9; chAge[i] = 0;
     }
-    chalk.visible = true; chT = 0; chLast = performance.now();
+    chalk.visible = true; chT = 0; chLast = performance.now(); chalk.material.color.set(0xffffff);
   }
   function chalkStep() {
     if (!chalk.visible) return;
@@ -451,6 +455,49 @@ void main() {`)
   let trunk = null, trunkMesh = null, trunkLine = null;
   if (opts.style === 'blocks') buildBlocks(); else buildSmooth();
 
+  // ---------------- why it went wrong: an OOF burst, dizzy stars and dust on a fall; sweat and a "!" on a wobble ----------------
+  const fx = (() => {
+    const cache = (globalThis.__gvFxTex ||= {});
+    const tex = (key, draw, n = 128) => cache[key] || (cache[key] = (() => { const c = document.createElement('canvas'); c.width = c.height = n; draw(c.getContext('2d'), n); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })());
+    const starPath = (g, cx, cy, R, r, k = 5) => { g.beginPath(); for (let i = 0; i < k * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / k, rr = i % 2 ? r : R; g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } g.closePath(); };
+    const T = {
+      oof: () => tex('oof', (g, n) => { starPath(g, n / 2, n / 2, n * 0.48, n * 0.3, 11); g.fillStyle = '#ffd23f'; g.fill(); g.lineWidth = n * 0.03; g.strokeStyle = '#e63946'; g.stroke();
+        g.font = `900 ${n * 0.24}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = n * 0.05; g.strokeStyle = '#2a1030'; g.strokeText('OOF!', n / 2, n * 0.53); g.fillStyle = '#fff'; g.fillText('OOF!', n / 2, n * 0.53); }, 256),
+      star: () => tex('star', (g, n) => { starPath(g, n / 2, n / 2, n * 0.46, n * 0.2); g.fillStyle = '#ffe14d'; g.fill(); g.lineWidth = n * 0.06; g.strokeStyle = '#d99a00'; g.stroke(); }, 64),
+      sweat: () => tex('sweat', (g, n) => { g.beginPath(); g.moveTo(n * 0.5, n * 0.08); g.bezierCurveTo(n * 0.9, n * 0.55, n * 0.82, n * 0.92, n * 0.5, n * 0.92); g.bezierCurveTo(n * 0.18, n * 0.92, n * 0.1, n * 0.55, n * 0.5, n * 0.08); g.fillStyle = '#7fd3ff'; g.fill(); g.lineWidth = n * 0.06; g.strokeStyle = '#1a6fb0'; g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(n * 0.42, n * 0.62, n * 0.07, n * 0.12, 0.3, 0, 7); g.fill(); }, 64),
+      bang: () => tex('bang', (g, n) => { g.beginPath(); g.arc(n / 2, n / 2, n * 0.44, 0, 7); g.fillStyle = '#ff4757'; g.fill(); g.lineWidth = n * 0.06; g.strokeStyle = '#fff'; g.stroke(); g.font = `900 ${n * 0.62}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('!', n / 2, n * 0.55); }, 64),
+    };
+    const g = new THREE.Group(); group.add(g);
+    const spr = (t, s) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: t(), depthTest: false, transparent: true })); m.scale.setScalar(s); m.renderOrder = 10; m.visible = false; g.add(m); return m; };
+    const oof = spr(T.oof, 0.6), stars = [0, 1, 2].map(() => spr(T.star, 0.12)), sweat = spr(T.sweat, 0.11), bang = spr(T.bang, 0.2);
+    return { g, oof, stars, sweat, bang, oofT: -1, starsUntil: 0, sweatUntil: 0, wasRag: false, last: 0 };
+  })();
+  function fxSweat(s) { fx.sweatUntil = performance.now() + s * 1000; }
+  function fxStep() {
+    const st = gymnast.st, now = performance.now(), dt = Math.min(0.05, (now - (fx.last || now)) / 1000); fx.last = now;
+    const hp = P.head.body.translation();
+    const rag = !!(st && st.ragdoll);
+    if (rag && !fx.wasRag) {      // the moment he goes over
+      fx.oofT = 0; fx.starsUntil = now + 3200;
+      const pp = P.pelvis.body.translation();
+      for (let i = 0; i < CH; i++) { const r = () => Math.random() - 0.5; chPos[i * 3] = pp.x + r() * 0.3; chPos[i * 3 + 1] = 0.05; chPos[i * 3 + 2] = pp.z + r() * 0.3; chVel[i * 3] = r() * 2.2; chVel[i * 3 + 1] = 0.3 + Math.random() * 0.6; chVel[i * 3 + 2] = r() * 2.2; }
+      chalk.visible = true; chT = 0; chLast = now; chalk.material.color.set(0xe8e2d4);
+    }
+    fx.wasRag = rag;
+    if (fx.oofT >= 0) {
+      fx.oofT += dt; const t = fx.oofT, pop = t < 0.15 ? t / 0.15 * 1.25 : t < 0.3 ? 1.25 - (t - 0.15) / 0.15 * 0.25 : 1;
+      fx.oof.visible = t < 1.3; fx.oof.position.set(hp.x, hp.y + 0.45 + t * 0.25, hp.z); fx.oof.scale.setScalar(0.6 * pop); fx.oof.material.opacity = t < 1.0 ? 1 : Math.max(0, 1 - (t - 1.0) / 0.3);
+      if (t >= 1.3) fx.oofT = -1;
+    }
+    const dizzy = now < fx.starsUntil && !(st && /^(air|flight|run)$/.test(st.phase || ''));
+    fx.stars.forEach((s, i) => { s.visible = dizzy; if (dizzy) { const a = now / 260 + i * Math.PI * 2 / 3; s.position.set(hp.x + Math.cos(a) * 0.17, hp.y + 0.17 + Math.sin(a * 2) * 0.015, hp.z + Math.sin(a) * 0.17); } });
+    const w = Math.abs((st && st.wobble) || 0);
+    fx.sweat.visible = !rag && (w > 0.45 || now < fx.sweatUntil);
+    if (fx.sweat.visible) { const b = (now / 400) % 1; fx.sweat.position.set(hp.x + 0.13, hp.y + 0.1 - b * 0.06, hp.z + 0.04); fx.sweat.material.opacity = 1 - b * 0.6; }
+    fx.bang.visible = !rag && w > 0.75; if (fx.bang.visible) { fx.bang.position.set(hp.x, hp.y + 0.33, hp.z); fx.bang.scale.setScalar(0.2 * (1 + 0.15 * Math.sin(now / 60))); }
+  }
+  function fxFall() { fx.wasRag = false; const st = gymnast.st; const keep = st && st.ragdoll; if (st) st.ragdoll = true; fxStep(); if (st) st.ragdoll = keep; }
+
   // ---------------- API ----------------
   function update() {
     for (const [b, g] of items) { const t = b.translation(), q = b.rotation(); g.position.set(t.x, t.y, t.z); g.quaternion.set(q.x, q.y, q.z, q.w); }
@@ -458,6 +505,7 @@ void main() {`)
     if (faceAuto) autoFace();
     showFace();
     chalkStep();
+    if (opts.fx !== false && opts.style !== 'blocks') fxStep();
   }
   function relink() {
     for (const n in holders) { const h = holders[n]; h.mesh.material = h.mesh.userData.matKeys.map(k => M[k]); h.line.material = M.outline; h.line.visible = look !== 'arena'; }

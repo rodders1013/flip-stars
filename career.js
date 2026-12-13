@@ -388,6 +388,11 @@ addEventListener('message', ev => {
 
 SH.draw.career = drawCareer;
 SH.draw.comp = drawComp;
-window.Career = { onResult, onQuit, active: () => !!(C && C.run), get state() { return C; }, SEASONS, setPar: (m, a, app, v) => { ((PAR_APP[m] ||= {})[a] ||= {})[app] = v; } };
+// test hook: rival scores per apparatus for any competition (career thread input test)
+function fieldFor(si, ci, mode) {
+  const keep = C; C = { ...blank(), season: si, comp: ci, mode: mode === 'realistic' || mode === 'real' ? 'real' : 'fun' };
+  try { return { apps: compDef()[2], age: season().age, kit: season().kit, name: compDef()[0], field: makeField() }; } finally { C = keep; }
+}
+window.Career = { fieldFor, onResult, onQuit, active: () => !!(C && C.run), get state() { return C; }, SEASONS, setPar: (m, a, app, v) => { ((PAR_APP[m] ||= {})[a] ||= {})[app] = v; } };
 if ($('#career').classList.contains('on')) drawCareer();
 })();

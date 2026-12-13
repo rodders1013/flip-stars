@@ -74,20 +74,22 @@ html.lefty #play .top{flex-direction:row-reverse}
 #confetti span{position:absolute;top:-40px;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
 @media (prefers-reduced-motion:reduce){#mile{transform:translate(-50%,-50%)}#mile.on{animation:gzFade 2.4s forwards}}
+#pCtl{width:auto;padding:0 6px;display:flex;gap:2px;font-size:24px}#pCtl[hidden]{display:none}
+#pCtl span{border-radius:12px;padding:4px 6px;opacity:.45}#pCtl span.on{background:var(--acc);opacity:1}
 #ctlCode{background:none;border:0;color:var(--dim);font:700 17px system-ui;text-decoration:underline;margin-top:10px;cursor:pointer}
 #pts{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 150px);text-align:center;font-size:clamp(22px,4vw,32px);font-weight:700;color:var(--acc);text-shadow:0 3px 12px #000;pointer-events:none;opacity:0;z-index:3}
 #pts.up{animation:ptsUp 1.1s ease-out forwards}
 @keyframes ptsUp{0%{opacity:0;transform:translateY(16px) scale(.7)}15%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-30px)}}
 #balloons{position:fixed;inset:0;pointer-events:none;z-index:2}
-.bal{position:absolute;width:clamp(96px,13vw,132px);transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;display:flex;flex-direction:column;align-items:center;animation:balIn .35s ease-out,balBob 1.6s ease-in-out .35s infinite alternate;touch-action:none}
-.bal svg{width:78%;height:auto;filter:drop-shadow(0 6px 10px #0007)}
-.bal .nm{margin-top:-6px;background:#0b1238e6;border-radius:12px;padding:3px 8px;font-weight:700;font-size:clamp(14px,2.2vw,18px);line-height:1.1;text-align:center;white-space:nowrap}
+.bal{-webkit-appearance:none;appearance:none;padding:0;margin:0;background:none;color:#fff;position:absolute;width:var(--bw,112px);transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;display:flex;flex-direction:column;align-items:center;animation:balIn .35s ease-out,balBob 1.6s ease-in-out .35s infinite alternate;touch-action:none}
+.bal svg{display:block;width:100%;height:auto;aspect-ratio:1;filter:drop-shadow(0 6px 10px #0007)}
+.bal .nm{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);width:94%;font-weight:800;font-size:clamp(13px,1.9vw,17px);line-height:1.05;text-align:center;color:#fff;text-shadow:0 1px 3px #000,0 0 8px #000b}
 .bal .pv{display:block;font-size:.8em;color:var(--acc)}
 .bal.out{animation:balOut .5s ease-in forwards;pointer-events:none}
 .bal.popped{animation:balPop .32s ease-out forwards;pointer-events:none}
 @keyframes balIn{from{transform:translate(-50%,-10%) scale(.3);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
-@keyframes balBob{from{margin-top:0}to{margin-top:-14px}}
-@keyframes balOut{60%{opacity:0}to{transform:translate(-50%,-80%) scale(.85);opacity:0}}
+@keyframes balBob{from{margin-top:0}to{margin-top:-7px}}
+@keyframes balOut{to{transform:translate(-50%,-50%) scale(.55);opacity:0}}
 @keyframes balPop{to{transform:translate(-50%,-50%) scale(1.7);opacity:0}}
 @media (prefers-reduced-motion:reduce){.bal{animation:none}}
 #ctlSheet .grid{grid-template-columns:repeat(2,1fr)}
@@ -158,7 +160,7 @@ html.lefty #play .top{flex-direction:row-reverse}
     <div class="pill score" id="pStars">⭐ 0/0</div>
     <div class="pill score" id="pTime" hidden>⏱ 30</div>
     <div class="grow"></div>
-    <button class="round" id="pCtl" aria-label="Switch controls" hidden>🎈</button>
+    <button class="round" id="pCtl" aria-label="Switch controls" hidden><span data-c="pop">🎈</span><span data-c="swipe">👆</span></button>
     <button class="round" id="pAgain" aria-label="Start again">↺</button>
   </div>
   <div class="bottom"><div id="hint"></div></div>
@@ -735,7 +737,7 @@ let ENDLESS_CHOSEN = false;
 for (const b of document.querySelectorAll('#ctlSheet .grid button')) b.onclick = () => { CTL = b.dataset.c; try { localStorage.setItem('fs-endless-ctl', CTL); } catch {} ENDLESS_CHOSEN = true; $('ctlSheet').classList.remove('on'); beginEndless(); };
 $('ctlHome').onclick = () => goHome();
 $('ctlCode').onclick = () => openRunSheet(false);
-function setCtl(c) { CTL = c; try { localStorage.setItem('fs-endless-ctl', c); } catch {} $('pCtl').textContent = c === 'pop' ? '🎈' : '👆'; $('pCtl').setAttribute('aria-label', c === 'pop' ? 'Balloons (tap to swipe instead)' : 'Swipe (tap for balloons)'); if (c !== 'pop') { for (const o of TR.wave) o.remove(); TR.wave = []; } }
+function setCtl(c) { CTL = c; try { localStorage.setItem('fs-endless-ctl', c); } catch {} for (const sp of $('pCtl').children) sp.classList.toggle('on', sp.dataset.c === c); $('pCtl').setAttribute('aria-label', c === 'pop' ? 'Balloons on (tap for swipe)' : 'Swipe on (tap for balloons)'); if (c === 'pop') TR.waveT = Math.min(TR.waveT, 0.2); if (c !== 'pop') { for (const o of TR.wave) o.remove(); TR.wave = []; } }
 $('pCtl').onclick = () => { setCtl(CTL === 'pop' ? 'swipe' : 'pop'); gzFlash(CTL === 'pop' ? '🎈' : '👆', CTL === 'pop' ? 'Pop balloons' : 'Swipe & spin'); };
 $('rsBack').onclick = () => $('runSheet').classList.remove('on');
 $('rsGo').onclick = () => { if (!playRunCode($('rsIn').value)) $('rsMsg').textContent = 'Hmm, that code does not work. Check each letter.'; };
@@ -945,13 +947,13 @@ const $$ = q => [...document.querySelectorAll(q)];
 const TR = { recent: [], score: 0, best: 0, combo: 0, lastT: 0, wave: [], waveT: 1, ctx: '', tricks: 0, moreT: 0 };
 try { TR.best = +localStorage.getItem('fs-trick-best') || 0; } catch {}
 // [id, balloon name, points, tier 0 bronze / 1 silver / 2 gold]
-const T_JUMP = [['tuckJump', 'Tuck jump', 150, 0], ['straddleJump', 'Straddle jump', 200, 0], ['splitJump', 'Split leap', 250, 0], ['pikeJump', 'Pike jump', 250, 0], ['wolfJump', 'Wolf jump', 250, 0], ['sissone', 'Sissone', 250, 0], ['tuckJumpFull', 'Tuck jump full turn', 450, 1], ['ringJump', 'Ring jump', 450, 1], ['jumpDoubleTurn', 'Double turn', 650, 1], ['aerial', 'Aerial cartwheel', 700, 1], ['handstandRoll', 'Handstand roll', 350, 0], ['frontHandspring', 'Front handspring', 400, 0]];
-const T_FLIP = [['frontTuck', 'Front tuck', 500, 0], ['frontPike', 'Front pike', 600, 1], ['frontLayout', 'Front layout', 700, 1], ['frontFull', 'Front full', 1000, 1], ['doubleFront', 'Double front', 1500, 2], ['doubleFrontPike', 'Double front pike', 1800, 2], ['frontDoubleFull', 'Double full', 2000, 2],
-  ['frontHandspring+frontTuck', 'Handspring front', 1100, 1], ['frontHandspring+frontLayout', 'Handspring layout', 1400, 1], ['frontHandspring+doubleFront', 'Handspring double front', 2400, 2], ['frontHandspring+frontFull', 'Handspring front full', 1900, 2]];
-const T_TRAMP = [['boing', 'Big bounce', 300, 0], ['trampFront', 'Super front flip', 1200, 1], ['trampPike', 'Super pike', 1300, 1], ['trampLayout', 'Super layout', 1400, 1], ['trampFull', 'Super twister', 1600, 1], ['trampDoubleF', 'Super double front!', 2400, 2], ['trampDoubleFull', 'Super double twist!', 2600, 2], ['trampTriple', 'TRIPLE front!!', 3600, 2]];
+const T_JUMP = [['tuckJump', 'Tuck jump', 150, 0], ['straddleJump', 'Straddle jump', 200, 0], ['splitJump', 'Split leap', 250, 0], ['pikeJump', 'Pike jump', 250, 0], ['wolfJump', 'Wolf jump', 250, 0], ['sissone', 'Sissone', 250, 0], ['ringJump', 'Ring jump', 450, 1], ['frontHandspring', 'Front handspring', 400, 0]];
+const T_FLIP = [['frontTuck', 'Front tuck', 500, 0], ['frontPike', 'Front pike', 600, 1], ['frontLayout', 'Front layout', 700, 1], ['doubleFront', 'Double front', 1500, 2],
+  ['frontHandspring+frontTuck', 'Handspring front', 1100, 1], ['frontHandspring+frontLayout', 'Handspring layout', 1400, 1], ['frontHandspring+doubleFront', 'Handspring double front', 2400, 2], ['frontHandspring+frontPike', 'Handspring pike', 1250, 1], ['frontTuck+frontTuck', 'Front, front!', 1300, 1], ['frontHandspring+frontHandspring+frontTuck', 'Spring, spring, flip!', 1700, 2], ['frontPike+frontLayout', 'Pike then layout', 1600, 2]];
+const T_TRAMP = [['boing', 'Big bounce', 300, 0], ['trampFront', 'Super front flip', 1200, 1], ['trampPike', 'Super pike', 1300, 1], ['trampLayout', 'Super layout', 1400, 1], ['trampDoubleF', 'Super double front!', 2400, 2], ['trampTriple', 'TRIPLE front!!', 3600, 2]];
 const T_BAR = [['hbGiant', 'Giant swing', 800, 1], ['hbFlyaway', 'Flyaway', 1000, 1], ['hbFlyawayPike', 'Pike flyaway', 1200, 1], ['hbDoubleBack', 'Double back off', 2200, 2]];
 const T_RINGS = [['rgSwing', 'Big swing', 400, 0], ['rgFlyaway', 'Flyaway', 1000, 1], ['rgFlyawayPike', 'Pike flyaway', 1200, 1], ['rgDoubleBack', 'Double back off', 2200, 2]];
-const T_VAULT = [['vaultHandspring', 'Handspring vault', 800, 0], ['vaultPike', 'Piked handspring', 1000, 0], ['vaultFrontTuck', 'Front tuck vault', 1500, 1], ['vaultFrontLayout', 'Layout vault', 1700, 1], ['vaultFull', 'Full twist vault', 1800, 1], ['vaultFrontTuckFull', 'Tuck full vault', 2200, 2], ['vaultRoche', 'Double front vault!', 3200, 2]];
+const T_VAULT = [['vaultHandspring', 'Handspring vault', 800, 0], ['vaultPike', 'Piked handspring', 1000, 0], ['vaultFrontTuck', 'Front tuck vault', 1500, 1], ['vaultFrontLayout', 'Layout vault', 1700, 1], ['vaultRoche', 'Double front vault!', 3200, 2]];
 const PTS = Object.fromEntries([...T_JUMP, ...T_FLIP, ...T_TRAMP, ...T_BAR, ...T_RINGS, ...T_VAULT].map(t => [t[0], t[2]]));
 Object.assign(PTS, { mrCircles: 400, frontTuck: 500, backTuck: 500, doubleBack: 1500, frontPike: 600, hbMount: 100, rgMount: 100 });
 const fmt = n => n.toLocaleString();
@@ -1034,9 +1036,16 @@ function swipeTrick(kind, a) {
   doTrick(t);
 }
 // he keeps going: whenever nothing is planned, run on to the next thing and use it
+// Endless never turns him round: if a landing leaves him facing back, he is set straight on the spot (standing, facing forward)
+let backT = 0;
+function straighten() {
+  const z = comZ(), y = surf(z); gym.reset([0, y, z]); gym.setGround(y); P.q = null; P.station = null; P.pendingGo = false; P.cur = null;
+}
 let landT = 0, lastPh = '';
 function director() {
   const ph = gym.st.phase, now = performance.now(), st0 = P.station;
+  const onApp = gym.kit.grips.L || gym.kit.grips.R || (st0 && (st0.phase === 'hang' || st0.phase === 'dismount')) || (st0 && st0.phase === 'vault' && /^vault/.test(P.cur || ''));
+  if (gym.facing < 0 && !onApp && ph !== 'air' && ph !== 'block' && !gym.st.ragdoll && ph !== 'getup' && ph !== 'fall') { if ((backT += DT) > 0.05) { backT = 0; straighten(); return; } } else backT = 0;
   // off the bar, rings or vault and flying to the mat: plan the run out now, so he lands and runs on (no salute, no stop)
   if (st0 && ph === 'air' && !gym.kit.queue.length && ((st0.phase === 'dismount' && /Flyaway|Double(Back|Pike)/.test(P.cur || '')) || (st0.phase === 'vault' && /^vault/.test(P.cur || '') && comZ() > vaultGeo(st0.p).tableZ + 0.3))) {
     P.station = null; P.pendingGo = true; runOpts = { dist: 6, speed: RUN }; gym.perform({ id: 'run', opts: runOpts }); P.q = ['run']; return;
@@ -1046,7 +1055,6 @@ function director() {
   if (out && gym.kit.queue.length) { const items = [...gym.kit.queue]; gym.clearQueue(); if (gym.interrupt(items[0])) gym.perform(items.slice(1)); else gym.perform(items); return; }
   const rec = out && !gym.kit.queue.length;
   if ((gym.busy && !rec) || gym.st.ragdoll || gym.st.phase === 'getup' || P.station) return;
-  if (gym.facing < 0) { if (!gym.busy) queue('halfTurn'); return; }
   if (!gym.busy) { // got up beside a vault table after a fall: pop him out the far side so the run carries on
     const z = comZ(), vp = course.pieces.find(p => p.t === 'vault' && z > vaultGeo(p).tableZ - 1.0 && z < p.c + TYPES.vault.w);
     if (vp) { const z2 = vp.c + TYPES.vault.w + 0.4; gym.reset([0, 0, z2]); gym.setGround(surf(z2)); gzFlash('✨', 'Back on track!'); return; }
@@ -1059,21 +1067,48 @@ function director() {
 // balloons: little groups of random tricks that pop up and float away
 function clearBalloons() { $('balloons').replaceChildren(); TR.wave = []; }
 const BCOL = [['#ff8a3d', '#c45a12'], ['#3d9bff', '#1b5fc4'], ['#ffd23f', '#c99400']];
-function balloonSVG(tier) { const [c, d] = BCOL[tier]; return `<svg viewBox="0 0 80 100"><path d="M40 4C20 4 8 20 8 38c0 22 18 38 32 42 14-4 32-20 32-42C72 20 60 4 40 4z" fill="${c}" stroke="${d}" stroke-width="3"/><path d="M34 80h12l-6 8z" fill="${d}"/><path d="M40 88q-6 6 0 12" stroke="#fff8" stroke-width="2" fill="none"/><ellipse cx="28" cy="24" rx="7" ry="11" fill="#fff6" transform="rotate(-25 28 24)"/>${tier === 2 ? '<text x="40" y="50" font-size="26" text-anchor="middle">⭐</text>' : ''}</svg>`; }
+// see-through soap bubbles (tier colour on the rim): you can always see the gymnast through them
+function balloonSVG(tier) { const c = BCOL[tier][0]; return `<svg viewBox="0 0 100 100"><defs><radialGradient id="bub${tier}" cx="38%" cy="32%" r="72%"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="${c}" stop-opacity=".08"/><stop offset=".86" stop-color="${c}" stop-opacity=".28"/><stop offset="1" stop-color="${c}" stop-opacity=".7"/></radialGradient></defs><circle cx="50" cy="50" r="46" fill="url(#bub${tier})" stroke="${c}" stroke-opacity=".9" stroke-width="2.5"/><ellipse cx="33" cy="27" rx="13" ry="7" fill="#fff" opacity=".75" transform="rotate(-32 33 27)"/><circle cx="70" cy="72" r="3.5" fill="#fff" opacity=".5"/>${tier === 2 ? '<text x="50" y="30" font-size="16" text-anchor="middle">⭐</text>' : ''}</svg>`; }
+// the gymnast's box on screen (head to feet, plus room for a jump)
+function gymBox() {
+  const W = innerWidth, H = innerHeight, pr = v => { const p = new THREE.Vector3(v.x, v.y, v.z).project(camera); return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H }; };
+  const P3 = ['head', 'footL', 'pelvis'].map(n => pr(gym.parts[n].body.translation())), xs = P3.map(p => p.x), ys = P3.map(p => p.y);
+  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, top: Math.min(...ys) - H * 0.2, bot: Math.max(...ys) + 10, half: Math.max(70, (Math.max(...xs) - Math.min(...xs)) / 2 + 40) };
+}
+// bubbles drift out of his way if he comes toward them, so he is never hidden
+function dodgeBubbles(dt) {
+  if (!TR.wave.length) return;
+  const g = gymBox(), W = innerWidth;
+  for (const el of TR.wave) {
+    if (el.classList.contains('out') || el.classList.contains('popped')) continue;
+    const bw = parseFloat(el.style.getPropertyValue('--bw')) || 100, x = parseFloat(el.style.left), y = parseFloat(el.style.top);
+    if (Math.abs(x - g.x) < g.half + bw / 2 && y > g.top - bw / 2 && y < g.bot + bw / 2) {
+      const side = Math.sign(x - g.x) || 1;
+      if ((side > 0 && x > W - bw) || (side < 0 && x < bw)) el.style.top = Math.max(bw / 2 + 60, y - 520 * dt) + 'px';
+      else el.style.left = Math.max(bw / 2, Math.min(W - bw / 2, x + side * 520 * dt)) + 'px';
+    }
+  }
+}
 function spawnWave(ctx) {
   const pool = poolFor(ctx); if (!pool.length) return;
   const d = Math.min(1, E.dist / 250), n = Math.min(pool.length, innerWidth < 500 ? 2 : 3), pick = [];
   const w = t => [1, 0.6 + 0.4 * d, 0.35 + 0.5 * d][t[3]] * (TR.recent.includes(t[0]) ? 0.12 : 1); // gold shows up more the further he gets; just-seen tricks rarely come straight back
   while (pick.length < n) { const avail = pool.filter(t => !pick.includes(t)); let x = Math.random() * avail.reduce((a, t) => a + w(t), 0); for (const t of avail) if ((x -= w(t)) <= 0) { pick.push(t); break; } if (x > 0) pick.push(avail[0]); }
   const W = innerWidth, H = innerHeight, sb = $('race').classList.contains('on') ? $('race').getBoundingClientRect().bottom : $('score').getBoundingClientRect().bottom;
-  const bh = Math.min(132, Math.max(96, W * 0.13)) * 1.25, bot = H - Math.max(90, H * 0.18), top = Math.min(bot, Math.max(110, H * 0.2, sb + bh * 0.6 + 6)); // keep clear of the score row, even as they float off
-  const x0 = W < 500 ? W * 0.12 : W * 0.38, x1 = W * 0.92;
+  const bw = Math.round(Math.max(88, Math.min(124, W * 0.12, H * 0.22)));
+  // where he is on screen (head to feet, with room for a jump), so no bubble ever sits over him
+  const { x: gx, top: gTop, bot: gBot, half: gHalf } = gymBox();
+  const yTop = sb + bw / 2 + 8, yBot = H - bw / 2 - 10, xMin = bw / 2 + 8, xMax = W - bw / 2 - 8;
+  const clear = (x, y, others) => !(Math.abs(x - gx) < gHalf + bw / 2 && y > gTop - bw / 2 && y < gBot + bw / 2) && others.every(o => Math.hypot(o[0] - x, o[1] - y) > bw * 1.08);
+  const spots = [];
+  for (let k = 0; k < 400 && spots.length < n; k++) { const x = xMin + Math.random() * (xMax - xMin), y = yTop + Math.random() * Math.max(1, yBot - yTop); if (clear(x, y, spots)) spots.push([x, y]); }
+  if (!spots.length) return; // no room right now: try again in a moment
   TR.recent = [...pick.map(t => t[0]), ...TR.recent].slice(0, 9);
-  TR.wave = pick.map((t, i) => {
+  TR.wave = pick.slice(0, spots.length).map((t, i) => {
     const el = document.createElement('button'); el.className = 'bal'; el.setAttribute('aria-label', t[1]);
     el.innerHTML = balloonSVG(t[3]) + `<span class="nm">${t[1]}<span class="pv">${fmt(t[2])}</span></span>`;
-    const x = x0 + (x1 - x0) * ((i + 0.5) / n) + (Math.random() - 0.5) * 20, y = top + (bot - top) * ((i % 2 ? 0.55 : 0.15) + Math.random() * 0.3); // evenly spread, alternately high and low so labels never stack
-    el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.animationDelay = `0s, ${0.35 + Math.random() * 0.5}s`;
+    const [x, y] = spots[i];
+    el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.setProperty('--bw', bw + 'px'); el.style.animationDelay = `0s, ${0.35 + Math.random() * 0.5}s`;
     el.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); if (el.classList.contains('out')) return; el.classList.add('popped'); for (const o of TR.wave) if (o !== el) { o.classList.add('out'); setTimeout(() => o.remove(), 550); } TR.wave = []; TR.waveT = 0.7; setTimeout(() => el.remove(), 400); doTrick(t); });
     $('balloons').appendChild(el); return el;
   });
@@ -1081,6 +1116,7 @@ function spawnWave(ctx) {
 }
 function balloonTick(dt) {
   if (CTL !== 'pop') return;
+  dodgeBubbles(dt);
   const ctx = trickCtx();
   if (TR.wave.length && (TR.life -= dt) <= 0 || (TR.wave.length && ctx !== TR.ctx)) { for (const o of TR.wave) { o.classList.add('out'); setTimeout(() => o.remove(), 550); } TR.wave = []; TR.waveT = 0.5 + Math.random() * 0.6; }
   if (!TR.wave.length && (TR.waveT -= dt) <= 0 && !gym.st.ragdoll && gym.st.phase !== 'getup') { TR.ctx = ctx; spawnWave(ctx); if (!TR.wave.length) TR.waveT = 0.4; }
@@ -1332,7 +1368,13 @@ function frame(now) {
   arena.update(clock);
   // camera
   if (playing) {
-    const c = gym.com().p; cam.tz = c[2] + 1.2; cam.ty = Math.max(1.4, c[1] * 0.7 + 0.5); cam.dist = fitDist(9, 4.8);
+    const c = gym.com().p; cam.tz = c[2] + 1.2; cam.ty = Math.max(1.4, c[1] * 0.7 + 0.5);
+    if (course.endless) { // phones: closer in portrait, and keep him below the score row (more sky above him)
+      const port = camera.aspect < 1, shortL = innerHeight < 500;
+      cam.dist = port ? fitDist(5.2, 4.2) : fitDist(9, 4.8);
+      const vis = 2 * cam.dist * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+      cam.ty += vis * (shortL ? 0.08 : port ? 0.06 : 0.05); if (port) cam.tz = c[2] + 0.8;
+    } else cam.dist = fitDist(9, 4.8);
   } else { cam.ty = 1.9; cam.dist = fitDist(fitWidth(), 5.5); }
   cam.z += (cam.tz - cam.z) * Math.min(1, dt * (playing ? 4 : 10)); cam.y += (cam.ty - cam.y) * Math.min(1, dt * 3);
   const lift = playing ? 0.9 : cam.dist * 0.22;

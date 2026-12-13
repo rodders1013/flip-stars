@@ -17,6 +17,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #hud{position:fixed;inset:0;pointer-events:none;padding:calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 12px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 12px);display:flex;flex-direction:column}
 #top{display:flex;gap:10px;align-items:flex-start}
 #menuBtn{pointer-events:auto;width:48px;height:48px;border-radius:14px;border:0;background:#0008;font-size:24px;font-weight:800;flex:none}
+#camBtn{pointer-events:auto;width:48px;height:48px;border-radius:14px;border:0;background:#0008;font-size:22px;flex:none;margin-left:-2px}
 #left{flex:1;display:flex;flex-direction:column;gap:6px}
 #steps{display:flex;flex-wrap:wrap;gap:5px}
 #steps span{font-size:15px;font-weight:700;padding:3px 9px;border-radius:999px;background:#0007;color:var(--dim)}
@@ -183,6 +184,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 <div id="hud">
   <div id="top">
     <button id="menuBtn" aria-label="Menu">≡</button>
+    <button id="camBtn" aria-label="Camera">🎥</button>
     <div id="left"><div id="steps"></div><div id="rulesTag"></div><div id="banner" hidden></div></div>
     <div id="score" aria-live="polite"><div id="sa"></div><div id="sb"></div><div id="st"></div></div>
   </div>
@@ -2606,6 +2608,7 @@ void main() {`)
     focus: { lid: -0.22, brow: 0.32, by: -0.005, mouth: 'line' },
     grin: { lid: -0.42, brow: -0.12, by: 0.006, mouth: 'grin' },
     wince: { lid: 1.35, brow: -0.42, by: 0.002, mouth: 'clench' },
+    oops: { lid: -0.85, brow: -0.38, by: 0.009, mouth: 'o' },
   };
   let face = null, faceName = 'happy', faceUntil = 0, faceAuto = opts.autoFace !== false, lastRes = null, lidNow = FACE.happy.lid, browNow = FACE.happy.brow, byNow = 0;
   function buildFace(big) {
@@ -2626,6 +2629,7 @@ void main() {`)
     const grin = new THREE.Group(); g.add(grin); F.mouths.grin = grin;
     mk(new THREE.SphereGeometry(0.021, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 'mouth', [0, -0.033, 0.096], [-0.25, 0, 0], [1.55, 0.95, 0.44], grin);
     mk(new THREE.SphereGeometry(0.019, 12, 6), 'eyeWhite', [0, -0.0365, 0.0985], [-0.25, 0, 0], [1.45, 0.2, 0.46], grin);
+    F.mouths.o = mk(new THREE.SphereGeometry(0.012, 12, 8), 'mouth', [0, -0.043, 0.0985], [0, 0, 0], [0.9, 1.15, 0.45]);
     const cl = new THREE.Group(); g.add(cl); F.mouths.clench = cl;
     mk(new THREE.SphereGeometry(0.02, 14, 8), 'mouth', [0, -0.043, 0.097], [0, 0, 0], [1.2, 0.36, 0.4], cl);
     mk(new THREE.SphereGeometry(0.0185, 12, 6), 'eyeWhite', [0, -0.043, 0.0985], [0, 0, 0], [1.15, 0.13, 0.4], cl);
@@ -2647,9 +2651,11 @@ void main() {`)
     const now = performance.now();
     if (st.lastResult && st.lastResult !== lastRes) {
       lastRes = st.lastResult;
-      if (lastRes.landing === 'stuck') { faceName = 'grin'; faceUntil = now + 2600; }
+      if (lastRes.landing === 'stuck' && !(lastRes.ded > 0.05)) { faceName = 'grin'; faceUntil = now + 2600; }
+      else if (lastRes.landing !== 'fall' && lastRes.ded > 0.05) { faceName = 'oops'; faceUntil = now + 1300; fxSweat(1.3); }
     }
     if (st.ragdoll || st.phase === 'fall' || st.phase === 'getup') { faceName = 'wince'; faceUntil = now + 900; return; }
+    if (Math.abs(st.wobble || 0) > 0.45) { faceName = 'oops'; faceUntil = now + 500; return; }
     if (now < faceUntil) return;
     faceName = BUSY.test(st.phase || '') ? 'focus' : 'happy';
   }
@@ -2670,7 +2676,7 @@ void main() {`)
       chPos[i * 3] = h.x + r() * 0.06; chPos[i * 3 + 1] = h.y + r() * 0.06; chPos[i * 3 + 2] = h.z + r() * 0.06;
       chVel[i * 3] = r() * 0.9; chVel[i * 3 + 1] = 0.15 + Math.random() * 0.5; chVel[i * 3 + 2] = r() * 0.9; chAge[i] = 0;
     }
-    chalk.visible = true; chT = 0; chLast = performance.now();
+    chalk.visible = true; chT = 0; chLast = performance.now(); chalk.material.color.set(0xffffff);
   }
   function chalkStep() {
     if (!chalk.visible) return;
@@ -2805,6 +2811,49 @@ void main() {`)
   let trunk = null, trunkMesh = null, trunkLine = null;
   if (opts.style === 'blocks') buildBlocks(); else buildSmooth();
 
+  // ---------------- why it went wrong: an OOF burst, dizzy stars and dust on a fall; sweat and a "!" on a wobble ----------------
+  const fx = (() => {
+    const cache = (globalThis.__gvFxTex ||= {});
+    const tex = (key, draw, n = 128) => cache[key] || (cache[key] = (() => { const c = document.createElement('canvas'); c.width = c.height = n; draw(c.getContext('2d'), n); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })());
+    const starPath = (g, cx, cy, R, r, k = 5) => { g.beginPath(); for (let i = 0; i < k * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / k, rr = i % 2 ? r : R; g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } g.closePath(); };
+    const T = {
+      oof: () => tex('oof', (g, n) => { starPath(g, n / 2, n / 2, n * 0.48, n * 0.3, 11); g.fillStyle = '#ffd23f'; g.fill(); g.lineWidth = n * 0.03; g.strokeStyle = '#e63946'; g.stroke();
+        g.font = `900 ${n * 0.24}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = n * 0.05; g.strokeStyle = '#2a1030'; g.strokeText('OOF!', n / 2, n * 0.53); g.fillStyle = '#fff'; g.fillText('OOF!', n / 2, n * 0.53); }, 256),
+      star: () => tex('star', (g, n) => { starPath(g, n / 2, n / 2, n * 0.46, n * 0.2); g.fillStyle = '#ffe14d'; g.fill(); g.lineWidth = n * 0.06; g.strokeStyle = '#d99a00'; g.stroke(); }, 64),
+      sweat: () => tex('sweat', (g, n) => { g.beginPath(); g.moveTo(n * 0.5, n * 0.08); g.bezierCurveTo(n * 0.9, n * 0.55, n * 0.82, n * 0.92, n * 0.5, n * 0.92); g.bezierCurveTo(n * 0.18, n * 0.92, n * 0.1, n * 0.55, n * 0.5, n * 0.08); g.fillStyle = '#7fd3ff'; g.fill(); g.lineWidth = n * 0.06; g.strokeStyle = '#1a6fb0'; g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(n * 0.42, n * 0.62, n * 0.07, n * 0.12, 0.3, 0, 7); g.fill(); }, 64),
+      bang: () => tex('bang', (g, n) => { g.beginPath(); g.arc(n / 2, n / 2, n * 0.44, 0, 7); g.fillStyle = '#ff4757'; g.fill(); g.lineWidth = n * 0.06; g.strokeStyle = '#fff'; g.stroke(); g.font = `900 ${n * 0.62}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff'; g.fillText('!', n / 2, n * 0.55); }, 64),
+    };
+    const g = new THREE.Group(); group.add(g);
+    const spr = (t, s) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: t(), depthTest: false, transparent: true })); m.scale.setScalar(s); m.renderOrder = 10; m.visible = false; g.add(m); return m; };
+    const oof = spr(T.oof, 0.6), stars = [0, 1, 2].map(() => spr(T.star, 0.12)), sweat = spr(T.sweat, 0.11), bang = spr(T.bang, 0.2);
+    return { g, oof, stars, sweat, bang, oofT: -1, starsUntil: 0, sweatUntil: 0, wasRag: false, last: 0 };
+  })();
+  function fxSweat(s) { fx.sweatUntil = performance.now() + s * 1000; }
+  function fxStep() {
+    const st = gymnast.st, now = performance.now(), dt = Math.min(0.05, (now - (fx.last || now)) / 1000); fx.last = now;
+    const hp = P.head.body.translation();
+    const rag = !!(st && st.ragdoll);
+    if (rag && !fx.wasRag) {      // the moment he goes over
+      fx.oofT = 0; fx.starsUntil = now + 3200;
+      const pp = P.pelvis.body.translation();
+      for (let i = 0; i < CH; i++) { const r = () => Math.random() - 0.5; chPos[i * 3] = pp.x + r() * 0.3; chPos[i * 3 + 1] = 0.05; chPos[i * 3 + 2] = pp.z + r() * 0.3; chVel[i * 3] = r() * 2.2; chVel[i * 3 + 1] = 0.3 + Math.random() * 0.6; chVel[i * 3 + 2] = r() * 2.2; }
+      chalk.visible = true; chT = 0; chLast = now; chalk.material.color.set(0xe8e2d4);
+    }
+    fx.wasRag = rag;
+    if (fx.oofT >= 0) {
+      fx.oofT += dt; const t = fx.oofT, pop = t < 0.15 ? t / 0.15 * 1.25 : t < 0.3 ? 1.25 - (t - 0.15) / 0.15 * 0.25 : 1;
+      fx.oof.visible = t < 1.3; fx.oof.position.set(hp.x, hp.y + 0.45 + t * 0.25, hp.z); fx.oof.scale.setScalar(0.6 * pop); fx.oof.material.opacity = t < 1.0 ? 1 : Math.max(0, 1 - (t - 1.0) / 0.3);
+      if (t >= 1.3) fx.oofT = -1;
+    }
+    const dizzy = now < fx.starsUntil && !(st && /^(air|flight|run)$/.test(st.phase || ''));
+    fx.stars.forEach((s, i) => { s.visible = dizzy; if (dizzy) { const a = now / 260 + i * Math.PI * 2 / 3; s.position.set(hp.x + Math.cos(a) * 0.17, hp.y + 0.17 + Math.sin(a * 2) * 0.015, hp.z + Math.sin(a) * 0.17); } });
+    const w = Math.abs((st && st.wobble) || 0);
+    fx.sweat.visible = !rag && (w > 0.45 || now < fx.sweatUntil);
+    if (fx.sweat.visible) { const b = (now / 400) % 1; fx.sweat.position.set(hp.x + 0.13, hp.y + 0.1 - b * 0.06, hp.z + 0.04); fx.sweat.material.opacity = 1 - b * 0.6; }
+    fx.bang.visible = !rag && w > 0.75; if (fx.bang.visible) { fx.bang.position.set(hp.x, hp.y + 0.33, hp.z); fx.bang.scale.setScalar(0.2 * (1 + 0.15 * Math.sin(now / 60))); }
+  }
+  function fxFall() { fx.wasRag = false; const st = gymnast.st; const keep = st && st.ragdoll; if (st) st.ragdoll = true; fxStep(); if (st) st.ragdoll = keep; }
+
   // ---------------- API ----------------
   function update() {
     for (const [b, g] of items) { const t = b.translation(), q = b.rotation(); g.position.set(t.x, t.y, t.z); g.quaternion.set(q.x, q.y, q.z, q.w); }
@@ -2812,6 +2861,7 @@ void main() {`)
     if (faceAuto) autoFace();
     showFace();
     chalkStep();
+    if (opts.fx !== false && opts.style !== 'blocks') fxStep();
   }
   function relink() {
     for (const n in holders) { const h = holders[n]; h.mesh.material = h.mesh.userData.matKeys.map(k => M[k]); h.line.material = M.outline; h.line.visible = look !== 'arena'; }
@@ -4817,7 +4867,7 @@ const MOVESMOD = (() => {
 // wip: true = not passing every mode yet; installed only with { wip: true }.
 // Values are working values from the FIG MAG Code of Points 2025-2028 element tables as far as we could verify them;
 // floor and vault saltos are valued by judge.js from the result itself (saltos, shape, twists), so a value here is display only.
-const MOVES_VERSION = '1.9.0';
+const MOVES_VERSION = '1.10.0';
 
 const MOVE_POSES = {
   mv_split:   { sh: -2.6, ab: 0.75, el: -0.15, hipL: -1.45, knL: 0, hipR: 0.62, knR: 0, an: 1.2, spine: -0.05 },
@@ -4891,9 +4941,13 @@ const MOVES = [
   S('vaultFrontTuckFull', 'vault', { aim: -0.3, base: 'vaultFrontTuck', twists: 1, vy: 4.1, name: 'Handspring front tuck full', fig: 'Handspring forward and salto forward tucked with 1/1 twist', v: '4.0', min: 'junior', how: 'Handspring, then a tucked front flip with a full twist.' }),
   S('vaultFrontLayoutHalf', 'vault', { base: 'vaultFrontPike', shape: 'layout', twists: 0.5, vy: 4.5, name: 'Handspring front layout ½', fig: 'Handspring forward and salto forward stretched with 1/2 twist', v: '4.2', min: 'junior', how: 'Handspring, then a straight front flip with a half twist.' }),
   S('vaultPike', 'vault', { base: 'vaultFrontPike', saltos: 1, shape: 'pike', vy: 3.6, name: 'Handspring piked', fig: 'Handspring forward, piked second flight', v: '2.0', min: 'sw2', how: 'A handspring over the table, folding to a pike before landing.' }),
+  S('vaultDoubleFrontPike', 'vault', { base: 'vaultFrontPike', saltos: 3, vy: 5.4, name: 'Handspring double front pike', fig: 'Handspring forward and double salto forward piked', v: '5.6', min: 'senior', how: 'A handspring onto the table and two piked front flips off it.' }),
+  S('vaultRocheHalf', 'vault', { base: 'vaultFrontTuck', saltos: 3, twists: 0.5, vy: 5.2, name: 'Double front ½ tucked', fig: 'Handspring forward and double salto forward tucked with 1/2 twist', v: '5.6', min: 'senior', how: 'Two tucked front flips off the table, turning half way on the second one.' }),
+  S('vaultDragulescu', 'vault', { wip: true, base: 'vaultFrontPike', saltos: 3, twists: 0.5, vy: 5.5, name: 'Dragulescu', fig: 'Handspring forward and double salto forward piked with 1/2 twist', v: '6.0', named: 'Marian Drăgulescu (ROU)', min: 'senior', how: 'Two piked front flips off the table, turning half way on the second one.' }),
   S('vaultTsuk', 'vault', { make: 'tsuk', base: 'vaultFrontTuck', inner: 'vaultFrontTuck', family: 'tsuk', name: 'Tsukahara tucked', fig: 'Round-off onto the table, salto backward tucked', v: '3.2', named: 'Mitsuo Tsukahara (JPN)', min: 'u14', how: 'Turn half way onto the table like a round-off, then push off into a tucked back flip.' }),
   S('vaultTsukPike', 'vault', { make: 'tsuk', base: 'vaultFrontPike', inner: 'vaultFrontPike', family: 'tsuk', name: 'Tsukahara piked', fig: 'Round-off onto the table, salto backward piked', v: '3.6', named: 'Mitsuo Tsukahara (JPN)', min: 'u14', how: 'A Tsukahara with a piked back flip off the table.' }),
   S('vaultTsukLayout', 'vault', { make: 'tsuk', base: 'vaultFrontPike', inner: 'vaultFrontPike', family: 'tsuk', shape: 'layout', vy: 4.5, name: 'Tsukahara layout', fig: 'Round-off onto the table, salto backward stretched', v: '4.0', named: 'Mitsuo Tsukahara (JPN)', min: 'junior', how: 'A Tsukahara with a straight back flip off the table.' }),
+  S('vaultKasamatsu', 'vault', { make: 'tsuk', base: 'vaultFrontPike', inner: 'vaultFrontPike', family: 'tsuk', on: 0.5, shape: 'layout', twists: 1, vy: 4.7, name: 'Kasamatsu', fig: 'Handspring forward with 1/4 turn on, 3/4 turn off, salto backward stretched with 1/1 twist', v: '4.8', named: 'Shigeru Kasamatsu (JPN)', min: 'senior', how: 'A quarter turn onto the table, push round the rest of the way, then a straight back flip with a full twist.' }),
   S('vaultTsukFull', 'vault', { make: 'tsuk', base: 'vaultFrontPike', inner: 'vaultFrontPike', family: 'tsuk', shape: 'layout', twists: 1, vy: 4.6, name: 'Tsukahara full', fig: 'Round-off onto the table, salto backward stretched with 1/1 twist', v: '4.4', min: 'senior', how: 'A layout Tsukahara with a full twist before landing.' }),
   // ---------- rings dismounts ----------
   S('rgFrontLever', 'rings', { make: 'ringHold', base: 'rgInverted', u: 0.5, hold: 2, holdName: 'front lever', name: 'Front lever', fig: 'Front lever (2 s)', v: 'A', g: 2, min: 'u14', lib: 'frontLever', how: 'From a still hang, lift your straight body up until it is flat, face up, and hold it.' }),
@@ -4926,7 +4980,7 @@ const MOVES = [
   S('hbFull1_5', 'hbar', { base: 'hbFullTwist', twists: 1.5, energy: 0.85, name: '1½ twist flyaway', fig: 'Salto backward stretched with 3/2 twist dismount', v: 'B', g: 4, dis: true, min: 'u14', lib: 'fly1_5', how: 'A layout flyaway with one and a half twists.' }),
   // ---------- parallel bars ----------
   S('pbDiamidov', 'pbars', { make: 'pbTurn', base: 'pbHandstand', turn: 1, hold: 1, name: 'Diamidov', fig: 'Swing forward to handstand with 1/1 turn on one arm', v: 'C', g: 1, min: 'junior', lib: 'diamidov', named: 'Sergei Diamidov (URS)', how: 'Swing up to handstand, let go with one hand and spin all the way round on the other arm.' }),
-  S('pbHealy', 'pbars', { wip: true, make: 'pbTurn', base: 'pbHandstand', turn: 1, healy: true, turnT: 1.0, name: 'Healy', fig: 'From handstand swing forward with 1/1 turn on one arm to support', v: 'D', g: 1, min: 'senior', lib: 'healy', named: 'Tim Healy (USA)', how: 'From handstand, swing down forward while spinning all the way round on one arm.' }),
+  S('pbHealy', 'pbars', { make: 'pbTurn', base: 'pbHandstand', turn: 1, healy: true, turnT: 1.0, name: 'Healy', fig: 'From handstand swing forward with 1/1 turn on one arm to support', v: 'D', g: 1, min: 'senior', lib: 'healy', named: 'Tim Healy (USA)', how: 'From handstand, swing down forward while spinning all the way round on one arm.' }),
   S('pbDoubleBack', 'pbars', { make: 'pbSalto', base: 'pbBackSalto', saltos: 2, shape: 'tuck', vy: 4.6, more: 0.7, name: 'Double back dismount', fig: 'Double salto backward tucked dismount', v: 'B', g: 4, dis: true, min: 'u14', lib: 'disTuck', how: 'Swing forward high and do two tucked back flips off the side.' }),
   S('pbDoublePike', 'pbars', { make: 'pbSalto', base: 'pbBackSalto', saltos: 2, shape: 'pike', vy: 5.0, more: 0.7, name: 'Double pike dismount', fig: 'Double salto backward piked dismount', v: 'C', g: 4, dis: true, min: 'junior', lib: 'disPike', how: 'Swing forward high and do two piked back flips off the side.' }),
   S('pbBackPike', 'pbars', { base: 'pbBackSalto', shape: 'pike', name: 'Back pike dismount', fig: 'Salto backward piked dismount', v: 'A', g: 4, dis: true, min: 'u12', lib: 'pbPikeDis', how: 'Swing forward and flip backward off the bars in a pike.' }),
@@ -4975,12 +5029,12 @@ const MAKERS = {
   // (the same world rotation as a handspring front salto) and he lands facing the table.
   tsuk: K => function* tsuk(def, o, ctx) {
     const { as, st, math: { smooth } } = K, dt = K.dt, ph0 = as.phiRef;
-    const it = K.SKILLS[def.inner].run(def, o, ctx);
+    const it = K.SKILLS[def.inner].run(def, o, ctx), on = def.on ?? 0.6;
     let t = 0, tb = 0, stage = 0; // 0 board, 1 first flight (most of the turn, side-on to the table like a round-off), 2 block (rest of the half turn), 3 done
     while (true) {
       const r = it.next(); if (r.done) return r.value;
-      if (stage < 2 && st.phase === 'air') { stage = 1; t += dt; as.phiRef = ph0 + Math.PI * 0.6 * smooth(t / 0.24); }
-      else if (stage >= 1 && stage < 3 && st.phase !== 'air') { stage = 2; tb += dt; as.phiRef = ph0 + Math.PI * (0.6 + 0.4 * smooth(tb / 0.08)); if (tb >= 0.08) stage = 3; }
+      if (stage < 2 && st.phase === 'air') { stage = 1; t += dt; as.phiRef = ph0 + Math.PI * on * smooth(t / 0.24); }
+      else if (stage >= 1 && stage < 3 && st.phase !== 'air') { stage = 2; tb += dt; as.phiRef = ph0 + Math.PI * (on + (1 - on) * smooth(tb / 0.08)); if (tb >= 0.08) stage = 3; }
       else if (stage === 2) stage = 3;
       st.allowBody = stage === 1 || stage === 2; // the upper arm may brush the table while turning onto it
       yield;
@@ -5178,7 +5232,8 @@ const MAKERS = {
     st.phase = 'turn'; armsCollide(false); release(free); emit('cue', { what: 'turn', in: 0 });
     let dev = 0;
     for (t = 0; t < T; t += dt) {
-      const k = smooth(t / T), out = Math.sin(PI * Math.min(1, t / T)); supportShape(def.healy ? PI - (PI - 0.35) * k : PI);
+      const k = smooth(t / T), out = Math.sin(PI * Math.min(1, t / T)); supportShape(def.healy ? PI - (PI - (def.healyTo ?? 2.2)) * k : PI);
+      if (def.healy) { const sp = handPos(free === 'R' ? 'L' : 'R'); as.hold = { p: [sp[0] + (free === 'R' ? -1 : 1) * 0.08, B.height + 0.52, sp[2]], k: 1.2, ff: 0.7 }; }
       as.phiRef = ph0 + turn * k * (def.dir ?? 1);
       cmd.pose['ab' + free] = 0.04 + 1.1 * out; cmd.pose['sh' + free] = -3.05 + 0.5 * out;
       dev = Math.max(dev, Math.abs(st.tilt));
@@ -5186,9 +5241,10 @@ const MAKERS = {
     }
     as.phiRef = ph0 + turn * (def.dir ?? 1);
     const rail = free === 'L' ? B.L : B.R;
-    for (t = 0; t < 0.5; t += dt) { supportShape(def.healy ? 0.35 : PI); const h = handPos(free); if (Math.abs(h[1] - B.height) < 0.12 || t > 0.3) break; yield; }
+    for (t = 0; t < 0.5; t += dt) { supportShape(def.healy ? (def.healyTo ?? 2.2) : PI); const h = handPos(free); if (Math.abs(h[1] - B.height) < 0.12 || t > 0.3) break; yield; }
     grab(free, rail); armsCollide(true); emit('catch', {});
-    if (def.healy) { pb.A = 0.6; pb.phi = PI * 0.6; finish(def, quality({ shape: 'healy', turns: def.turn ?? 1 }, dev * 0.6)); return 'support'; }
+    as.hold = null;
+    if (def.healy) { pb.A = def.healyTo ?? 2.2; pb.phi = PI / 2 + 0.6; finish(def, quality({ shape: 'healy', turns: def.turn ?? 1 }, dev * 0.6)); return 'support'; }
     st.phase = 'hold';
     const bal = yield* balanceHold(o.hold ?? def.hold ?? 1, o, w => { supportShape(PI + 0.2 * w); dev = Math.max(dev, Math.abs(st.tilt)); });
     pb.A = PI; pb.phi = PI / 2;
@@ -5321,7 +5377,7 @@ const FLOOR_COMBOS = [
   { name: 'Aerial, front walkover', ids: ['aerial', 'frontWalkover'], min: 'u12' },
 ];
 
-const COPY = ['dir', 'aimR', 'wdir', 'make', 'bridge', 'sit', 'inner', 'family', 'name', 'fig', 'shape', 'saltos', 'twists', 'vy', 'vz', 'vyR', 'vzR', 'aim', 'energy', 'hold', 'rollOut', 'pose', 'n', 'u', 'holdName', 'pre', 'sup', 'relAt', 'tf', 'rc', 'catchAt', 'flip', 'cast', 'legs', 'turn', 'turnT', 'hand', 'amp', 'healy', 'more'];
+const COPY = ['dir', 'aimR', 'wdir', 'make', 'bridge', 'sit', 'inner', 'family', 'name', 'fig', 'shape', 'saltos', 'twists', 'vy', 'vz', 'vyR', 'vzR', 'aim', 'energy', 'hold', 'rollOut', 'pose', 'n', 'u', 'holdName', 'pre', 'sup', 'relAt', 'tf', 'rc', 'catchAt', 'flip', 'cast', 'legs', 'turn', 'turnT', 'hand', 'amp', 'healy', 'more', 'on', 'healyTo'];
 /** Add every move to this gymnast. Call installApparatus(gym) (physics/apparatus.js) first, or moves marked needs: 'apparatus' are left out. POSES: the POSES export of gymnast.js (new mv_ poses are added to it once). */
 function installMoves(gym, POSES, { wip = false } = {}) {
   if (POSES) for (const k in MOVE_POSES) if (!POSES[k]) POSES[k] = MOVE_POSES[k];
@@ -5348,7 +5404,7 @@ const APPMOD = (() => {
 // Flip Stars apparatus motion: force and body wave on pommel, rings, parallel bars and high bar.
 // Add-on for gymnast.js: call installApparatus(gym) once after createGymnast(). No imports: everything comes from gym.kit.
 // Owned by the apparatus-motion thread. gymnast.js keeps its own (older) runners as a fallback when this is not installed.
-const APPARATUS_VERSION = '0.2.7';
+const APPARATUS_VERSION = '0.2.8';
 // Sizes every move is tested at (test/grips.mjs with SIZES / WIDTH / PGAP), in metres. Heights are above the surface he stands on
 // (the mat top), as passed to createBar / createRings / createPBars / createMushroom / createPommelHorse.
 const APPARATUS_LIMITS = { bar: { height: [2.1, 2.8] }, rings: { height: [2.19, 3.0], width: [0.4, 0.6] }, pbars: { height: [1.3, 2.0], width: [0.4, 0.6] },
@@ -5364,7 +5420,9 @@ function installApparatus(gym, cfg = {}) {
   const stiffen = map => { for (const J of joints) J.boostTo = map[fam(J.name)] ?? 1; };
   const norm = v => { const n = Math.hypot(...v) || 1; return v.map(c => c / n); };
 
-  function* circleSkill(def, o) {
+  let carry = null; // set when one pommel element hands straight over to the next: { w, sciss }
+  const flowNext = M => { const nd = queue.length && queue[0].id ? SKILLS[queue[0].id] : null; return !!nd && nd.run === circleSkill && cfg.flow !== false && (nd.apparatus === 'horse') === !!M.horse; };
+  function* circleSkill(def, o, ctx) {
     const G = K.G, M = st.mushroom; if (!M) throw new Error('no mushroom set: call gym.useMushroom(mushroom) first');
     const d = face(), th0 = upright(st.theta), n = o.n ?? def.n ?? 3, dirn = o.dir ?? 1;
     const a0 = M.horse ? M.lean : Math.acos(clamp((M.height - K.groundY + 0.56) / 1.38, 0.3, 0.98)), a1 = def.tilt ?? 1.33;
@@ -5374,7 +5432,8 @@ function installApparatus(gym, cfg = {}) {
     const handGap = sd => { const h = handPos(sd); return Math.hypot(h[0] - tgt[sd][0], h[1] - tgt[sd][1], h[2] - tgt[sd][2]); };
     const pose = expandPose({ neck: -0.35, an: 0.3 });
     const usePose = (gain = 1.7) => { cmd.pose = pose; cmd.gain = gain; cmd.w = 6 / 0.09; st.pose = 'circle'; for (const J of joints) J.boostTo = ARMS[J.name.replace(/[LR]$/, '')] ?? 1; };
-    if (!M.horse) { // standing too far away or too close to reach (e.g. after the last set of circles): a small hop into place
+    const flow = !!(ctx && ctx.entry === 'circle' && carry && (grips.L || grips.R)), from = flow ? carry : null; carry = null;
+    if (!M.horse && !flow) { // standing too far away or too close to reach (e.g. after the last set of circles): a small hop into place
       const pz = () => { const p = parts.pelvis.body.translation(); return Math.hypot(p.x - M.p[0], p.z - M.p[2]); };
       const far = pz() - (M.standBack ?? 0.92);
       if (Math.abs(far) > 0.05 && Math.abs(far) < 0.9) { // (in or back)
@@ -5386,9 +5445,10 @@ function installApparatus(gym, cfg = {}) {
       }
     }
     // 1. lean forward onto the hands (front support with the feet still on the floor)
-    st.phase = 'set'; ground(2.0, 0); as.lean = 0; st.allowBody = true;
+    st.phase = 'set'; if (!flow) ground(2.0, 0); as.lean = 0; st.allowBody = true;
     let t = 0;
-    if (M.horse) { // hands on the pommels from the floor, then jump to front support with the thighs against the horse
+    if (flow) { as.on = 'hands'; as.com = 0; as.lift = 0; } // already up on his hands from the element before: straight on
+    else if (M.horse) { // hands on the pommels from the floor, then jump to front support with the thighs against the horse
       armsCollide(false); // the arms swing up past the horse body to the pommels
       for (; t < 0.9; t += dt) {
         as.thetaRef = th0 + d * 0.16 * smooth(t / 0.35);
@@ -5417,17 +5477,19 @@ function installApparatus(gym, cfg = {}) {
       if (t > 0.5 && handGap('L') < 0.12 && handGap('R') < 0.12) break;
       yield;
     }
-    if (handGap('L') > 0.25 || handGap('R') > 0.25) { // too far away to reach it
+    if (!flow && (handGap('L') > 0.25 || handGap('R') > 0.25)) { // too far away to reach it
       st.allowBody = false; finish(def, { shape: 'circle', circles: 0, landing: 'large step', ded: 0.3, missed: true }); yield* recover('stand', 0.6); return 'stand';
     }
-    if (!M.horse) { grab('L', G_.L); grab('R', G_.R); emit('hands', {}); }
-    as.hold = { p: [mid[0], mid[1] + hS, mid[2]] };
-    for (t = 0; t < 0.3; t += dt) { armAim(pose, 'L', tgt.L); armAim(pose, 'R', tgt.R); usePose(1.5); yield; } // settle in front support
+    if (!M.horse && !flow) { grab('L', G_.L); grab('R', G_.R); emit('hands', {}); }
+    if (!flow) as.hold = { p: [mid[0], mid[1] + hS, mid[2]] };
+    for (t = 0; t < 0.3 && !flow; t += dt) { armAim(pose, 'L', tgt.L); armAim(pose, 'R', tgt.R); usePose(1.5); yield; } // settle in front support
     // 2. circles. The shoulders are placed by the arms and the trunk is steered round the cone; everything below the
     // waist is thrown: soft hips, the legs trail the hips (hip lead), hang a little under gravity (pike in front, side
     // bend at the sides, slight arch behind), each hand push speeds the circle up and it coasts in between.
     st.phase = 'circle'; as.com = 0; as.strength = cfg.circleTrunk ?? 2.2; as.lift = 0;
     let phi = Math.PI, w = 0, turns = 0, err = 0, cnt = 0, qPrev = null, cued = false, lost = 0, tc = 0, tEnd = 0;
+    const rolling = !!from && !from.sciss && from.w > 0; if (rolling) { w = from.w; tc = 1; } // circles into circles or flairs: the swing never stops
+    let onward = false; // the next element is another one on the hands: no feet down in between
     const w0 = TAU / (o.period ?? def.period ?? 1.0), habLim = JN.habL.lim.slice();
     const setHab = lo => { for (const n of ['habL', 'habR']) { JN[n].lim[0] = lo; JN[n].j.setLimits(lo, JN[n].lim[1]); } };
     setHab(-0.6); // both legs may swing to one side together
@@ -5446,7 +5508,7 @@ function installApparatus(gym, cfg = {}) {
       const nl = (qa, qb, u) => { const dp = qa.x * qb.x + qa.y * qb.y + qa.z * qb.z + qa.w * qb.w, f = dp < 0 ? -1 : 1, q = { x: qa.x + (f * qb.x - qa.x) * u, y: qa.y + (f * qb.y - qa.y) * u, z: qa.z + (f * qb.z - qa.z) * u, w: qa.w + (f * qb.w - qa.w) * u }, m = Math.hypot(q.x, q.y, q.z, q.w); return { x: q.x / m, y: q.y / m, z: q.z / m, w: q.w / m }; };
       pelG = parts.pelvis.collider.collisionGroups();
       as.strength = cfg.scTrunk ?? 3; // lifting the whole body up each side takes more of the guide than circling does
-      const hold = cfg.scSettle ?? 0.4, total = Te + n * Math.PI / om + Te + hold; let ts = 0; st.track = 0; // ends with a moment in front support, both hands on, before the feet come down
+      const qIn = flow ? parts.pelvis.body.rotation() : q0, hold = flowNext(M) ? 0.1 : cfg.scSettle ?? 0.4, total = Te + n * Math.PI / om + Te + hold; let ts = 0; st.track = 0; // ends with a moment in front support, both hands on, before the feet come down
       while (ts < total) {
         ts += dt * clamp(1.5 - 2 * (st.track || 0), cfg.scWait ?? 0.3, 1); const q = kickOf(o); // the swing waits for the body when it lags (changing hands at the bottom), instead of dragging it along
         const th = clamp((ts - Te) * om, 0, n * Math.PI), kk = Math.round(th / Math.PI), dth = th - kk * Math.PI;
@@ -5454,7 +5516,7 @@ function installApparatus(gym, cfg = {}) {
         const kin = smooth(ts / Te), kout = smooth((ts - (total - Te - hold)) / Te);
         const free = kout <= 0; // between the first and the last top the legs pass either side of the horse body by the shape of the swing, not by bumping along it
         legsCollide(!free); parts.pelvis.collider.setCollisionGroups(free ? 0 : pelG);
-        let qr = sideQ(be); if (kin < 1) qr = nl(q0, qr, kin); if (kout > 0) qr = nl(qr, q0, kout);
+        let qr = sideQ(be); if (kin < 1) qr = nl(qIn, qr, kin); if (kout > 0) qr = nl(qr, q0, kout);
         // legs: together on the way in and out, split in between, changing places through each top
         const sgn = k => (k % 2 ? -1 : 1);
         let sp = dth > 0.5 ? sgn(kk) : dth < -0.5 ? sgn(kk - 1) : kk === 0 ? smooth(dth / 0.5) : sgn(kk - 1) * Math.cos(Math.PI * (dth + 0.5));
@@ -5483,10 +5545,12 @@ function installApparatus(gym, cfg = {}) {
     }
     while (!sciss && tEnd < 0.4) {
       const q = kickOf(o), going = turns < n - 1e-6; tc += dt; if (!going) tEnd += dt;
+      const nd = flowNext(M) ? SKILLS[queue[0].id] : null, roll = !!nd && !(queue[0].opts?.scissors ?? nd.scissors) && (queue[0].opts?.dir ?? 1) === dirn; // circles or flairs next: keep swinging
+      if (!going && roll) { onward = true; carry = { w, sciss: false }; break; }
       const k = Math.min(smooth(tc / 0.3), 1 - smooth(tEnd / 0.35));           // legs lift into the circle plane first, come back down after the last circle
       const al = a0 + (a1 - (M.horse ? cfg.horseDrop ?? 0.1 : dropMax) * (1 - q) - a0) * k; // poor timing lowers the legs, but on the horse never so far that they catch the leather
       const surge = 1 + 0.16 * Math.cos(2 * (phi - Math.PI) - 1.0) * k;        // quicker as each hand pushes off, coasting over the front and back
-      const wt = !going || tc < 0.22 ? 0 : Math.min(w0 * (0.75 + 0.25 * q) * surge, 1.2 + 9 * (n - turns)); // slow into the last front support
+      const wt = !going || tc < 0.22 ? 0 : Math.min(w0 * (0.75 + 0.25 * q) * surge, roll ? 99 : 1.2 + 9 * (n - turns)); // slow into the last front support
       w += clamp(wt - w, -30 * dt, 12 * dt); if (going) { phi = Math.min(phi + w * dt, Math.PI + n * TAU); turns = (phi - Math.PI) / TAU; } else w = 0;
       const ph = phi * dirn;
       const qc = coneQ(ph, al); // where the legs point
@@ -5513,7 +5577,7 @@ function installApparatus(gym, cfg = {}) {
           if (M.horse) armAim(pose, sd, [tgt[sd][0] + sg * d * 0.25, tgt[sd][1] + 0.62, tgt[sd][2]]);
           else armAim(pose, sd, [tgt[sd][0] + sg * d * 0.16 * up - fw[0] * 0.1, tgt[sd][1] + 0.46 * up, tgt[sd][2] - fw[2] * 0.1], true);
         }
-        else { const reach = armAim(pose, sd, tgt[sd], true); (st.reach ??= {})[sd] = [reach, handGap(sd), over]; if (handGap(sd) < (n - turns < 0.3 ? 0.3 : over > 0.42 ? 0.07 : over < 0 ? 0.5 : over < 0.2 ? 0.32 : M.horse ? cfg.horseCatch ?? 0.16 : 0.2)) grab(sd, G_[sd]); } // the later it gets, the further the grip closes by itself (never a whole circle on one arm); (coming into the last front support the hand goes straight down) // reach back down behind the legs
+        else { const reach = armAim(pose, sd, tgt[sd], true); (st.reach ??= {})[sd] = [reach, handGap(sd), over]; if (handGap(sd) < (n - turns < 0.3 && !roll ? 0.3 : over > 0.42 ? 0.07 : over < 0 ? 0.5 : over < 0.2 ? 0.32 : M.horse ? cfg.horseCatch ?? 0.16 : 0.2)) grab(sd, G_[sd]); } // the later it gets, the further the grip closes by itself (never a whole circle on one arm); (coming into the last front support the hand goes straight down) // reach back down behind the legs
         const lead = sg * (strad ? 0.1 : 0.035) * k; // the legs are never glued together: one a touch ahead
         pose['hip' + sd] = clamp(-0.06 * k - dv[2] - lead * Math.cos(ph) - strad * (cfg.flairLift ?? 1) * Math.cos(ph) * k, -1.2, 0.6); // flairs: legs carried higher in front (piked) and behind (arched), where they cross the horse
         pose['hab' + sd] = clamp(sg * dv[0] + 0.02 + strad * k * (1 - (cfg.flairLow ?? 1) * Math.max(0, (cfg.flairSign ?? -1) * sg * Math.sin(ph))) - lead * sg * Math.sin(ph) * 0.5, -0.55, strad ? 1.1 : 0.7); // straddled: at the sides the legs are one above the other, and the lower one stays in so it clears the horse
@@ -5528,6 +5592,11 @@ function installApparatus(gym, cfg = {}) {
       yield;
     }
     } finally { setHab(habLim[0]); legsCollide(true); if (pelG !== null) parts.pelvis.collider.setCollisionGroups(pelG); }
+    if (!onward && flowNext(M)) { onward = true; carry = { w: 0, sciss }; } // stopped in front support with another element to come
+    if (onward) { // hand over on the hands: the next element carries on from here
+      finish(def, quality(sciss ? { shape: 'scissor', scissors: n, circles: 0, track: err / Math.max(1, cnt) } : { shape: 'circle', circles: n, track: err / Math.max(1, cnt) }, err / Math.max(1, cnt) * 0.5));
+      return 'circle';
+    }
     pose.hipL = pose.hipR = 0; pose.habL = pose.habR = 0; pose.spine = 0; pose.neck = -0.35; as.strength = 3;
     // 3. feet down, push back up to stand
     as.qRef = null; as.wRef = null;
@@ -5685,6 +5754,7 @@ function installApparatus(gym, cfg = {}) {
   if (SKILLS.phCircles && !SKILLS.phScissors) SKILLS.phScissors = { ...SKILLS.phCircles, id: 'phScissors', name: 'Scissors', fig: 'Scissor forward', scissors: true, n: 2 };
   const swapRun = (ids, run) => { for (const id in SKILLS) if (ids.includes(SKILLS[id].run && SKILLS[id].run.name)) SKILLS[id].run = run; };
   swapRun(['circleSkill'], circleSkill); swapRun(['barDismount'], barDismount);
+  for (const id in SKILLS) if (SKILLS[id].run === circleSkill && !SKILLS[id].entry.includes('circle')) SKILLS[id].entry = [...SKILLS[id].entry, 'circle'];
   gym.apparatusVersion = APPARATUS_VERSION;
   return gym;
 }
@@ -6113,7 +6183,20 @@ function newRun2() {
 const movesExtra = k => movesAdapt()[k] || null;   // built in free.js from the moves thread's MOVES catalogue
 function holdInput() {
   if (modeKey === 'realistic') return { balance: input.main ? dragX : 0 };
-  return input.main && Math.abs(dragX) > 0.08 ? { balance: dragX } : {};
+  /* live-play: Fun balances for him only while his finger is down; no finger = the wobble grows and he loses it */
+  if (!input.main) return { balance: 0 };
+  return Math.abs(dragX) > 0.08 ? { balance: dragX } : {};
+}
+/* live-play: a take-off ring nobody tapped (q 0), or way off in Real, is a real failure, not a lower grade.
+   Rotating moves crash (he had no push); others are simply not done. Returns true if it failed. */
+const LIVE_ROT = new Set(['backHandspring', 'frontHandspring', 'roundoff', 'diveRoll', 'cartwheel', 'backRollHandstand', 'endoRoll']);
+function liveTakeoffFail(q, why = 'No push!') {
+  const bad = q <= 0 || (modeKey === 'realistic' && q < 0.3);
+  if (!bad || modeKey === 'crazy' && q > 0) return false;
+  const id = GY.st.skill, rot = id && (LIVE_ROT.has(id) || Math.abs(GY.SKILLS[id]?.saltos || 0) > 0);
+  if (rot && !GY.st.ragdoll) { GY.clearQueue(); GY.fall(q <= 0 ? 'no push' : 'bad timing'); }
+  flash(q <= 0 ? why : 'Way off!', 'bad');
+  return true;
 }
 const holdHint = () => modeKey === 'realistic' ? 'Hold and <b>slide</b> to keep the dot in the middle' : '<b>Slide</b> your finger to keep the dot in the middle';
 function placeAt(go) {
@@ -6142,7 +6225,7 @@ function tick2() {
   const staying = P2 && P2.free && !P2.salto && (GY.busy || GY.st.phase === 'hang' || GY.st.phase === 'support');
   if (P2 && P2.live && !staying && !GY.busy && G.time > P2.t0 + 0.5) { if (P2.free) trayHide(); endPass2(); }
   if (G.mv && G.mv.live && G.mv.done && !GY.busy && G.time > G.mv.t0 + 0.5) mvEnd();
-  if (G.sw && !G.sw.done && !GY.busy && G.time > G.sw.t0 + 0.5) swEnd();
+  if (G.sw && !G.sw.done && !G.sw.waitNext && !GY.busy && G.time > G.sw.t0 + 0.5) swEnd(); /* live-play: waitNext */
 }
 
 function onGymEvent(ev) {
@@ -6193,7 +6276,7 @@ function onGymEvent(ev) {
 function saltoRing(inSec) {
   const P = G.pass2;
   prompt('PUNCH', 'Tap when the ring closes, <b>keep holding</b> to tuck', 'main');
-  setBeat(inSec, q => { P.sq = q; if (q < 0.3 && modeKey !== 'crazy') P.weakPunch = true; });
+  setBeat(inSec, q => { P.sq = q; /* live-play */ if (liveTakeoffFail(q, 'No punch!')) { P.noPunch = true; return; } if (q < 0.3 && modeKey !== 'crazy') { P.weakPunch = true; P.pow = Math.min(P.pow, 0.35); } });
 }
 
 // ---------- salute and finish ----------
@@ -6277,10 +6360,10 @@ function readyRun2(s, choice) {
         setPower(P.speedK);
       } else setPower(-1);
     };
-    const playerIn = () => ({ open: !input.main });
+    const playerIn = () => ({ live: true, open: !input.main, shape: input.main ? undefined : 'layout' }); /* live-play: his thumb decides the landing */
     const saltoOpts = { power: () => P.pow };
     // Fun and Crazy: if the player is not holding at take-off, the gymnast opens by himself. Real: always the player.
-    Object.defineProperty(saltoOpts, 'input', { get: () => (modeKey === 'realistic' || input.main) ? (P.player = true, playerIn) : null });
+    Object.defineProperty(saltoOpts, 'input', { get: () => (P.player = true, playerIn) }); /* live-play: no auto-open in Fun any more */
     GY.perform({ id: 'run', opts: { speed: () => P.speed, dist: 3.2 } }, ...choice.moves.map(id => ({ id, opts: { power: () => P.pow } })), { id: choice.salto, opts: saltoOpts });
     prompt('FASTER', 'Keep holding to run faster · tap when the ring closes');
   };
@@ -6300,7 +6383,7 @@ function judgeSalto2(r) {
     else if (rec.half && Math.abs(r.twistErr || 0) > 0.4) addDed(`${tag}: twist slightly short`, 0.1);
     if ((r.feetApart || 0) > 0.15) addDed(`${tag}: feet apart on landing`, 0.1);
   }
-  if (P.weakPunch) addDed(`${tag}: weak punch (missed the ring)`, 0.1);
+  if (P.weakPunch) addDed(`${tag}: weak punch (off the ring)`, 0.3); /* live-play: was 0.1 */
   if (P.pow < 0.35 && modeKey !== 'crazy') addDed(`${tag}: low salto (slow run or missed hurdle)`, 0.1);
   // out of bounds where the feet came down
   if (P.landZ !== undefined) {
@@ -6352,7 +6435,7 @@ function endHand2(r) {
   const H = G.hand2; if (H.done) return; H.done = true; G.passTick = null;
   const name = 'Handstand (2 s)', fell = r.landing === 'fall';
   const short = H.let && !fell;
-  const got = !fell && !(short && modeKey === 'realistic');
+  const got = !fell && !short; /* live-play: let go early = not held, any mode */
   if (fell) addDed(`${name}: fall`, 1.0);
   else {
     if (short) addDed(`${name}: let go too early`, 0.3);
@@ -6385,7 +6468,7 @@ function stHold2(s) {
     G.onPress = () => {
       G.onPress = null; G.phase = 'hold';
       const H = G.hold2 = { s, on: false, done: false, t0: G.time };
-      const wob = modeKey === 'realistic' ? 1 : modeKey === 'crazy' ? 0.8 : 0.6;
+      const wob = modeKey === 'realistic' ? 1 : modeKey === 'crazy' ? 0.8 : 1; /* live-play: Fun 0.6 -> 1, his finger down still balances for him */
       GY.perform({ id: s.move, opts: { hold: 2, wobble: wob, input: holdInput } });
       prompt('HOLD', 'Keep holding blue', 'main');
       G.passTick = () => { if (H.on && !H.done) { H.t = (H.t || 0) + DT; setWobble(GY.st.wobble || 0, Math.min(1, H.t / 2)); } };
@@ -6430,13 +6513,25 @@ function stSw2(s) {
   G.onTap = () => {
     G.onTap = null; G.phase = 'sw'; G.clock = true;
     const S = G.sw = { s, t0: G.time, pow: 0.7, miss: 0, fell: false, deds: [], done: false };
-    const wob = modeKey === 'realistic' ? 1 : 0.6;
+    const wob = modeKey === 'realistic' ? 1 : 1; /* live-play: was 0.6 in Fun; his finger on the screen still balances for him */
     const holdIn = holdInput;
-    GY.perform(...s.moves.map(m => {
+    /* live-play: each move goes only when he taps. The tap to go starts the first; after each landing a ring asks for the
+       next one (tap timing = power). No tap = he stops and the part is not done. A run always flows into the move after it. */
+    const items = s.moves.map(m => {
       const id = typeof m === 'string' ? m : m.id, o = { power: () => S.pow, ...(m.opts || {}) };
       if (m.hold) Object.assign(o, { hold: m.hold, wobble: wob, input: holdIn });
       return { id, opts: o };
-    }));
+    });
+    S.items = items; S.k = 0; S.pow = 1;
+    S.go = () => { const it = items[S.k++]; if (!it) return; S.cur = it.id; S.armed = false;
+      const run = it.id === 'run' && items[S.k];
+      if (!GY.interrupt(run ? it : it)) GY.perform(it);
+      if (run) { const nx = items[S.k++]; S.cur = nx.id; GY.perform(nx); } };
+    S.ask = () => { if (S.armed || S.k >= items.length || S.done) return; S.armed = true; S.waitNext = true;
+      setBeat(0.3, q => { S.waitNext = false; if (q <= 0) { S.missed = (S.missed || 0) + 1; flash('Tap to keep going!', 'bad'); return; }
+        if (q < 0.3) S.miss++; S.pow = modeKey === 'realistic' ? q : Math.max(0.35, q); S.go(); });
+      prompt('TAP', 'Tap when the ring closes for the next move', 'main'); };
+    S.go();
     prompt('', 'Tap when the ring closes', 'main');
     G.passTick = () => { if (S.holding) { S.holdT += DT; setWobble(GY.st.wobble || 0, Math.min(1, S.holdT / (S.holdLen || 2))); } };
   };
@@ -6445,13 +6540,14 @@ function swEvent(ev) {
   const S = G.sw;
   if (ev.type === 'skillStart') { if (!['run'].includes(ev.id)) sfx('floor.tumble'); }
   else if (ev.type === 'cue') {
-    if (['takeoff', 'punch', 'hurdle'].includes(ev.what)) setBeat(Math.max(0.2, ev.in), q => { if (q < 0.3) S.miss++; S.pow = Math.max(0.4, q); });
+    if (['takeoff', 'punch', 'hurdle'].includes(ev.what)) setBeat(Math.max(0.2, ev.in), q => { /* live-play */ if (liveTakeoffFail(q)) { S.missed = (S.missed || 0) + 1; S.pow = 0.15; return; } if (q < 0.3) S.miss++; S.pow = modeKey === 'realistic' ? q : Math.max(0.3, q); });
     if (ev.what === 'hold') { S.holding = true; S.holdT = 0; S.holdLen = ev.hold || 2; prompt('HOLD', holdHint(), 'hold'); }
-  } else if (ev.type === 'touchdown') sfx(ev.impact > 6 ? 'landing.wobble' : 'landing.stick');
+  } else if (ev.type === 'touchdown') { sfx(ev.impact > 6 ? 'landing.wobble' : 'landing.stick'); if (S.cur && S.cur !== 'run' && !S.fell) S.ask(); /* live-play */ }
   else if (ev.type === 'result') {
     const r = ev.result, nm = GY.SKILLS[r.id]?.name || r.id;
+    if (r.id === S.cur && r.landing !== 'fall' && !S.fell) S.ask(); /* live-play: moves with no flight landing (rolls, turns) */
     if (S.holding && r.lost !== undefined) { S.holding = false; prompt('', '', 'main'); }
-    if (r.lost) { const short = Math.max(0, 2 - (r.held ?? 0)); S.deds.push([`${nm}: held ${(r.held ?? 0).toFixed(1)} s (0.5 per second short)`, Math.round(short * 0.5 * 10) / 10]); }
+    if (r.lost) { const short = Math.max(0, 2 - (r.held ?? 0)); if ((r.held ?? 0) < 1) S.missed = (S.missed || 0) + 1; /* live-play: under 1 s is not a hold */ S.deds.push([`${nm}: held ${(r.held ?? 0).toFixed(1)} s (0.5 per second short)`, Math.round(short * 0.5 * 10) / 10]); }
     else if (r.landing === 'fall') S.fell = true;
     else if (r.ded && r.id !== 'run') S.deds.push([`${nm}: ${r.landing}`, r.ded]);
   } else if (ev.type === 'fall') { S.fell = true; sfx('landing.fall'); }
@@ -6462,8 +6558,11 @@ function swEnd() {
   if (S.fell) addDed(`${s.label}: fall`, 1.0);
   for (const [l, v] of S.deds) addDed(l, v);
   if (S.miss) addDed(`${s.label}: ${S.miss > 1 ? S.miss + ' timing faults' : 'small timing fault'}`, 0.1 * S.miss);
-  if (!S.fell) for (const p of s.parts) partGot(p.name);
-  showCall({ name: s.label, fig: 'Setworks part' }, null, S.fell ? 'Fall' : 'Done!');
+  /* live-play: a part is only earned if he really did it (no fall, no missed take-off, balance held) */
+  const got = !S.fell && !S.missed;
+  if (got) for (const p of s.parts) partGot(p.name);
+  else if (!S.fell) addDed(`${s.label}: not done`, 0.5);
+  showCall({ name: s.label, fig: 'Setworks part' }, null, S.fell ? 'Fall' : got ? 'Done!' : 'Missed');
   sfx(S.fell ? 'crowd.ooh' : 'crowd.applause');
   G.phase = 'after'; prompt('', '');
   setTimeout(nextStep, 250);
@@ -7372,17 +7471,17 @@ function blUI() {
   if (BL.el) return BL.el;
   const css = document.createElement('style');
   css.textContent = `#blLayer{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
-.blB{position:absolute;width:var(--bw);height:calc(var(--bw)*1.25);margin-left:calc(var(--bw)/-2);border:0;padding:0;background:none;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent;
+.blB{position:absolute;width:var(--bw);height:var(--bw);margin-left:calc(var(--bw)/-2);margin-top:calc(var(--bw)/-2);border:0;padding:0;background:none;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent;
   animation:blRise var(--life) linear forwards, blSway 1.6s ease-in-out infinite alternate;font-family:inherit;cursor:pointer}
-.blB svg{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 6px 10px #0006)}
-.blB .nm{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);width:118%;text-align:center;color:#fff;font-weight:800;line-height:1.05;
+.blB svg{position:absolute;inset:0;width:100%;height:100%}
+.blB .nm{position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);width:94%;text-align:center;color:#fff;font-weight:800;line-height:1.05;
   font-size:calc(var(--bw)*.17);text-shadow:0 2px 0 #0009,0 0 6px #000a;pointer-events:none}
-.blB.t2 .nm{top:58%}.blB.t2 .nm,.blB.t2 .nm{color:#fffbe6}
+.blB.t2 .nm{top:58%}.blB .pv{display:block;font-size:.8em;color:#ffd23f}.blB.t2 .nm,.blB.t2 .nm{color:#fffbe6}
 .blB.pop{animation:blPop .32s ease-out forwards}.blB.gone{animation:blGone .45s ease-in forwards}
-@keyframes blRise{0%{transform:translateY(0) scale(.5);opacity:0}8%{transform:translateY(-4vh) scale(1);opacity:1}85%{opacity:1}100%{transform:translateY(calc(-1 * var(--rise)));opacity:0}}
+@keyframes blRise{0%{transform:scale(.5);opacity:0}8%{transform:scale(1);opacity:1}85%{opacity:1}100%{transform:scale(.8);opacity:0}}
 @keyframes blSway{from{rotate:-6deg}to{rotate:6deg}}
 @keyframes blPop{0%{transform:var(--at) scale(1);opacity:1}40%{transform:var(--at) scale(1.35);opacity:1}100%{transform:var(--at) scale(1.7);opacity:0}}
-@keyframes blGone{to{transform:var(--at) translateY(-30px) scale(.4);opacity:0}}
+@keyframes blGone{to{transform:var(--at) scale(.5);opacity:0}}
 #blBurst{position:fixed;pointer-events:none;z-index:31;font-size:44px;font-weight:900;color:#ffcf3a;text-shadow:0 2px 0 #000a;transform:translate(-50%,-50%);opacity:0}
 #blBurst.go{animation:blBurstA .6s ease-out forwards}
 @keyframes blBurstA{0%{opacity:1;transform:translate(-50%,-50%) scale(.6)}100%{opacity:0;transform:translate(-50%,-90%) scale(1.4)}}
@@ -7394,9 +7493,10 @@ body.blOn #gzPad{display:none!important}
   const burst = document.createElement('div'); burst.id = 'blBurst'; burst.textContent = 'POP!'; document.body.appendChild(burst);
   return (BL.el = { layer, burst });
 }
+// see-through soap bubbles (same look as Endless): you can always see the gymnast through them
 function blSVG(tier) {
-  const [c, d] = BL_COL[tier];
-  return `<svg viewBox="0 0 80 100"><path d="M40 4C20 4 8 20 8 38c0 22 18 38 32 42 14-4 32-20 32-42C72 20 60 4 40 4z" fill="${c}" stroke="${d}" stroke-width="3"/><path d="M34 80h12l-6 8z" fill="${d}"/><path d="M40 88q-6 6 0 12" stroke="#fff8" stroke-width="2" fill="none"/><ellipse cx="28" cy="24" rx="7" ry="11" fill="#fff6" transform="rotate(-25 28 24)"/>${tier === 2 ? '<text x="40" y="34" font-size="20" text-anchor="middle">⭐</text>' : ''}</svg>`;
+  const c = BL_COL[tier][0];
+  return `<svg viewBox="0 0 100 100"><defs><radialGradient id="blg${tier}" cx="38%" cy="32%" r="72%"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="${c}" stop-opacity=".08"/><stop offset=".86" stop-color="${c}" stop-opacity=".28"/><stop offset="1" stop-color="${c}" stop-opacity=".7"/></radialGradient></defs><circle cx="50" cy="50" r="46" fill="url(#blg${tier})" stroke="${c}" stroke-opacity=".9" stroke-width="2.5"/><ellipse cx="33" cy="27" rx="13" ry="7" fill="#fff" opacity=".75" transform="rotate(-32 33 27)"/><circle cx="70" cy="72" r="3.5" fill="#fff" opacity=".5"/>${tier === 2 ? '<text x="50" y="30" font-size="16" text-anchor="middle">⭐</text>' : ''}</svg>`;
 }
 // the tricks this age and mode can have: juniors in Real mode do not get doubles yet; everything goes in Fun and Crazy
 function blPool() {
@@ -7421,26 +7521,52 @@ function blPick(n) {
 function blSpawn() {
   const { layer } = blUI(), W = innerWidth, H = innerHeight, land = W > H;
   const n = W < 500 ? 3 : land ? 4 : 3;
-  const bw = Math.round(Math.max(84, Math.min(130, Math.min(W / (n + 0.8), H * 0.2))));
+  const bw = Math.round(Math.max(84, Math.min(124, Math.min(W / (n + 0.8), H * 0.22))));
   const life = 3.6 + Math.random() * 0.6;
   const pick = blPick(n);
   // free band between the top HUD (and the tray when it sits up there) and the tray / bottom: balloons rise through it and fade before the HUD
   const R = id => { const e = document.getElementById(id); if (!e || e.hidden) return null; const r = e.getBoundingClientRect(); return r.height ? r : null; };
-  const top = R('top'), tray = R('tray'), bh = bw * 1.25;
+  const top = R('top'), tray = R('tray'), bh = bw;
   let yTop = (top ? top.bottom : 60) + 8, yBot = H - 12;
   if (tray) { if (tray.top > H / 2) yBot = Math.min(yBot, tray.top - 8); else yTop = Math.max(yTop, tray.bottom + 8); }
-  const x0 = W * (land ? 0.1 : 0.06) + bw / 2, x1 = W * (land ? 0.9 : 0.94) - bw / 2;
-  const startY = Math.max(yTop, yBot - bh), rise = Math.max(bh * 0.4, startY - yTop);
-  BL.wave = pick.map((t, i) => {
+  // never over the gymnast: keep out of a box around him on screen (head to feet plus jump height), and apart from each other
+  const g = blGym();
+  const yA = yTop + bh / 2, yB = yBot - bh / 2, xA = bw / 2 + 8, xB = W - bw / 2 - 8, spots = [];
+  const ok = (x, y) => !(Math.abs(x - g.x) < g.half + bw / 2 && y > g.top - bh / 2 && y < g.bot + bh / 2) && spots.every(o => Math.hypot(o[0] - x, o[1] - y) > bw * 1.08);
+  for (let k = 0; k < 400 && spots.length < n; k++) { const x = xA + Math.random() * Math.max(1, xB - xA), y = yA + Math.random() * Math.max(1, yB - yA); if (ok(x, y)) spots.push([x, y]); }
+  if (!spots.length) { BL.waveT = 0.3; return; }
+  BL.wave = pick.slice(0, spots.length).map((t, i) => {
     const el = document.createElement('button'); el.className = 'blB t' + t[2]; el.setAttribute('aria-label', t[0]);
     el.innerHTML = blSVG(t[2]) + `<span class="nm">${t[0]}</span>`;
-    const x = x0 + (x1 - x0) * (n === 1 ? 0.5 : i / (n - 1)) + (Math.random() - 0.5) * bw * 0.25;
-    const y = startY - Math.random() * Math.min(bh * 0.3, rise * 0.15);
-    el.style.cssText = `--bw:${bw}px;--life:${life}s;--rise:${Math.round(Math.max(bh * 0.4, y - yTop))}px;left:${x}px;top:${y}px;animation-delay:${(i * 0.12).toFixed(2)}s,${(Math.random() * 0.8).toFixed(2)}s`;
+    const [x, y] = spots[i];
+    el.style.cssText = `--bw:${bw}px;--life:${life}s;left:${x}px;top:${y}px;animation-delay:${(i * 0.12).toFixed(2)}s,${(Math.random() * 0.8).toFixed(2)}s`;
     el.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); blPop(el, t, e); });
     layer.appendChild(el); return el;
   });
   BL.life = life + 0.3;
+}
+// the gymnast's box on screen (head to feet, plus room for a jump)
+function blGym() {
+  const W = innerWidth, H = innerHeight;
+  try { const pr = v => { const p = rig.localToWorld(new THREE.Vector3(v.x, v.y, v.z)).project(camera); /* the body is drawn inside rig */ return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H }; };
+    const hd = pr(GY.parts.head.body.translation()), ft = pr(GY.parts.footL.body.translation()), pv = pr(GY.parts.pelvis.body.translation());
+    const xs = [hd.x, ft.x, pv.x], ys = [hd.y, ft.y, pv.y];
+    return { x: (Math.min(...xs) + Math.max(...xs)) / 2, top: Math.min(...ys) - H * 0.2, bot: Math.max(...ys) + 10, half: Math.max(70, (Math.max(...xs) - Math.min(...xs)) / 2 + 40, Math.abs(ft.y - hd.y) * 0.45) };
+  } catch (e) { return { x: W / 2, top: H * 0.25, bot: H * 0.85, half: W * 0.14 }; }
+}
+// bubbles drift out of his way when he tumbles toward them, so he is never hidden
+function blDodge(dt) {
+  if (!BL.wave.length) return;
+  const g = blGym(), W = innerWidth;
+  for (const el of BL.wave) {
+    if (/pop|gone/.test(el.className)) continue;
+    const bw = parseFloat(el.style.getPropertyValue('--bw')) || 100, x = parseFloat(el.style.left), y = parseFloat(el.style.top);
+    if (Math.abs(x - g.x) < g.half + bw / 2 && y > g.top - bw / 2 && y < g.bot + bw / 2) {
+      const side = Math.sign(x - g.x) || 1;
+      if ((side > 0 && x > W - bw) || (side < 0 && x < bw)) el.style.top = Math.max(bw / 2 + 60, y - 520 * dt) + 'px'; // pinned at the edge: float up out of his way
+      else el.style.left = Math.max(bw / 2, Math.min(W - bw / 2, x + side * 520 * dt)) + 'px';
+    }
+  }
 }
 function blClear(popped) {
   for (const o of BL.wave) if (o !== popped) { const tr = getComputedStyle(o).transform; o.style.setProperty('--at', tr === 'none' ? 'none' : tr); o.classList.add('gone'); setTimeout(() => o.remove(), 500); }
@@ -7536,6 +7662,7 @@ function blTick(dt) {
   if (!BL.on) return;
   if (!GZ.on || !G || G.phase !== 'freeLive') { blStop(); return; }
   if (paused) return;
+  blDodge(dt);
   if (BL.wave.length && (BL.life -= dt) <= 0) { for (const o of BL.wave) o.remove(); BL.wave = []; BL.waveT = 0.35 + Math.random() * 0.4; }
   if (!BL.wave.length && (BL.waveT -= dt) <= 0 && !GY.st.ragdoll && GY.st.phase !== 'getup') blSpawn();
 }
@@ -8088,6 +8215,90 @@ const CRAZY = (() => {
   const api = { landed, reset, burst, C, TRICKS, PU }; window.__crazy = api; return api;
 })();
 
+// ================= arena dressing (gymnast look thread) =================
+// Inlined by build.py (events list). dressArena(env, L, look) is called at the end of finishEnv in game.js.
+// Adds a seated crowd that bobs and jumps up on cheers (one instanced mesh, one draw call), advertising boards round the
+// competition area, banners on the stands and soft light beams (arena / neon only). All cheap: about 8 extra draw calls.
+// window.__arenaCheer(name) is called from sfx() for 'crowd.*' sounds: cheer/applause make them jump, gasp/ooh make them lean.
+let ARENA_FX = { cheer: 0, want: 0, gasp: 0 };
+function dressArena(env, L, lk) {
+  const rnd = (() => { let s = 12345; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+  const T = { u: { value: 0 }, cheer: { value: 0 }, gasp: { value: 0 } };
+  // ---- crowd: a seated fan is a body capsule with a head on top, merged into one small geometry ----
+  const body = new THREE.CapsuleGeometry(0.2, 0.32, 2, 6); body.translate(0, 0.38, 0);
+  const head = new THREE.SphereGeometry(0.13, 7, 5); head.translate(0, 0.82, 0);
+  const merge = (a, b) => { const g = new THREE.BufferGeometry(), pa = a.attributes.position.array, pb = b.attributes.position.array, na = a.attributes.normal.array, nb = b.attributes.normal.array;
+    const p = new Float32Array(pa.length + pb.length); p.set(pa); p.set(pb, pa.length); const n = new Float32Array(na.length + nb.length); n.set(na); n.set(nb, na.length);
+    const ia = a.index.array, ib = b.index.array, idx = new Uint16Array(ia.length + ib.length); idx.set(ia); for (let i = 0; i < ib.length; i++) idx[ia.length + i] = ib[i] + pa.length / 3;
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(n, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); return g; };
+  const fanGeo = merge(body, head); body.dispose(); head.dispose();
+  const PAL = lk === 'comic' ? [0xff5d8f, 0xffc93c, 0x4fc3f7, 0x7a6cff, 0x6cdb6c, 0xffffff, 0xff8a3d]
+    : lk === 'neon' ? [0x29f3ff, 0xff3df2, 0x7a5cff, 0x2bff88, 0xffe14d]
+      : [0xd8263a, 0xffffff, 0x2f6bff, 0x1d2a55, 0xf2b134, 0x8a93a8, 0x3a3f55, 0xe86a3a];
+  const SKIN = [0xf6d3b3, 0xe0ac69, 0xc68642, 0x8d5524, 0x5c3a1e];
+  const seats = [];
+  for (let i = 0; i < 4; i++) for (const side of [-1, 1]) {
+    const y = 1.2 + i * 1.4 - 0.12, z = side * (11 + i * 2.2);
+    for (let x = -23; x <= 23; x += 0.78) { if (rnd() < 0.14) continue; seats.push([x + (rnd() - 0.5) * 0.25, y, z + (rnd() - 0.5) * 0.4, side]); }
+  }
+  const mat = lk === 'neon' ? new THREE.MeshBasicMaterial({ color: 0xffffff }) : lk === 'comic' ? new THREE.MeshToonMaterial({ color: 0xffffff }) : new THREE.MeshLambertMaterial({ color: 0xffffff });
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, { uT: T.u, uCheer: T.cheer, uGasp: T.gasp });
+    sh.vertexShader = sh.vertexShader.replace('void main() {', 'uniform float uT, uCheer, uGasp;\nvoid main() {')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float id = float(gl_InstanceID);
+        float ph = fract(sin(id * 12.9898) * 43758.5453) * 6.283;
+        float idle = 0.025 * sin(uT * 1.7 + ph);
+        float jump = uCheer * max(0.0, sin(uT * 9.0 + ph)) * (0.18 + 0.16 * fract(ph * 3.1));
+        transformed.y += idle + jump;
+        transformed.z += uGasp * 0.12 * (transformed.y / 0.9) * sign(-instanceMatrix[3].z);`);
+  };
+  const crowd = new THREE.InstancedMesh(fanGeo, mat, seats.length);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
+  seats.forEach(([x, y, z, side], i) => {
+    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), side > 0 ? Math.PI : 0); const s = 0.9 + rnd() * 0.25;
+    m4.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s, s, s)); crowd.setMatrixAt(i, m4);
+    c.set(PAL[Math.floor(rnd() * PAL.length)]); if (lk === 'neon') c.multiplyScalar(0.35 + rnd() * 0.65); else if (lk === 'arena') c.multiplyScalar(0.55 + rnd() * 0.3);
+    crowd.setColorAt(i, c);
+  });
+  crowd.frustumCulled = false; crowd.castShadow = false; crowd.receiveShadow = false;
+  crowd.onBeforeRender = () => {
+    T.u.value = performance.now() / 1000;
+    ARENA_FX.cheer += (ARENA_FX.want - ARENA_FX.cheer) * 0.08; ARENA_FX.want *= 0.985; ARENA_FX.gasp *= 0.97;
+    T.cheer.value = ARENA_FX.cheer; T.gasp.value = ARENA_FX.gasp;
+  };
+  env.add(crowd);
+  // ---- advertising boards round the competition area and banners on the stands (one canvas texture) ----
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 64; const g = cv.getContext('2d');
+  const BOARD = lk === 'comic' ? ['#ff5d8f', '#ffc93c', '#2f7bff', '#6cdb6c'] : lk === 'neon' ? ['#12062a', '#1a0a3a', '#12062a', '#1a0a3a'] : ['#0f1b4d', '#d8263a', '#0f1b4d', '#ffffff'];
+  const WORDS = ['FLIP STARS', 'STICK IT!', 'GO FOR GOLD', 'FLIP STARS'];
+  for (let i = 0; i < 4; i++) {
+    g.fillStyle = BOARD[i]; g.fillRect(i * 256, 0, 256, 64);
+    g.font = '900 34px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = lk === 'neon' ? (i % 2 ? '#29f3ff' : '#ff3df2') : BOARD[i] === '#ffffff' || BOARD[i] === '#ffc93c' ? '#0f1b4d' : '#ffffff';
+    g.fillText(WORDS[i], i * 256 + 128, 34);
+  }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping;
+  const bm = new THREE.MeshBasicMaterial({ map: tex });
+  const board = (len, x, z, ry, h = 0.75, y = 0.375) => { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(len / 12, 1); const m = new THREE.Mesh(new THREE.PlaneGeometry(len, h), new THREE.MeshBasicMaterial({ map: t })); m.position.set(x, y, z); m.rotation.y = ry; env.add(m); return m; };
+  for (const side of [-1, 1]) board(40, 0, side * 9.4, side > 0 ? Math.PI : 0);          // in front of the stands
+  for (const side of [-1, 1]) board(40, 0, side * (11 + 3 * 2.2 + 1.25), side > 0 ? Math.PI : 0, 1.1, 1.2 + 3 * 1.4 + 1.6); // banner above the top row
+  bm.dispose();
+  // ---- light beams from the roof (arena and neon), very faint so they cost little ----
+  if (lk !== 'comic') {
+    const beamM = new THREE.MeshBasicMaterial({ color: lk === 'neon' ? 0xff3df2 : 0xfff2cc, transparent: true, opacity: lk === 'neon' ? 0.07 : 0.045, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const beamG = new THREE.ConeGeometry(1.6, 9, 16, 1, true); beamG.translate(0, -4.5, 0);
+    for (const [x, z, k] of [[-5, -3, 0], [5, -3, 1], [-5, 3, 1], [5, 3, 0]]) {
+      const b = new THREE.Mesh(beamG, k && lk === 'neon' ? beamM.clone() : beamM); if (k && lk === 'neon') b.material.color.set(0x29f3ff);
+      b.position.set(x * 0.6, 9.2, z * 0.6); b.rotation.z = -x * 0.03; b.rotation.x = z * 0.03; b.renderOrder = 2; env.add(b);
+    }
+  }
+}
+if (typeof window !== 'undefined') window.__arenaCheer = n => {
+  if (/cheer/.test(n)) ARENA_FX.want = 1; else if (/applause/.test(n)) ARENA_FX.want = Math.max(ARENA_FX.want, 0.55);
+  else if (/gasp|ooh/.test(n)) ARENA_FX.gasp = 1;
+};
+
 
 
 const $ = id => document.getElementById(id);
@@ -8103,7 +8314,7 @@ const post = (m) => {
 let SANDBOX = null, SBR = { timeScale: 1, drawScale: 1 };
 const sandboxOn = () => !!SANDBOX && Object.values(SANDBOX).some(v => typeof v === 'number' && v !== 1);
 const SND = window.GymSound;
-const sfx = (n, o) => { try { REPLAY.sound(n, o); } catch (e) {} /* polish thread: replays play the sounds too */ try { if (soundOn) SND.play(n, o); } catch (e) {} };
+const sfx = (n, o) => { try { if (/^crowd\./.test(n)) window.__arenaCheer?.(n); } catch (e) {} /* gymnast look thread */ try { REPLAY.sound(n, o); } catch (e) {} /* polish thread: replays play the sounds too */ try { if (soundOn) SND.play(n, o); } catch (e) {} };
 const store = {
   get(k, d) { try { const v = localStorage.getItem('floor-' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('floor-' + k, JSON.stringify(v)); } catch {} },
@@ -8198,6 +8409,7 @@ function finishEnv(L, box) {
     const r = new THREE.Mesh(new THREE.TorusGeometry(9 + i * 0.01, 0.04, 6, 80), new THREE.MeshBasicMaterial({ color: i % 2 ? 0x29f3ff : 0xff3df2 }));
     r.rotation.x = Math.PI / 2; r.position.y = 3 + i * 1.3; env.add(r);
   }
+  try { if (typeof dressArena === 'function') dressArena(env, L, look); } catch (e) { console.warn('arena', e); } /* gymnast look thread: crowd, boards, beams */
   scene.add(env);
   dressGymnast();
 }
@@ -8964,6 +9176,7 @@ for (const b of document.querySelectorAll('.modecard')) b.addEventListener('clic
 });
 $('lookBtn').onclick = () => { const o = ['auto', 'arena', 'comic', 'neon']; lookPick = o[(o.indexOf(lookPick) + 1) % 4]; store.set('look', lookPick); renderMenu(); look = lookFor(); buildEnv(rules); };
 $('sndBtn').onclick = () => { soundOn = !soundOn; store.set('sound', soundOn); try { SND.setVolume('master', soundOn ? 0.9 : 0); if (!soundOn) SND.ambience(false); } catch {} renderMenu(); };
+$('camBtn').onclick = () => cycleCam();
 $('again').onclick = () => { $('sheet').hidden = true; sfx('ui.select'); newRun(); };
 $('toMenu').onclick = () => { $('sheet').hidden = true; if (EMBED) post({ type: 'gym:menu' }); else openMenu(); };
 $('menuBtn').onclick = () => { if (EMBED) { paused = true; post({ type: 'gym:pause' }); } else openMenu(); };
@@ -9064,8 +9277,20 @@ function camAppPoints() {
   }
   return CAM.app;
 }
+// camera views (Chris 23:22: "can't change the camera"): one button cycles them, the choice is remembered.
+// follow = the auto side-on camera; side = square side-on, steadier and a bit wider; judge = raised, from the judges' table at the front corner; close = tight on him
+const CAM_VIEWS = [['follow', 'Follow'], ['side', 'Side'], ['judge', 'Judges'], ['close', 'Close-up']];
+let camView = CAM_VIEWS.some(v => v[0] === store.get('cam', 'follow')) ? store.get('cam', 'follow') : 'follow';
+function cycleCam() {
+  const i = (CAM_VIEWS.findIndex(v => v[0] === camView) + 1) % CAM_VIEWS.length;
+  camView = CAM_VIEWS[i][0]; store.set('cam', camView); camInit = true; camBtnLabel();
+  flash('🎥 ' + CAM_VIEWS[i][1], 'ok'); sfx('ui.select');
+}
+function camBtnLabel() { const b = $('camBtn'); if (b) b.setAttribute('aria-label', 'Camera: ' + CAM_VIEWS.find(v => v[0] === camView)[1]); }
 function placeCam(c, wc, side, dt) {
   const W = innerWidth, H = innerHeight;
+  if (camView === 'side') side = APP === 'floor' || APP === 'vault' ? side : APP === 'pbars' ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(-1, 0, 0);
+  else if (camView === 'judge') { const h = side.clone().setY(0).normalize(), q = new THREE.Vector3().crossVectors(Y, h).normalize(); side = h.multiplyScalar(0.8).addScaledVector(q, -0.6).setY(0.32).normalize(); }
   // gymnast speed along the line -> look ahead
   const u = uOf(c.z);
   if (camInit || CAM.uPrev === null) { CAM.uPrev = u; CAM.uVel = 0; }
@@ -9082,7 +9307,8 @@ function placeCam(c, wc, side, dt) {
   else if ([wc.x, wc.y, wc.z].every(Number.isFinite)) add(wc.x, wc.y, wc.z);
   else { camInit = false; return; }   // nothing sane to frame this frame: keep the last camera
   add(wc.x, 0, wc.z); add(wc.x, Math.max(wc.y + 1.0, yOff + 2.1), wc.z);   // floor under them, head room
-  const lead = Math.max(-2.5, Math.min(2.5, CAM.uVel * 0.3));
+  const lead = camView === 'side' ? 0 : Math.max(-2.5, Math.min(2.5, CAM.uVel * 0.3));
+  if (camView === 'side') for (const sx of [-1, 1]) { const p = line.o.clone().addScaledVector(line.d, u + sx * 2.2); add(p.x, Math.max(0.9, wc.y), p.z); }
   if (Math.abs(lead) > 0.2) { const p = line.o.clone().addScaledVector(line.d, u + lead * 1.6); add(p.x, Math.max(0.9, wc.y), p.z); }
   const ap = camAppPoints();
   if (ap) {
@@ -9112,7 +9338,7 @@ function placeCam(c, wc, side, dt) {
     if (!best || d < best.d) best = { d, R };
   }
   if (!best || !Number.isFinite(best.d)) { camInit = false; return; }
-  let d = Math.max(3, best.d * 1.04), fov = 42;
+  let d = camView === 'close' ? Math.max(2.2, best.d * 0.62) : Math.max(3, best.d * 1.04), fov = 42;
   // the stands sit at |z| >= 10 on both sides: if the camera would have to back into them, stay in front and widen the lens instead
   const dMax = Math.min(16, Math.abs(back.z) > 0.02 ? (9.4 - Math.sign(back.z) * look.z) / Math.abs(back.z) : 16);
   if (d > dMax) {
