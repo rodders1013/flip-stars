@@ -78,7 +78,7 @@ html.lefty #play .top{flex-direction:row-reverse}
 .bal.popped{animation:balPop .32s ease-out forwards;pointer-events:none}
 @keyframes balIn{from{transform:translate(-50%,-10%) scale(.3);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
 @keyframes balBob{from{margin-top:0}to{margin-top:-14px}}
-@keyframes balOut{to{transform:translate(-50%,-120%) scale(.85);opacity:0}}
+@keyframes balOut{60%{opacity:0}to{transform:translate(-50%,-80%) scale(.85);opacity:0}}
 @keyframes balPop{to{transform:translate(-50%,-50%) scale(1.7);opacity:0}}
 @media (prefers-reduced-motion:reduce){.bal{animation:none}}
 #ctlSheet .grid{grid-template-columns:repeat(2,1fr)}
@@ -1037,7 +1037,8 @@ function spawnWave(ctx) {
   const d = Math.min(1, E.dist / 250), n = Math.min(pool.length, innerWidth < 500 ? 2 : 3), pick = [];
   const w = t => [1, 0.6 + 0.4 * d, 0.35 + 0.5 * d][t[3]] * (TR.recent.includes(t[0]) ? 0.12 : 1); // gold shows up more the further he gets; just-seen tricks rarely come straight back
   while (pick.length < n) { const avail = pool.filter(t => !pick.includes(t)); let x = Math.random() * avail.reduce((a, t) => a + w(t), 0); for (const t of avail) if ((x -= w(t)) <= 0) { pick.push(t); break; } if (x > 0) pick.push(avail[0]); }
-  const W = innerWidth, H = innerHeight, top = Math.max(110, H * 0.2), bot = H - Math.max(90, H * 0.18);
+  const W = innerWidth, H = innerHeight, sb = $('race').classList.contains('on') ? $('race').getBoundingClientRect().bottom : $('score').getBoundingClientRect().bottom;
+  const bh = Math.min(132, Math.max(96, W * 0.13)) * 1.25, bot = H - Math.max(90, H * 0.18), top = Math.min(bot, Math.max(110, H * 0.2, sb + bh * 0.6 + 6)); // keep clear of the score row, even as they float off
   const x0 = W < 500 ? W * 0.12 : W * 0.38, x1 = W * 0.92;
   TR.recent = [...pick.map(t => t[0]), ...TR.recent].slice(0, 9);
   TR.wave = pick.map((t, i) => {

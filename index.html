@@ -416,7 +416,7 @@ img.gp{display:block;height:100%;width:auto;max-width:100%;object-fit:contain;po
 <!-- tweak sheet -->
 <div class="sheet" id="tweak"><div>
   <h3 id="twTitle">Pommel</h3>
-  <span class="lbl" id="twSub">Matches your level. Change it if you want.</span>
+  <span class="lbl" id="twSub">Auto picks the size for your age. Change it if you want.</span>
   <div class="pick3" id="twOpts"></div>
   <button class="go" id="twDone">Done</button>
 </div></div>
@@ -558,17 +558,21 @@ function drawPick(){
   $$('#playKind button').forEach(b=>{b.classList.toggle('sel',(S.play||'routine')===b.dataset.p);b.onclick=()=>{S.play=b.dataset.p;save();drawPick()}});
   {const lb=$('#labBtn');if(lb){lb.style.display=(!window.__lab?.ready||S.mode==='real')?'none':'';lb.onclick=()=>window.__lab?.open()}}
   $('#pickSum').textContent+=(S.play==='free'?' · Free play':'');
+  {let sb=$('#sizeBtn');if(!sb){sb=document.createElement('button');sb.id='sizeBtn';$('#labBtn').insertAdjacentElement('afterend',sb)} /* menus thread: apparatus size */
+   sb.style.display=S.app==='floor'?'none':'';sb.onclick=()=>openTweak(S.app);
+   sb.innerHTML=`<svg viewBox="0 0 24 24"><path d="M4 20V8M10 20V4M16 20v-9M22 20H2" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><span>Size: ${tw[S.app]==null?'Auto':['Small','Medium','Full'][tw[S.app]]}</span>`;sb.setAttribute('aria-label','Apparatus size')}
 }
 $('#goBtn').onclick=()=>startGame();
 
 /* tweak equipment */
-const TW={floor:['Normal floor','Sprung floor','Tumble track'],pommel:['Bucket','Mushroom','Pommel horse'],rings:['Low rings','Medium rings','Full height'],vault:['115 cm','120 cm','125 cm'],pbars:['Low bars','Medium bars','Full height'],highbar:['Low bar','Medium bar','Full height']};
+const TW={floor:['Small','Medium','Full size'],pommel:['Small','Medium','Full size'],rings:['Small','Medium','Full size'],vault:['Small','Medium','Full size'],pbars:['Small','Medium','Full size'],highbar:['Small','Medium','Full size']}; /* menus thread: maps to embed cfg.size small/medium/full */
+const TWK=['small','medium','full'];
 const tw=store.get('tw',{});
 function openTweak(k){
   $('#twTitle').textContent=APP[k].n;
   const cur=tw[k]??-1;
-  $('#twOpts').innerHTML=`<button class="opt${cur<0?' sel':''}" data-i="-1" style="grid-column:1/-1">Match my level<small>${lv().n}</small></button>`+TW[k].map((n,i)=>`<button class="opt${cur===i?' sel':''}" data-i="${i}">${n}</button>`).join('');
-  $$('#twOpts .opt').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(i<0)delete tw[k];else tw[k]=i;store.set('tw',tw);openTweak(k)});
+  $('#twOpts').innerHTML=`<button class="opt${cur<0?' sel':''}" data-i="-1" style="grid-column:1/-1">Auto<small>${lv().n}</small></button>`+TW[k].map((n,i)=>`<button class="opt${cur===i?' sel':''}" data-i="${i}">${n}</button>`).join('');
+  $$('#twOpts .opt').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(i<0)delete tw[k];else tw[k]=i;store.set('tw',tw);openTweak(k);drawPick()});
   sheet('tweak');
 }
 $('#twDone').onclick=()=>sheet('tweak',false);
@@ -584,6 +588,7 @@ function cfg(){const c={mode:MODE_MAP[S.mode],age:AGE_MAP[S.level]||'sw2',look:S
   if(RUN)Object.assign(c,{apparatus:APPID[RUN.app],mode:RUN.mode,age:RUN.age,appLevel:RUN.appLevel,career:true,banner:RUN.banner,look:S.auto?'arena':S.look});
   /* menus thread: Lab sandbox, Fun and Crazy only, never Real or Career */
   c.play=RUN?'routine':(S.play||'routine');
+  if(!RUN&&tw[S.app]!=null)c.size=TWK[tw[S.app]]; /* menus thread: apparatus size (Career always uses its own) */
   if(firstRun&&!RUN)Object.assign(c,{first:true,play:'free',apparatus:'floor',mode:'arcade'});
   {const pp=!RUN&&window.__party?.cur();if(pp)c.kit.top=hex(pp.col)} /* menus thread: party, each player's own colour */
   labRun=!RUN&&!firstRun&&!window.__party?.on()&&S.mode!=='real'&&!!window.__lab?.active();if(labRun)c.sandbox=window.__lab.values();
