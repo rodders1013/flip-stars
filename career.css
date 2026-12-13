@@ -123,3 +123,5 @@
   .cr-champ b{font-size:48px}.cr-champ>svg{width:180px}
 }
 @media(max-height:500px) and (orientation:landscape){.pd-body{flex-wrap:nowrap;align-items:flex-start}.pd-rows{min-width:220px}.cr-intro+.cr-ladder{display:none}}
+/* menus thread: news card fits iPhone landscape (QA #10) */
+@media(max-height:500px) and (orientation:landscape){#crNews>div{gap:8px;padding-top:12px;max-height:96%}#crNews .cr-cake{font-size:30px}#crNews h3{font-size:22px}.cr-news ul{font-size:16px;gap:2px;margin-top:2px}#crNews .go{height:56px;font-size:26px;flex:none;margin-bottom:8px}}

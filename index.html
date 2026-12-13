@@ -282,6 +282,31 @@ img.gp{display:block;height:100%;width:auto;max-width:100%;object-fit:contain;po
 .face img.gp{width:100%;height:100%;object-fit:cover;border-radius:50%}
 .look .pv img.gp{height:92px}
 .cr-hero img.gp{height:100%;width:auto}
+
+/* menus thread: QA phone fit (20:1x) */
+#plinthName{font-size:0}
+body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
+@media(min-width:1000px) and (min-height:700px){#results .big{padding:30px 44px;min-width:340px}#results .big .tot{font-size:110px}#results .stars svg{width:68px;height:68px}#resSide{max-width:420px!important;font-size:20px}#results .res{gap:28px}}
+@media(max-height:500px) and (orientation:landscape){
+  #home .stage{flex:.62}#home .side{flex:1;max-width:none}
+  #home .logo{display:none}
+  #home .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #home .tile{flex-direction:row;justify-content:center;gap:6px;padding:4px 6px;min-height:40px;font-size:15px;border-radius:16px;box-shadow:0 4px 0 #b9c6e8}
+  #home .tile svg{width:24px;height:24px;flex:none}
+  #pick .top{min-height:44px}#pick .top h2{font-size:24px}#pick .back{width:46px;height:46px}
+  #pick .mode{padding:4px 10px}#pick .mode svg{width:32px;height:32px}#pick .mode b{font-size:19px}
+  #pick .bar{flex-wrap:nowrap;gap:8px}
+  #pickSum{display:none}
+  #pick .playkind button{min-height:42px;padding:0 10px;font-size:15px}
+  #pick .bar #partyBtn,#pick .bar #labBtn,#pick .bar #sizeBtn{flex-direction:column;justify-content:center;gap:0;min-height:50px;padding:2px 10px;font-size:12px;line-height:1.1;border-radius:16px}
+  #pick .bar button svg{width:20px;height:20px}
+  #pick .go{height:52px;min-width:104px;font-size:24px;padding:0 18px;margin-left:auto}
+  #skill>div{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto auto;column-gap:14px;row-gap:8px;width:min(860px,100%);max-height:96%}
+  #skill .demo{grid-column:1;grid-row:1/5;height:auto;min-height:220px}
+  #skill h3{grid-column:2;font-size:24px}#skill #skDesc{grid-column:2;overflow:auto;font-size:15px}
+  #skill .row{grid-column:2}#skill .row .btn{min-height:46px;font-size:16px;padding:0 14px}
+  #skill .go{grid-column:2;height:56px}
+}
 </style>
 <link rel="stylesheet" href="career.css"><!-- career thread -->
 <style>/* build thread: six home tiles, two rows on narrow phones */@media (max-width:480px) and (orientation:portrait){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}</style>
