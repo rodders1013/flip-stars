@@ -125,3 +125,22 @@
 @media(max-height:500px) and (orientation:landscape){.pd-body{flex-wrap:nowrap;align-items:flex-start}.pd-rows{min-width:220px}.cr-intro+.cr-ladder{display:none}}
 /* menus thread: news card fits iPhone landscape (QA #10) */
 @media(max-height:500px) and (orientation:landscape){#crNews>div{gap:8px;padding-top:12px;max-height:96%}#crNews .cr-cake{font-size:30px}#crNews h3{font-size:22px}.cr-news ul{font-size:16px;gap:2px;margin-top:2px}#crNews .go{height:56px;font-size:26px;flex:none;margin-bottom:8px}}
+/* season goals (career thread, round 2) */
+.cr-gbtn{min-height:56px;padding:0 18px;font-size:19px}
+.cr-gbtn.all{background:var(--sun)}
+.cr-goals{display:flex;flex-direction:column;gap:8px}
+.cr-goal{display:flex;align-items:center;gap:12px;background:#eef2ff;border-radius:20px;padding:8px 12px;min-height:64px}
+.cr-goal .gi{flex:none;width:56px;display:grid;place-items:center}
+.cr-goal .gi svg{width:56px;height:auto;max-height:42px}
+.cr-goal .gt{flex:1;display:flex;flex-direction:column;line-height:1.15}
+.cr-goal .gt b{font-size:19px}
+.cr-goal .gt small{font-size:14px;opacity:.7}
+.cr-goal .gd{flex:none;width:44px;height:44px;border-radius:50%;background:var(--mint);display:grid;place-items:center;font-weight:700;font-size:24px}
+.cr-goal.done{background:#d6f7ea}
+.cr-goal .gtry{min-height:52px;padding:0 18px;font-size:18px;background:var(--sun);box-shadow:0 4px 0 #c99a00}
+.cr-goalnote{margin:2px 0 0;text-align:center;font-size:16px}
+.cr-step em.cr-star{position:absolute;top:-6px;right:calc(50% - 34px);font-style:normal;font-size:18px;z-index:2}
+.cr-newsk{margin-top:8px;background:#fff1bf;border-radius:16px;padding:8px 12px;font-size:18px}
+@media(max-width:520px){#career #crNext{display:none}}
+@media(max-height:500px) and (orientation:landscape){.cr-goal{min-height:50px;padding:4px 10px}.cr-goal .gt b{font-size:16px}.cr-goal .gi svg{max-height:32px}.cr-gbtn{min-height:48px;font-size:16px}.cr-newsk{font-size:15px;margin-top:4px;padding:4px 10px}}
+.cr-ladder{padding-top:12px}

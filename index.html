@@ -612,7 +612,7 @@ let RUN=null; /* career thread: a career routine overrides app/mode/age (apparat
 function cfg(){const c={mode:MODE_MAP[S.mode],age:AGE_MAP[S.level]||'sw2',look:S.auto?'auto':S.look,kit:{top:hex(S.top),shorts:hex(S.pants),skin:hex(S.skin),hair:hex(S.hair),hs:S.hs},sound:S.snd!==false,apparatus:APPID[S.app]};
   if(RUN)Object.assign(c,{apparatus:APPID[RUN.app],mode:RUN.mode,age:RUN.age,appLevel:RUN.appLevel,career:true,banner:RUN.banner,look:S.auto?'arena':S.look});
   /* menus thread: Lab sandbox, Fun and Crazy only, never Real or Career */
-  c.play=RUN?'routine':(S.play||'routine');
+  c.play=RUN?(RUN.play||'routine'):(S.play||'routine'); /* career thread: practice runs can be free play */
   if(!RUN&&tw[S.app]!=null)c.size=TWK[tw[S.app]]; /* menus thread: apparatus size (Career always uses its own) */
   if(firstRun&&!RUN)Object.assign(c,{first:true,play:'free',apparatus:'floor',mode:'arcade'});
   {const pp=!RUN&&window.__party?.cur();if(pp)c.kit.top=hex(pp.col)} /* menus thread: party, each player's own colour */
@@ -814,6 +814,7 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(valid.inclu
 </script>
 <script src="career.js"></script><!-- career thread -->
 <script src="gymsound.js"></script><script src="polish.js"></script><!-- polish thread -->
+<script src="celebrate.js"></script><!-- polish thread: gold cards + Endless records -->
 <script src="tutorial.js"></script><script src="lab.js"></script><script src="daily.js"></script><script src="party.js"></script><!-- menus thread -->
 <script type="module">/* gymnast look thread: menus show the same 3D gymnast as the game */
 import * as THREE from './vendor/three.module.js';

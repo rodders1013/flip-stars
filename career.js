@@ -50,6 +50,7 @@ const PAR = {
 const PAR_APP = {"arcade":{"sw2":{"floor":9.95,"vault":10.0,"pommel":10.4,"rings":10.53,"pbars":10.7,"highbar":10.2},"u12":{"floor":12.12,"vault":13.25,"pommel":10.37,"rings":10.7,"pbars":10.75,"highbar":10.17},"u14":{"floor":12.35,"vault":13.65,"pommel":10.4,"rings":10.7,"pbars":10.75,"highbar":10.37},"junior":{"floor":11.88,"vault":13.55,"pommel":10.4,"rings":10.67,"pbars":10.75,"highbar":10.4},"senior":{"floor":11.85,"vault":13.6,"pommel":10.4,"rings":10.63,"pbars":10.68,"highbar":10.33}},"realistic":{"sw2":{"floor":9.9,"vault":9.7,"pommel":10.1,"rings":9.37,"pbars":10.67,"highbar":9.9},"u12":{"floor":9.47,"vault":12.87,"pommel":10.3,"rings":10.7,"pbars":9.6,"highbar":10.2},"u14":{"floor":10.2,"vault":13.4,"pommel":10.1,"rings":10.47,"pbars":9.7,"highbar":10.27},"junior":{"floor":11.37,"vault":13.7,"pommel":10.1,"rings":10.23,"pbars":9.67,"highbar":10.3},"senior":{"floor":10.5,"vault":13.4,"pommel":10.03,"rings":10.7,"pbars":9.63,"highbar":10.3}}};
 const par = (mode, age, app) => PAR_APP[mode]?.[age]?.[app] ?? PAR[mode]?.[age] ?? 10;
 
+const CRAZY_T = [12, 16, 20, 24];   // Crazy challenge scores (bot gets 23-28 on floor, 2026-12-13)
 /* ---------- names (made up, never real gymnasts) ---------- */
 const UK = ['Sam', 'Oliver', 'Leo', 'Harry', 'Noah', 'Jack', 'Theo', 'Finley', 'Alfie', 'Ollie', 'Max', 'Isaac', 'Ethan', 'Jacob', 'Archie', 'Reuben', 'Kai', 'Toby', 'Rory', 'Joe'];
 const TOWNS = ['Exeter', 'Plymouth', 'Truro', 'Bristol', 'Bath', 'Taunton', 'Torquay', 'Swindon', 'Barnstaple', 'Yeovil', 'Newquay', 'Bodmin'];
@@ -59,7 +60,7 @@ const EURO = WORLD.filter(w => !['JPN', 'CHN', 'BRA', 'USA', 'KOR', 'CAN', 'AUS'
 const RIVAL = 'Max';     // the rival who turns up every season
 
 /* ---------- state ---------- */
-const blank = () => ({ v: 1, mode: S.mode === 'real' ? 'real' : 'fun', season: 0, comp: 0, tries: 0, run: null, medals: { g: 0, s: 0, b: 0 }, log: [], won: false, seenNews: -1 });
+const blank = () => ({ v: 1, mode: S.mode === 'real' ? 'real' : 'fun', season: 0, comp: 0, tries: 0, run: null, medals: { g: 0, s: 0, b: 0 }, log: [], won: false, seenNews: -1, landed: {}, stars: {}, crazy: 0 });
 let C = store.get('career', null);
 const save = () => store.set('career', C);
 const season = () => SEASONS[C.season];
@@ -121,7 +122,7 @@ const scr = (id, label, inner) => { if ($('#' + id)) return; const s = document.
 const backBtn = '<button class="back" aria-label="Back"><svg viewBox="0 0 30 30"><path d="M18 6l-9 9 9 9" stroke="#0d1b3d" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
 $('#career').innerHTML = `<div class="top">${backBtn}<h2>Career</h2><button class="chip cr-mchip" id="crMChip"></button><span class="chip cr-age" id="crAge"></span></div>
   <div class="body cr-body" id="crBody"></div>
-  <div class="bar"><span class="chip" id="crNext"></span><button class="go" id="careerGo">GO!</button></div>`;
+  <div class="bar"><span class="chip" id="crNext"></span><button class="btn cr-gbtn" id="crGoalsBtn"></button><button class="go" id="careerGo">GO!</button></div>`;
 scr('comp', 'Competition', `<div class="top">${backBtn}<h2 id="cpTitle">Competition</h2><span class="chip cr-place" id="cpPlace"></span></div>
   <div class="body cr-body"><div class="cp-apps" id="cpApps"></div><div class="cp-last" id="cpLast"></div></div>
   <div class="bar"><button class="btn" id="cpTable">Scores</button><button class="go" id="cpGo">GO!</button></div>`);
@@ -137,7 +138,7 @@ $$('#career .back,#comp .back').forEach(b => b.onclick = () => { SH.setHist([]);
 
 function seasonsStrip() {
   const at = C ? C.season : 0;
-  return `<div class="cr-ladder" aria-label="Seasons">${SEASONS.map((s, i) => `<div class="cr-step${i < at ? ' done' : i === at ? ' now' : ''}${i === SEASONS.length - 1 ? ' oly' : ''}"><span>${i < at ? '✓' : i === SEASONS.length - 1 ? ring5 : s.short}</span><small>${s.n}</small></div>`).join('')}</div>`;
+  return `<div class="cr-ladder" aria-label="Seasons">${SEASONS.map((s, i) => `<div class="cr-step${i < at ? ' done' : i === at ? ' now' : ''}${i === SEASONS.length - 1 ? ' oly' : ''}"><span>${i < at ? '✓' : i === SEASONS.length - 1 ? ring5 : s.short}</span><small>${s.n}</small>${C && C.stars?.[i] ? '<em class="cr-star" aria-label="Season star">⭐</em>' : ''}</div>`).join('')}</div>`;
 }
 
 function drawCareer() {
@@ -146,7 +147,7 @@ function drawCareer() {
     $('#crBody').innerHTML = `<div class="cr-intro"><div class="cr-hero">${gym(S, 'arena')}</div>
       <div class="cr-introtxt"><b>From Under 8 to Olympic gold!</b><span>Compete every season. Win to go through. Each birthday brings new rules and bigger apparatus.</span>
       <div class="cr-mode" id="crMode"></div></div></div>${seasonsStrip()}`;
-    $('#crNext').textContent = 'Start in Under 8';
+    $('#crNext').textContent = 'Start in Under 8'; $('#crGoalsBtn').style.display = 'none';
     $('#careerGo').textContent = 'START';
     drawMode();
     return;
@@ -156,7 +157,7 @@ function drawCareer() {
   $('#crAge').textContent = sd.n;
   if (C.won) {
     $('#crBody').innerHTML = `<div class="cr-champ">${ring5}<b>Olympic champion!</b><span>${esc(S.name)} won Olympic gold.</span>${medalRow()}</div>${seasonsStrip()}`;
-    $('#crNext').textContent = 'You did it!';
+    $('#crNext').textContent = 'You did it!'; drawGoalsBtn();
     $('#careerGo').textContent = 'NEW CAREER';
     return;
   }
@@ -167,8 +168,15 @@ function drawCareer() {
   const run = C.run;
   $('#crNext').textContent = run ? `${run.i} of ${run.apps.length} done` : (C.tries ? 'Have another go' : `${compDef()[2].length} apparatus`);
   $('#careerGo').textContent = run ? 'KEEP GOING' : 'GO!';
-  drawMode();
+  drawMode(); drawGoalsBtn();
   requestAnimationFrame(() => { $('#crBody .cr-step.now')?.scrollIntoView({ inline: 'center', block: 'nearest' }); });
+}
+function drawGoalsBtn() {
+  const b = $('#crGoalsBtn'); b.style.display = '';
+  checkStars(true);
+  const si = C.season, n = goalCount(si);
+  b.innerHTML = `${C.stars?.[si] ? '⭐' : '☆'} Goals ${n}/4`;
+  b.classList.toggle('all', !!C.stars?.[si]);
 }
 function medalRow() {
   const m = C ? C.medals : { g: 0, s: 0, b: 0 };
@@ -192,6 +200,7 @@ function drawMode() {
   });
 }
 
+$('#crGoalsBtn').onclick = () => openGoals();
 $('#careerGo').onclick = () => {
   if (!C || C.won) { C = blank(); save(); news(true); return; }
   if (C.seenNews !== C.season) { news(); return; }
@@ -204,7 +213,7 @@ function news(first) {
   const sd = season();
   $('#nwTitle').textContent = first ? 'Your career starts!' : C.season === SEASONS.length - 1 ? 'Olympic year!' : 'Happy birthday!';
   $('.cr-cake').textContent = first ? '🤸' : C.season === SEASONS.length - 1 ? '🏅' : '🎂';
-  $('#nwBody').innerHTML = `<div class="cr-newage"><span class="chip">${esc(sd.n)}</span></div><ul>${sd.news.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
+  $('#nwBody').innerHTML = `<div class="cr-newage"><span class="chip">${esc(sd.n)}</span></div><ul>${sd.news.map(t => `<li>${esc(t)}</li>`).join('')}</ul><div class="cr-newsk"><b>New skills to learn:</b> ${GOALS[C.season].skills.map(k => esc(k.n)).join(' and ')}</div>`;
   sheet('crNews');
 }
 $('#nwGo').onclick = () => { C.seenNews = C.season; save(); sheet('crNews', false); drawCareer(); };
@@ -245,6 +254,7 @@ function showTable(rows, title) {
 
 /* a routine finished in the game */
 function onResult(m) {
+  if (practice) { endPractice(); return true; }
   const run = C && C.run; if (!run) return false;
   const a = run.apps[run.i];
   run.mine[a] = Math.round((+m.final || 0) * 1000) / 1000;
@@ -256,7 +266,8 @@ function onResult(m) {
   SH.setHist(['home', 'career']);
   return true;
 }
-function onQuit() { SH.setRun(null); drawComp(); SH.setHist(['home', 'career']); show(C && C.run ? 'comp' : 'career', false); }
+function onQuit() { if (practice) { endPractice(); return; }
+  SH.setRun(null); drawComp(); SH.setHist(['home', 'career']); show(C && C.run ? 'comp' : 'career', false); }
 
 /* competition over */
 function finishComp() {
@@ -294,6 +305,87 @@ function finishComp() {
 
 // grown-up reset also clears the career
 $('#yesReset')?.addEventListener('click', () => { C = null; try { localStorage.removeItem('gymui-career'); } catch (e) {} });
+
+/* ---------- season goals (round 2): a medal, 2 new skills, 1 Crazy or Endless challenge ----------
+   Skills count when the game posts gym:landed clean (any mode, Career, practice or free play; never Lab or party).
+   Endless reads the Build page's best (localStorage fs-endless-best). Crazy uses the best Crazy score in any apparatus. */
+const SKILL = (n, app, re) => ({ n, app, re });
+const GOALS = [
+  { skills: [SKILL('Kip to support', 'highbar', /kip to (front )?support/i), SKILL('Muscle-up to support', 'rings', /muscle-up/i)], bonus: ['endless', 50] },
+  { skills: [SKILL('L-sit on rings', 'rings', /l-sit/i), SKILL('Flairs on the mushroom', 'pommel', /flair/i)], bonus: ['crazy', CRAZY_T[0]] },
+  { skills: [SKILL('Tsukahara', 'vault', /tsukahara/i), SKILL('Scissors', 'pommel', /scissor/i)], bonus: ['endless', 150] },
+  { skills: [SKILL('Back lever', 'rings', /back lever/i), SKILL('3 flairs on the horse', 'pommel', /(3|5) flairs/i)], bonus: ['crazy', CRAZY_T[1]] },
+  { skills: [SKILL('Kip, cast to handstand', 'highbar', /kip, cast/i), SKILL('Tsukahara piked', 'vault', /tsukahara (piked|layout|full)/i)], bonus: ['endless', 300] },
+  { skills: [SKILL('Tkatchev', 'highbar', /tkatchev/i), SKILL('Front lever', 'rings', /front lever/i)], bonus: ['crazy', CRAZY_T[2]] },
+  { skills: [SKILL('Iron cross', 'rings', /cross/i), SKILL('Tsukahara layout', 'vault', /tsukahara (layout|full)/i)], bonus: ['endless', 500] },
+  { skills: [SKILL('5 flairs on the horse', 'pommel', /5 flairs/i), SKILL('Tsukahara full', 'vault', /tsukahara full/i)], bonus: ['crazy', CRAZY_T[3]] },
+];
+const endlessBest = () => { try { return +localStorage.getItem('fs-endless-best') || 0; } catch (e) { return 0; } };
+const crazyBest = () => { let b = (C && C.crazy) || 0; const B = store.get('best', {}); for (const a in B) b = Math.max(b, +B[a]?.crazy || 0); return b; };
+const landedOk = (re) => C && Object.keys(C.landed || {}).some(n => re.test(n));
+function goals(si = C.season) {
+  const g = GOALS[si], sd = SEASONS[si];
+  const med = C.log.find(l => l.s === si && l.p <= 3);
+  const list = [{ k: 'medal', n: `Win a medal in ${sd.n}`, done: !!med, med: med && med.p }];
+  for (const sk of g.skills) list.push({ k: 'skill', n: `Land a ${sk.n}`, app: sk.app, done: landedOk(sk.re), sk });
+  const [kind, v] = g.bonus;
+  if (kind === 'endless') { const b = endlessBest(); list.push({ k: 'endless', n: `Run ${v} m in Endless`, done: b >= v, prog: `Best ${Math.floor(b)} m` }); }
+  else { const b = crazyBest(); list.push({ k: 'crazy', n: `Score ${v} in Crazy mode`, done: b >= v, prog: b ? `Best ${b.toFixed(1)}` : '' }); }
+  return list;
+}
+const goalCount = (si) => goals(si).filter(g => g.done).length;
+function checkStars(silent) {
+  if (!C) return;
+  C.stars = C.stars || {};
+  for (let si = 0; si <= Math.min(C.season, SEASONS.length - 1); si++) {
+    if (!C.stars[si] && goals(si).every(g => g.done)) { C.stars[si] = 1; save(); if (!silent) toast(`Season star for ${SEASONS[si].n}! ⭐`); }
+  }
+}
+const ICON = {
+  medal: () => medal(1, 40),
+  endless: () => `<svg viewBox="0 0 40 40" width="40" height="40" aria-hidden="true"><path d="M20 20c-3-4-5.5-6-8.5-6a6 6 0 0 0 0 12c3 0 5.5-2 8.5-6s5.5-6 8.5-6a6 6 0 0 1 0 12c-3 0-5.5-2-8.5-6z" fill="none" stroke="#38d39f" stroke-width="4"/></svg>`,
+  crazy: () => `<svg viewBox="0 0 44 44" width="40" height="40" aria-hidden="true"><circle cx="22" cy="22" r="20" fill="#ff4fb8"/><path d="M25 6L12 25h9l-3 13 14-20h-9z" fill="#fff"/></svg>`,
+};
+sh('crGoals', `<h3 id="glTitle">Season goals</h3><div class="cr-goals" id="glRows"></div><button class="go" data-close-cr>OK</button>`);
+$$('#crGoals [data-close-cr]').forEach(b => b.onclick = () => b.closest('.sheet').classList.remove('on'));
+function openGoals() {
+  checkStars(true);
+  const si = C.season, list = goals(si);
+  $('#glTitle').textContent = `${SEASONS[si].n} goals ${'⭐'.repeat(C.stars?.[si] ? 1 : 0)}`;
+  $('#glRows').innerHTML = list.map((g, i) => `<div class="cr-goal${g.done ? ' done' : ''}"><span class="gi">${g.k === 'skill' ? appSvg(g.app) : ICON[g.k]()}</span>
+    <span class="gt"><b>${esc(g.n)}</b>${g.prog && !g.done ? `<small>${esc(g.prog)}</small>` : g.k === 'skill' && !g.done ? `<small>${APP[g.app].n} · in a competition or practice</small>` : ''}</span>
+    ${g.done ? '<span class="gd" aria-label="Done">✓</span>' : g.k === 'medal' ? '' : `<button class="btn gtry" data-i="${i}">${g.k === 'endless' ? 'Play' : 'Try'}</button>`}</div>`).join('')
+    + `<p class="lbl cr-goalnote">${C.stars?.[si] ? 'All done! You got the season star.' : 'Finish all 4 to win the season star ⭐'}</p>`;
+  $$('#glRows .gtry').forEach(b => b.onclick = () => tryGoal(list[+b.dataset.i]));
+  sheet('crGoals');
+}
+let practice = false;
+function tryGoal(g) {
+  sheet('crGoals', false);
+  if (g.k === 'endless') { location.href = 'build.html#endless'; return; }
+  const sd = season();
+  practice = true;
+  if (g.k === 'crazy') SH.setRun({ app: 'floor', mode: 'crazy', age: sd.age, appLevel: sd.kit, play: 'routine', practice: true, banner: 'Crazy challenge' });
+  else SH.setRun({ app: g.app, mode: 'arcade', age: sd.age, appLevel: sd.kit, play: 'free', practice: true, banner: `Practice: ${g.sk.n}` });
+  SH.startGame();
+}
+function endPractice() { practice = false; SH.setRun(null); SH.setHist(['home']); show('career', false); setTimeout(() => { checkStars(); drawCareer(); }, 50); }
+// every landed move and Crazy score, from the game frame
+addEventListener('message', ev => {
+  const m = ev.data; if (!C || !m || typeof m !== 'object' || ev.origin !== location.origin) return;
+  if (m.sandbox || window.__party?.on?.() || SH.isLab?.()) return;
+  if (m.type === 'gym:landed' && m.clean && m.name) {
+    const k = String(m.name).toLowerCase();
+    if (!(C.landed ||= {})[k]) {
+      C.landed[k] = 1; save();
+      const g = goals().find(x => x.k === 'skill' && x.sk.re.test(k));
+      if (g) toast(`Goal done: ${g.sk.n}! ✓`);
+    }
+  } else if (m.type === 'gym:result' && m.modeKey === 'crazy') {
+    const v = +m.final || 0; if (v > (C.crazy || 0)) { C.crazy = v; save(); }
+  }
+});
+
 SH.draw.career = drawCareer;
 SH.draw.comp = drawComp;
 window.Career = { onResult, onQuit, active: () => !!(C && C.run), get state() { return C; }, SEASONS, setPar: (m, a, app, v) => { ((PAR_APP[m] ||= {})[a] ||= {})[app] = v; } };
