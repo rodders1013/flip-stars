@@ -6683,7 +6683,8 @@ function gzTick() {
   if (!GY.busy && GY.st.phase === 'idle') {
     GZ.edgeT += 1 / 60; GZ.cur = null;
     const u = fo + fs * GY.com().p[2];
-    if (GZ.edgeT > 0.6 && Math.abs(u) > line.len - 1.2) { GZ.edgeT = -99; fadeCut(() => { placeAt(-Math.sign(u)); GZ.edgeT = 0; }); }
+    // only once he has moved off the corner he was put on (that corner is itself near the end: re-placing there looped the fade, Chris 18:41)
+    if (GZ.edgeT > 0.6 && Math.abs(u) > line.len - 1.2 && Math.abs(u - GZ.homeU) > 0.6) { GZ.edgeT = -99; fadeCut(() => { placeAt(-Math.sign(u)); GZ.edgeT = 0; GZ.homeU = fo + fs * GY.com().p[2]; }); }
   } else if (GZ.edgeT > 0) GZ.edgeT = 0;
   requestAnimationFrame(gzTick);
 }
@@ -6702,7 +6703,7 @@ function freeGestures(then) {
   trayShow([]); // just the End button
   // results go through showCall (points, combo, HUD) via our own event handler; t0 Infinity keeps the step open
   G.mv = { gz: true, id: 'jump', live: true, done: false, t0: Infinity };
-  Object.assign(GZ, { on: true, cur: null, pending: null, edgeT: 0 });
+  Object.assign(GZ, { on: true, cur: null, pending: null, edgeT: 0, homeU: fo + fs * GY.com().p[2] });
   document.body.classList.add('gzOn');
   requestAnimationFrame(gzTick);
 }
