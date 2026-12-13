@@ -264,7 +264,7 @@ body.at-home #nb{display:block}
 </style>
 <link rel="stylesheet" href="career.css"><!-- career thread -->
 <link rel="stylesheet" href="polish.css"><!-- polish thread -->
-<link rel="stylesheet" href="tutorial.css"><!-- menus thread -->
+<link rel="stylesheet" href="tutorial.css"><link rel="stylesheet" href="lab.css"><!-- menus thread -->
 </head>
 <body>
 <div id="app">
@@ -295,7 +295,7 @@ body.at-home #nb{display:block}
   <div class="top"><button class="back" aria-label="Back"></button><h2>What do you want to do?</h2></div>
   <div class="modes" id="modes"></div>
   <div class="body"><div class="apps" id="apps"></div></div>
-  <div class="bar"><span class="chip" id="pickSum">Floor · Fun</span><button class="go" id="goBtn">GO!</button></div>
+  <div class="bar"><button id="labBtn" aria-label="Lab: change gravity and more"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><path d="M7.5 15h9" stroke="currentColor" stroke-width="2"/></svg><span>Lab</span></button><span class="chip" id="pickSum">Floor · Fun</span><button class="go" id="goBtn">GO!</button></div>
 </section>
 
 <!-- PLAY -->
@@ -524,6 +524,8 @@ function drawPick(){
   $$('#modes .mode').forEach(b=>b.onclick=()=>{S.mode=b.dataset.m;save();drawPick()});
   $$('#apps .app').forEach(b=>b.onclick=()=>{const k=b.dataset.a;if(!AVAIL[k]){toast(APP[k].n+' is coming soon!');return}S.app=k;save();drawPick()});
   $('#pickSum').textContent=`${APP[S.app].n} · ${MODES.find(m=>m.k===S.mode).n}`;
+  /* menus thread: Lab only in Fun and Crazy */
+  {const lb=$('#labBtn');if(lb){lb.style.display=S.mode==='real'?'none':'';lb.onclick=()=>window.__lab?.open()}}
 }
 $('#goBtn').onclick=()=>startGame();
 
@@ -548,7 +550,10 @@ const E=()=>{try{return frame.contentWindow.__game.embed}catch(e){return null}};
 let RUN=null; /* career thread: a career routine overrides app/mode/age (apparatus locked to the age group) */
 function cfg(){const c={mode:MODE_MAP[S.mode],age:AGE_MAP[S.level]||'sw2',look:S.auto?'auto':S.look,kit:{top:hex(S.top),shorts:hex(S.pants),skin:hex(S.skin),hair:hex(S.hair)},sound:S.snd!==false,apparatus:APPID[S.app]};
   if(RUN)Object.assign(c,{apparatus:APPID[RUN.app],mode:RUN.mode,age:RUN.age,appLevel:RUN.appLevel,career:true,banner:RUN.banner,look:S.auto?'arena':S.look});
+  /* menus thread: Lab sandbox, Fun and Crazy only, never Real or Career */
+  labRun=!RUN&&S.mode!=='real'&&!!window.__lab?.active();if(labRun)c.sandbox=window.__lab.values();
   return c}
+let labRun=false;
 function startGame(){
   hist=RUN?['home','career']:['home','pick'];show('play',false);
   $('#play').classList.remove('ready');
@@ -583,7 +588,7 @@ function drawPlay(){}
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const BEST=store.get('best',{});
 function resApp(r){const a=Object.keys(APPID).find(k=>APPID[k]===r.apparatus);return a||S.app}
-function saveBest(r){const a=resApp(r),k=r.modeKey||MODE_MAP[S.mode];BEST[a]=BEST[a]||{};const v=+r.final||0;r.mine=v>(BEST[a][k]||0);if(r.mine){BEST[a][k]=v;store.set('best',BEST)}}
+function saveBest(r){if(labRun||r.sandbox){r.lab=true;r.mine=false;r.best=false;return}const a=resApp(r),k=r.modeKey||MODE_MAP[S.mode];BEST[a]=BEST[a]||{};const v=+r.final||0;r.mine=v>(BEST[a][k]||0);if(r.mine){BEST[a][k]=v;store.set('best',BEST)}}
 function drawRes(){
   const r=lastRes;if(!r){show('home',false);return}
   E()?.pause?.();
@@ -599,6 +604,7 @@ function drawRes(){
   const ded=(r.deds||[]).map(d=>typeof d==='string'?d:d&&d.label).filter(Boolean);
   $('#resSide').innerHTML=(ded.length?`<div class="info"><span>Watch out for: <b>${esc(ded[0])}</b>${ded.length>1?` and ${ded.length-1} more`:''}</span></div>`:`<div class="info"><span><b>No faults.</b> Perfect!</span></div>`)
     +`<div class="info"><span class="lbl">${esc(r.label||'')}</span></div><button class="btn" id="judges">See the judges' sheet</button>`;
+  if(r.lab)$('#resSide').insertAdjacentHTML('afterbegin','<div class="info"><span><b>Lab run.</b> Just for fun, so it isn\'t saved as a best.</span></div>');
   $('#judges').onclick=()=>{hist=['home','pick'];show('play',false);$('#play').classList.add('ready');E()?.showSheet()};
 }
 $('#againBtn').onclick=()=>{show('play',false);$('#play').classList.add('ready');E()?.restart()};
@@ -713,7 +719,7 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(valid.inclu
 </script>
 <script src="career.js"></script><!-- career thread -->
 <script src="gymsound.js"></script><script src="polish.js"></script><!-- polish thread -->
-<script src="tutorial.js"></script><!-- menus thread -->
+<script src="tutorial.js"></script><script src="lab.js"></script><!-- menus thread -->
 <script>/* release build: offline cache + update */
 if('serviceWorker' in navigator&&location.protocol!=='file:'){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(r=>{r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){const t=document.getElementById('toast');if(t){t.textContent='New version ready. It starts next time.';t.classList.add('on');setTimeout(()=>t.classList.remove('on'),4000)}}})})}).catch(()=>{})})}
 </script>

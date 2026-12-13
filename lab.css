@@ -1,0 +1,19 @@
+/* menus thread: Lab (sandbox) panel */
+#labBtn{min-height:48px;padding:0 16px;border-radius:24px;background:rgba(255,255,255,.16);font-weight:600;display:inline-flex;align-items:center;gap:8px}
+#labBtn svg{width:24px;height:24px}
+#labBtn.on{background:#38d39f;color:#0d1b3d}
+#labSheet .lab{gap:12px}
+.labPre{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.labPre .opt{min-height:52px;font-size:16px;padding:8px 4px}
+.labKnobs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px}
+.knob{display:flex;flex-direction:column;gap:2px;background:#eef2ff;border-radius:18px;padding:8px 12px}
+.knob .kn{display:flex;justify-content:space-between;font-weight:600;font-size:17px}
+.knob .kn b{color:#1747c9}
+.knob .kr{display:flex;align-items:center;gap:8px}
+.knob small{font-size:13px;opacity:.7;width:52px;flex:none}
+.knob small:last-child{text-align:right}
+.knob input[type=range]{flex:1;height:44px;accent-color:#1747c9}
+.labFoot{justify-content:space-between;position:sticky;bottom:-20px;background:#fff;padding:8px 0 4px;margin-bottom:-4px}
+.labFoot .go{min-width:150px;height:70px;font-size:30px}
+@media(max-width:560px){.labPre{grid-template-columns:repeat(3,minmax(0,1fr))}.labKnobs{grid-template-columns:minmax(0,1fr)}}
+@media(max-height:440px){.labKnobs{gap:6px 12px}.knob{padding:4px 10px}.knob input[type=range]{height:34px}.labFoot .go{height:56px;font-size:24px}}

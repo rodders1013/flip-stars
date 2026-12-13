@@ -35,6 +35,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #hype:not([hidden])+#clock{top:calc(env(safe-area-inset-top) + 104px)}
 #call{margin-top:8px;text-align:center;min-height:110px}
 #call.pop{animation:pop .35s ease-out}
+#call{transition:opacity .35s}#call.gone{opacity:0}
 @keyframes pop{from{transform:scale(.85);opacity:.3}to{transform:none;opacity:1}}
 #skill{font-size:clamp(30px,6vw,50px);font-weight:800;line-height:1.05;text-shadow:0 3px 16px #000a}
 .letter{display:inline-block;background:var(--acc);color:#1b1400;border-radius:10px;padding:0 10px;font-size:.75em;vertical-align:.12em}
@@ -78,6 +79,11 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #apps button[aria-pressed=true]{background:var(--acc);color:#1b1400}
 #pick{position:fixed;inset:auto 0 calc(env(safe-area-inset-bottom) + 190px);display:flex;flex-wrap:wrap;gap:14px;justify-content:center;z-index:3;padding:0 12px}
 #pick[hidden]{display:none}
+#tray{position:fixed;left:0;right:0;bottom:calc(max(env(safe-area-inset-bottom),var(--sab,0px)) + 170px);display:flex;gap:10px;overflow-x:auto;padding:6px 14px;z-index:3;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+#tray[hidden]{display:none}
+#tray button{flex:none;border:0;border-radius:16px;padding:10px 16px;font-size:19px;font-weight:800;min-height:58px;box-shadow:0 5px 0 #0006;background:#fff;color:#0a1230;scroll-snap-align:start}
+#tray button.pass{background:#ffd23f}#tray button.hold{background:#9be7ff}#tray button.dis{background:#ff9fb2}#tray button.end{background:#2b3358;color:#fff}
+
 #pick button{border:0;border-radius:18px;padding:14px 20px;font-size:24px;font-weight:800;min-height:84px;min-width:min(200px,28vw);box-shadow:0 6px 0 #0006;background:var(--ink);color:#0a1230}
 #pick button small{display:block;font-size:15px;font-weight:600;opacity:.75}
 #ages button{border:0;border-radius:12px;background:#ffffff1c;padding:8px 14px;font-size:19px;font-weight:700;min-height:46px}
@@ -149,6 +155,11 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   #call{min-height:0;margin-top:4px}
   #pick{bottom:calc(max(env(safe-area-inset-bottom),var(--sab)) + 160px)}
   #pick button{min-width:min(160px,42vw);padding:10px 12px;font-size:20px;min-height:70px}
+  #clock,#fig{display:none}
+  #steps span.now~span~span{display:none}
+  #skill{font-size:30px}
+  #tray{bottom:calc(max(env(safe-area-inset-bottom),var(--sab)) + 150px)}
+  #tray button{font-size:17px;min-height:52px;padding:8px 13px}
 }
 /* short (phone landscape): slimmer top bar, routine cards higher up so the pads stay free */
 @media (max-height:520px){
@@ -158,6 +169,10 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   #pick{bottom:auto;top:calc(max(env(safe-area-inset-top),var(--sat)) + 84px);left:calc(max(env(safe-area-inset-left),var(--sal)) + 10px);right:calc(max(env(safe-area-inset-right),var(--sar)) + 150px)}
   #pick button{min-height:64px;padding:8px 14px;font-size:20px;min-width:min(170px,26vw)}
   #skill{font-size:26px}#fig{font-size:15px}#land{font-size:18px}
+  #clock,#fig{display:none}
+  #steps span.now~span~span{display:none}
+  #tray{bottom:auto;top:calc(max(env(safe-area-inset-top),var(--sat)) + 84px);right:calc(max(env(safe-area-inset-right),var(--sar)) + 150px)}
+  #tray button{font-size:16px;min-height:46px;padding:6px 12px}
   #mid{font-size:14px}
 }
 </style>
@@ -184,6 +199,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   </div>
 </div>
 <div id="pick" hidden></div>
+<div id="tray" hidden></div>
 <div id="menu" class="ovl">
   <div class="card">
     <h1 id="menuTitle">Floor</h1>
@@ -2455,7 +2471,7 @@ const GYM2 = (() => {
 // Whole-body attitude is tracked as: theta = somersault angle about the lane's lateral axis
 // (backward rotation is negative), phi = twist about the body's long axis, tilt = lean out of plane.
 
-const VERSION = '0.12.0';
+const VERSION = '0.14.0';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -2534,23 +2550,24 @@ const JOINTS = [
 // Symmetric keys (sh, ab, el, hip, hab, kn, an) apply to both sides; shL / shR etc. override.
 // "lean" is the pelvis pitch the balance assist aims for while on the ground (+ = forward).
 const POSES = {
-  stand:    { sh: -0.05, el: -0.1, kn: 0.04 },
+  stand:    { sh: -0.04, ab: 0.06, el: -0.16, kn: 0.04 },
   ready:    { sh: -3.0, kn: 0.04 },
-  salute:   { neck: -0.1, sh: -2.8, ab: 0.25, kn: 0.04 },
+  salute:   { neck: -0.12, sh: -2.72, ab: 0.42, el: -0.14, kn: 0.04 },
+  armsOpen: { sh: -1.0, ab: 0.95, el: -0.22, kn: 0.04 }, // arms coming down sideways out of the salute
   crouch:   { spine: 0.25, neck: 0.1, sh: 0.75, el: -0.15, hip: -1.0, kn: 1.35, an: -0.45, lean: 0.55 },
   push:     { spine: -0.25, neck: -0.35, sh: -3.0, hip: 0.15, an: 0.65 },
   pushF:    { spine: 0.1, neck: 0.1, sh: -2.6, hip: -0.1, an: 0.65, lean: 0.1 },
   punch:    { spine: -0.05, sh: -2.9, hip: -0.12, kn: 0.22, an: -0.1 },
-  set:      { spine: -0.12, neck: -0.1, sh: -2.9, hip: 0.08, an: 1.2 },
+  set:      { spine: -0.12, neck: -0.1, sh: -2.9, ab: 0.12, el: -0.1, hip: 0.08, an: 1.2 },
   tuck:     { spine: 0.62, neck: 0.38, sh: -0.65, el: -1.0, ab: 0.15, hip: -2.48, kn: 2.48, an: 1.2 }, // hands on the shins
   pike:     { spine: 0.55, neck: 0.25, sh: -1.25, hip: -2.45, an: 1.2 },
   layout:   { spine: -0.1, neck: -0.05, sh: -0.25, hip: 0.05, an: 1.2 },
   straddle: { spine: 0.45, neck: 0.1, sh: -1.5, ab: 0.35, hip: -1.75, hab: 0.85, an: 1.2 },
   star:     { sh: -2.6, ab: 0.7, hab: 0.55, an: 1.2 },
   twist:    { spine: -0.03, sh: -0.75, el: -2.3, ab: -0.15, hip: 0.03, an: 1.2 },
-  prep:     { spine: 0.05, sh: -2.6, hip: -0.3, kn: 0.3, an: 0.2 },
-  land:     { spine: 0.2, sh: -1.7, el: -0.1, hip: -0.7, kn: 1.0, an: -0.36, lean: 0.3 },
-  stick:    { spine: 0.05, sh: -2.3, ab: 0.2, hip: -0.22, kn: 0.32, an: -0.12, lean: 0.06 },
+  prep:     { spine: 0.05, sh: -2.3, ab: 0.28, el: -0.2, hip: -0.3, kn: 0.3, an: 0.2 },
+  land:     { spine: 0.2, sh: -1.3, ab: 0.32, el: -0.38, hip: -0.7, kn: 1.0, an: -0.36, lean: 0.3 },
+  stick:    { spine: 0.05, sh: -1.75, ab: 0.45, el: -0.26, hip: -0.22, kn: 0.32, an: -0.12, lean: 0.06 },
   sit:      { spine: 0.1, sh: 0.5, hip: -0.9, kn: 1.2, an: -0.35, lean: -0.15 },
   arch:     { spine: -0.4, neck: -0.45, sh: -3.05, hip: 0.3, an: 1.2 },
   snap:     { spine: 0.35, neck: 0.1, sh: -2.9, hip: -0.75, kn: 0.1, an: 0.2 },
@@ -2721,7 +2738,7 @@ function createGymnast(R, world, opts = {}) {
     const j = world.createImpulseJoint(jd, pa.body, pb.body, true);
     j.setContactsEnabled(false);
     j.configureMotorModel(R.MotorModel.ForceBased);
-    return { name, j, k, lim, pos: 0, vel: 0, vmax: /^(sh|ab|el)/.test(name) ? 15 : 13, amax: (opts.jointAccel ?? 1) * (/^(sh|ab|el)/.test(name) ? 520 : /^(neck|spine)/.test(name) ? 300 : 460), boost: 1, boostTo: 1, loose: /^(el|neck)/.test(name) ? 1 : /^(sh|ab)/.test(name) ? 0.8 : name === 'spine' ? 0.45 : /^an/.test(name) ? 0.5 : 0 };
+    return { name, j, k, lim, pos: 0, vel: 0, vmax: /^(sh|ab|el)/.test(name) ? 15 : 13, amax: (opts.jointAccel ?? 1) * (/^(sh|ab|el)/.test(name) ? 520 : /^(neck|spine)/.test(name) ? 300 : 460), boost: 1, boostTo: 1, loose: /^(el|neck)/.test(name) ? 1 : /^(sh|ab)/.test(name) ? 0.8 : name === 'spine' ? 0.45 : /^an/.test(name) ? 1 : 0, fam: name.replace(/[LR]$/, ''), side: /L$/.test(name) ? 1 : /R$/.test(name) ? -1 : 0 };
   });
   const MASS = list.reduce((s, p) => s + p.mass, 0);
   const I_PREP = poseInertia('prep'), I_HALF = poseInertia('halfOpen');
@@ -2743,10 +2760,31 @@ function createGymnast(R, world, opts = {}) {
   // stiff: optional extra stiffness per joint family, e.g. { el: 4, sh: 2.5 } to lock the arms for support
   function setPose(pose, { gain = 1, blend = 0.18, stiff = null } = {}) {
     st.pose = typeof pose === 'string' ? pose : 'custom';
-    cmd.pose = expandPose(pose); cmd.gain = gain; cmd.w = 6 / Math.max(0.03, blend);
+    cmd.pose = expandPose(pose); cmd.gain = gain; cmd.w = 6 / Math.max(0.03, blend); rollAsym();
     for (const J of joints) J.boostTo = stiff ? stiff[J.name.replace(/[LR]$/, '')] ?? 1 : 1;
   }
-  const soft = opts.looseness ?? 1;
+  const soft = opts.looseness ?? 1, asymK = opts.asymmetry ?? 1;
+  // Left and right are never mirror images: every new pose rolls small per-side differences in timing and shape
+  // (arms always, legs only around the landing), so the limbs do not move as if tied together.
+  let seed = (opts.seed ?? 12345) >>> 0;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 * 2 - 1; };
+  const asy = { dw: 0, sh: 0, ab: 0, el: 0, an: 0, leg: 0 };
+  const rollAsym = () => { asy.dw = 0.2 * rnd(); asy.sh = 0.08 * rnd(); asy.ab = 0.05 * rnd(); asy.el = 0.12 * rnd(); asy.an = 0.1 * rnd(); asy.leg = (0.05 + 0.03 * Math.abs(rnd())) * (rnd() < 0 ? -1 : 1); };
+  const LAND_POSES = { prep: 1, land: 1, stick: 1 };
+  function sideBias(J, sd) { // [target offset, follower speed factor] for this joint
+    if (!asymK || st.ragdoll) return [0, 1];
+    const f = J.fam;
+    if (f === 'sh' || f === 'ab' || f === 'el') { if (J.boostTo > 1.5 || grips.L || grips.R) return [0, 1]; return [sd * asy[f] * asymK, 1 + sd * asy.dw * asymK]; }
+    const landing = LAND_POSES[st.pose];
+    let off = 0;
+    if (landing && f === 'hip') off = -sd * asy.leg * asymK; else if (landing && f === 'kn') off = sd * asy.leg * 0.9 * asymK;
+    else if (f === 'an') off = sd * asy.an * asymK * (landing ? 1 : 0.4);
+    if (st.adjust && (st.adjust.side > 0) === (sd > 0)) { // a foot shifting to find its balance: unweight, lift a touch, replant
+      const b = Math.sin(Math.PI * clamp(st.adjust.t / st.adjust.T, 0, 1));
+      off += f === 'kn' ? 0.42 * b : f === 'hip' ? -0.24 * b + st.adjust.reach * b : f === 'an' ? 0.2 * b : f === 'hab' ? st.adjust.out * b : 0;
+    }
+    return [off, f === 'an' || landing ? 1 - sd * asy.dw * asymK * 0.6 : 1];
+  }
   // small life while he stands: breathing, a slow sway of the arms, soft knees
   function life(J) {
     if (st.phase !== 'idle' || !soft) return 0;
@@ -2770,8 +2808,8 @@ function createGymnast(R, world, opts = {}) {
       // speeding up is capped at amax; the speed is also capped so that braking into the target needs no more than amax
       // Looseness: arms, head and spine follow a little later than the legs and settle with a small overshoot
       // (overlapping action), unless the move has locked them stiff for support.
-      const loose = J.boostTo > 1.5 || st.ragdoll || grips.L || grips.R ? 0 : J.loose * soft, wj = w * (1 - 0.3 * loose), z = 1 - 0.32 * loose;
-      const e = target + life(J) - J.pos, cap = Math.min(J.vmax, Math.sqrt(2 * J.amax * Math.abs(e)) + J.amax * dt);
+      const loose = J.boostTo > 1.5 || st.ragdoll || grips.L || grips.R ? 0 : J.loose * soft, bias = J.side ? sideBias(J, J.side) : [0, 1], wj = w * (1 - 0.3 * loose) * bias[1], z = 1 - 0.32 * loose;
+      const e = clamp(target + bias[0], J.lim[0], J.lim[1]) + life(J) - J.pos, cap = Math.min(J.vmax, Math.sqrt(2 * J.amax * Math.abs(e)) + J.amax * dt);
       let v = clamp((J.vel + wj * wj * e * dt) / (1 + 2 * z * wj * dt + wj * wj * dt * dt), -cap, cap);
       if (Math.abs(v) > Math.abs(J.vel) || v * J.vel < 0) v = clamp(v, J.vel - J.amax * dt, J.vel + J.amax * dt);
       J.vel = v; J.pos += J.vel * dt;
@@ -2895,6 +2933,7 @@ function createGymnast(R, world, opts = {}) {
       const n = Math.hypot(fx, fz), mx = 500 * as.com; if (n > mx) { fx *= mx / n; fz *= mx / n; }
       parts.pelvis.body.applyImpulse({ x: fx * dt, y: 0, z: fz * dt }, true);
     }
+    if (st.adjust) { st.adjust.t += dt; if (st.adjust.t >= st.adjust.T) st.adjust = null; }
     if (sliding.length) slideGrips();
     if (as.hold) { // keep the shoulders where the support needs them (over the hands, leaning away from the legs)
       const a = parts.slL.body.translation(), b = parts.slR.body.translation(), cb = parts.chest.body, v = cb.linvel(), h = as.hold;
@@ -2979,7 +3018,8 @@ function createGymnast(R, world, opts = {}) {
         const wo = sp.L / I_PREP;
         if (!saved && saltos !== 0 && t > 0.12 && sg * (thB + wo * tr + (sp.w - wo) * 0.08 - target) > 0.8 - 0.9 * (mode.tol - 1)) { saved = true; res.saved = true; }
         if (res.ideal === undefined && saltos !== 0 && t > 0.12 && sg * (thB + wo * tr + (sp.w - wo) * 0.08 - target) >= 0) res.ideal = t; // when he would have opened by himself
-        const was = open; open = !!i.open || saved || (tr < 0.13); if (open && !was && res.opened === null) res.opened = t;
+        const auto = i.open === undefined && (saltos === 0 ? tr < 0.2 : sg * (thB + wo * tr + (sp.w - wo) * 0.08 - target) >= 0 && t > 0.12); // no open given: he opens by himself, the player only shapes or twists
+        const was = open; open = (i.open === undefined ? open || auto : !!i.open) || saved || (tr < 0.13); if (open && !was && res.opened === null) res.opened = t;
         if (i.twist !== undefined) { as.phiRate = TAU * i.twist; as.phiRef += as.phiRate * dt; }
       } else if (!open) {
         const wo = sp.L / I_PREP, pred = thB + wo * tr + (sp.w - wo) * 0.08; // 0.08 s: extra turn while opening
@@ -3022,13 +3062,16 @@ function createGymnast(R, world, opts = {}) {
     }
     { const a = parts.footL.body.translation(), b = parts.footR.body.translation(); res.feetApart = Math.hypot(a.x - b.x, a.z - b.z) - 0.18; }
     res.hands = false;
-    let peak = 0, t = 0, up = false, fin = false, dir = 1; const watch = queue.length ? 0.42 : 0.6;
+    let peak = 0, t = 0, up = false, fin = false, adj = false, dir = 1; const watch = queue.length ? 0.42 : 0.6;
     while (t < watch) {
       if (touch.hands) res.hands = true;
       const k = Math.min(1, t / 0.06) * mode.assist; as.strength = k; as.com = k;
+      if (t <= (opts.reboundGrace ?? 0.17) && t > 0 && reboundNext() && !res.hands) { res.landing = 'rebound'; res.ded = 0; res.late = t; res.peak = peak; lateRebound = true; return res; } // a move queued just after touchdown still rebounds
       if (!up && t > 0.13) { up = true; setPose('stick', { gain: 1.3, blend: 0.24 }); as.lean = null; }
       // a clean landing flows straight on up: legs straighten and the arms carry on rising to the finish
-      if (up && !fin && t > 0.34 && peak < 0.3 * mode.tol && !queue.length) { fin = true; setPose('salute', { gain: 1.2, blend: 0.34 }); }
+      // slightly off balance but holding it: one foot shifts a little on its own to settle (no step, no deduction)
+      if (!adj && t > 0.2 && peak > 0.1 * mode.tol && peak < 0.4 * mode.tol && asymK) { adj = true; res.adjust = true; st.adjust = { side: rnd() < 0 ? -1 : 1, t: 0, T: 0.26, reach: -0.1 * dir, out: 0.07 }; }
+      if (up && !fin && t > (adj ? 0.5 : 0.34) && peak < 0.3 * mode.tol && !queue.length) { fin = true; setPose('salute', { gain: 1.2, blend: 0.34 }); }
       const err = Math.abs((st.theta - as.thetaRef) * face() - as.leanNow) + Math.abs(st.tilt);
       if (t > 0.05 && err > peak) { peak = err; dir = Math.sign((st.theta - as.thetaRef) * face() - as.leanNow) || 1; }
       if (t > 0.3 && peak >= 0.4 * mode.tol && opts.landingSteps !== false) break; // off balance: go and step it out
@@ -3065,9 +3108,14 @@ function createGymnast(R, world, opts = {}) {
     for (let t = 0; t < 0.22; t += dt) { as.lift = 1 - t / 0.22; yield; }
     as.lift = 0;
   }
+  let lateRebound = false;
   function* recover(pose = 'stand', t = 0.45) {
+    if (lateRebound) return;
     const k = queue.length ? 0.35 : 0.75; // straight on to the next move when there is one
-    st.phase = 'recover'; ground(1.6); setPose(pose, { blend: 0.3 * (queue.length ? 0.7 : 1) }); yield* wait(t * k);
+    st.phase = 'recover'; ground(1.6); setPose(pose, { blend: 0.3 * (queue.length ? 0.7 : 1) });
+    if (pose === 'salute' && !queue.length) { // present, then the arms come down sideways rather than chopping forward
+      yield* wait(t * k * 0.7); setPose('armsOpen', { blend: 0.34 }); yield* wait(0.2); setPose('stand', { blend: 0.34 }); yield* wait(0.12);
+    } else yield* wait(t * k);
   }
   function finish(def, res) {
     res.id = def.id; res.name = def.name; res.fig = def.fig;
@@ -4039,7 +4087,7 @@ function createGymnast(R, world, opts = {}) {
     const r = cur.next();
     if (r.done) {
       if (r.value === 'fall') { cur = null; fall('landing'); cur.next(); }
-      else { entry = r.value || 'stand'; startNext(); cur.next(); }
+      else { entry = lateRebound && r.value !== 'fall' ? 'rebound' : r.value || 'stand'; lateRebound = false; startNext(); cur.next(); }
     }
     driveJoints(); applyAssists();
   }
@@ -4076,7 +4124,7 @@ function createGymnast(R, world, opts = {}) {
       groundY = opts.groundY ?? 0;
       Object.assign(st, { ragdoll: false, phase: 'idle', theta: 0, phi: 0, tilt: 0, skill: null }); thRaw = 0; phRaw = 0;
       Object.assign(as, { att: 'full', strength: 1.6, com: 1.6, thetaRef: 0, phiRef: 0, phiRate: 0, lean: null, leanNow: 0, lift: 0, liftY: 0.97, steer: null, on: 'feet', drive: null, hover: 0, qRef: null, wRef: null, hold: null });
-      grace = 3; st.allowBody = false; st.wantUp = false; st.wobble = 0; st.psi = 0; psiRaw = 0; sliding.length = 0; legsCollide(true); armsCollide(true); for (const k in touch) touch[k] = false;
+      grace = 3; st.adjust = null; lateRebound = false; st.allowBody = false; st.wantUp = false; st.wobble = 0; st.psi = 0; psiRaw = 0; sliding.length = 0; legsCollide(true); armsCollide(true); for (const k in touch) touch[k] = false;
       for (const J of joints) { J.boost = 1; J.boostTo = 1; }
       for (const p of list) {
         const wp = fromLane(p.center);
@@ -4499,6 +4547,13 @@ function newRun2() {
   GY.events.length = 0;
 }
 // put the gymnast at the start corner of a pass: physics always runs down local +z, the rig flips for -u passes
+// balance holds. Fun and Crazy: he balances by himself unless you slide (sliding helps, letting go never hurts).
+// Real: hold blue and slide; nothing pressed means nobody is balancing him. Slide works on the button or anywhere on the screen.
+function holdInput() {
+  if (modeKey === 'realistic') return { balance: input.main ? dragX : 0 };
+  return input.main && Math.abs(dragX) > 0.08 ? { balance: dragX } : {};
+}
+const holdHint = () => modeKey === 'realistic' ? 'Hold and <b>slide</b> to keep the dot in the middle' : '<b>Slide</b> your finger to keep the dot in the middle';
 function placeAt(go) {
   if (BARS_APPS.has(APP)) return apPlace();
   if (APP === 'vault') return v2VaultPlace();
@@ -4520,12 +4575,17 @@ function tick2() {
   const c = GY.com();
   G.maxH = Math.max(G.maxH || 0, c.p[1]);
   for (const ev of GY.events.splice(0)) onGymEvent(ev);
-  if (G.pass2 && G.pass2.live && !GY.busy && G.time > G.pass2.t0 + 0.5) endPass2();
+  const P2 = G.pass2;
+  // free play on the bars: the stay lasts while he hangs or supports, until a dismount is picked (or he comes off)
+  const staying = P2 && P2.free && !P2.salto && (GY.busy || GY.st.phase === 'hang' || GY.st.phase === 'support');
+  if (P2 && P2.live && !staying && !GY.busy && G.time > P2.t0 + 0.5) { if (P2.free) trayHide(); endPass2(); }
+  if (G.mv && G.mv.live && G.mv.done && !GY.busy && G.time > G.mv.t0 + 0.5) mvEnd();
   if (G.sw && !G.sw.done && !GY.busy && G.time > G.sw.t0 + 0.5) swEnd();
 }
 
 function onGymEvent(ev) {
   const P = G.pass2;
+  if (G.mv && G.mv.live) return mvEvent(ev);
   if (P && P.app2 && P.live) return app2Event(ev);
   if (P && P.vault2 && P.live) return vaultEvent(ev);
   if (G.sw && !G.sw.done) return swEvent(ev);
@@ -4535,7 +4595,7 @@ function onGymEvent(ev) {
     if (P && P.live && ev.id === P.salto) { P.inSalto = true; G.maxH = 0; }
     if (G.hand2 && ev.id === 'handstand') G.hand2.started = true;
   } else if (ev.type === 'cue' && ev.what === 'hold') {
-    if (G.hold2) { G.hold2.on = true; G.phase = 'hold2'; prompt('HOLD', 'Keep holding blue and <b>slide</b> left or right to keep the dot in the middle', 'hold'); }
+    if (G.hold2) { G.hold2.on = true; G.phase = 'hold2'; prompt('HOLD', holdHint(), 'hold'); }
   } else if (ev.type === 'cue') {
     if (!P || !P.live) return;
     if (ev.what === 'hurdle') setBeat(ev.in + 0.03, q => { P.hq = q; P.pow = Math.min(1, 0.45 * P.speedK + 0.55 * q); });
@@ -4605,6 +4665,7 @@ function saltoRec(id, shape) {
   return { dir0: d.saltos < 0 ? -1 : 1, n: Math.abs(d.saltos), shape: shape || d.shape || 'tuck', halfTwists: Math.round((d.twists || 0) * 2), kind: 'ok' };
 }
 function stPass2(s) {
+  if (s.choice) return fadeCut(() => { placeAt(s.go); readyRun2(s, s.choice); });   // free play: move already picked
   const go = () => {
     placeAt(s.go);
     const opts = passChoices(s);
@@ -4741,7 +4802,7 @@ function stHold2(s) {
       G.onPress = null; G.phase = 'hold';
       const H = G.hold2 = { s, on: false, done: false, t0: G.time };
       const wob = modeKey === 'realistic' ? 1 : modeKey === 'crazy' ? 0.8 : 0.6;
-      GY.perform({ id: s.move, opts: { hold: 2, wobble: wob, input: () => ({ balance: input.main ? dragX : 0 }) } });
+      GY.perform({ id: s.move, opts: { hold: 2, wobble: wob, input: holdInput } });
       prompt('HOLD', 'Keep holding blue', 'main');
       G.passTick = () => { if (H.on && !H.done) { H.t = (H.t || 0) + DT; setWobble(GY.st.wobble || 0, Math.min(1, H.t / 2)); } };
     };
@@ -4786,14 +4847,14 @@ function stSw2(s) {
     G.onTap = null; G.phase = 'sw'; G.clock = true;
     const S = G.sw = { s, t0: G.time, pow: 0.7, miss: 0, fell: false, deds: [], done: false };
     const wob = modeKey === 'realistic' ? 1 : 0.6;
-    const holdIn = () => ({ balance: input.main ? dragX : 0 });
+    const holdIn = holdInput;
     GY.perform(...s.moves.map(m => {
       const id = typeof m === 'string' ? m : m.id, o = { power: () => S.pow, ...(m.opts || {}) };
       if (m.hold) Object.assign(o, { hold: m.hold, wobble: wob, input: holdIn });
       return { id, opts: o };
     }));
     prompt('', 'Tap when the ring closes', 'main');
-    G.passTick = () => { if (S.holding) { S.holdT += DT; setWobble(GY.st.wobble || 0, Math.min(1, S.holdT / 2)); } };
+    G.passTick = () => { if (S.holding) { S.holdT += DT; setWobble(GY.st.wobble || 0, Math.min(1, S.holdT / (S.holdLen || 2))); } };
   };
 }
 function swEvent(ev) {
@@ -4801,7 +4862,7 @@ function swEvent(ev) {
   if (ev.type === 'skillStart') { if (!['run'].includes(ev.id)) sfx('floor.tumble'); }
   else if (ev.type === 'cue') {
     if (['takeoff', 'punch', 'hurdle'].includes(ev.what)) setBeat(Math.max(0.2, ev.in), q => { if (q < 0.3) S.miss++; S.pow = Math.max(0.4, q); });
-    if (ev.what === 'hold') { S.holding = true; S.holdT = 0; prompt('HOLD', 'Hold blue and <b>slide</b> to keep the dot in the middle', 'hold'); }
+    if (ev.what === 'hold') { S.holding = true; S.holdT = 0; S.holdLen = ev.hold || 2; prompt('HOLD', holdHint(), 'hold'); }
   } else if (ev.type === 'touchdown') sfx(ev.impact > 6 ? 'landing.wobble' : 'landing.stick');
   else if (ev.type === 'result') {
     const r = ev.result, nm = GY.SKILLS[r.id]?.name || r.id;
@@ -4914,7 +4975,7 @@ function apReady(choice) {
     const P = G.pass2 = { app2: true, choice, salto: choice.dis, live: true, t0: G.time, kicks: 0, kickMiss: 0, kickQ: 0.7, inSalto: false, judged: false, pow: 1 };
     const kick = () => modeKey === 'realistic' ? P.kickQ : Math.max(0.45, P.kickQ);
     const wob = modeKey === 'realistic' ? 1 : modeKey === 'crazy' ? 0.8 : 0.6;
-    const holdIn = () => ({ balance: input.main ? dragX : 0 });
+    const holdIn = holdInput;
     const playerIn = () => ({ open: !input.main });
     const dOpts = {};
     Object.defineProperty(dOpts, 'input', { get: () => (modeKey === 'realistic' || input.main) ? playerIn : null });
@@ -4932,7 +4993,7 @@ function app2Event(ev) {
     if (ev.id === P.salto) { P.inSalto = true; P.holding = false; prompt('HOLD', '<b>Hold blue</b> for the dismount · <b>let go</b> to open for the landing', 'main'); }
   } else if (ev.type === 'cue') {
     if ((ev.what === 'kick' || ev.what === 'circle') && ev.in < 2 && !P.inSalto && !P.holding) { P.kicks++; setBeat(ev.in, q => { P.kickQ = q; if (q < 0.3) P.kickMiss++; if (modeKey === 'crazy' && q >= 1) G.hype = Math.min(3, G.hype + 0.05); }); }
-    if (ev.what === 'hold') { P.holding = true; P.holdT = 0; prompt('HOLD', 'Keep holding blue and <b>slide</b> to keep the dot in the middle', 'hold'); }
+    if (ev.what === 'hold') { P.holding = true; P.holdT = 0; prompt('HOLD', holdHint(), 'hold'); }
   } else if (ev.type === 'takeoff') {
     if (P.inSalto && !P.tookOff) { P.tookOff = true; prompt('LET GO', 'Hold = stay tucked · <b>let go</b> to land', 'main'); }
   } else if (ev.type === 'touchdown') {
@@ -4963,9 +5024,9 @@ function apResult(id, r) {
     if (Math.abs(r.twistErr || 0) > 0.8 && GY.SKILLS[id]?.twists) addDed(`${name}: twist not finished`, 0.3);
   } else if ((r.wobble || 0) > 0.6) addDed(`${name}: wobbly hold`, 0.1);
   else if (r.ded && !APP_HOLDS.has(id)) addDed(`${name}: form (${r.landing || 'faults'})`, r.ded);
-  if ((isDis || !P.choice.dis) && P.kickMiss && modeKey === 'realistic') addDed(`Swing rhythm: ${P.kickMiss} kick${P.kickMiss > 1 ? 's' : ''} off the beat`, Math.min(0.3, 0.1 * P.kickMiss));
+  if ((isDis || !P.choice.dis) && P.kickMiss && modeKey !== 'crazy' && !G.free) addDed(`Swing rhythm: ${P.kickMiss} kick${P.kickMiss > 1 ? 's' : ''} off the beat`, Math.min(0.3, 0.1 * P.kickMiss));
   if (modeKey === 'crazy' && (s || isDis)) { if (fell) G.hype = 1; else { G.hype = Math.min(3, G.hype + 0.2); G.wow += 0.3 + (s ? letterVal(s.v) : 0) + (r.circles || 0) * 0.1; } }
-  if (s || isDis || fell) {
+  if (s || isDis || fell || (G.free && !/Swing$/.test(id) && !/Mount$/.test(id))) {
     showCall({ name, fig: GY.SKILLS[id]?.fig || '', letter: s ? s.v : '' }, isDis ? { landing: fell ? 'Fall' : cap1(r.landing || 'landed'), ded: fell ? 1 : r.ded || 0, kind: fell ? 'fall' : 'ok' } : null, fell ? 'Fall' : r.lost ? 'Lost balance' : 'Held!');
     sfx(fell ? 'crowd.ooh' : 'crowd.applause');
   }
@@ -5103,6 +5164,198 @@ function v2VaultResult(r) {
 function v2VaultEnd() {
   const P = G.pass2;
   if (rules.setworks && !P.rollDone && !P.rollDed) { P.rollDed = true; addDed('Dive roll not performed', 0.5); }
+}
+
+// Free Play: no set routine. The player picks any move from a tray, as many as they like, in any order,
+// arcade style. Every skill is called out by its real name and scores points; clean moves in a row build a combo.
+// Entry: embed cfg.play = 'free' (or #free in the URL). Uses the same physics moves and controls as the routines.
+let FREE = /(^|[#&])free\b/.test(location.hash);
+
+// what the tray offers on each apparatus. kind: pass (run + rings), move (from standing, tap to go), hold (slide to balance)
+const FREE_FLOOR = [
+  { label: 'Back tuck', kind: 'pass', back: true, salto: 'backTuck', moves: ['roundoff', 'backHandspring'] },
+  { label: 'Back pike', kind: 'pass', back: true, salto: 'backPike', moves: ['roundoff', 'backHandspring'] },
+  { label: 'Back layout', kind: 'pass', back: true, salto: 'backLayout', moves: ['roundoff', 'backHandspring'] },
+  { label: 'Back full', kind: 'pass', back: true, salto: 'backFull', moves: ['roundoff', 'backHandspring'] },
+  { label: 'Double back', kind: 'pass', back: true, salto: 'doubleBack', moves: ['roundoff', 'backHandspring'] },
+  { label: 'Double full', kind: 'pass', back: true, salto: 'backDoubleFull', moves: ['roundoff', 'backHandspring'] },
+  { label: 'Front tuck', kind: 'pass', back: false, salto: 'frontTuck', moves: [] },
+  { label: 'Front pike', kind: 'pass', back: false, salto: 'frontPike', moves: [] },
+  { label: 'Handspring front', kind: 'pass', back: false, salto: 'frontTuck', moves: ['frontHandspring'] },
+  { label: 'Back flick', kind: 'move', id: 'backHandspring' },
+  { label: 'Round-off', kind: 'move', id: 'roundoff' },
+  { label: 'Cartwheel', kind: 'move', id: 'cartwheel' },
+  { label: 'Front handspring', kind: 'move', id: 'frontHandspring' },
+  { label: 'Handstand', kind: 'hold', move: 'handstand', name: 'Handstand (2 s)', fig: 'Handstand, held 2 s' },
+  { label: 'Press handstand', kind: 'hold', move: 'pressHandstand', name: 'Press to handstand (2 s)', fig: 'Straddle press to handstand, held 2 s' },
+  { label: 'Scale', kind: 'hold', move: 'scale', name: 'Scale forward (2 s)', fig: 'Scale forward on one leg, held 2 s' },
+  { label: 'Arabesque', kind: 'hold', move: 'arabesque', name: 'Arabesque (2 s)', fig: 'Arabesque, held 2 s' },
+  { label: 'Tuck jump', kind: 'move', id: 'tuckJump' },
+  { label: 'Straddle jump', kind: 'move', id: 'straddleJump' },
+  { label: 'Star jump', kind: 'move', id: 'starJump' },
+  { label: 'Full turn jump', kind: 'move', id: 'jumpFullTurn' },
+  { label: 'Forward roll', kind: 'move', id: 'forwardRoll' },
+  { label: 'Backward roll', kind: 'move', id: 'backwardRoll' },
+  { label: 'Dive roll', kind: 'move', id: 'diveRoll' },
+  { label: 'Endo roll', kind: 'move', id: 'endoRoll' },
+];
+// on the bar: e = element (queued while he swings), d = dismount (hold, let go to land)
+const FREE_BARS = {
+  hbar: [{ label: 'Swing', id: 'hbSwing', opts: { swings: 2 } }, { label: 'Giant', id: 'hbGiant', opts: { n: 1 } },
+    { label: 'Flyaway tuck', id: 'hbFlyaway', d: true }, { label: 'Flyaway layout', id: 'hbFlyawayLayout', d: true },
+    { label: 'Full twist off', id: 'hbFullTwist', d: true }, { label: 'Double back off', id: 'hbDoubleBack', d: true }],
+  pbars: [{ label: 'Swing', id: 'pbSwing', opts: { swings: 2 } }, { label: 'L-sit', id: 'pbLsit', hold: true }, { label: 'Handstand', id: 'pbHandstand', hold: true },
+    { label: 'Jump off', id: 'pbDismount', d: true }, { label: 'Back salto off', id: 'pbBackSalto', d: true }],
+  rings: [{ label: 'Swing', id: 'rgSwing', opts: { swings: 2 } }, { label: 'Pike inverted', id: 'rgPikeInverted', hold: true }, { label: 'Inverted hang', id: 'rgInverted', hold: true },
+    { label: 'Flyaway tuck', id: 'rgFlyaway', d: true }, { label: 'Flyaway layout', id: 'rgFlyawayLayout', d: true }],
+};
+// skills.js ids credited for each physics move in free play (same mapping as the routine cards)
+const FREE_ELS = {
+  hbar: { hbFlyaway: 'flyTuck', hbFlyawayLayout: 'flyLayout', hbFullTwist: 'flyFull', hbDoubleBack: 'disTuck' },
+  pbars: { pbLsit: 'lsit', pbHandstand: 'swingHs', pbBackSalto: 'pbSaltoDis' },
+  rings: { rgPikeInverted: 'rgPikeInv', rgInverted: 'rgInv', rgFlyaway: 'rgFlyTuck', rgFlyawayLayout: 'rgFlyLayout' },
+  pommel: { mrCircles: 'circle', phCircles: 'circle' },
+};
+
+function freePlaySteps() { return [{ kind: 'salute2', label: 'Salute' }, { kind: 'free', label: 'Free play' }]; }
+
+// ---------- the tray ----------
+function trayShow(items) {
+  const t = $('tray');
+  t.innerHTML = items.map((o, i) => `<button data-i="${i}" class="${o.cls || ''}">${o.label}</button>`).join('') + '<button data-i="end" class="end">End</button>';
+  t.hidden = false; t.scrollLeft = 0;
+  for (const b of t.querySelectorAll('button')) b.onclick = e => {
+    e.stopPropagation(); sfx('ui.select');
+    if (b.dataset.i === 'end') { trayHide(); return freeEnd(); }
+    items[+b.dataset.i].go();
+  };
+}
+function trayHide() { const t = $('tray'); if (t) { t.hidden = true; t.innerHTML = ''; } }
+
+// the 'free' step: offer the tray, then insert what was picked and come back here afterwards
+function stFree() {
+  G.phase = 'choose';
+  G.clock = false;
+  const then = st => { trayHide(); G.steps.splice(G.i + 1, 0, st, { kind: 'free', label: 'Free play' }); nextStep(); };
+  if (APP === 'floor') {
+    prompt('', 'Pick <b>any move</b> · as many as you like');
+    trayShow(FREE_FLOOR.map(o => ({ label: o.label, cls: o.kind, go: () => {
+      if (o.kind === 'pass') { G.freeGo = -(G.freeGo || -1); then({ kind: 'pass2', label: o.label, back: o.back, go: G.freeGo, tip: o.label, choice: o }); }
+      else if (o.kind === 'hold') then({ kind: 'hold2', label: o.label, move: o.move, name: o.name, fig: o.fig });
+      else then({ kind: 'move2', label: o.label, id: o.id });
+    } })));
+  } else if (APP === 'vault') {
+    prompt('', 'Pick <b>any vault</b> · as many as you like');
+    trayShow(VAULT_LIB.map(o => ({ label: o.label, go: () => then({ kind: 'fvault', label: o.label, choice: o }) })));
+  } else if (APP === 'pommel') {
+    prompt('', 'Pick how many <b>circles</b>');
+    trayShow([5, 10, 20].map(n => ({ label: `${n} circles`, go: () => then({ kind: 'fapp', label: `${n} circles`, choice: { label: `${n} circles`, moves: [{ id: 'mrCircles', opts: { n } }], dis: null, els: FREE_ELS.pommel } }) })));
+  } else {
+    prompt('', 'Jump on, then pick <b>any move</b>');
+    trayShow([{ label: 'Jump on', cls: 'pass', go: () => then({ kind: 'fapp', label: 'On the ' + APPS[APP], choice: { label: APPS[APP], moves: [], dis: null, els: FREE_ELS[APP], free: true } }) }]);
+  }
+}
+
+// a move from standing, where he is now: tap to go
+function stMove2(s) {
+  G.phase = 'ready';
+  prompt('TAP', `<b>${s.label}</b>: tap to go`);
+  G.onPress = () => {
+    G.onPress = null; G.phase = 'move';
+    G.mv = { id: s.id, live: true, done: false, t0: G.time };
+    GY.perform({ id: s.id, opts: { power: () => 0.8 } });
+    prompt('', '');
+  };
+}
+function mvEvent(ev) {
+  const M = G.mv;
+  if (ev.type === 'skillStart' && ev.id !== 'run') sfx('floor.tumble');
+  else if (ev.type === 'touchdown') sfx(ev.impact > 6 ? 'landing.wobble' : 'landing.stick');
+  else if (ev.type === 'result' && ev.result.id === M.id && !M.done) {
+    M.done = true; const r = ev.result, d = GY.SKILLS[M.id];
+    showCall({ name: d.name, fig: d.fig, letter: '' }, { landing: cap1(r.landing || 'done'), ded: r.ded || 0, kind: 'ok' });
+    sfx('crowd.applause');
+  } else if (ev.type === 'fall') {
+    if (!M.done) { M.done = true; const d = GY.SKILLS[M.id]; showCall({ name: d.name, fig: d.fig, letter: '' }, { landing: 'Fall', ded: 1, kind: 'fall' }); }
+    sfx('landing.fall');
+  }
+}
+function mvEnd() { G.mv.live = false; G.mv = null; setTimeout(nextStep, 150); }
+
+// one vault from the start of the runway
+function stFVault(s) { fadeCut(() => { placeAt(1); v2VaultReady(s.choice); }); }
+
+// bars, rings, pommel: reuse the routine runner; on the bars the stay is open-ended and the tray queues moves
+function stFApp(s) {
+  fadeCut(() => {
+    placeAt(1);
+    apReady({ ...s.choice, els: { ...s.choice.els } });
+    if (!s.choice.free) return;
+    const go = G.onPress;
+    G.onPress = () => { go(); const P = G.pass2; P.free = true; P.judged = true; freeBarTray(); };
+  });
+}
+function freeBarTray() {
+  const P = G.pass2, wob = modeKey === 'realistic' ? 1 : modeKey === 'crazy' ? 0.8 : 0.6;
+  trayShow(FREE_BARS[APP].map(o => ({ label: o.label, cls: o.d ? 'dis' : o.hold ? 'hold' : '', go: () => {
+    if (!P.live || P.salto) return;
+    if (o.d) {
+      trayHide();
+      P.salto = o.id; P.choice.dis = o.id; P.judged = false; P.inSalto = false; P.tookOff = false;
+      const dOpts = {}, playerIn = () => ({ open: !input.main });
+      Object.defineProperty(dOpts, 'input', { get: () => (modeKey === 'realistic' || input.main) ? playerIn : null });
+      GY.perform({ id: o.id, opts: dOpts });
+    } else if (o.hold) GY.perform({ id: o.id, opts: { hold: 2, wobble: wob, input: holdInput } });
+    else GY.perform({ id: o.id, opts: { kick: () => modeKey === 'realistic' ? P.kickQ : Math.max(0.45, P.kickQ), ...o.opts } });
+  } })));
+}
+
+// ---------- points: every called skill scores; clean moves in a row build the combo ----------
+function freePoints(rec, r, landingTxt) {
+  if (!G || !G.free || !rec || G.i < 1) return;
+  const fell = r ? r.kind === 'fall' : landingTxt === 'Fall';
+  const clean = r ? r.kind === 'ok' : landingTxt === 'Held!';
+  const L = String(rec.letter || '');
+  const base = /^[A-J]$/.test(L) ? letterVal(L) * 1000 : /^\d/.test(L) ? parseFloat(L) * 100 : 50;
+  const F = G.fp;
+  if (fell || !clean) { F.qi = (G.qs || []).length; F.combo = 0; F.log.push({ name: rec.name, pts: 0, how: fell ? 'Fall' : landingTxt || 'missed' }); updateScore(); return; }
+  F.combo++; F.best = Math.max(F.best, F.combo);
+  const mult = Math.min(5, F.combo), stuck = r && !r.ded;
+  const repeat = F.log.length && F.log[F.log.length - 1].name === rec.name;
+  // timing: taps since the last scored move. All perfect = full points, misses cut them (down to 40%)
+  const qs = (G.qs || []).slice(F.qi || 0); F.qi = (G.qs || []).length;
+  const tq = qs.length ? qs.reduce((a, b) => a + b, 0) / qs.length : 1, perfectT = qs.length && qs.every(q => q >= 1);
+  const pts = Math.round(base * (stuck ? 1.5 : 1) * (repeat ? 0.5 : 1) * (0.4 + 0.6 * tq)) * mult;
+  F.points += pts; F.log.push({ name: rec.name, pts, how: (perfectT ? 'Perfect timing! ' : '') + (stuck ? 'Stuck! ' : '') + (mult > 1 ? '×' + mult : '') });
+  flash(`+${pts}${mult > 1 ? '  ×' + mult : ''}${stuck ? '  STUCK!' : ''}`, 'good');
+  updateScore();
+}
+function freeHud() {
+  const F = G.fp;
+  $('sa').innerHTML = `<small>Combo</small>×${Math.max(1, Math.min(5, F.combo))}`;
+  $('sb').innerHTML = `<small>Moves</small>${F.log.filter(l => l.pts).length}`;
+  $('st').innerHTML = `<small>Points</small>${F.points}`;
+  $('hype').hidden = true;
+  $('rulesTag').textContent = 'Free play · ' + mode.name;
+}
+function freeEnd() {
+  G.phase = 'end'; G.onPress = null; G.onTap = null; G.passTick = null;
+  prompt('', '');
+  try { GY.setPose('salute', { blend: 0.3 }); } catch {}
+  sfx('crowd.cheer');
+  setTimeout(showFreeResults, 700);
+}
+function showFreeResults() {
+  paused = true;
+  const F = G.fp, key = 'freeBest:' + APP, best = Math.max(F.points, +store.get(key, 0) || 0), isBest = F.points > 0 && F.points >= best;
+  store.set(key, best);
+  let h = `${isBest ? '<div class="pb">New best!</div>' : ''}<h2>Free play</h2><div class="sub">${APPS[APP]} · ${mode.name}</div>`;
+  h += `<div class="big">${F.points}</div><div class="sumrow"><span><b>Best combo</b> ×${Math.min(5, F.best)}</span><span><b>Best ever</b> ${best}</span></div>`;
+  h += '<table><tr><th>Move</th><th></th><th>Points</th></tr>' + F.log.map(l => `<tr class="${l.pts ? '' : 'miss'}"><td>${l.name}</td><td>${l.how}</td><td>${l.pts}</td></tr>`).join('') + '</table>';
+  h += '<p class="note">Free play: any moves, any order. Clean landings build the combo (up to ×5), a stuck landing scores half as much again, missed timing taps cut the points, a fall resets the combo.</p>';
+  $('sheetBody').innerHTML = h;
+  if (!EMBED) { $('sheet').hidden = false; sfx('score.reveal'); }
+  post({ type: 'gym:result', apparatus: APP, free: true, points: F.points, final: F.points, bestCombo: Math.min(5, F.best), best, label: 'Free play', modeKey, deds: [] });
 }
 
 // ================= instant replay (polish thread) =================
@@ -5458,28 +5711,39 @@ function doMirror(zc) {
 const ringEl = $('approach');
 let beat = null; // { at: game time, win: [perfect, ok], cb(q, dt) , done }
 function setBeat(inSec, cb) { beat = { at: G.time + inSec, cb, done: false, lead: Math.max(0.35, inSec) }; }
+// timing windows in seconds either side of the ring closing: [perfect, good, early/late]. Outside = miss.
+const BEAT_WIN = { realistic: [0.045, 0.09, 0.16], arcade: [0.07, 0.13, 0.24], crazy: [0.07, 0.13, 0.24] };
+const beatWin = () => BEAT_WIN[modeKey] || BEAT_WIN.arcade;
+function gradeBeat(dt) {
+  const a = Math.abs(dt), w = beatWin();
+  if (a <= w[0]) return { q: 1, label: 'PERFECT', cls: 'good' };
+  if (a <= w[1]) return { q: 0.8, label: 'GOOD', cls: 'good' };
+  if (a <= w[2]) return { q: 0.5, label: dt < 0 ? 'EARLY' : 'LATE', cls: 'ok' };
+  return { q: 0.15, label: dt < 0 ? 'TOO EARLY' : 'TOO LATE', cls: 'bad' };
+}
 function beatPress() {
   if (!beat || beat.done) return false;
   const dt = G.time - beat.at;
   if (dt < -beat.lead) return false; // ring not showing yet: ignore
   // any press while the ring is showing counts (no free retries by mashing)
   beat.done = true;
-  const a = Math.abs(dt), q = a <= mode.win[0] ? 1 : a <= mode.win[1] ? 0.6 : 0.25;
-  beat.cb(q, dt);
-  flash(q >= 1 ? 'PERFECT' : q >= 0.6 ? (dt < 0 ? 'EARLY' : 'LATE') : (dt < 0 ? 'TOO EARLY' : 'TOO LATE'), q >= 1 ? 'good' : q >= 0.6 ? 'ok' : 'bad');
-  if (q >= 1) sfx('ui.select');
+  const gr = gradeBeat(dt);
+  (G.grades = G.grades || []).push(gr.label); (G.qs = G.qs || []).push(gr.q);
+  beat.cb(gr.q, dt);
+  flash(gr.label, gr.cls);
+  if (gr.q >= 1) sfx('ui.select');
   return true;
 }
 function beatTick() {
   if (!beat || beat.done) { ringEl.style.opacity = 0; return; }
   const left = beat.at - G.time;
-  if (left < -mode.win[1]) { beat.done = true; beat.cb(0, 9); flash('MISSED', 'bad'); ringEl.style.opacity = 0; return; }
+  if (left < -beatWin()[2]) { beat.done = true; (G.grades = G.grades || []).push('MISS'); (G.qs = G.qs || []).push(0); beat.cb(0, 9); flash('MISS', 'bad'); ringEl.style.opacity = 0; return; }
   const k = Math.max(0, left / beat.lead);
   ringEl.style.opacity = 1;
   ringEl.style.transform = `scale(${1 + k * 1.6})`;
-  ringEl.classList.toggle('hot', Math.abs(left) <= mode.win[1]);
+  ringEl.classList.toggle('hot', Math.abs(left) <= beatWin()[1]);
 }
-let flashT = 0;
+let flashT = 0, callT = 0;
 function flash(txt, cls) { const f = $('flash'); f.textContent = txt; f.className = 'show ' + cls; flashT = 0.7; }
 
 // ================= routine definitions =================
@@ -5529,11 +5793,14 @@ function newRun() {
   yOff = 0;
   const v2 = useV2();
   if (v2) newRun2();
-  const steps = BARS_APPS.has(APP) ? apRoutine() : APP === 'vault' ? v2VaultRoutine() : rules.setworks ? swRoutine2() : v2 ? v2Routine() : freeRoutine();
+  trayHide();
+  const steps = FREE ? freePlaySteps() : BARS_APPS.has(APP) ? apRoutine() : APP === 'vault' ? v2VaultRoutine() : rules.setworks ? swRoutine2() : v2 ? v2Routine() : freeRoutine();
   G = {
     steps, i: -1, time: 0, routineT: 0, clock: false, ctl: 'anim', elements: [], deds: [], neutral: [], parts: [],
     hype: 1, wow: 0, streak: 0, phase: '', wait: 0, seed: (Math.random() * 1e6) | 0, maxH: 0, v2,
+    free: FREE, fp: { points: 0, combo: 0, best: 0, log: [] },
   };
+  $('steps').hidden = FREE;
   if (v2) G.ctl = 'v2';
   if (rules.setworks && APP === 'floor') G.parts = steps.flatMap(s => s.parts || (s.part ? [s.part] : [])).map(p => ({ ...p, got: false }));
   // start at the first corner, facing along the line
@@ -5556,7 +5823,8 @@ function nextStep() {
   if (!s) return;
   G.phase = 'prep';
   ({ salute: stSalute, pass: stPass, hold: stHold, clip: stClip, swpass: stSwPass, finish: stFinish, vault: stVault,
-     salute2: stSalute2, app2: stApp2, vault2: stVault2, sw2: stSw2, hold2: stHold2, pass2: stPass2, hand2: stHand2, finish2: stFinish2 })[s.kind](s);
+     salute2: stSalute2, app2: stApp2, vault2: stVault2, sw2: stSw2, hold2: stHold2, pass2: stPass2, hand2: stHand2, finish2: stFinish2,
+     free: stFree, move2: stMove2, fvault: stFVault, fapp: stFApp })[s.kind](s);
 }
 function prompt(main, hint, pads = 'main') {
   $('mainTxt').textContent = main || '';
@@ -5887,12 +6155,14 @@ function renderChecklist() {
 function showCall(rec, r, landingTxt) {
   const sk = $('skill'), fig = $('fig'), land = $('land');
   if (!rec) { sk.textContent = ''; fig.textContent = ''; land.hidden = true; return; }
+  freePoints(rec, r, landingTxt);
   sk.innerHTML = rec.name + (rec.letter ? ` <span class="letter">${rec.letter}</span>` : '');
   fig.textContent = rec.fig || '';
   land.hidden = false;
   if (r) { land.textContent = r.landing + (r.ded ? '  −' + r.ded.toFixed(1) : ''); land.className = r.ded === 0 && r.kind === 'ok' ? 'good' : r.kind === 'ok' ? 'ok' : 'bad'; }
   else { land.textContent = landingTxt || ''; land.className = landingTxt === 'Held!' ? 'good' : 'bad'; }
   $('call').classList.remove('pop'); void $('call').offsetWidth; $('call').classList.add('pop');
+  callT = 1.8; $('call').classList.remove('gone');   // callouts fade after a moment so the next move isn't buried
 }
 function liveScore() {
   if (APP === 'vault') return vaultLive();
@@ -5911,6 +6181,7 @@ function liveScore() {
 }
 function updateScore() {
   if (!G) return;
+  if (G.free) { freeHud(); $('banner').textContent = BANNER; $('banner').hidden = !BANNER; return; }
   const s = liveScore();
   $('sa').innerHTML = `<small>${s.a[0]}</small>${s.a[1]}`;
   $('sb').innerHTML = `<small>${s.b[0]}</small>${s.b[1]}`;
@@ -5996,6 +6267,15 @@ function bindPad(el, key) {
   el.addEventListener('pointermove', e => { if (key === 'main' && dragStart !== null) dragX = Math.max(-1, Math.min(1, (e.clientX - dragStart) / 90)); });
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
+// during a balance hold a finger anywhere on the screen (not on a button) holds and slides too
+let slideAny = null;
+addEventListener('pointerdown', e => {
+  if ($('wob').hidden || e.target.closest('button, .ovl')) return;
+  slideAny = { id: e.pointerId, x: e.clientX }; dragStart = null; dragX = 0; press('main', true);
+});
+addEventListener('pointermove', e => { if (slideAny && e.pointerId === slideAny.id) dragX = Math.max(-1, Math.min(1, (e.clientX - slideAny.x) / 90)); });
+const slideEnd = e => { if (slideAny && e.pointerId === slideAny.id) { slideAny = null; dragX = 0; press('main', false); } };
+addEventListener('pointerup', slideEnd); addEventListener('pointercancel', slideEnd);
 bindPad($('main'), 'main'); bindPad($('alt'), 'alt'); bindPad($('tw'), 'twist');
 const keyMap = { Space: 'main', KeyJ: 'main', KeyK: 'alt', ShiftLeft: 'alt', KeyL: 'twist', KeyT: 'twist' };
 addEventListener('keydown', e => {
@@ -6242,6 +6522,7 @@ function placeRig(c, dt) {
     trailGeo.attributes.position.needsUpdate = true;
   }
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) $('flash').className = ''; }
+  if (callT > 0) { callT -= dt; if (callT <= 0) $('call').classList.add('gone'); }
   $('clock').textContent = G && G.clock ? G.routineT.toFixed(1) + ' s' : '';
 }
 function frame(now) {
@@ -6277,6 +6558,7 @@ const embed = {
     if (cfg.apparatus && APPS[cfg.apparatus]) { APP = cfg.apparatus; store.set('app', APP); }
     if (cfg.mode && MODES[cfg.mode]) { modeKey = cfg.mode; store.set('mode', modeKey); }
     if (cfg.age && RULESETS[cfg.age]) { ageId = cfg.age; store.set('age', ageId); }
+    if (cfg.play) FREE = cfg.play === 'free';   // Free Play: any moves, any order, points and combos
     APP_LEVEL = cfg.appLevel && APPAR.LEVELS.some(l => l.id === cfg.appLevel) ? cfg.appLevel : null;   // career apparatus level
     BANNER = typeof cfg.banner === 'string' ? cfg.banner.slice(0, 60) : '';             // career event line
     if (cfg.look) { lookPick = cfg.look; store.set('look', lookPick); }
@@ -6293,7 +6575,7 @@ const embed = {
   replay() { return REPLAY.play(); }, /* polish thread */
   hideSheet() { $('sheet').hidden = true; },
 };
-window.__game = { embed, get G() { return G; }, get sim() { return sim; }, get GY() { return GY; }, press, newRun, get anim() { return anim; }, setDrag: v => { dragX = v; }, get mode() { return modeKey; } };
+window.__game = { get beat() { return beat; }, embed, get G() { return G; }, get sim() { return sim; }, get GY() { return GY; }, press, newRun, get anim() { return anim; }, setDrag: v => { dragX = v; }, get mode() { return modeKey; } };
 // layout test hook: where the gymnast and the apparatus land on screen (CSS px)
 window.__game.frameInfo = () => {
   const W = innerWidth, H = innerHeight, v = new THREE.Vector3();
