@@ -417,8 +417,18 @@
     const n = { master, sfx, music, crowd }[bus]; if (n) n.gain.setTargetAtTime(v, ctx.currentTime, 0.05);
   }
 
+  // ---------- extensions: other files can add their own sounds and songs ----------
+  // GymSound.define('name', (t, opts, K) => { K.tone(t, 0.1, { f: 880 }); })  K = the building blocks below.
+  const KIT = {
+    get ctx() { return ctx; }, get sfx() { return sfx; }, get music() { return music; }, get crowd() { return crowd; },
+    tone, noise, thump, slap, fmBell, whoosh, applause, voices, cheer, whistle, fanfare, brass,
+    kick, snare, hat, bass, lead, pluck, pad, mtof, rnd, pick, gainNode,
+  };
+  function define(name, fn) { SFX[name] = (t, o) => fn(t, o, KIT); }
+  function defineSong(name, def) { SONGS[name] = def; }
+
   root.GymSound = {
-    unlock, play, ambience, loadCrowd, music: musicPlay, setVolume,
+    unlock, play, ambience, loadCrowd, music: musicPlay, setVolume, define, defineSong, kit: KIT,
     get state() { return ctx ? ctx.state : 'not started'; },
     get playing() { return { music: song && song.name, ambience: !!amb }; },
     onState(f) { listeners.push(f); },

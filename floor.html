@@ -167,7 +167,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   #steps span{flex:none;white-space:nowrap}
   #steps span.done{display:none}
   #pick{bottom:auto;top:calc(max(env(safe-area-inset-top),var(--sat)) + 84px);left:calc(max(env(safe-area-inset-left),var(--sal)) + 10px);right:calc(max(env(safe-area-inset-right),var(--sar)) + 150px)}
-  #pick button{min-height:64px;padding:8px 14px;font-size:20px;min-width:min(170px,26vw)}
+  #pick button{min-height:58px;padding:6px 12px;font-size:19px;min-width:min(170px,26vw)}#pick{gap:10px}
   #skill{font-size:26px}#fig{font-size:15px}#land{font-size:18px}
   #clock,#fig{display:none}
   #steps span.now~span~span{display:none}
@@ -640,8 +640,18 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
     const n = { master, sfx, music, crowd }[bus]; if (n) n.gain.setTargetAtTime(v, ctx.currentTime, 0.05);
   }
 
+  // ---------- extensions: other files can add their own sounds and songs ----------
+  // GymSound.define('name', (t, opts, K) => { K.tone(t, 0.1, { f: 880 }); })  K = the building blocks below.
+  const KIT = {
+    get ctx() { return ctx; }, get sfx() { return sfx; }, get music() { return music; }, get crowd() { return crowd; },
+    tone, noise, thump, slap, fmBell, whoosh, applause, voices, cheer, whistle, fanfare, brass,
+    kick, snare, hat, bass, lead, pluck, pad, mtof, rnd, pick, gainNode,
+  };
+  function define(name, fn) { SFX[name] = (t, o) => fn(t, o, KIT); }
+  function defineSong(name, def) { SONGS[name] = def; }
+
   root.GymSound = {
-    unlock, play, ambience, loadCrowd, music: musicPlay, setVolume,
+    unlock, play, ambience, loadCrowd, music: musicPlay, setVolume, define, defineSong, kit: KIT,
     get state() { return ctx ? ctx.state : 'not started'; },
     get playing() { return { music: song && song.name, ambience: !!amb }; },
     onState(f) { listeners.push(f); },
@@ -4685,7 +4695,7 @@ const MOVESMOD = (() => {
 // wip: true = not passing every mode yet; installed only with { wip: true }.
 // Values are working values from the FIG MAG Code of Points 2025-2028 element tables as far as we could verify them;
 // floor and vault saltos are valued by judge.js from the result itself (saltos, shape, twists), so a value here is display only.
-const MOVES_VERSION = '1.6.0';
+const MOVES_VERSION = '1.7.0';
 
 const MOVE_POSES = {
   mv_split:   { sh: -2.6, ab: 0.75, el: -0.15, hipL: -1.45, knL: 0, hipR: 0.62, knR: 0, an: 1.2, spine: -0.05 },
@@ -4759,6 +4769,10 @@ const MOVES = [
   S('vaultFrontTuckFull', 'vault', { aim: -0.3, base: 'vaultFrontTuck', twists: 1, vy: 4.1, name: 'Handspring front tuck full', fig: 'Handspring forward and salto forward tucked with 1/1 twist', v: '4.0', min: 'junior', how: 'Handspring, then a tucked front flip with a full twist.' }),
   S('vaultFrontLayoutHalf', 'vault', { base: 'vaultFrontPike', shape: 'layout', twists: 0.5, vy: 4.5, name: 'Handspring front layout ½', fig: 'Handspring forward and salto forward stretched with 1/2 twist', v: '4.2', min: 'junior', how: 'Handspring, then a straight front flip with a half twist.' }),
   S('vaultPike', 'vault', { base: 'vaultFrontPike', saltos: 1, shape: 'pike', vy: 3.6, name: 'Handspring piked', fig: 'Handspring forward, piked second flight', v: '2.0', min: 'sw2', how: 'A handspring over the table, folding to a pike before landing.' }),
+  S('vaultTsuk', 'vault', { make: 'tsuk', base: 'vaultFrontTuck', inner: 'vaultFrontTuck', family: 'tsuk', name: 'Tsukahara tucked', fig: 'Round-off onto the table, salto backward tucked', v: '3.2', named: 'Mitsuo Tsukahara (JPN)', min: 'u14', how: 'Turn half way onto the table like a round-off, then push off into a tucked back flip.' }),
+  S('vaultTsukPike', 'vault', { make: 'tsuk', base: 'vaultFrontPike', inner: 'vaultFrontPike', family: 'tsuk', name: 'Tsukahara piked', fig: 'Round-off onto the table, salto backward piked', v: '3.6', named: 'Mitsuo Tsukahara (JPN)', min: 'u14', how: 'A Tsukahara with a piked back flip off the table.' }),
+  S('vaultTsukLayout', 'vault', { make: 'tsuk', base: 'vaultFrontPike', inner: 'vaultFrontPike', family: 'tsuk', shape: 'layout', vy: 4.5, name: 'Tsukahara layout', fig: 'Round-off onto the table, salto backward stretched', v: '4.0', named: 'Mitsuo Tsukahara (JPN)', min: 'junior', how: 'A Tsukahara with a straight back flip off the table.' }),
+  S('vaultTsukFull', 'vault', { make: 'tsuk', base: 'vaultFrontPike', inner: 'vaultFrontPike', family: 'tsuk', shape: 'layout', twists: 1, vy: 4.6, name: 'Tsukahara full', fig: 'Round-off onto the table, salto backward stretched with 1/1 twist', v: '4.4', min: 'senior', how: 'A layout Tsukahara with a full twist before landing.' }),
   // ---------- rings dismounts ----------
   S('rgFlyawayPike', 'rings', { base: 'rgFlyaway', shape: 'pike', energy: 0.8, name: 'Pike flyaway', fig: 'Salto backward piked dismount', v: 'A', g: 4, dis: true, min: 'u12', lib: 'rgFlyPike', how: 'Swing, let go at the front, one piked back flip, land.' }),
   S('rgFullTwist', 'rings', { needs: 'apparatus', base: 'rgFlyawayLayout', twists: 1, name: 'Full twist flyaway', fig: 'Salto backward stretched with 1/1 twist dismount', v: 'B', g: 4, dis: true, min: 'u14', lib: 'rgFlyFull', how: 'A straight flyaway with a full twist.' }),
@@ -4814,6 +4828,21 @@ const LIB_EXTRA = {
 // ---------- brand-new motions, built on gym.kit (physics 0.19+) ----------
 // Each MAKERS entry: (K) => generator(def, o, ctx), K = gym.kit. They return the exit state like built-in runners.
 const MAKERS = {
+  // Tsukahara vault: the built-in vault runner, with a half turn onto the table in the first flight, so the second flight is a back salto
+  // (the same world rotation as a handspring front salto) and he lands facing the table.
+  tsuk: K => function* tsuk(def, o, ctx) {
+    const { as, st, math: { smooth } } = K, dt = K.dt, ph0 = as.phiRef;
+    const it = K.SKILLS[def.inner].run(def, o, ctx);
+    let t = 0, tb = 0, stage = 0; // 0 board, 1 first flight (most of the turn, side-on to the table like a round-off), 2 block (rest of the half turn), 3 done
+    while (true) {
+      const r = it.next(); if (r.done) return r.value;
+      if (stage < 2 && st.phase === 'air') { stage = 1; t += dt; as.phiRef = ph0 + Math.PI * 0.6 * smooth(t / 0.24); }
+      else if (stage >= 1 && stage < 3 && st.phase !== 'air') { stage = 2; tb += dt; as.phiRef = ph0 + Math.PI * (0.6 + 0.4 * smooth(tb / 0.08)); if (tb >= 0.08) stage = 3; }
+      else if (stage === 2) stage = 3;
+      st.allowBody = stage === 1 || stage === 2; // the upper arm may brush the table while turning onto it
+      yield;
+    }
+  },
   // Headstand: crouch, head and hands down in a triangle, tuck the legs up, extend, hold, come back down.
   headstand: K => function* headstand(def, o) {
     const { as, st, setPose, wait, ground, finish, quality, recover, face, upright, ARMS, math: { smooth } } = K, dt = K.dt;
@@ -4931,7 +4960,7 @@ const MAKERS = {
   },
 };
 
-const COPY = ['dir', 'aimR', 'wdir', 'make', 'bridge', 'sit', 'name', 'fig', 'shape', 'saltos', 'twists', 'vy', 'vz', 'vyR', 'vzR', 'aim', 'energy', 'hold', 'rollOut', 'pose', 'n'];
+const COPY = ['dir', 'aimR', 'wdir', 'make', 'bridge', 'sit', 'inner', 'family', 'name', 'fig', 'shape', 'saltos', 'twists', 'vy', 'vz', 'vyR', 'vzR', 'aim', 'energy', 'hold', 'rollOut', 'pose', 'n'];
 /** Add every move to this gymnast. Call installApparatus(gym) (physics/apparatus.js) first, or moves marked needs: 'apparatus' are left out. POSES: the POSES export of gymnast.js (new mv_ poses are added to it once). */
 function installMoves(gym, POSES, { wip = false } = {}) {
   if (POSES) for (const k in MOVE_POSES) if (!POSES[k]) POSES[k] = MOVE_POSES[k];
@@ -6191,12 +6220,23 @@ function v2VaultPlace() {
 function v2VaultRoutine() { return [{ kind: 'salute2', label: 'Salute' }, { kind: 'vault2', label: 'Vault' }, { kind: 'finish2', label: 'Finish' }]; }
 function vaultRec(move) {
   const d = GY.SKILLS[move];
+  // other vault families from the moves library (e.g. Tsukahara, family 'tsuk'): name, FIG text and value come from MOVES, not the handspring table
+  const m = typeof MOVESMOD !== 'undefined' && MOVESMOD && MOVESMOD.MOVES && MOVESMOD.MOVES.find(x => x.id === move);
+  const fam = (m && m.family) || d.family;
+  if (fam && fam !== 'hs' && m && m.v) {
+    const half = Math.round((m.twists ?? d.twists ?? 0) * 2), shape = m.shape || d.shape || 'tuck';
+    return { name: m.name, fig: m.fig || m.name, value: Math.round(parseFloat(m.v) * 10) / 10, n: 1, shape, half, family: fam, crazy: false, outOfCode: false };
+  }
   return recogniseVault(rules, 'hs', Math.max(0, (d.saltos || 1) - 1), d.shape || 'layout', Math.round((d.twists || 0) * 2));
 }
 function stVault2() {
   if (rules.setworks) return v2VaultReady(VAULT_LIB[0]);
   const ai = AGE_ORDER.indexOf(rules.id);
-  const opts = [...VAULT_LIB, ...(movesExtra('vault') || [])].filter(o => rules.uncapped || !o.min || ai >= AGE_ORDER.indexOf(o.min)).slice(-3);
+  const all = [...VAULT_LIB, ...(movesExtra('vault') || [])].filter(o => rules.uncapped || !o.min || ai >= AGE_ORDER.indexOf(o.min));
+  // up to 2 of the hardest from each vault family (handsprings, Tsukaharas...) so new families don't push the others off the card
+  const fams = {};
+  for (const o of all) { const r = vaultRec(o.move); (fams[r.family] = fams[r.family] || []).push([r.value, o]); }
+  const opts = Object.values(fams).flatMap(l => l.sort((x, y) => x[0] - y[0]).slice(-2)).sort((x, y) => x[0] - y[0]).map(x => x[1]);
   G.phase = 'choose';
   prompt('', '<b>Vault</b>: pick your vault');
   const p = $('pick');
@@ -6480,6 +6520,14 @@ function showFreeResults() {
 // moves known to hang right now (reported to their owners); shown again once fixed
 const MOVES_HIDE = new Set([]);   // hbDoubleLayout unhidden 18:02 (apparatus.js 0.2.0 fixed the release)
 let _movesAd = null;
+// short card line for a vault ("Round-off onto the table, salto backward stretched with 1/1 twist" -> "back layout, full twist"): kids read the name, not the Code text
+function vaultShort(fig) {
+  let t = String(fig || '').replace(/^.*?(, | and )(?=(double |triple )?salto)/i, '');
+  const R = [[/double salto forward/gi, 'double front'], [/double salto backward/gi, 'double back'], [/double salto/gi, 'double'], [/salto backward/gi, 'back'], [/salto forward/gi, 'front'], [/stretched/g, 'layout'], [/tucked/g, 'tuck'], [/piked/g, 'pike'],
+    [/ with 1\/1 twist/, ', full twist'], [/ with 2\/1 twist/, ', double full'], [/ with 1\/2 twist/, ', ½ twist'], [/ with 3\/2 twist/, ', 1½ twist'], [/ dismount$/, '']];
+  for (const [a, b] of R) t = t.replace(a, b);
+  return t.length > 28 ? t.slice(0, 27) + '…' : t;
+}
 function movesAdapt() {
   if (_movesAd) return _movesAd;
   const A = _movesAd = { floorPasses: { back: [], front: [] }, vault: [], skills: {}, free: { floor: [] }, freeEls: {} };
@@ -6499,7 +6547,7 @@ function movesAdapt() {
         A.floorPasses[back ? 'back' : 'front'].push(card);
         A.free.floor.push({ ...card, kind: 'pass', back });
       }
-    } else if (m.app === 'vault') A.vault.push({ label: m.name, move: m.id, sub: m.fig, min: m.min });
+    } else if (m.app === 'vault') A.vault.push({ label: m.name, move: m.id, sub: m.short || vaultShort(m.fig), min: m.min });
     else if (m.app !== 'pommel') {
       (A.freeEls[m.app] = A.freeEls[m.app] || {})[m.id] = m.lib;
       const hold = !m.dis && APP_HOLDS.has(m.base); if (hold) APP_HOLDS.add(m.id);
