@@ -6696,21 +6696,36 @@ function freeGestures(then) {
 // recorded poses back into the (no longer stepped) bodies, so the normal render path (place2 -> view2.update,
 // apRender, placeRig/camera) draws them exactly as in the live run. The next newRun() builds a fresh world, so
 // nothing leaks into play. Flight phases play in slow motion automatically, like a TV replay.
+// Judges' eye: every deduction is timestamped while recording and pinned on the body part it is about during playback.
+// Save video: replays once more while drawing the 3D canvas + markers + caption into a 2D canvas recorded with
+// MediaRecorder (MP4 on iPad/iPhone), then offers the share sheet ("Save Video" puts it in Photos).
 const REPLAY = (() => {
   const HZ = 30, MAXF = HZ * 150;            // up to 2.5 minutes of action
   const K = 7, MK = 6;                        // floats per body, floats of rig meta per frame
-  let world = null, bodies = [], nb = 0, buf = null, meta = null, n = 0, head = 0, tAcc = 0;
-  let playing = false, pt = 0, slow = false, endT = 0, ui = null;
+  let world = null, bodies = [], nb = 0, buf = null, meta = null, n = 0, head = 0, tAcc = 0, total = 0;
+  let playing = false, pt = 0, slow = false, judge = false, endT = 0, ui = null;
+  let events = [], dedSeen = 0, partIdx = {};
+  let rec = null;                             // { mr, chunks, cv, g, mime } while saving a video
   const IDLE = /^(wait|choose|ready$|prep$)/;
+  const V = new THREE.Vector3();
 
   function attach() {
     world = W2; bodies = []; W2.bodies.forEach(b => bodies.push(b)); nb = bodies.length;
-    buf = new Float32Array(MAXF * nb * K); meta = new Float32Array(MAXF * MK); n = 0; head = 0; tAcc = 0;
+    buf = new Float32Array(MAXF * nb * K); meta = new Float32Array(MAXF * MK); n = 0; head = 0; tAcc = 0; total = 0; events = [];
+    partIdx = {}; try { for (const [name, p] of Object.entries(GY.parts)) { const i = bodies.indexOf(p.body); if (i >= 0) partIdx[name] = i; } } catch (e) {}
   }
-  function clear() { if (playing) { playing = false; document.body.classList.remove('replaying'); } world = null; n = 0; head = 0; tAcc = 0; }
+  function clear() {
+    if (playing) { playing = false; document.body.classList.remove('replaying'); }
+    stopRec(true); world = null; n = 0; head = 0; tAcc = 0; total = 0; events = []; dedSeen = 0; hideMarks();
+  }
   function record(dt) {
-    if (playing || paused || !G || !G.v2 || !W2 || !GY) return;
-    if (IDLE.test(G.phase || '')) return;
+    if (playing || !G || !G.v2 || !W2 || !GY) return;
+    // deductions are timestamped even in idle moments (they land on the last recorded frame)
+    if (G.deds && G.deds.length > dedSeen) {
+      for (const d of G.deds.slice(dedSeen)) events.push({ f: Math.max(0, total - 1), label: d.label, v: d.v * (mode && mode.eHalf ? 0.5 : 1) });
+      dedSeen = G.deds.length;
+    } else if (G.deds && G.deds.length < dedSeen) dedSeen = G.deds.length;
+    if (paused || IDLE.test(G.phase || '')) return;
     if (world !== W2 || W2.bodies.len() !== nb) attach();
     tAcc += dt; if (n && tAcc < 1 / HZ) return; tAcc = Math.min(tAcc - 1 / HZ, 1 / HZ); if (tAcc < 0) tAcc = 0;
     const o = head * nb * K;
@@ -6720,16 +6735,16 @@ const REPLAY = (() => {
     }
     const m = head * MK;
     meta[m] = fo; meta[m + 1] = fs; meta[m + 2] = yOff; meta[m + 3] = yawX; meta[m + 4] = rollX; meta[m + 5] = GY.st && GY.st.phase === 'air' ? 1 : 0;
-    head = (head + 1) % MAXF; n = Math.min(n + 1, MAXF);
+    head = (head + 1) % MAXF; n = Math.min(n + 1, MAXF); total++;
   }
   const idx = k => (head - n + k + MAXF) % MAXF;   // k-th oldest frame
+  const absToK = f => f - (total - n);              // absolute frame number -> playback index
   function apply(f) {
     const k0 = Math.max(0, Math.min(n - 1, Math.floor(f))), k1 = Math.min(n - 1, k0 + 1), a = Math.min(1, Math.max(0, f - k0));
     const o0 = idx(k0) * nb * K, o1 = idx(k1) * nb * K;
     for (let i = 0; i < nb; i++) {
       const b = bodies[i], j0 = o0 + i * K, j1 = o1 + i * K;
       const L = (c) => buf[j0 + c] + (buf[j1 + c] - buf[j0 + c]) * a;
-      // nlerp along the short arc
       const s = buf[j0 + 3] * buf[j1 + 3] + buf[j0 + 4] * buf[j1 + 4] + buf[j0 + 5] * buf[j1 + 5] + buf[j0 + 6] * buf[j1 + 6] < 0 ? -1 : 1;
       let qx = buf[j0 + 3] + (s * buf[j1 + 3] - buf[j0 + 3]) * a, qy = buf[j0 + 4] + (s * buf[j1 + 4] - buf[j0 + 4]) * a;
       let qz = buf[j0 + 5] + (s * buf[j1 + 5] - buf[j0 + 5]) * a, qw = buf[j0 + 6] + (s * buf[j1 + 6] - buf[j0 + 6]) * a;
@@ -6744,58 +6759,217 @@ const REPLAY = (() => {
     yawX = meta[near + 3]; rollX = meta[near + 4];
     return meta[near + 5] > 0;
   }
+
+  // ---------- judges' eye ----------
+  const LEAD = 9, SHOW = 48;                       // frames before / after the moment a deduction was taken
+  function partFor(label) {
+    const s = String(label).toLowerCase();
+    const pick = (...names) => names.find(n => partIdx[n] !== undefined);
+    if (/knee|leg|feet apart|legs apart|straddle|pike|hip/.test(s)) return pick('shinL', 'thighL', 'pelvis');
+    if (/arm|elbow|hand|support|grip|swing/.test(s)) return pick('farmL', 'uarmL', 'chest');
+    if (/head|look/.test(s)) return pick('head', 'chest');
+    if (/step|land|hop|feet|foot|stick|squat|deep/.test(s)) return pick('footL', 'shinL', 'pelvis');
+    if (/fall|touch|sit/.test(s)) return pick('pelvis', 'chest');
+    return pick('chest', 'pelvis');
+  }
+  const short = t => { t = String(t); return t.length > 38 ? t.slice(0, 36) + '…' : t; };
+  function activeMarks() {
+    if (!judge) return [];
+    const out = [];
+    for (const e of events) { const k = absToK(e.f); if (pt >= k - LEAD && pt <= k + SHOW) out.push({ e, k, age: pt - (k - LEAD) }); }
+    return out;
+  }
+  function screenOf(name) {
+    const i = partIdx[name]; if (i === undefined) return null;
+    const t = bodies[i].translation(); V.set(t.x, t.y, t.z);
+    rig.updateMatrixWorld(); rig.localToWorld(V); V.project(camera);
+    if (V.z > 1) return null;
+    return { x: (V.x + 1) / 2 * innerWidth, y: (1 - V.y) / 2 * innerHeight };
+  }
+  function hideMarks() { if (ui) ui.querySelector('.marks').innerHTML = ''; lastMarksKey = ''; }
+  let lastMarksKey = '';
+  function drawMarks(list) {
+    const box = ui.querySelector('.marks');
+    const key = list.map(m => m.k).join(',');
+    if (key !== lastMarksKey) {
+      box.innerHTML = list.map(m => `<div class="mk"><i></i><span>−${m.e.v.toFixed(1)} ${short(m.e.label).replace(/[<>&]/g, '')}</span></div>`).join('');
+      lastMarksKey = key;
+    }
+    const els = box.children;
+    list.forEach(m => { m.p = screenOf(partFor(m.e.label)); });
+    // labels never overlap: stack them top to bottom with at least 42 px between them
+    let yPrev = -1e9;
+    list.filter(m => m.p).sort((a, b) => a.p.y - b.p.y).forEach(m => { const y = Math.max(m.p.y, yPrev + 42); m.dy = y - m.p.y; yPrev = y; });
+    list.forEach((m, j) => { const p = m.p, el = els[j]; if (!el) return; if (!p) { el.style.display = 'none'; return; } el.style.display = ''; el.style.transform = `translate(${p.x.toFixed(0)}px,${p.y.toFixed(0)}px)`; const sp = el.querySelector('span'); sp.style.top = (m.dy - 18) + 'px'; m.flip = p.x + 40 + sp.offsetWidth > innerWidth - 8; sp.style.left = m.flip ? (-32 - sp.offsetWidth) + 'px' : '32px'; });
+    const sum = events.filter(e => absToK(e.f) - LEAD <= pt).reduce((s, e) => s + e.v, 0);
+    ui.querySelector('.tally').textContent = judge && events.length ? (sum ? 'Judges: −' + sum.toFixed(2) : 'Judges: no faults yet') : '';
+    return list;
+  }
+
+  // ---------- UI ----------
   function makeUI() {
     if (ui) return ui;
     const st = document.createElement('style');
     st.textContent = `body.replaying #hud,body.replaying #menu,body.replaying #sheet,body.replaying #pick{visibility:hidden!important}
-#rpl{position:fixed;inset:0;pointer-events:none;z-index:50;display:none;font-family:inherit}
+#rpl{position:fixed;inset:0;pointer-events:none;z-index:50;display:none;font-family:'Barlow Condensed',system-ui,sans-serif}
 body.replaying #rpl{display:block}
 #rpl .tag{position:absolute;left:calc(14px + var(--sal,0px));top:calc(12px + var(--sat,0px));background:#e63946;color:#fff;font:800 22px/1 'Barlow Condensed',system-ui,sans-serif;letter-spacing:.08em;padding:8px 14px 8px 30px;border-radius:12px;box-shadow:0 4px 0 #a51e2a}
 #rpl .tag:before{content:'';position:absolute;left:12px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:#fff;animation:rplb 1s steps(2) infinite}
 #rpl .tag i{font-style:normal;margin-left:8px;opacity:.85}
+#rpl.rec .tag{background:#111}
 @keyframes rplb{50%{opacity:0}}
-#rpl .bar{position:absolute;right:calc(14px + var(--sar,0px));bottom:calc(14px + var(--sab,0px));display:flex;gap:12px;pointer-events:auto}
-#rpl button{font:800 26px/1 'Barlow Condensed',system-ui,sans-serif;border:0;border-radius:40px;height:72px;padding:0 28px;cursor:pointer}
-#rpl .slow{background:#fff;color:#0d1b3d;box-shadow:0 6px 0 #b9c6e8}
-#rpl .slow.on{background:#38d39f;box-shadow:0 6px 0 #1f9a70}
-#rpl .done{background:#ffd23f;color:#0d1b3d;box-shadow:0 6px 0 #c99a00;min-width:150px}
+#rpl .tally{position:absolute;right:calc(14px + var(--sar,0px));top:calc(12px + var(--sat,0px));background:rgba(13,27,61,.85);color:#fff;font:800 24px/1 'Barlow Condensed',system-ui,sans-serif;padding:8px 14px;border-radius:12px}
+#rpl .tally:empty{display:none}
+@media(max-width:600px){#rpl .tally{top:calc(62px + var(--sat,0px));font-size:21px}}
+#rpl .bar{position:absolute;right:calc(14px + var(--sar,0px));bottom:calc(14px + var(--sab,0px));left:calc(14px + var(--sal,0px));display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;pointer-events:none}
+#rpl button{pointer-events:auto;font:800 24px/1 'Barlow Condensed',system-ui,sans-serif;border:0;border-radius:40px;height:64px;padding:0 22px;cursor:pointer;color:#0d1b3d;background:#fff;box-shadow:0 6px 0 #b9c6e8}
+#rpl button.on{background:#38d39f;box-shadow:0 6px 0 #1f9a70}
+#rpl .done{background:#ffd23f;box-shadow:0 6px 0 #c99a00;min-width:130px}
+#rpl.rec .bar button:not(.done){display:none}
 #rpl .prog{position:absolute;left:0;right:0;bottom:0;height:6px;background:rgba(255,255,255,.18)}
 #rpl .prog b{display:block;height:100%;width:0;background:#ffd23f}
-@media(prefers-reduced-motion:reduce){#rpl .tag:before{animation:none}}`;
+#rpl .marks .mk{position:absolute;left:0;top:0;will-change:transform}
+#rpl .mk i{position:absolute;left:-26px;top:-26px;width:52px;height:52px;box-sizing:border-box;border:5px solid #ff3b3b;border-radius:50%;box-shadow:0 0 0 3px rgba(255,255,255,.8);animation:mkp .9s ease-out infinite alternate}
+#rpl .mk span{position:absolute;left:32px;top:-18px;white-space:nowrap;background:#ff3b3b;color:#fff;font:800 22px/1 'Barlow Condensed',system-ui,sans-serif;padding:7px 12px;border-radius:10px;box-shadow:0 4px 0 #a51e2a}
+@keyframes mkp{to{transform:scale(1.15)}}
+#rpl .vid{position:absolute;inset:0;display:none;place-items:center;background:rgba(8,26,82,.72);pointer-events:auto}
+#rpl .vid.on{display:grid}
+#rpl .vid>div{background:#fff;color:#0d1b3d;border-radius:28px;padding:22px 26px;width:min(92vw,460px);box-sizing:border-box;text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center}
+#rpl .vid video{width:100%;max-height:40vh;border-radius:14px;background:#000}
+#rpl .vid b{font-size:30px}
+#rpl .vid .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+@media(max-width:560px),(max-height:430px){#rpl button{height:54px;font-size:21px;padding:0 16px}#rpl .vid video{max-height:32vh}}
+@media(prefers-reduced-motion:reduce){#rpl .tag:before,#rpl .mk i{animation:none}}`;
     document.head.appendChild(st);
     const d = document.createElement('div'); d.id = 'rpl';
-    d.innerHTML = '<div class="tag">REPLAY<i></i></div><div class="bar"><button class="slow" aria-pressed="false">Slow-mo</button><button class="done">Done</button></div><div class="prog"><b></b></div>';
+    d.innerHTML = '<div class="marks"></div><div class="tag">REPLAY<i></i></div><div class="tally"></div>'
+      + '<div class="bar"><button class="judge" aria-pressed="false">Judges</button><button class="slow" aria-pressed="false">Slow-mo</button><button class="save">Save video</button><button class="done">Done</button></div>'
+      + '<div class="prog"><b></b></div><div class="vid"><div><b>Video ready!</b><video playsinline muted loop autoplay></video><div class="row"><button class="close">Close</button><button class="share done">Save it</button></div></div></div>';
     document.body.appendChild(d);
-    d.querySelector('.slow').onclick = () => { slow = !slow; d.querySelector('.slow').classList.toggle('on', slow); d.querySelector('.slow').setAttribute('aria-pressed', slow); sfx('ui.tap'); };
-    d.querySelector('.done').onclick = () => { sfx('ui.back'); stop(); };
-    ui = d; return d;
+    const q = s => d.querySelector(s);
+    ui = d;
+    q('.slow').onclick = () => { slow = !slow; q('.slow').classList.toggle('on', slow); q('.slow').setAttribute('aria-pressed', slow); sfx('ui.tap'); };
+    q('.judge').onclick = () => { setJudge(!judge); sfx('ui.tap'); };
+    q('.bar .done').onclick = () => { sfx('ui.back'); if (rec) stopRec(true); stop(); };
+    q('.save').onclick = () => { sfx('ui.select'); startRec(); };
+    q('.close').onclick = () => { sfx('ui.back'); closeVid(); stop(); };
+    q('.share').onclick = () => { sfx('ui.select'); shareVid(); };
+    return d;
   }
-  function play() {
+  function setJudge(on) { judge = on; const b = ui.querySelector('.judge'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); hideMarks(); if (!on) ui.querySelector('.tally').textContent = ''; }
+  function play(opts = {}) {
     if (!n || world !== W2) return false;
-    makeUI(); playing = true; pt = 0; endT = 0; slow = false;
+    makeUI(); playing = true; pt = 0; endT = 0; slow = false; closeVid();
     ui.querySelector('.slow').classList.remove('on');
+    ui.querySelector('.save').style.display = canRecord() ? '' : 'none';
+    ui.querySelector('.judge').style.display = events.length ? '' : 'none';
+    setJudge(opts.judge ?? (events.length > 0 && modeKey === 'realistic'));
     document.body.classList.add('replaying'); camInit = true; paused = true;
     try { SND.ambience(false); } catch (e) {}
     return true;
   }
   function stop() {
     if (!playing) return;
-    playing = false; document.body.classList.remove('replaying');
+    playing = false; document.body.classList.remove('replaying'); hideMarks(); closeVid();
     apply(n - 1); camInit = true;
     post({ type: 'gym:replayEnd' });
   }
+
+  // ---------- save as video ----------
+  let vidBlob = null, vidURL = null, vidName = '';
+  function canRecord() { return typeof MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream; }
+  function pickMime() {
+    for (const m of ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']) { try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (e) {} }
+    return '';
+  }
+  function startRec() {
+    if (rec || !canRecord()) return;
+    const src = renderer.domElement, sw = src.width, sh = src.height, k = Math.min(1, 1280 / Math.max(sw, sh));
+    const cv = document.createElement('canvas'); cv.width = Math.round(sw * k / 2) * 2; cv.height = Math.round(sh * k / 2) * 2;
+    const g = cv.getContext('2d'), mime = pickMime();
+    let mr; try { mr = new MediaRecorder(cv.captureStream(30), mime ? { mimeType: mime, videoBitsPerSecond: 5e6 } : undefined); } catch (e) { return; }
+    const r = { mr, chunks: [], cv, g, mime: mr.mimeType || mime || 'video/webm', cancel: false };
+    rec = r;
+    mr.ondataavailable = e => { if (e.data && e.data.size) r.chunks.push(e.data); };
+    mr.onstop = () => { if (rec === r) rec = null; if (r.cancel) return; finishVid(new Blob(r.chunks, { type: r.mime.split(';')[0] })); };
+    pt = 0; endT = 0; ui.classList.add('rec'); ui.querySelector('.tag').firstChild.textContent = 'RECORDING';
+    drawFrame(); mr.start(500);
+  }
+  function stopRec(cancel) {
+    if (!rec) return;
+    const r = rec; r.cancel = !!cancel; r.stopping = true;
+    if (cancel) rec = null;
+    try { r.mr.stop(); } catch (e) {}
+    if (ui) { ui.classList.remove('rec'); ui.querySelector('.tag').firstChild.textContent = 'REPLAY'; }
+  }
+  function drawFrame(marks) {
+    if (!rec || rec.stopping) return;
+    const { g, cv } = rec, W = cv.width, H = cv.height, s = W / innerWidth;
+    try { g.drawImage(renderer.domElement, 0, 0, W, H); } catch (e) {}
+    g.save(); g.scale(s, s);
+    g.textBaseline = 'middle';
+    for (const m of marks || []) {
+      if (!m.p) continue;
+      const y = m.p.y + (m.dy || 0);
+      g.lineWidth = 5; g.strokeStyle = '#ff3b3b'; g.beginPath(); g.arc(m.p.x, m.p.y, 24, 0, Math.PI * 2); g.stroke();
+      const t = '−' + m.e.v.toFixed(1) + ' ' + short(m.e.label);
+      g.font = "800 22px 'Barlow Condensed', system-ui, sans-serif"; const w = g.measureText(t).width + 24;
+      const x0 = m.flip ? m.p.x - 32 - w : m.p.x + 32; g.fillStyle = '#ff3b3b'; roundRect(g, x0, y - 18, w, 36, 10); g.fill(); g.fillStyle = '#fff'; g.fillText(t, x0 + 12, y + 1);
+    }
+    const air = meta && meta[idx(Math.max(0, Math.min(n - 1, Math.floor(pt)))) * MK + 5] > 0;
+    const cap = (APPS[APP] || '') + (slow || air || (marks && marks.length) ? ' · SLOW-MO' : '');
+    g.font = "800 26px 'Barlow Condensed', system-ui, sans-serif";
+    const w = g.measureText('FLIP STARS  ' + cap).width + 28;
+    g.fillStyle = 'rgba(13,27,61,.85)'; roundRect(g, 14, 12, w, 40, 12); g.fill();
+    g.fillStyle = '#ffd23f'; g.fillText('FLIP STARS', 28, 33); g.fillStyle = '#fff'; g.fillText(cap, 28 + g.measureText('FLIP STARS  ').width, 33);
+    const tally = ui.querySelector('.tally').textContent;
+    if (tally) { const tw = g.measureText(tally).width + 28, x = innerWidth - tw - 14, ty = innerWidth < 600 ? 60 : 12; g.fillStyle = 'rgba(13,27,61,.85)'; roundRect(g, x, ty, tw, 40, 12); g.fill(); g.fillStyle = '#fff'; g.fillText(tally, x + 14, ty + 21); }
+    g.restore();
+  }
+  function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  function finishVid(blob) {
+    if (!ui || !blob.size) return;
+    if (vidURL) URL.revokeObjectURL(vidURL);
+    vidBlob = blob; vidURL = URL.createObjectURL(blob);
+    vidName = 'flip-stars-' + (APP || 'replay') + '-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + (blob.type.includes('mp4') ? '.mp4' : '.webm');
+    const v = ui.querySelector('.vid video'); v.src = vidURL; try { v.play().catch(() => {}); } catch (e) {}
+    ui.querySelector('.vid').classList.add('on');
+    sfx('score.reveal');
+  }
+  function closeVid() { if (!ui) return; ui.querySelector('.vid').classList.remove('on'); const v = ui.querySelector('.vid video'); try { v.pause(); } catch (e) {} }
+  async function shareVid() {
+    if (!vidBlob) return;
+    const file = new File([vidBlob], vidName, { type: vidBlob.type });
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'My Flip Stars replay' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = vidURL; a.download = vidName; document.body.appendChild(a); a.click(); a.remove();
+  }
+
   // called every rendered frame before render(); returns true while a replay owns the frame
   function update(dt) {
     if (!playing) { record(dt); return false; }
-    if (pt >= n - 1) { endT += dt; if (endT > 1.2) stop(); apply(n - 1); return true; }
+    if (ui.querySelector('.vid').classList.contains('on')) { apply(Math.min(pt, n - 1)); return true; }
+    if (pt >= n - 1) {
+      endT += dt; apply(n - 1);
+      if (rec) { if (endT > 0.8 && !rec.stopping) stopRec(false); }
+      else if (endT > 1.2) stop();
+      return true;
+    }
     const air = apply(pt);
-    const rate = slow ? 0.3 : air ? 0.45 : 1;
+    const marks = activeMarks(), nearDed = marks.some(m => m.age < LEAD + 26);
+    const rate = slow ? 0.3 : nearDed ? 0.4 : air ? 0.45 : 1;
     ui.querySelector('.tag i').textContent = rate < 1 ? 'SLOW-MO' : '';
     pt = Math.min(n - 1, pt + dt * HZ * rate);
     ui.querySelector('.prog b').style.width = (100 * pt / Math.max(1, n - 1)).toFixed(1) + '%';
     return true;
   }
-  return { clear, update, play, stop, get frames() { return n; }, get playing() { return playing; } };
+  // called every frame right after renderer.render(): markers follow the body, video frames are captured
+  function after() {
+    if (!playing || !ui) return;
+    const marks = activeMarks();
+    if (marks.length || lastMarksKey || judge) drawMarks(marks);
+    drawFrame(marks);
+  }
+  return { clear, update, after, play, stop, get frames() { return n; }, get playing() { return playing; }, get events() { return events; } };
 })();
 
 
@@ -7897,6 +8071,7 @@ function frame(now) {
   REPLAY.update(dt); /* polish thread: instant replay */
   render(dt);
   renderer.render(scene, camera);
+  REPLAY.after(); /* polish thread: judges' marks + video frames */
 }
 
 // boot: show the menu over a live scene
@@ -7935,7 +8110,7 @@ const embed = {
   resume() { if (G && G.steps && G.steps.length) { paused = false; last = performance.now(); try { if (soundOn) SND.ambience(true); } catch {} } },
   restart() { $('sheet').hidden = true; newRun(); },
   showSheet() { $('sheet').hidden = false; },
-  replay() { return REPLAY.play(); }, /* polish thread */
+  replay(opts) { return REPLAY.play(opts || {}); }, /* polish thread */
   hideSheet() { $('sheet').hidden = true; },
 };
 window.__game = { get beat() { return beat; }, embed, get G() { return G; }, get sim() { return sim; }, get GY() { return GY; }, press, newRun, get anim() { return anim; }, setDrag: v => { dragX = v; }, get mode() { return modeKey; } };
