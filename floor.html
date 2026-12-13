@@ -4706,7 +4706,7 @@ const MOVESMOD = (() => {
 // wip: true = not passing every mode yet; installed only with { wip: true }.
 // Values are working values from the FIG MAG Code of Points 2025-2028 element tables as far as we could verify them;
 // floor and vault saltos are valued by judge.js from the result itself (saltos, shape, twists), so a value here is display only.
-const MOVES_VERSION = '1.8.1';
+const MOVES_VERSION = '1.8.2';
 
 const MOVE_POSES = {
   mv_split:   { sh: -2.6, ab: 0.75, el: -0.15, hipL: -1.45, knL: 0, hipR: 0.62, knR: 0, an: 1.2, spine: -0.05 },
@@ -4822,6 +4822,8 @@ const MOVES = [
   S('mrFlairs3', 'pommel', { needs: 'apparatus', base: 'mrFlairs', n: 3, name: 'Flairs on the mushroom', fig: 'Flairs (3) on the mushroom', v: 'B', g: 2, min: 'sw2', lib: 'flair', how: 'Circles with your legs wide apart and high, three in a row.' }),
   S('phFlairs3', 'pommel', { needs: 'apparatus', base: 'phFlairs', n: 3, name: '3 flairs', fig: 'Thomas flairs (3)', v: 'B', g: 2, min: 'u12', lib: 'flair', named: 'Kurt Thomas (USA)', how: 'Circles with your legs wide apart and high, three in a row.' }),
   S('phFlairs5', 'pommel', { needs: 'apparatus', base: 'phFlairs', n: 5, name: '5 flairs', fig: 'Thomas flairs (5)', v: 'B', g: 2, min: 'u14', lib: 'flair', named: 'Kurt Thomas (USA)', how: 'Five big straddled circles in a row.' }),
+  S('phScissors2', 'pommel', { needs: 'apparatus', base: 'phScissors', n: 2, name: 'Scissors', fig: 'Scissors forward (2)', v: 'A', g: 1, min: 'sw2', lib: 'scissorF', how: 'Swing your legs from side to side and switch them over the horse, one forward, one back.' }),
+  S('phScissors4', 'pommel', { wip: true, needs: 'apparatus', base: 'phScissors', n: 4, name: '4 scissors', fig: 'Scissors (4)', v: 'A', g: 1, min: 'u12', lib: 'scissorF', how: 'Four scissors in a row, keeping your hips high.' }),
   S('phCircles5', 'pommel', { base: 'phCircles', n: 5, name: '5 circles', fig: 'Double leg circles (5)', v: 'A', g: 2, min: 'sw2', lib: 'circle', how: 'Five double leg circles in a row.' }),
 ];
 
@@ -6842,9 +6844,10 @@ function movesAdapt() {
       ['Tkatchev', 'kip, Tkatchev, giants, double back', ['hbKip', 'hbTkatchev'], 'hbDoubleBack']],
   };
   // pommel flairs (moves.js 1.8.1 + apparatus.js 0.2.4): mushroom flairs for the young ages, Thomas flairs on the horse; card.on = which pommel it needs
-  const FL = [['Circles and flairs', '5 circles, 3 flairs', 5, 'mrFlairs3', 'mush'], ['Circles, 3 flairs', '10 circles, 3 flairs', 10, 'phFlairs3', 'horse'], ['Circles, 5 flairs', '10 circles, 5 flairs', 10, 'phFlairs5', 'horse']];
-  for (const [label, sub, n, id, on] of FL) if (GY.SKILLS[id] && !MOVES_HIDE.has(id)) {
-    (A.pommel = A.pommel || []).push({ label, sub, moves: [{ id: 'mrCircles', opts: { n } }, { id }], dis: null, els: { mrCircles: 'circle', phCircles: 'circle', [id]: MV[id]?.lib || 'flair' }, min: MV[id]?.min, combo: true, on });
+  const FL = [['Circles and flairs', '5 circles, 3 flairs', 5, 'mrFlairs3', 'mush'], ['Circles, 3 flairs', '10 circles, 3 flairs', 10, 'phFlairs3', 'horse'], ['Circles, 5 flairs', '10 circles, 5 flairs', 10, 'phFlairs5', 'horse'], ['Scissors and circles', 'scissors, then 5 circles', 5, 'phScissors2', 'horse', true]];
+  for (const [label, sub, n, id, on, first] of FL) if (GY.SKILLS[id] && !MOVES_HIDE.has(id) && !MV[id]?.wip) {
+    const circ = { id: 'mrCircles', opts: { n } };
+    (A.pommel = A.pommel || []).push({ label, sub, moves: first ? [{ id }, circ] : [circ, { id }], dis: null, els: { mrCircles: 'circle', phCircles: 'circle', [id]: MV[id]?.lib || 'flair' }, min: MV[id]?.min, combo: true, on });
     (A.freePommel = A.freePommel || []).push({ label: MV[id]?.name || id, id, on, lib: MV[id]?.lib || 'flair' });
   }
   for (const app in COMBOS) for (const [label, sub, ids, dis] of COMBOS[app]) {
