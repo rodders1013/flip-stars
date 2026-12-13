@@ -30,7 +30,10 @@ export function createGymnastView(THREE, gymnast, opts = {}) {
   const rimU = { uRimCol: { value: new THREE.Color() }, uRimPow: { value: 3 } };
   function setRim() { const [c, k, p] = RIM[look]; rimU.uRimCol.value.set(c).multiplyScalar(k); rimU.uRimPow.value = p; }
   setRim();
-  const trunkU = { uSkin: { value: C.skin }, uTop: { value: C.top }, uShorts: { value: C.shorts }, uTrim: { value: C.trim }, uNeon: { value: 0 } };
+  // leotard designs, painted in the trunk shader. Index = uDesign.
+  const DESIGNS = ['classic', 'plain', 'sash', 'stripes', 'star', 'lightning', 'flames', 'gold'];
+  let design = Math.max(0, DESIGNS.indexOf(opts.design || 'classic'));
+  const trunkU = { uSkin: { value: C.skin }, uTop: { value: C.top }, uShorts: { value: C.shorts }, uTrim: { value: C.trim }, uNeon: { value: 0 }, uDesign: { value: design } };
   // fresnel rim on any lit material; the trunk material also paints the kit regions
   function patch(m, trunk) {
     m.onBeforeCompile = sh => {
@@ -39,15 +42,32 @@ export function createGymnastView(THREE, gymnast, opts = {}) {
         .replace('#include <opaque_fragment>', 'outgoingLight += uRimCol * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), uRimPow);\n#include <opaque_fragment>');
       if (trunk) {
         Object.assign(sh.uniforms, trunkU);
-        sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute vec4 kit; varying vec4 vKit;\nvoid main() {\nvKit = kit;');
-        f = f.replace('void main() {', 'uniform vec3 uSkin, uTop, uShorts, uTrim; uniform float uNeon; varying vec4 vKit;\nfloat kitK;\nvoid main() {')
+        sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute vec4 kit; attribute vec3 rp; varying vec4 vKit; varying vec3 vRp;\nvoid main() {\nvKit = kit; vRp = rp;');
+        f = f.replace('void main() {', `uniform vec3 uSkin, uTop, uShorts, uTrim; uniform float uNeon; uniform int uDesign; varying vec4 vKit; varying vec3 vRp;
+float kitK;
+float band(float d, float w) { float a = max(fwidth(d), 1e-4); return 1.0 - smoothstep(w - a, w + a, abs(d)); }
+float starD(vec2 p, float r) { // 5-point star distance, negative inside (after Inigo Quilez)
+  const vec2 k1 = vec2(0.809016994375, -0.587785252292); const vec2 k2 = vec2(-0.809016994375, -0.587785252292);
+  p.x = abs(p.x); p -= 2.0 * max(dot(k1, p), 0.0) * k1; p -= 2.0 * max(dot(k2, p), 0.0) * k2; p.x = abs(p.x); p.y -= r;
+  vec2 ba = 0.45 * vec2(-k1.y, k1.x) - vec2(0.0, 1.0); float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, r);
+  return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y); }
+void main() {`)
           .replace('#include <color_fragment>', `
             // vKit: x = leotard (+ inside), y = shorts (+ inside), z = chest chevron distance, w = unused
             vec2 aa = max(fwidth(vKit.xy), vec2(1e-4)); float az = max(fwidth(vKit.z), 1e-4);
             float inTop = smoothstep(-aa.x, aa.x, vKit.x), inSh = smoothstep(-aa.y, aa.y, vKit.y);
             float pipe = inTop * (1.0 - smoothstep(0.0065 - aa.x, 0.0065 + aa.x, vKit.x));
             float chev = 1.0 - smoothstep(0.016 - az, 0.016 + az, abs(vKit.z));
-            vec3 c = mix(uSkin, mix(uTop, uTrim, max(pipe, chev * step(0.012, vKit.x))), inTop);
+            // designs: m = mask in the pattern colour
+            vec3 pc = uTrim, tc = uTrim; float m = 0.0; vec3 q = vRp; float fr = step(0.0, q.z);
+            if (uDesign == 0) m = chev;
+            else if (uDesign == 2) m = band(q.y - 1.2 - 0.85 * q.x, 0.03);
+            else if (uDesign == 3) m = max(band(q.z, 0.011), band(abs(q.z) - 0.03, 0.006));
+            else if (uDesign == 4) { float d = starD(vec2(q.x, q.y - 1.29), 0.075); float a = max(fwidth(d), 1e-4); m = fr * (1.0 - smoothstep(-a, a, d)); }
+            else if (uDesign == 5) { float tri = abs(fract(q.x / 0.09) - 0.5) * 2.0; m = band(q.y - 1.24 - 0.05 * tri + 0.02 * (1.0 - fr), 0.014); }
+            else if (uDesign == 6) { float ft = 1.06 + 0.07 * abs(sin(q.x * 34.0 + 1.3)) + 0.04 * abs(sin(q.x * 71.0)); float a = max(fwidth(q.y - ft), 1e-4); m = 1.0 - smoothstep(-a, a, q.y - ft); pc = mix(vec3(1.0, 0.32, 0.05), vec3(1.0, 0.82, 0.2), clamp((ft - q.y) / 0.1, 0.0, 1.0)); }
+            else if (uDesign == 7) { tc = vec3(1.0, 0.76, 0.2); pc = tc; m = max(chev, max(band(q.z, 0.011), band(abs(q.z) - 0.03, 0.006))); }
+            vec3 c = mix(uSkin, mix(mix(uTop, pc, m * step(0.012, vKit.x)), tc, pipe), inTop);
             float band = 1.0 - smoothstep(0.016 - aa.y, 0.016 + aa.y, vKit.y);
             c = mix(c, uShorts * mix(1.0, 0.72, band), inSh);
             kitK = max(inTop, inSh);
@@ -65,6 +85,7 @@ export function createGymnastView(THREE, gymnast, opts = {}) {
     if (key === 'eyeWhite') return new THREE.MeshBasicMaterial({ color: look === 'neon' ? 0xe8fbff : 0xfbfbf6 });
     if (key === 'shine') return new THREE.MeshBasicMaterial({ color: 0xffffff });
     if (key === 'iris') return new THREE.MeshBasicMaterial({ color: C.eyes.clone().multiplyScalar(look === 'arena' ? 0.85 : 1) });
+    if (key === 'ink') return new THREE.MeshBasicMaterial({ color: 0x2a1a14 });
     if (key === 'mouth') return new THREE.MeshBasicMaterial({ color: look === 'neon' ? 0xff4fb8 : 0x6a2a2a });
     if (key === 'outline') return outlineMat();
     const trunk = key === 'trunk';
@@ -85,7 +106,7 @@ export function createGymnastView(THREE, gymnast, opts = {}) {
       side: THREE.BackSide, transparent: neon, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 4, depthWrite: !neon, blending: neon ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
   }
-  const MAT_KEYS = ['skin', 'top', 'shorts', 'sock', 'hair', 'trim', 'eyeWhite', 'iris', 'mouth', 'shine', 'trunk', 'outline'];
+  const MAT_KEYS = ['skin', 'top', 'shorts', 'sock', 'hair', 'trim', 'eyeWhite', 'iris', 'mouth', 'ink', 'shine', 'trunk', 'outline'];
   function buildMaterials() {
     for (const k of MAT_KEYS) { if (M[k]) M[k].dispose(); M[k] = makeMat(k); }
     M.eye = M.iris; // old key
@@ -143,8 +164,6 @@ export function createGymnastView(THREE, gymnast, opts = {}) {
     h.g.add(h.mesh, h.line);
   }
 
-  let trunk = null, trunkMesh = null, trunkLine = null;
-  if (opts.style === 'blocks') buildBlocks(); else buildSmooth();
 
   // ---------------- the body ----------------
   function buildLegs() {
@@ -217,15 +236,94 @@ export function createGymnastView(THREE, gymnast, opts = {}) {
       piece(hd, ball(0.0255, 16, 12), 'eyeWhite', [sx * 0.04, -0.004, 0.091], [0, sx * 0.25, 0], [1, 1.2, 0.6], { outline: false });
       piece(hd, ball(0.0158, 14, 10), 'iris', [sx * 0.039, -0.004, 0.1035], [0, sx * 0.2, 0], [1, 1.12, 0.45], { outline: false });
       piece(hd, ball(0.0052, 8, 6), 'shine', [sx * 0.039 + 0.0065, 0.0045, 0.1092], [0, 0, 0], [1, 1, 0.5], { outline: false });
-      piece(hd, new THREE.CapsuleGeometry(0.0056, 0.026, 3, 6), 'hair', [sx * 0.041, 0.036, 0.1], [0, sx * 0.3, Math.PI / 2 + sx * 0.18], [1, 1, 0.7], { outline: false }); // brows
     }
     piece(hd, ball(0.011, 12, 10), 'skin', [0, -0.024, 0.1035], [0, 0, 0], [1.05, 0.9, 0.85], { outline: false }); // nose
-    piece(hd, new THREE.TorusGeometry(0.021, 0.0046, 6, 16, Math.PI * 0.74), 'mouth', [0, -0.039, 0.1005], [-0.35, 0, Math.PI * 1.13], [1, 0.85, 1], { outline: false }); // smile
     buildHair(hd);
     // stylised: a bigger head than real life, lifted a little so the neck still shows
     const big = new THREE.Matrix4().makeTranslation(0, 0.004, 0.006).multiply(new THREE.Matrix4().makeScale(HEAD, HEAD, HEAD));
     for (const p of hd) p.g.applyMatrix4(big);
     setPieces('head', hd);
+    buildFace(big);
+  }
+  // ---------------- face: brows, lids and mouths that change with the moment ----------------
+  // happy (default smile), focus (in the air / on the apparatus), grin (stuck landing), wince (a fall)
+  const FACE = {
+    happy: { lid: -0.62, brow: 0.0, by: 0, mouth: 'smile' },
+    focus: { lid: -0.22, brow: 0.32, by: -0.005, mouth: 'line' },
+    grin: { lid: -0.42, brow: -0.12, by: 0.006, mouth: 'grin' },
+    wince: { lid: 1.35, brow: -0.42, by: 0.002, mouth: 'clench' },
+  };
+  let face = null, faceName = 'happy', faceUntil = 0, faceAuto = opts.autoFace !== false, lastRes = null, lidNow = FACE.happy.lid, browNow = FACE.happy.brow, byNow = 0;
+  function buildFace(big) {
+    const h = holders.head;
+    if (face) { h.g.remove(face.g); face.g.traverse(o => o.geometry?.dispose()); }
+    const g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.copy(big); h.g.add(g);
+    const mk = (geo, key, p, r = [0, 0, 0], sc = [1, 1, 1], parent = g) => { const m = new THREE.Mesh(geo, M[key]); m.position.set(...p); m.rotation.set(...r); m.scale.set(...sc); m.userData.key = key; parent.add(m); return m; };
+    const F = { g, brows: [], lids: [], lash: [], mouths: {} };
+    for (const sx of [-1, 1]) {
+      const b = mk(new THREE.CapsuleGeometry(0.0056, 0.026, 3, 6), 'hair', [sx * 0.041, 0.036, 0.1], [0, sx * 0.3, 0], [1, 1, 0.7]); b.userData.sx = sx; F.brows.push(b);
+      // eyelid: a skin cap over the eye that rolls down; its pivot carries the eye's shape
+      const piv = new THREE.Group(); piv.position.set(sx * 0.04, -0.004, 0.091); piv.rotation.y = sx * 0.25; piv.scale.set(0.0278, 0.0328, 0.0212); g.add(piv);
+      const lid = mk(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 'skin', [0, 0, 0], [0, 0, 0], [1, 1, 1], piv); F.lids.push(lid);
+      const lash = mk(new THREE.TorusGeometry(0.019, 0.003, 4, 12, Math.PI * 0.7), 'ink', [sx * 0.04, 0.004, 0.1115], [0, sx * 0.25, Math.PI * 1.15], [1, 0.5, 1]); lash.visible = false; F.lash.push(lash);
+    }
+    F.mouths.smile = mk(new THREE.TorusGeometry(0.021, 0.0046, 6, 16, Math.PI * 0.74), 'mouth', [0, -0.039, 0.1005], [-0.35, 0, Math.PI * 1.13], [1, 0.85, 1]);
+    F.mouths.line = mk(new THREE.CapsuleGeometry(0.0038, 0.016, 3, 6), 'mouth', [0, -0.043, 0.1035], [0, 0, Math.PI / 2], [1, 1, 0.8]);
+    const grin = new THREE.Group(); g.add(grin); F.mouths.grin = grin;
+    mk(new THREE.SphereGeometry(0.021, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 'mouth', [0, -0.033, 0.096], [-0.25, 0, 0], [1.55, 0.95, 0.44], grin);
+    mk(new THREE.SphereGeometry(0.019, 12, 6), 'eyeWhite', [0, -0.0365, 0.0985], [-0.25, 0, 0], [1.45, 0.2, 0.46], grin);
+    const cl = new THREE.Group(); g.add(cl); F.mouths.clench = cl;
+    mk(new THREE.SphereGeometry(0.02, 14, 8), 'mouth', [0, -0.043, 0.097], [0, 0, 0], [1.2, 0.36, 0.4], cl);
+    mk(new THREE.SphereGeometry(0.0185, 12, 6), 'eyeWhite', [0, -0.043, 0.0985], [0, 0, 0], [1.15, 0.13, 0.4], cl);
+    face = F; showFace(true);
+  }
+  function showFace(snap) {
+    if (!face) return;
+    const f = FACE[faceName] || FACE.happy;
+    for (const k in face.mouths) face.mouths[k].visible = k === f.mouth;
+    if (snap) { lidNow = f.lid; browNow = f.brow; byNow = f.by; }
+    lidNow += (f.lid - lidNow) * 0.3; browNow += (f.brow - browNow) * 0.3; byNow += (f.by - byNow) * 0.3;
+    for (const l of face.lids) l.rotation.x = lidNow;
+    for (const l of face.lash) l.visible = lidNow > 1.0;
+    for (const b of face.brows) { const sx = b.userData.sx; b.rotation.z = Math.PI / 2 + sx * browNow; b.position.y = 0.036 + byNow; }
+  }
+  const BUSY = /^(air|flight|run|hurdle|punch|push|block|kick|swing|giant|hold|press|circle|support|hang|lift|wheel|roll|bounce|rise|lower|set)$/;
+  function autoFace() {
+    const st = gymnast.st; if (!st) return;
+    const now = performance.now();
+    if (st.lastResult && st.lastResult !== lastRes) {
+      lastRes = st.lastResult;
+      if (lastRes.landing === 'stuck') { faceName = 'grin'; faceUntil = now + 2600; }
+    }
+    if (st.ragdoll || st.phase === 'fall' || st.phase === 'getup') { faceName = 'wince'; faceUntil = now + 900; return; }
+    if (now < faceUntil) return;
+    faceName = BUSY.test(st.phase || '') ? 'focus' : 'happy';
+  }
+  // setFace(name): fixed face (turns automatic faces off); setFace(name, s): for s seconds; setFace('auto'): automatic again
+  function setFace(name, seconds = 0, snap = false) { if (name === 'auto') { faceAuto = true; faceUntil = 0; return; } if (!FACE[name]) return; faceName = name; faceUntil = seconds ? performance.now() + seconds * 1000 : (faceAuto ? 0 : Infinity); if (!seconds) faceAuto = false; showFace(snap); }
+
+  // ---------------- chalk: a puff of white dust from the hands ----------------
+  const CH = 40, chPos = new Float32Array(CH * 3), chVel = new Float32Array(CH * 3), chAge = new Float32Array(CH).fill(9);
+  const chGeo = new THREE.BufferGeometry(); chGeo.setAttribute('position', new THREE.BufferAttribute(chPos, 3));
+  const chalk = new THREE.Points(chGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.035, transparent: true, opacity: 0.8, depthWrite: false }));
+  chalk.frustumCulled = false; chalk.visible = false; group.add(chalk);
+  let chT = 0, chLast = 0;
+  const hand = (sd, out) => { const b = P['farm' + sd].body, t = b.translation(), q = b.rotation(); out.set(0, -0.19, 0).applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w)); out.x += t.x; out.y += t.y; out.z += t.z; return out; };
+  function puff() {
+    const a = new V3(), b = new V3(); hand('L', a); hand('R', b);
+    for (let i = 0; i < CH; i++) {
+      const h = (i % 2 ? a : b), r = () => Math.random() - 0.5;
+      chPos[i * 3] = h.x + r() * 0.06; chPos[i * 3 + 1] = h.y + r() * 0.06; chPos[i * 3 + 2] = h.z + r() * 0.06;
+      chVel[i * 3] = r() * 0.9; chVel[i * 3 + 1] = 0.15 + Math.random() * 0.5; chVel[i * 3 + 2] = r() * 0.9; chAge[i] = 0;
+    }
+    chalk.visible = true; chT = 0; chLast = performance.now();
+  }
+  function chalkStep() {
+    if (!chalk.visible) return;
+    const now = performance.now(), dt = Math.min(0.05, (now - chLast) / 1000); chLast = now; chT += dt;
+    for (let i = 0; i < CH; i++) { chAge[i] += dt; const d = Math.exp(-2.5 * dt); chVel[i * 3] *= d; chVel[i * 3 + 1] = chVel[i * 3 + 1] * d - 0.15 * dt; chVel[i * 3 + 2] *= d; for (let k = 0; k < 3; k++) chPos[i * 3 + k] += chVel[i * 3 + k] * dt; }
+    chalk.material.opacity = 0.8 * Math.max(0, 1 - chT / 1.4); chGeo.attributes.position.needsUpdate = true;
+    if (chT > 1.4) chalk.visible = false;
   }
   function buildHair(hd) {
     const cap = (r, tilt, theta = 0.52, sy = 1.04) => piece(hd, new THREE.SphereGeometry(r, 24, 10, 0, Math.PI * 2, 0, Math.PI * theta), 'hair', [0, 0.012, -0.006], [-tilt, 0, 0], [0.96, sy, 1.03]);
@@ -314,6 +412,7 @@ export function createGymnastView(THREE, gymnast, opts = {}) {
     const geo = new THREE.BufferGeometry(), pos = new Float32Array(nv * 3);
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('kit', new THREE.BufferAttribute(kit, 4));
+    geo.setAttribute('rp', new THREE.BufferAttribute(new Float32Array(rest.flatMap(r => [r.x, r.y, r.z])), 3));
     geo.setIndex(idx);
     trunkMesh = new THREE.Mesh(geo, M.trunk); trunkMesh.castShadow = true; trunkMesh.receiveShadow = !!opts.selfShadow; trunkMesh.frustumCulled = false; group.add(trunkMesh);
     trunkLine = new THREE.Mesh(geo, M.outline); trunkLine.frustumCulled = false; trunkLine.userData.outline = true; trunkLine.visible = look !== 'arena'; group.add(trunkLine);
@@ -349,13 +448,20 @@ export function createGymnastView(THREE, gymnast, opts = {}) {
     }
   }
 
+  let trunk = null, trunkMesh = null, trunkLine = null;
+  if (opts.style === 'blocks') buildBlocks(); else buildSmooth();
+
   // ---------------- API ----------------
   function update() {
     for (const [b, g] of items) { const t = b.translation(), q = b.rotation(); g.position.set(t.x, t.y, t.z); g.quaternion.set(q.x, q.y, q.z, q.w); }
     if (trunk) trunk();
+    if (faceAuto) autoFace();
+    showFace();
+    chalkStep();
   }
   function relink() {
     for (const n in holders) { const h = holders[n]; h.mesh.material = h.mesh.userData.matKeys.map(k => M[k]); h.line.material = M.outline; h.line.visible = look !== 'arena'; }
+    if (face) face.g.traverse(o => { if (o.isMesh) o.material = M[o.userData.key]; });
     if (trunkMesh) { trunkMesh.material = M.trunk; trunkLine.material = M.outline; trunkLine.visible = look !== 'arena'; }
   }
   function setColors(c) {
@@ -363,11 +469,12 @@ export function createGymnastView(THREE, gymnast, opts = {}) {
     if (c.eyes != null && M.iris) M.iris.color.copy(C.eyes);
     for (const k of ['skin', 'top', 'shorts', 'sock', 'hair', 'trim']) if (M[k]) { if (M[k].color !== C[k]) M[k].color.copy(C[k]); if (look === 'neon') M[k].emissive.copy(C[k]); }
   }
+  function setDesign(d) { const i = DESIGNS.indexOf(d); if (i < 0) return; design = i; trunkU.uDesign.value = i; }
   function setLook(l) { if (!RIM[l] || l === look) return; look = l; buildMaterials(); relink(); api.look = look; }
   function rebuild() { if (opts.style === 'blocks') return; buildLegs(); buildHead(); for (const n in holders) holders[n].g.updateMatrixWorld(); update(); }
   function setHair(s) { if (!s || s === hairStyle) return; hairStyle = s; if (opts.style !== 'blocks') { buildHead(); update(); } }
   function setLegwear(w) { if (!w || w === legwear) return; legwear = w; if (opts.style !== 'blocks') { buildLegs(); update(); } }
   update();
-  const api = { group, update, setColors, setLook, setHair, setLegwear, materials: M, look, rebuild };
+  const api = { group, update, setColors, setLook, setHair, setLegwear, setFace, setDesign, puff, materials: M, look, rebuild, DESIGNS };
   return api;
 }

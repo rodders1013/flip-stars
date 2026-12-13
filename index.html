@@ -609,7 +609,7 @@ const hex=c=>parseInt(String(c).slice(1),16);
 let frame=null,ready=false,pending=false,lastRes=null,loadT=null;
 const E=()=>{try{return frame.contentWindow.__game.embed}catch(e){return null}};
 let RUN=null; /* career thread: a career routine overrides app/mode/age (apparatus locked to the age group) */
-function cfg(){const c={mode:MODE_MAP[S.mode],age:AGE_MAP[S.level]||'sw2',look:S.auto?'auto':S.look,kit:{top:hex(S.top),shorts:hex(S.pants),skin:hex(S.skin),hair:hex(S.hair),hs:S.hs},sound:S.snd!==false,apparatus:APPID[S.app]};
+function cfg(){const c={mode:MODE_MAP[S.mode],age:AGE_MAP[S.level]||'sw2',look:S.auto?'auto':S.look,kit:{top:hex(S.top),shorts:hex(S.pants),skin:hex(S.skin),hair:hex(S.hair),hs:S.hs,design:S.design||'classic'},sound:S.snd!==false,apparatus:APPID[S.app]};
   if(RUN)Object.assign(c,{apparatus:APPID[RUN.app],mode:RUN.mode,age:RUN.age,appLevel:RUN.appLevel,career:true,banner:RUN.banner,look:S.auto?'arena':S.look});
   /* menus thread: Lab sandbox, Fun and Crazy only, never Real or Career */
   c.play=RUN?(RUN.play||'routine'):(S.play||'routine'); /* career thread: practice runs can be free play */
@@ -704,6 +704,7 @@ $('#resChange').onclick=()=>{hist=['home'];show('pick',false)};
 /* ---------- gymnast maker ---------- */
 const MK={
  Kit:{k:'top',v:['#e63946','#1747c9','#111827','#38d39f','#ff4fb8','#7b2ff7','#ffd23f','#ffffff','#ff8f3f','#0aa6c7']},
+ Leotard:{k:'design'}, /* gymnast look thread */
  Pants:{k:'pants',v:['#ffffff','#111827','#1747c9','#e63946','#9aa6bf','#38d39f']},
  Skin:{k:'skin',v:['#f6d3b3','#e0ac69','#c68642','#8d5524','#5c3a1e','#3b2414']},
  Hair:{k:'hair',v:['#3b2412','#111111','#d9a441','#b5522b','#e8e1d0','#2f7de1','#ff4fb8']},
@@ -719,6 +720,7 @@ function drawMk(){
     box.innerHTML=`<div class="name"><label for="nm">Your gymnast's name</label><div class="nrow"><input id="nm" maxlength="12" value="" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"><button class="nclr" id="nmClr" aria-label="Clear the name">×</button></div></div>`;
     const i=$('#nm');i.value=S.name;i.oninput=()=>{S.name=i.value.trim()||'Gymnast';save()};
     i.onkeydown=e=>{if(e.key==='Enter')i.blur()};$('#nmClr').onclick=()=>{i.value='';i.focus()}; /* menus thread */
+  }else if(m.k==='design'&&window.__designs){window.__designs.draw(box); /* gymnast look thread */
   }else if(m.k==='hs'){
     box.innerHTML=m.v.map(v=>`<button class="txt${S.hs===v?' sel':''}" data-v="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('');
   }else{
@@ -823,7 +825,7 @@ import { poseFK } from './gymnast.js';
 import { createPortraits } from './portrait.js';
 try {
   const P = createPortraits(THREE, { createGymnastView, poseFK });
-  const kit = o => ({ skin: o.skin, top: o.top, shorts: o.pants ?? o.shorts, hair: o.hair, hs: o.hs });
+  const kit = o => ({ skin: o.skin, top: o.top, shorts: o.pants ?? o.shorts, hair: o.hair, hs: o.hs, design: o.design });
   const esc = s => String(s).replace(/"/g, '&quot;');
   window.GP = { img: (o, opt = {}) => { const u = P.picture(kit(o), opt); return u ? `<img class="gp" alt="" src="${esc(u)}">` : ''; },
     live: (el, o, opt) => P.live(el, kit(o), opt), stopLive: P.stopLive, spin: P.spin };
@@ -831,6 +833,7 @@ try {
   if (on) { const id = on.id; on.classList.remove('on'); window.__shell?.show ? window.__shell.show(id, false) : document.dispatchEvent(new CustomEvent('gp-ready', { detail: id })); }
 } catch (e) { console.warn('3D gymnast pictures off:', e); }
 </script>
+<script src="designs.js"></script><!-- gymnast look thread: leotard designs to unlock -->
 <script>/* release build: offline cache + update */
 if('serviceWorker' in navigator&&location.protocol!=='file:'){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(r=>{r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){const t=document.getElementById('toast');if(t){t.textContent='New version ready. It starts next time.';t.classList.add('on');setTimeout(()=>t.classList.remove('on'),4000)}}})})}).catch(()=>{})})}
 </script>

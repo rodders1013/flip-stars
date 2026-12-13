@@ -236,7 +236,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 */
 (function (root) {
   'use strict';
-  let ctx = null, master, sfx, music, crowd, revIn, noiseBuf, silentEl = null;
+  let ctx = null, master, sfx, music, crowd, revIn, noiseBuf, silentEl = null, outComp = null, recDest = null;
   const vols = { master: 0.9, sfx: 1, music: 0.55, crowd: 0.8 };
   const listeners = [];
 
@@ -263,6 +263,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
     comp.connect(ctx.destination);
+    outComp = comp;
     master = gainNode(vols.master, comp);
     // Arena reverb: a short synthetic hall that every bus sends a little into.
     const conv = ctx.createConvolver(); conv.buffer = makeIR(2.4, 3);
@@ -657,6 +658,8 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
     get playing() { return { music: song && song.name, ambience: !!amb }; },
     onState(f) { listeners.push(f); },
     names: Object.keys(SFX), songs: Object.keys(SONGS),
+    // polish thread: everything you hear, as a MediaStream (for saving replay videos with sound)
+    stream() { if (!init()) return null; if (!recDest) { recDest = ctx.createMediaStreamDestination(); outComp.connect(recDest); } return recDest.stream; },
   };
 })(window);
 
@@ -2381,7 +2384,10 @@ function createGymnastView(THREE, gymnast, opts = {}) {
   const rimU = { uRimCol: { value: new THREE.Color() }, uRimPow: { value: 3 } };
   function setRim() { const [c, k, p] = RIM[look]; rimU.uRimCol.value.set(c).multiplyScalar(k); rimU.uRimPow.value = p; }
   setRim();
-  const trunkU = { uSkin: { value: C.skin }, uTop: { value: C.top }, uShorts: { value: C.shorts }, uTrim: { value: C.trim }, uNeon: { value: 0 } };
+  // leotard designs, painted in the trunk shader. Index = uDesign.
+  const DESIGNS = ['classic', 'plain', 'sash', 'stripes', 'star', 'lightning', 'flames', 'gold'];
+  let design = Math.max(0, DESIGNS.indexOf(opts.design || 'classic'));
+  const trunkU = { uSkin: { value: C.skin }, uTop: { value: C.top }, uShorts: { value: C.shorts }, uTrim: { value: C.trim }, uNeon: { value: 0 }, uDesign: { value: design } };
   // fresnel rim on any lit material; the trunk material also paints the kit regions
   function patch(m, trunk) {
     m.onBeforeCompile = sh => {
@@ -2390,15 +2396,32 @@ function createGymnastView(THREE, gymnast, opts = {}) {
         .replace('#include <opaque_fragment>', 'outgoingLight += uRimCol * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), uRimPow);\n#include <opaque_fragment>');
       if (trunk) {
         Object.assign(sh.uniforms, trunkU);
-        sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute vec4 kit; varying vec4 vKit;\nvoid main() {\nvKit = kit;');
-        f = f.replace('void main() {', 'uniform vec3 uSkin, uTop, uShorts, uTrim; uniform float uNeon; varying vec4 vKit;\nfloat kitK;\nvoid main() {')
+        sh.vertexShader = sh.vertexShader.replace('void main() {', 'attribute vec4 kit; attribute vec3 rp; varying vec4 vKit; varying vec3 vRp;\nvoid main() {\nvKit = kit; vRp = rp;');
+        f = f.replace('void main() {', `uniform vec3 uSkin, uTop, uShorts, uTrim; uniform float uNeon; uniform int uDesign; varying vec4 vKit; varying vec3 vRp;
+float kitK;
+float band(float d, float w) { float a = max(fwidth(d), 1e-4); return 1.0 - smoothstep(w - a, w + a, abs(d)); }
+float starD(vec2 p, float r) { // 5-point star distance, negative inside (after Inigo Quilez)
+  const vec2 k1 = vec2(0.809016994375, -0.587785252292); const vec2 k2 = vec2(-0.809016994375, -0.587785252292);
+  p.x = abs(p.x); p -= 2.0 * max(dot(k1, p), 0.0) * k1; p -= 2.0 * max(dot(k2, p), 0.0) * k2; p.x = abs(p.x); p.y -= r;
+  vec2 ba = 0.45 * vec2(-k1.y, k1.x) - vec2(0.0, 1.0); float h = clamp(dot(p, ba) / dot(ba, ba), 0.0, r);
+  return length(p - ba * h) * sign(p.y * ba.x - p.x * ba.y); }
+void main() {`)
           .replace('#include <color_fragment>', `
             // vKit: x = leotard (+ inside), y = shorts (+ inside), z = chest chevron distance, w = unused
             vec2 aa = max(fwidth(vKit.xy), vec2(1e-4)); float az = max(fwidth(vKit.z), 1e-4);
             float inTop = smoothstep(-aa.x, aa.x, vKit.x), inSh = smoothstep(-aa.y, aa.y, vKit.y);
             float pipe = inTop * (1.0 - smoothstep(0.0065 - aa.x, 0.0065 + aa.x, vKit.x));
             float chev = 1.0 - smoothstep(0.016 - az, 0.016 + az, abs(vKit.z));
-            vec3 c = mix(uSkin, mix(uTop, uTrim, max(pipe, chev * step(0.012, vKit.x))), inTop);
+            // designs: m = mask in the pattern colour
+            vec3 pc = uTrim, tc = uTrim; float m = 0.0; vec3 q = vRp; float fr = step(0.0, q.z);
+            if (uDesign == 0) m = chev;
+            else if (uDesign == 2) m = band(q.y - 1.2 - 0.85 * q.x, 0.03);
+            else if (uDesign == 3) m = max(band(q.z, 0.011), band(abs(q.z) - 0.03, 0.006));
+            else if (uDesign == 4) { float d = starD(vec2(q.x, q.y - 1.29), 0.075); float a = max(fwidth(d), 1e-4); m = fr * (1.0 - smoothstep(-a, a, d)); }
+            else if (uDesign == 5) { float tri = abs(fract(q.x / 0.09) - 0.5) * 2.0; m = band(q.y - 1.24 - 0.05 * tri + 0.02 * (1.0 - fr), 0.014); }
+            else if (uDesign == 6) { float ft = 1.06 + 0.07 * abs(sin(q.x * 34.0 + 1.3)) + 0.04 * abs(sin(q.x * 71.0)); float a = max(fwidth(q.y - ft), 1e-4); m = 1.0 - smoothstep(-a, a, q.y - ft); pc = mix(vec3(1.0, 0.32, 0.05), vec3(1.0, 0.82, 0.2), clamp((ft - q.y) / 0.1, 0.0, 1.0)); }
+            else if (uDesign == 7) { tc = vec3(1.0, 0.76, 0.2); pc = tc; m = max(chev, max(band(q.z, 0.011), band(abs(q.z) - 0.03, 0.006))); }
+            vec3 c = mix(uSkin, mix(mix(uTop, pc, m * step(0.012, vKit.x)), tc, pipe), inTop);
             float band = 1.0 - smoothstep(0.016 - aa.y, 0.016 + aa.y, vKit.y);
             c = mix(c, uShorts * mix(1.0, 0.72, band), inSh);
             kitK = max(inTop, inSh);
@@ -2416,6 +2439,7 @@ function createGymnastView(THREE, gymnast, opts = {}) {
     if (key === 'eyeWhite') return new THREE.MeshBasicMaterial({ color: look === 'neon' ? 0xe8fbff : 0xfbfbf6 });
     if (key === 'shine') return new THREE.MeshBasicMaterial({ color: 0xffffff });
     if (key === 'iris') return new THREE.MeshBasicMaterial({ color: C.eyes.clone().multiplyScalar(look === 'arena' ? 0.85 : 1) });
+    if (key === 'ink') return new THREE.MeshBasicMaterial({ color: 0x2a1a14 });
     if (key === 'mouth') return new THREE.MeshBasicMaterial({ color: look === 'neon' ? 0xff4fb8 : 0x6a2a2a });
     if (key === 'outline') return outlineMat();
     const trunk = key === 'trunk';
@@ -2436,7 +2460,7 @@ function createGymnastView(THREE, gymnast, opts = {}) {
       side: THREE.BackSide, transparent: neon, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 4, depthWrite: !neon, blending: neon ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
   }
-  const MAT_KEYS = ['skin', 'top', 'shorts', 'sock', 'hair', 'trim', 'eyeWhite', 'iris', 'mouth', 'shine', 'trunk', 'outline'];
+  const MAT_KEYS = ['skin', 'top', 'shorts', 'sock', 'hair', 'trim', 'eyeWhite', 'iris', 'mouth', 'ink', 'shine', 'trunk', 'outline'];
   function buildMaterials() {
     for (const k of MAT_KEYS) { if (M[k]) M[k].dispose(); M[k] = makeMat(k); }
     M.eye = M.iris; // old key
@@ -2494,8 +2518,6 @@ function createGymnastView(THREE, gymnast, opts = {}) {
     h.g.add(h.mesh, h.line);
   }
 
-  let trunk = null, trunkMesh = null, trunkLine = null;
-  if (opts.style === 'blocks') buildBlocks(); else buildSmooth();
 
   // ---------------- the body ----------------
   function buildLegs() {
@@ -2568,15 +2590,94 @@ function createGymnastView(THREE, gymnast, opts = {}) {
       piece(hd, ball(0.0255, 16, 12), 'eyeWhite', [sx * 0.04, -0.004, 0.091], [0, sx * 0.25, 0], [1, 1.2, 0.6], { outline: false });
       piece(hd, ball(0.0158, 14, 10), 'iris', [sx * 0.039, -0.004, 0.1035], [0, sx * 0.2, 0], [1, 1.12, 0.45], { outline: false });
       piece(hd, ball(0.0052, 8, 6), 'shine', [sx * 0.039 + 0.0065, 0.0045, 0.1092], [0, 0, 0], [1, 1, 0.5], { outline: false });
-      piece(hd, new THREE.CapsuleGeometry(0.0056, 0.026, 3, 6), 'hair', [sx * 0.041, 0.036, 0.1], [0, sx * 0.3, Math.PI / 2 + sx * 0.18], [1, 1, 0.7], { outline: false }); // brows
     }
     piece(hd, ball(0.011, 12, 10), 'skin', [0, -0.024, 0.1035], [0, 0, 0], [1.05, 0.9, 0.85], { outline: false }); // nose
-    piece(hd, new THREE.TorusGeometry(0.021, 0.0046, 6, 16, Math.PI * 0.74), 'mouth', [0, -0.039, 0.1005], [-0.35, 0, Math.PI * 1.13], [1, 0.85, 1], { outline: false }); // smile
     buildHair(hd);
     // stylised: a bigger head than real life, lifted a little so the neck still shows
     const big = new THREE.Matrix4().makeTranslation(0, 0.004, 0.006).multiply(new THREE.Matrix4().makeScale(HEAD, HEAD, HEAD));
     for (const p of hd) p.g.applyMatrix4(big);
     setPieces('head', hd);
+    buildFace(big);
+  }
+  // ---------------- face: brows, lids and mouths that change with the moment ----------------
+  // happy (default smile), focus (in the air / on the apparatus), grin (stuck landing), wince (a fall)
+  const FACE = {
+    happy: { lid: -0.62, brow: 0.0, by: 0, mouth: 'smile' },
+    focus: { lid: -0.22, brow: 0.32, by: -0.005, mouth: 'line' },
+    grin: { lid: -0.42, brow: -0.12, by: 0.006, mouth: 'grin' },
+    wince: { lid: 1.35, brow: -0.42, by: 0.002, mouth: 'clench' },
+  };
+  let face = null, faceName = 'happy', faceUntil = 0, faceAuto = opts.autoFace !== false, lastRes = null, lidNow = FACE.happy.lid, browNow = FACE.happy.brow, byNow = 0;
+  function buildFace(big) {
+    const h = holders.head;
+    if (face) { h.g.remove(face.g); face.g.traverse(o => o.geometry?.dispose()); }
+    const g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.copy(big); h.g.add(g);
+    const mk = (geo, key, p, r = [0, 0, 0], sc = [1, 1, 1], parent = g) => { const m = new THREE.Mesh(geo, M[key]); m.position.set(...p); m.rotation.set(...r); m.scale.set(...sc); m.userData.key = key; parent.add(m); return m; };
+    const F = { g, brows: [], lids: [], lash: [], mouths: {} };
+    for (const sx of [-1, 1]) {
+      const b = mk(new THREE.CapsuleGeometry(0.0056, 0.026, 3, 6), 'hair', [sx * 0.041, 0.036, 0.1], [0, sx * 0.3, 0], [1, 1, 0.7]); b.userData.sx = sx; F.brows.push(b);
+      // eyelid: a skin cap over the eye that rolls down; its pivot carries the eye's shape
+      const piv = new THREE.Group(); piv.position.set(sx * 0.04, -0.004, 0.091); piv.rotation.y = sx * 0.25; piv.scale.set(0.0278, 0.0328, 0.0212); g.add(piv);
+      const lid = mk(new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), 'skin', [0, 0, 0], [0, 0, 0], [1, 1, 1], piv); F.lids.push(lid);
+      const lash = mk(new THREE.TorusGeometry(0.019, 0.003, 4, 12, Math.PI * 0.7), 'ink', [sx * 0.04, 0.004, 0.1115], [0, sx * 0.25, Math.PI * 1.15], [1, 0.5, 1]); lash.visible = false; F.lash.push(lash);
+    }
+    F.mouths.smile = mk(new THREE.TorusGeometry(0.021, 0.0046, 6, 16, Math.PI * 0.74), 'mouth', [0, -0.039, 0.1005], [-0.35, 0, Math.PI * 1.13], [1, 0.85, 1]);
+    F.mouths.line = mk(new THREE.CapsuleGeometry(0.0038, 0.016, 3, 6), 'mouth', [0, -0.043, 0.1035], [0, 0, Math.PI / 2], [1, 1, 0.8]);
+    const grin = new THREE.Group(); g.add(grin); F.mouths.grin = grin;
+    mk(new THREE.SphereGeometry(0.021, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), 'mouth', [0, -0.033, 0.096], [-0.25, 0, 0], [1.55, 0.95, 0.44], grin);
+    mk(new THREE.SphereGeometry(0.019, 12, 6), 'eyeWhite', [0, -0.0365, 0.0985], [-0.25, 0, 0], [1.45, 0.2, 0.46], grin);
+    const cl = new THREE.Group(); g.add(cl); F.mouths.clench = cl;
+    mk(new THREE.SphereGeometry(0.02, 14, 8), 'mouth', [0, -0.043, 0.097], [0, 0, 0], [1.2, 0.36, 0.4], cl);
+    mk(new THREE.SphereGeometry(0.0185, 12, 6), 'eyeWhite', [0, -0.043, 0.0985], [0, 0, 0], [1.15, 0.13, 0.4], cl);
+    face = F; showFace(true);
+  }
+  function showFace(snap) {
+    if (!face) return;
+    const f = FACE[faceName] || FACE.happy;
+    for (const k in face.mouths) face.mouths[k].visible = k === f.mouth;
+    if (snap) { lidNow = f.lid; browNow = f.brow; byNow = f.by; }
+    lidNow += (f.lid - lidNow) * 0.3; browNow += (f.brow - browNow) * 0.3; byNow += (f.by - byNow) * 0.3;
+    for (const l of face.lids) l.rotation.x = lidNow;
+    for (const l of face.lash) l.visible = lidNow > 1.0;
+    for (const b of face.brows) { const sx = b.userData.sx; b.rotation.z = Math.PI / 2 + sx * browNow; b.position.y = 0.036 + byNow; }
+  }
+  const BUSY = /^(air|flight|run|hurdle|punch|push|block|kick|swing|giant|hold|press|circle|support|hang|lift|wheel|roll|bounce|rise|lower|set)$/;
+  function autoFace() {
+    const st = gymnast.st; if (!st) return;
+    const now = performance.now();
+    if (st.lastResult && st.lastResult !== lastRes) {
+      lastRes = st.lastResult;
+      if (lastRes.landing === 'stuck') { faceName = 'grin'; faceUntil = now + 2600; }
+    }
+    if (st.ragdoll || st.phase === 'fall' || st.phase === 'getup') { faceName = 'wince'; faceUntil = now + 900; return; }
+    if (now < faceUntil) return;
+    faceName = BUSY.test(st.phase || '') ? 'focus' : 'happy';
+  }
+  // setFace(name): fixed face (turns automatic faces off); setFace(name, s): for s seconds; setFace('auto'): automatic again
+  function setFace(name, seconds = 0, snap = false) { if (name === 'auto') { faceAuto = true; faceUntil = 0; return; } if (!FACE[name]) return; faceName = name; faceUntil = seconds ? performance.now() + seconds * 1000 : (faceAuto ? 0 : Infinity); if (!seconds) faceAuto = false; showFace(snap); }
+
+  // ---------------- chalk: a puff of white dust from the hands ----------------
+  const CH = 40, chPos = new Float32Array(CH * 3), chVel = new Float32Array(CH * 3), chAge = new Float32Array(CH).fill(9);
+  const chGeo = new THREE.BufferGeometry(); chGeo.setAttribute('position', new THREE.BufferAttribute(chPos, 3));
+  const chalk = new THREE.Points(chGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.035, transparent: true, opacity: 0.8, depthWrite: false }));
+  chalk.frustumCulled = false; chalk.visible = false; group.add(chalk);
+  let chT = 0, chLast = 0;
+  const hand = (sd, out) => { const b = P['farm' + sd].body, t = b.translation(), q = b.rotation(); out.set(0, -0.19, 0).applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w)); out.x += t.x; out.y += t.y; out.z += t.z; return out; };
+  function puff() {
+    const a = new V3(), b = new V3(); hand('L', a); hand('R', b);
+    for (let i = 0; i < CH; i++) {
+      const h = (i % 2 ? a : b), r = () => Math.random() - 0.5;
+      chPos[i * 3] = h.x + r() * 0.06; chPos[i * 3 + 1] = h.y + r() * 0.06; chPos[i * 3 + 2] = h.z + r() * 0.06;
+      chVel[i * 3] = r() * 0.9; chVel[i * 3 + 1] = 0.15 + Math.random() * 0.5; chVel[i * 3 + 2] = r() * 0.9; chAge[i] = 0;
+    }
+    chalk.visible = true; chT = 0; chLast = performance.now();
+  }
+  function chalkStep() {
+    if (!chalk.visible) return;
+    const now = performance.now(), dt = Math.min(0.05, (now - chLast) / 1000); chLast = now; chT += dt;
+    for (let i = 0; i < CH; i++) { chAge[i] += dt; const d = Math.exp(-2.5 * dt); chVel[i * 3] *= d; chVel[i * 3 + 1] = chVel[i * 3 + 1] * d - 0.15 * dt; chVel[i * 3 + 2] *= d; for (let k = 0; k < 3; k++) chPos[i * 3 + k] += chVel[i * 3 + k] * dt; }
+    chalk.material.opacity = 0.8 * Math.max(0, 1 - chT / 1.4); chGeo.attributes.position.needsUpdate = true;
+    if (chT > 1.4) chalk.visible = false;
   }
   function buildHair(hd) {
     const cap = (r, tilt, theta = 0.52, sy = 1.04) => piece(hd, new THREE.SphereGeometry(r, 24, 10, 0, Math.PI * 2, 0, Math.PI * theta), 'hair', [0, 0.012, -0.006], [-tilt, 0, 0], [0.96, sy, 1.03]);
@@ -2665,6 +2766,7 @@ function createGymnastView(THREE, gymnast, opts = {}) {
     const geo = new THREE.BufferGeometry(), pos = new Float32Array(nv * 3);
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('kit', new THREE.BufferAttribute(kit, 4));
+    geo.setAttribute('rp', new THREE.BufferAttribute(new Float32Array(rest.flatMap(r => [r.x, r.y, r.z])), 3));
     geo.setIndex(idx);
     trunkMesh = new THREE.Mesh(geo, M.trunk); trunkMesh.castShadow = true; trunkMesh.receiveShadow = !!opts.selfShadow; trunkMesh.frustumCulled = false; group.add(trunkMesh);
     trunkLine = new THREE.Mesh(geo, M.outline); trunkLine.frustumCulled = false; trunkLine.userData.outline = true; trunkLine.visible = look !== 'arena'; group.add(trunkLine);
@@ -2700,13 +2802,20 @@ function createGymnastView(THREE, gymnast, opts = {}) {
     }
   }
 
+  let trunk = null, trunkMesh = null, trunkLine = null;
+  if (opts.style === 'blocks') buildBlocks(); else buildSmooth();
+
   // ---------------- API ----------------
   function update() {
     for (const [b, g] of items) { const t = b.translation(), q = b.rotation(); g.position.set(t.x, t.y, t.z); g.quaternion.set(q.x, q.y, q.z, q.w); }
     if (trunk) trunk();
+    if (faceAuto) autoFace();
+    showFace();
+    chalkStep();
   }
   function relink() {
     for (const n in holders) { const h = holders[n]; h.mesh.material = h.mesh.userData.matKeys.map(k => M[k]); h.line.material = M.outline; h.line.visible = look !== 'arena'; }
+    if (face) face.g.traverse(o => { if (o.isMesh) o.material = M[o.userData.key]; });
     if (trunkMesh) { trunkMesh.material = M.trunk; trunkLine.material = M.outline; trunkLine.visible = look !== 'arena'; }
   }
   function setColors(c) {
@@ -2714,12 +2823,13 @@ function createGymnastView(THREE, gymnast, opts = {}) {
     if (c.eyes != null && M.iris) M.iris.color.copy(C.eyes);
     for (const k of ['skin', 'top', 'shorts', 'sock', 'hair', 'trim']) if (M[k]) { if (M[k].color !== C[k]) M[k].color.copy(C[k]); if (look === 'neon') M[k].emissive.copy(C[k]); }
   }
+  function setDesign(d) { const i = DESIGNS.indexOf(d); if (i < 0) return; design = i; trunkU.uDesign.value = i; }
   function setLook(l) { if (!RIM[l] || l === look) return; look = l; buildMaterials(); relink(); api.look = look; }
   function rebuild() { if (opts.style === 'blocks') return; buildLegs(); buildHead(); for (const n in holders) holders[n].g.updateMatrixWorld(); update(); }
   function setHair(s) { if (!s || s === hairStyle) return; hairStyle = s; if (opts.style !== 'blocks') { buildHead(); update(); } }
   function setLegwear(w) { if (!w || w === legwear) return; legwear = w; if (opts.style !== 'blocks') { buildLegs(); update(); } }
   update();
-  const api = { group, update, setColors, setLook, setHair, setLegwear, materials: M, look, rebuild };
+  const api = { group, update, setColors, setLook, setHair, setLegwear, setFace, setDesign, puff, materials: M, look, rebuild, DESIGNS };
   return api;
 }
 
@@ -4707,7 +4817,7 @@ const MOVESMOD = (() => {
 // wip: true = not passing every mode yet; installed only with { wip: true }.
 // Values are working values from the FIG MAG Code of Points 2025-2028 element tables as far as we could verify them;
 // floor and vault saltos are valued by judge.js from the result itself (saltos, shape, twists), so a value here is display only.
-const MOVES_VERSION = '1.8.3';
+const MOVES_VERSION = '1.9.0';
 
 const MOVE_POSES = {
   mv_split:   { sh: -2.6, ab: 0.75, el: -0.15, hipL: -1.45, knL: 0, hipR: 0.62, knR: 0, an: 1.2, spine: -0.05 },
@@ -4815,6 +4925,10 @@ const MOVES = [
   S('hbFlyawayHalf', 'hbar', { base: 'hbFlyawayLayout', twists: 0.5, name: 'Half twist flyaway', fig: 'Salto backward stretched with 1/2 twist dismount', v: 'A', g: 4, dis: true, min: 'u12', lib: 'flyHalf', how: 'A layout flyaway turning half way to land facing the bar.' }),
   S('hbFull1_5', 'hbar', { base: 'hbFullTwist', twists: 1.5, energy: 0.85, name: '1½ twist flyaway', fig: 'Salto backward stretched with 3/2 twist dismount', v: 'B', g: 4, dis: true, min: 'u14', lib: 'fly1_5', how: 'A layout flyaway with one and a half twists.' }),
   // ---------- parallel bars ----------
+  S('pbDiamidov', 'pbars', { make: 'pbTurn', base: 'pbHandstand', turn: 1, hold: 1, name: 'Diamidov', fig: 'Swing forward to handstand with 1/1 turn on one arm', v: 'C', g: 1, min: 'junior', lib: 'diamidov', named: 'Sergei Diamidov (URS)', how: 'Swing up to handstand, let go with one hand and spin all the way round on the other arm.' }),
+  S('pbHealy', 'pbars', { wip: true, make: 'pbTurn', base: 'pbHandstand', turn: 1, healy: true, turnT: 1.0, name: 'Healy', fig: 'From handstand swing forward with 1/1 turn on one arm to support', v: 'D', g: 1, min: 'senior', lib: 'healy', named: 'Tim Healy (USA)', how: 'From handstand, swing down forward while spinning all the way round on one arm.' }),
+  S('pbDoubleBack', 'pbars', { make: 'pbSalto', base: 'pbBackSalto', saltos: 2, shape: 'tuck', vy: 4.6, more: 0.7, name: 'Double back dismount', fig: 'Double salto backward tucked dismount', v: 'B', g: 4, dis: true, min: 'u14', lib: 'disTuck', how: 'Swing forward high and do two tucked back flips off the side.' }),
+  S('pbDoublePike', 'pbars', { make: 'pbSalto', base: 'pbBackSalto', saltos: 2, shape: 'pike', vy: 5.0, more: 0.7, name: 'Double pike dismount', fig: 'Double salto backward piked dismount', v: 'C', g: 4, dis: true, min: 'junior', lib: 'disPike', how: 'Swing forward high and do two piked back flips off the side.' }),
   S('pbBackPike', 'pbars', { base: 'pbBackSalto', shape: 'pike', name: 'Back pike dismount', fig: 'Salto backward piked dismount', v: 'A', g: 4, dis: true, min: 'u12', lib: 'pbPikeDis', how: 'Swing forward and flip backward off the bars in a pike.' }),
   S('pbBackLayout', 'pbars', { base: 'pbBackSalto', shape: 'layout', name: 'Back layout dismount', fig: 'Salto backward stretched dismount', v: 'A', g: 4, dis: true, min: 'u14', lib: 'pbLayoutDis', how: 'Swing forward and do a straight back flip off the bars.' }),
   S('pbHandstandLong', 'pbars', { base: 'pbHandstand', hold: 3, name: 'Handstand (3 s)', fig: 'Swing to handstand (3 s)', v: 'A', g: 1, min: 'sw2', lib: 'swingHs', how: 'Swing up to a handstand on the bars and hold it still.' }),
@@ -5051,6 +5165,53 @@ const MAKERS = {
     finish(def, res);
     return 'hang';
   },
+  // Parallel bars pirouette in handstand (Diamidov = def.turn 1, full turn): swing up to handstand, let go with one hand, turn round the
+  // supporting arm, put the hand back on its rail, hold, swing down.
+  pbTurn: K => function* pbTurn(def, o) {
+    const { as, st, cmd, pb, supportTick, supportShape, pbCue, balanceHold, holdResult, finish, quality, release, grab, handPos, emit, armsCollide, math: { smooth, TAU } } = K, dt = K.dt, PI = Math.PI;
+    const B = st.pbars; st.phase = 'swing'; let t = 0;
+    while (t < 9) { const sw = supportTick(2.3); pbCue(sw); t += dt; if (pb.A > 2.2 && sw.sn > 0.995) break; yield; }
+    st.phase = 'press'; const a0 = pb.th;
+    for (t = 0; t < 0.55; t += dt) { supportShape(a0 + (PI - a0) * smooth(t / 0.5)); yield; }
+    for (t = 0; t < 0.3; t += dt) { supportShape(PI); yield; }
+    const free = def.hand || 'R', ph0 = as.phiRef, turn = TAU * (def.turn ?? 1), T = def.turnT ?? 1.1, sd = free === 'R' ? 1 : -1;
+    st.phase = 'turn'; armsCollide(false); release(free); emit('cue', { what: 'turn', in: 0 });
+    let dev = 0;
+    for (t = 0; t < T; t += dt) {
+      const k = smooth(t / T), out = Math.sin(PI * Math.min(1, t / T)); supportShape(def.healy ? PI - (PI - 0.35) * k : PI);
+      as.phiRef = ph0 + turn * k * (def.dir ?? 1);
+      cmd.pose['ab' + free] = 0.04 + 1.1 * out; cmd.pose['sh' + free] = -3.05 + 0.5 * out;
+      dev = Math.max(dev, Math.abs(st.tilt));
+      yield;
+    }
+    as.phiRef = ph0 + turn * (def.dir ?? 1);
+    const rail = free === 'L' ? B.L : B.R;
+    for (t = 0; t < 0.5; t += dt) { supportShape(def.healy ? 0.35 : PI); const h = handPos(free); if (Math.abs(h[1] - B.height) < 0.12 || t > 0.3) break; yield; }
+    grab(free, rail); armsCollide(true); emit('catch', {});
+    if (def.healy) { pb.A = 0.6; pb.phi = PI * 0.6; finish(def, quality({ shape: 'healy', turns: def.turn ?? 1 }, dev * 0.6)); return 'support'; }
+    st.phase = 'hold';
+    const bal = yield* balanceHold(o.hold ?? def.hold ?? 1, o, w => { supportShape(PI + 0.2 * w); dev = Math.max(dev, Math.abs(st.tilt)); });
+    pb.A = PI; pb.phi = PI / 2;
+    finish(def, holdResult({ shape: 'pirouette', turns: def.turn ?? 1, hold: o.hold ?? def.hold ?? 1 }, bal, dev));
+    return 'support';
+  },
+  // Parallel bars salto dismount off the front swing to the side, any number of saltos (built-in pbDismount does one).
+  pbSalto: K => function* pbSalto(def, o) {
+    const { as, st, pb, supportTick, pbCue, releaseAll, launch, flight, land, finish, recover, com, face, planSpin, poseInertia, math: { TAU } } = K, dt = K.dt, G = K.G;
+    const d = face(), side = o.side ?? 1, shape = o.shape || def.shape || 'tuck', n = def.saltos || 2; let t = 0;
+    st.phase = 'swing';
+    while (t < 9) { const sw = supportTick(def.amp ?? 1.6); pbCue(sw); t += dt; if (pb.A > (def.amp ?? 1.6) - 0.1 && sw.cs < 0 && pb.th < -0.25) break; yield; }
+    releaseAll();
+    const vy = (def.vy ?? 4.6) * Math.min(Math.max(K.mode.power, 1), 1.15), T = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(0.05, com().p[1] - K.groundY - K.LAND_H))) / G;
+    const need = pb.th0 - d * (TAU * n + 0.2 + (def.more ?? 0)) - st.theta;
+    yield* launch({ vy, vx: (def.vx ?? 0.95) * side, vz: 0.5 * d, L: planSpin({ need, T, shape, I0: poseInertia('layout') }) }, 0.08);
+    const res = yield* flight({ saltos: -d * n, twists: def.twists || 0, shape, aim: (def.aim ?? -0.2) * d, input: o.input, from: pb.th0 });
+    res.saltos = -n;
+    yield* land(res); finish(def, res);
+    if (res.landing === 'fall') return 'fall';
+    yield* recover('salute', 0.6);
+    return 'stand';
+  },
   // Floor holds sitting on the floor: front splits ('split') or straddle sit ('straddle'). Lower slowly, hold, come back up.
   floorSit: K => function* floorSit(def, o) {
     const { as, st, setPose, wait, ground, finish, quality, recover, upright, math: { smooth } } = K, dt = K.dt;
@@ -5142,7 +5303,25 @@ const MAKERS = {
   },
 };
 
-const COPY = ['dir', 'aimR', 'wdir', 'make', 'bridge', 'sit', 'inner', 'family', 'name', 'fig', 'shape', 'saltos', 'twists', 'vy', 'vz', 'vyR', 'vzR', 'aim', 'energy', 'hold', 'rollOut', 'pose', 'n', 'u', 'holdName', 'pre', 'sup', 'relAt', 'tf', 'rc', 'catchAt', 'flip', 'cast', 'legs'];
+// Floor passes and series that chain cleanly in every mode (moves.mjs-tested), for pass cards and Free Play suggestions.
+// min = youngest age group; the run-up is left to the game.
+const FLOOR_COMBOS = [
+  { name: 'Round-off, 2 flicks, full twist', ids: ['roundoff', 'backHandspring', 'backHandspring', 'backFull'], min: 'u12' },
+  { name: 'Round-off, whip, flick, double back', ids: ['roundoff', 'whip', 'backHandspring', 'doubleBack'], min: 'u14' },
+  { name: 'Round-off, flick, double layout', ids: ['roundoff', 'backHandspring', 'doubleLayout'], min: 'junior' },
+  { name: 'Round-off, 2 whips, flick, triple full', ids: ['roundoff', 'whip', 'whip', 'backHandspring', 'tripleFull'], min: 'senior' },
+  { name: 'Round-off, flick, layout, layout', ids: ['roundoff', 'backHandspring', 'backLayout', 'backLayout'], min: 'u12' },
+  { name: 'Handspring, front tuck, front tuck', ids: ['frontHandspring', 'frontTuck', 'frontTuck'], min: 'sw2' },
+  { name: 'Handspring, front tuck, front layout', ids: ['frontHandspring', 'frontTuck', 'frontLayout'], min: 'u12' },
+  { name: 'Handspring, front layout, front full', ids: ['frontHandspring', 'frontLayout', 'frontFull'], min: 'u14' },
+  { name: 'Handspring, barani', ids: ['frontHandspring', 'barani'], min: 'u12' },
+  { name: 'Handspring, rudi', ids: ['frontHandspring', 'rudi'], min: 'junior' },
+  { name: 'Leaps: split, sissone, ring', ids: ['splitJump', 'sissone', 'ringJump'], min: 'sw2' },
+  { name: 'Front walkover, back walkover', ids: ['frontWalkover', 'backWalkover'], min: 'sw2' },
+  { name: 'Aerial, front walkover', ids: ['aerial', 'frontWalkover'], min: 'u12' },
+];
+
+const COPY = ['dir', 'aimR', 'wdir', 'make', 'bridge', 'sit', 'inner', 'family', 'name', 'fig', 'shape', 'saltos', 'twists', 'vy', 'vz', 'vyR', 'vzR', 'aim', 'energy', 'hold', 'rollOut', 'pose', 'n', 'u', 'holdName', 'pre', 'sup', 'relAt', 'tf', 'rc', 'catchAt', 'flip', 'cast', 'legs', 'turn', 'turnT', 'hand', 'amp', 'healy', 'more'];
 /** Add every move to this gymnast. Call installApparatus(gym) (physics/apparatus.js) first, or moves marked needs: 'apparatus' are left out. POSES: the POSES export of gymnast.js (new mv_ poses are added to it once). */
 function installMoves(gym, POSES, { wip = false } = {}) {
   if (POSES) for (const k in MOVE_POSES) if (!POSES[k]) POSES[k] = MOVE_POSES[k];
@@ -5163,7 +5342,7 @@ const movesFor = (app, age) => {
   return MOVES.filter(m => m.app === app && !m.wip && (ai < 0 || order.indexOf(m.min || 'sw2') <= ai));
 };
 
-return { installMoves, MOVES, LIB_EXTRA: typeof LIB_EXTRA !== 'undefined' ? LIB_EXTRA : {}, MOVES_VERSION: typeof MOVES_VERSION !== 'undefined' ? MOVES_VERSION : '' };
+return { installMoves, MOVES, LIB_EXTRA: typeof LIB_EXTRA !== 'undefined' ? LIB_EXTRA : {}, MOVES_VERSION: typeof MOVES_VERSION !== 'undefined' ? MOVES_VERSION : '', FLOOR_COMBOS: typeof FLOOR_COMBOS !== 'undefined' ? FLOOR_COMBOS : [] };
 })();
 const APPMOD = (() => {
 // Flip Stars apparatus motion: force and body wave on pommel, rings, parallel bars and high bar.
@@ -5977,7 +6156,8 @@ function onGymEvent(ev) {
   if (ev.type === 'skillStart') {
     if (ev.id !== 'run') sfx('floor.tumble');
     if (P && P.live && PUNCH_AFTER[ev.id] && P.before === ev.id) saltoRing(PUNCH_AFTER[ev.id]);
-    if (P && P.live && ev.id === P.salto) { P.inSalto = true; G.maxH = 0; }
+    if (P && P.live && ev.id !== 'run') P.k = (P.k || 0) + 1;   // which move of the pass this is (a series can repeat the final salto's id)
+    if (P && P.live && ev.id === P.salto && P.k >= P.choice.moves.length + 1) { P.inSalto = true; G.maxH = 0; }
     if (G.hand2 && ev.id === 'handstand') G.hand2.started = true;
   } else if (ev.type === 'cue' && ev.what === 'hold') {
     if (G.hold2) { G.hold2.on = true; G.phase = 'hold2'; prompt('HOLD', holdHint(), 'hold'); }
@@ -5995,6 +6175,10 @@ function onGymEvent(ev) {
   } else if (ev.type === 'result') {
     const r = ev.result;
     if (P && P.inSalto && r.id === P.salto) { if (!P.judged) judgeSalto2(r); }   // physics 0.21 also sends a result after a fall
+    else if (P && P.live && !P.inSalto && GY.SKILLS[r.id]?.saltos && r.landing !== 'fall') {   // a salto inside a series (front tuck, front tuck...)
+      const rec = recogniseSalto(rules, saltoRec(r.id, r.shape, r));
+      G.elements.push({ ...rec, credited: true, kind: 'salto' }); showCall(rec, null); $('land').hidden = true; updateScore();
+    }
     else if (G.hand2 && r.id === 'handstand') endHand2(r);
     else if (G.hold2 && r.id === G.hold2.s.move) endHold2(r);
   } else if (ev.type === 'fall') {
@@ -6017,12 +6201,26 @@ function stSalute2() {
   placeAt(1);
   prompt('TAP', '<b>Tap</b> the blue button to salute the judges');
   G.phase = 'waitTap';
+  chalkUp(); /* gymnast look thread */
   G.onTap = () => {
     G.onTap = null; prompt('', ''); sfx('judge.ready'); sfx('crowd.applause');
     G.clock = true; G.phase = 'salute';
-    GY.setPose('salute', { blend: 0.3 });
+    GY.setPose(SALUTE1, { blend: 0.3 }); /* gymnast look thread: one arm up, chest proud */
     setTimeout(() => { GY.setPose('stand', { blend: 0.35 }); setTimeout(nextStep, 200); }, 600);
   };
+}
+// gymnast look thread: while waiting for the salute tap he chalks up (claps, a puff of chalk), every few seconds
+const CLAP_A = { neck: 0.1, spine: 0.05, sh: -1.05, ab: -0.12, el: -1.15, kn: 0.05 }, CLAP_B = { neck: 0.1, spine: 0.05, sh: -1.0, ab: 0.28, el: -1.25, kn: 0.05 };
+const SALUTE1 = { neck: -0.2, spine: -0.1, shL: -2.85, abL: 0.35, elL: -0.08, shR: -0.08, abR: 0.18, elR: -0.25, kn: 0.03 };
+function chalkUp() {
+  const run = G; let n = 0;
+  const tick = () => {
+    if (G !== run || G.phase !== 'waitTap' || !GY) return;
+    const k = n++ % 9;
+    try { if (k < 6) GY.setPose(k % 2 ? CLAP_A : CLAP_B, { blend: 0.1 }); else if (k === 6) { GY.setPose('stand', { blend: 0.3 }); view2?.puff?.(); } } catch (e) {}
+    setTimeout(tick, k < 6 ? 170 : k === 6 ? 400 : 2600);
+  };
+  setTimeout(tick, 700);
 }
 function stFinish2(s) {
   prompt('', '');
@@ -6058,7 +6256,7 @@ function stPass2(s) {
     G.phase = 'choose';
     prompt('', `<b>${s.tip}</b>: pick your salto`);
     const p = $('pick');
-    p.innerHTML = opts.map((o, i) => `<button data-i="${i}">${o.label}<small>${o.rec.letter || ''}${o.rec.letter ? ' · ' : ''}${o.moves.length ? (s.back ? 'round-off, flick' : 'handspring') : 'from a run'}${o.used ? ' · done before' : ''}</small></button>`).join('');
+    p.innerHTML = opts.map((o, i) => `<button data-i="${i}">${o.label}<small>${o.rec.letter || ''}${o.rec.letter ? ' · ' : ''}${o.sub || (o.moves.length ? (s.back ? 'round-off, flick' : 'handspring') : 'from a run')}${o.used ? ' · done before' : ''}</small></button>`).join('');
     p.hidden = false;
     for (const b of p.querySelectorAll('button')) b.onclick = () => { sfx('ui.select'); p.hidden = true; readyRun2(s, opts[+b.dataset.i]); };
   };
@@ -6852,6 +7050,21 @@ function movesAdapt() {
     (A.pommel = A.pommel || []).push({ label, sub, moves: first ? [{ id }, circ] : [circ, { id }], dis: null, els: { mrCircles: 'circle', phCircles: 'circle', [id]: MV[id]?.lib || 'flair' }, min: MV[id]?.min, combo: true, on });
     (A.freePommel = A.freePommel || []).push({ label: MV[id]?.name || id, id, on, lib: MV[id]?.lib || 'flair' });
   }
+  // floor passes from the library's tested series (moves.js FLOOR_COMBOS): lead-ins + a final salto, judged like any pass
+  // (saltos inside the series are credited too, see floor2.js); series that don't end in a salto (leaps, walkovers) are left out
+  for (const c of MOVESMOD.FLOOR_COMBOS || []) {
+    const last = c.ids[c.ids.length - 1], d = GY.SKILLS[last];
+    if (!d || !d.saltos || !c.ids.every(id => GY.SKILLS[id] && !MOVES_HIDE.has(id))) continue;
+    const back = d.saltos < 0, parts = c.name.split(', ');
+    const label = cap1(parts.pop()), sub = parts.join(', ').toLowerCase() || (back ? 'round-off, flick' : 'from a run');
+    const card = { label, sub, salto: last, moves: c.ids.slice(0, -1), min: c.min, combo: true };
+    A.floorPasses[back ? 'back' : 'front'].push(card);
+    A.free.floor.push({ ...card, label: c.name.length > 26 ? label + ' (series)' : c.name, kind: 'pass', back });
+  }
+  // p-bars: Diamidov then the double pike (junior)
+  if (['pbDiamidov', 'pbDoublePike'].every(id => GY.SKILLS[id] && !MOVES_HIDE.has(id)))
+    (A.pbars = A.pbars || []).push({ label: 'Diamidov', sub: 'handstand pirouette, double pike off', moves: [{ id: 'pbSwing', opts: { swings: 2 } }, { id: 'pbDiamidov' }, { id: 'pbSwing', opts: { swings: 3 } }],
+      dis: 'pbDoublePike', els: { pbDiamidov: MV.pbDiamidov?.lib || 'diamidov', pbDoublePike: MV.pbDoublePike?.lib || 'disPike' }, min: 'junior', combo: true });
   for (const app in COMBOS) for (const [label, sub, ids, dis] of COMBOS[app]) {
     if (![...ids, dis].every(id => GY.SKILLS[id] && !MOVES_HIDE.has(id))) continue;
     const els = {}; let min = 'sw2';
@@ -7369,19 +7582,19 @@ const REPLAY = (() => {
   const K = 7, MK = 6;                        // floats per body, floats of rig meta per frame
   let world = null, bodies = [], nb = 0, buf = null, meta = null, n = 0, head = 0, tAcc = 0, total = 0;
   let playing = false, pt = 0, slow = false, judge = false, endT = 0, ui = null;
-  let events = [], dedSeen = 0, partIdx = {};
+  let events = [], dedSeen = 0, partIdx = {}, sounds = [], sndK = 0;
   let rec = null;                             // { mr, chunks, cv, g, mime } while saving a video
   const IDLE = /^(wait|choose|ready$|prep$)/;
   const V = new THREE.Vector3();
 
   function attach() {
     world = W2; bodies = []; W2.bodies.forEach(b => bodies.push(b)); nb = bodies.length;
-    buf = new Float32Array(MAXF * nb * K); meta = new Float32Array(MAXF * MK); n = 0; head = 0; tAcc = 0; total = 0; events = [];
+    buf = new Float32Array(MAXF * nb * K); meta = new Float32Array(MAXF * MK); n = 0; head = 0; tAcc = 0; total = 0; events = []; sounds = [];
     partIdx = {}; try { for (const [name, p] of Object.entries(GY.parts)) { const i = bodies.indexOf(p.body); if (i >= 0) partIdx[name] = i; } } catch (e) {}
   }
   function clear() {
     if (playing) { playing = false; document.body.classList.remove('replaying'); }
-    stopRec(true); world = null; n = 0; head = 0; tAcc = 0; total = 0; events = []; dedSeen = 0; hideMarks();
+    stopRec(true); world = null; n = 0; head = 0; tAcc = 0; total = 0; events = []; sounds = []; dedSeen = 0; hideMarks();
   }
   function record(dt) {
     if (playing || !G || !G.v2 || !W2 || !GY) return;
@@ -7401,6 +7614,17 @@ const REPLAY = (() => {
     const m = head * MK;
     meta[m] = fo; meta[m + 1] = fs; meta[m + 2] = yOff; meta[m + 3] = yawX; meta[m + 4] = rollX; meta[m + 5] = GY.st && GY.st.phase === 'air' ? 1 : 0;
     head = (head + 1) % MAXF; n = Math.min(n + 1, MAXF); total++;
+  }
+  // sounds heard during the run, by frame (UI and score sounds are left out)
+  function sound(name, o) {
+    if (playing || !G || !world || world !== W2 || /^(ui\.|score\.|medal\.|judge\.)/.test(name)) return;
+    if (sounds.length > 4000) sounds.shift();
+    sounds.push({ f: total + tAcc * HZ, name, o });
+  }
+  function soundsTo(pt0, pt1) {   // play every recorded sound between two playback positions
+    if (!soundOn) return;
+    while (sndK < sounds.length && absToK(sounds[sndK].f) < pt0) sndK++;
+    while (sndK < sounds.length && absToK(sounds[sndK].f) <= pt1) { const s = sounds[sndK++]; try { SND.play(s.name, s.o); } catch (e) {} }
   }
   const idx = k => (head - n + k + MAXF) % MAXF;   // k-th oldest frame
   const absToK = f => f - (total - n);              // absolute frame number -> playback index
@@ -7524,18 +7748,18 @@ body.replaying #rpl{display:block}
   function setJudge(on) { judge = on; const b = ui.querySelector('.judge'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); hideMarks(); if (!on) ui.querySelector('.tally').textContent = ''; }
   function play(opts = {}) {
     if (!n || world !== W2) return false;
-    makeUI(); playing = true; pt = 0; endT = 0; slow = false; closeVid();
+    makeUI(); playing = true; pt = 0; endT = 0; slow = false; closeVid(); sndK = 0;
     ui.querySelector('.slow').classList.remove('on');
     ui.querySelector('.save').style.display = canRecord() ? '' : 'none';
     ui.querySelector('.judge').style.display = events.length ? '' : 'none';
     setJudge(opts.judge ?? (events.length > 0 && modeKey === 'realistic'));
     document.body.classList.add('replaying'); camInit = true; paused = true;
-    try { SND.ambience(false); } catch (e) {}
+    try { SND.ambience(!!soundOn); } catch (e) {}
     return true;
   }
   function stop() {
     if (!playing) return;
-    playing = false; document.body.classList.remove('replaying'); hideMarks(); closeVid();
+    playing = false; document.body.classList.remove('replaying'); hideMarks(); closeVid(); try { SND.ambience(false); } catch (e) {}
     apply(n - 1); camInit = true;
     post({ type: 'gym:replayEnd' });
   }
@@ -7544,7 +7768,7 @@ body.replaying #rpl{display:block}
   let vidBlob = null, vidURL = null, vidName = '';
   function canRecord() { return typeof MediaRecorder !== 'undefined' && !!HTMLCanvasElement.prototype.captureStream; }
   function pickMime() {
-    for (const m of ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']) { try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (e) {} }
+    for (const m of ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']) { try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (e) {} }
     return '';
   }
   function startRec() {
@@ -7552,12 +7776,14 @@ body.replaying #rpl{display:block}
     const src = renderer.domElement, sw = src.width, sh = src.height, k = Math.min(1, 1280 / Math.max(sw, sh));
     const cv = document.createElement('canvas'); cv.width = Math.round(sw * k / 2) * 2; cv.height = Math.round(sh * k / 2) * 2;
     const g = cv.getContext('2d'), mime = pickMime();
-    let mr; try { mr = new MediaRecorder(cv.captureStream(30), mime ? { mimeType: mime, videoBitsPerSecond: 5e6 } : undefined); } catch (e) { return; }
+    const ms = cv.captureStream(30);
+    try { const as = soundOn && SND.stream ? SND.stream() : null; if (as) as.getAudioTracks().forEach(t => ms.addTrack(t)); } catch (e) {}
+    let mr; try { mr = new MediaRecorder(ms, mime ? { mimeType: mime, videoBitsPerSecond: 5e6, audioBitsPerSecond: 128e3 } : undefined); } catch (e) { try { mr = new MediaRecorder(ms); } catch (e2) { return; } }
     const r = { mr, chunks: [], cv, g, mime: mr.mimeType || mime || 'video/webm', cancel: false };
     rec = r;
     mr.ondataavailable = e => { if (e.data && e.data.size) r.chunks.push(e.data); };
     mr.onstop = () => { if (rec === r) rec = null; if (r.cancel) return; finishVid(new Blob(r.chunks, { type: r.mime.split(';')[0] })); };
-    pt = 0; endT = 0; ui.classList.add('rec'); ui.querySelector('.tag').firstChild.textContent = 'RECORDING';
+    pt = 0; endT = 0; sndK = 0; ui.classList.add('rec'); ui.querySelector('.tag').firstChild.textContent = 'RECORDING';
     drawFrame(); mr.start(500);
   }
   function stopRec(cancel) {
@@ -7623,7 +7849,9 @@ body.replaying #rpl{display:block}
     const marks = activeMarks(), nearDed = marks.some(m => m.age < LEAD + 26);
     const rate = slow ? 0.3 : nearDed ? 0.4 : air ? 0.45 : 1;
     ui.querySelector('.tag i').textContent = rate < 1 ? 'SLOW-MO' : '';
+    const pt0 = pt;
     pt = Math.min(n - 1, pt + dt * HZ * rate);
+    soundsTo(pt0, pt);
     ui.querySelector('.prog b').style.width = (100 * pt / Math.max(1, n - 1)).toFixed(1) + '%';
     return true;
   }
@@ -7634,7 +7862,66 @@ body.replaying #rpl{display:block}
     if (marks.length || lastMarksKey || judge) drawMarks(marks);
     drawFrame(marks);
   }
-  return { clear, update, after, play, stop, get frames() { return n; }, get playing() { return playing; }, get events() { return events; } };
+  return { clear, update, after, play, stop, sound, get frames() { return n; }, get playing() { return playing; }, get events() { return events; } };
+})();
+
+// ================= frame rate + battery (polish thread) =================
+// Works as a classic script (game/perf.js for build.html) and inlined in the game module (build.py events).
+// FSPerf(renderer, { sun, idle }) returns { tick(dt) -> true when this frame should be drawn }.
+// - Older iPads: if frames run slower than ~45 fps for 1.5 s, lower the render resolution a step
+//   (2 -> 1.5 -> 1.25 -> 1x), then halve the shadow map, then switch shadows off. It steps back up after 8 s of
+//   smooth 57+ fps, and stops trying to step up if the step up made it slow again.
+// - Battery: nothing is drawn while the page is hidden or the frame is not on screen (0 px wide, e.g. the game frame
+//   behind the menus); idle moments (opts.idle(), e.g. paused with no replay) draw at 30 fps.
+// - Debug: add "fps" to the URL hash to see fps / resolution / shadows in the corner.
+(function () {
+  if (typeof window === 'undefined' || window.FSPerf) return;
+  window.FSPerf = function (renderer, o = {}) {
+    const top = Math.min(window.devicePixelRatio || 1, o.maxPR || 2);
+    const steps = [top, ...[1.5, 1.25, 1].filter(x => x < top - 0.01)];
+    let lvl = 0, avg = 1 / 60, slowT = 0, fastT = 0, shadow = 2, lockUp = false, lastUpT = -1e9, t = 0, odd = false;
+    let fps = 60, fc = 0, fT = 0, hud = null;
+    const sun = o.sun;
+    function setShadow(s) {
+      if (!sun) return;
+      shadow = s;
+      if (s === 0) { sun.castShadow = false; }
+      else { sun.castShadow = true; const m = s === 2 ? 1024 : 512; if (sun.shadow.mapSize.x !== m) { sun.shadow.mapSize.set(m, m); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
+    }
+    function down() {
+      if (lvl < steps.length - 1) { lvl++; renderer.setPixelRatio(steps[lvl]); }
+      else if (shadow > 0) setShadow(shadow - 1);
+      else return;
+      slowT = 0; fastT = 0; avg = 1 / 60;
+      if (t - lastUpT < 10) lockUp = true;     // the last step up was too much for this device: stay here
+    }
+    function up() {
+      if (lockUp) return;
+      if (shadow < 2 && sun) setShadow(shadow + 1);
+      else if (lvl > 0) { lvl--; renderer.setPixelRatio(steps[lvl]); }
+      else return;
+      fastT = 0; lastUpT = t;
+    }
+    const api = {
+      tick(dt) {
+        if (document.hidden || window.innerWidth === 0) return false;
+        t += dt;
+        if (dt < 0.25) {                       // ignore resumes after a pause / tab switch
+          avg += (dt - avg) * 0.06;
+          if (avg > 1 / 45) { slowT += dt; fastT = 0; if (slowT > 1.5) down(); }
+          else if (avg < 1 / 57) { fastT += dt; slowT = Math.max(0, slowT - dt); if (fastT > 8) up(); }
+          else { slowT = Math.max(0, slowT - dt); fastT = 0; }
+        }
+        fc++; fT += dt; if (fT >= 1) { fps = fc / fT; fc = 0; fT = 0; if (hud) hud.textContent = `${fps.toFixed(0)} fps · ${steps[lvl]}x · shadows ${['off', 'low', 'on'][shadow]}`; }
+        if (o.idle && o.idle()) { odd = !odd; if (odd) return false; }
+        return true;
+      },
+      get stats() { return { fps, pixelRatio: steps[lvl], shadows: ['off', 'low', 'on'][shadow], lockUp }; },
+    };
+    if (/fps/.test(location.hash)) { hud = document.createElement('div'); hud.style.cssText = 'position:fixed;left:6px;bottom:6px;z-index:99999;background:rgba(0,0,0,.6);color:#0f0;font:12px monospace;padding:3px 6px;border-radius:4px;pointer-events:none'; document.body.appendChild(hud); }
+    window.__perf = api;
+    return api;
+  };
 })();
 
 // Crazy mode play layer (menus thread). Kid-simple version of the Crazy design doc:
@@ -7816,7 +8103,7 @@ const post = (m) => {
 let SANDBOX = null, SBR = { timeScale: 1, drawScale: 1 };
 const sandboxOn = () => !!SANDBOX && Object.values(SANDBOX).some(v => typeof v === 'number' && v !== 1);
 const SND = window.GymSound;
-const sfx = (n, o) => { try { if (soundOn) SND.play(n, o); } catch (e) {} };
+const sfx = (n, o) => { try { REPLAY.sound(n, o); } catch (e) {} /* polish thread: replays play the sounds too */ try { if (soundOn) SND.play(n, o); } catch (e) {} };
 const store = {
   get(k, d) { try { const v = localStorage.getItem('floor-' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('floor-' + k, JSON.stringify(v)); } catch {} },
@@ -7964,7 +8251,7 @@ function dressGymnast() {
   for (const k in col) mats[k] = L.mat(col[k], { r: k === 'top' ? 0.45 : 0.6, ei: look === 'neon' ? (k === 'skin' ? 0.12 : 0.6) : 0 });
   for (const p of parts3) for (const m of p.meshes) { m.mesh.material = mats[m.role]; m.outline.visible = L.outline; }
   if (view2) {
-    view2.setLook?.(look); view2.setHair?.(KIT.hs || 'short'); view2.setLegwear?.(APP === 'floor' || APP === 'vault' ? 'shorts' : 'longs'); /* gymnast look thread: long gym pants on pommel, rings, p-bars and high bar */
+    view2.setLook?.(look); view2.setHair?.(KIT.hs || 'short'); view2.setLegwear?.(APP === 'floor' || APP === 'vault' ? 'shorts' : 'longs'); view2.setDesign?.(KIT.design || 'classic'); /* gymnast look thread: long gym pants on pommel, rings, p-bars and high bar */
     const VM = view2.materials;
     for (const k in col) if (VM[k]) { VM[k].color.set(col[k]); if (VM[k].emissive) VM[k].emissive.set(look === 'neon' ? col[k] : 0x000000); VM[k].emissiveIntensity = look === 'neon' ? (k === 'skin' ? 0.12 : 0.6) : 0; }
   }
@@ -8903,6 +9190,7 @@ function frame(now) {
   }
   REPLAY.update(dt); /* polish thread: instant replay */
   render(dt);
+  if (!(window.__perfG ||= FSPerf(renderer, { sun, idle: () => paused && !REPLAY.playing })).tick(dt)) return; /* polish thread: frame rate + battery */
   renderer.render(scene, camera);
   REPLAY.after(); /* polish thread: judges' marks + video frames */
 }

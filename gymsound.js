@@ -12,7 +12,7 @@
 */
 (function (root) {
   'use strict';
-  let ctx = null, master, sfx, music, crowd, revIn, noiseBuf, silentEl = null;
+  let ctx = null, master, sfx, music, crowd, revIn, noiseBuf, silentEl = null, outComp = null, recDest = null;
   const vols = { master: 0.9, sfx: 1, music: 0.55, crowd: 0.8 };
   const listeners = [];
 
@@ -39,6 +39,7 @@
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -12; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.2;
     comp.connect(ctx.destination);
+    outComp = comp;
     master = gainNode(vols.master, comp);
     // Arena reverb: a short synthetic hall that every bus sends a little into.
     const conv = ctx.createConvolver(); conv.buffer = makeIR(2.4, 3);
@@ -433,5 +434,7 @@
     get playing() { return { music: song && song.name, ambience: !!amb }; },
     onState(f) { listeners.push(f); },
     names: Object.keys(SFX), songs: Object.keys(SONGS),
+    // polish thread: everything you hear, as a MediaStream (for saving replay videos with sound)
+    stream() { if (!init()) return null; if (!recDest) { recDest = ctx.createMediaStreamDestination(); outComp.connect(recDest); } return recDest.stream; },
   };
 })(window);

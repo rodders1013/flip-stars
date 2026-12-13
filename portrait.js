@@ -26,6 +26,9 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
     flex: { neck: -0.1, shL: -0.3, abL: 1.45, elL: -1.9, shR: -0.25, abR: 1.45, elR: -1.9, hab: 0.06 },
     wave: { neck: -0.1, shL: -0.25, abL: 2.6, elL: -0.7, shR: -0.06, abR: 0.14, elR: -0.2, kn: 0.03 },
     salute: { neck: -0.12, sh: -2.72, ab: 0.42, el: -0.14, kn: 0.04 },
+    salute1: { neck: -0.2, spine: -0.1, shL: -2.85, abL: 0.35, elL: -0.08, shR: -0.08, abR: 0.18, elR: -0.25, kn: 0.03 },
+    clapA: { neck: 0.1, spine: 0.05, sh: -1.05, ab: -0.12, el: -1.15, kn: 0.05 },
+    clapB: { neck: 0.1, spine: 0.05, sh: -1.0, ab: 0.28, el: -1.25, kn: 0.05 },
     ready: { sh: -3.0, kn: 0.04 },
     crouch: { spine: 0.25, neck: 0.1, sh: 0.75, el: -0.15, hip: -1.0, kn: 1.35, an: -0.45 },
     ball: { spine: 0.75, neck: 0.7, sh: -1.5, el: -0.5, hip: -2.3, kn: 2.4, an: 0.2 },
@@ -73,12 +76,12 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
     neon: { hemi: [0x9a8cff, 0x140630, 0.8], key: [0xffffff, 1.4], fill: [0xff3df2, 0.5], rim: [0x29f3ff, 3.0] },
   };
   function dress(S, kit, look) {
-    const k = JSON.stringify([kit.skin, kit.top, kit.shorts, kit.hair, kit.hs, look]);
+    const k = JSON.stringify([kit.skin, kit.top, kit.shorts, kit.hair, kit.hs, kit.design, look]);
     if (k === S.kitKey) return; S.kitKey = k;
     S.view.setLook?.(look);
     const neon = look === 'neon';
     S.view.setColors({ skin: hex(kit.skin), top: neon ? 0xff2bd6 : hex(kit.top), shorts: neon ? 0x2b1a8a : hex(kit.shorts), hair: hex(kit.hair), sock: neon ? 0x29f3ff : 0xf4f4f4 });
-    S.view.setHair?.(kit.hs || 'short');
+    S.view.setHair?.(kit.hs || 'short'); S.view.setDesign?.(kit.design || 'classic');
     const L = LIGHT[look];
     S.hemi.color.set(L.hemi[0]); S.hemi.groundColor.set(L.hemi[1]); S.hemi.intensity = L.hemi[2];
     for (const n of ['key', 'fill', 'rim']) { S[n].color.set(L[n][0]); S[n].intensity = L[n][1]; }
@@ -92,13 +95,16 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
     for (const n of NAMES) { const p = S.stub.parts[n].s.t; v.set(p.x, p.y, p.z).applyMatrix4(S.root.matrixWorld); box.expandByPoint(v); }
     box.min.y = Math.min(box.min.y, 0); box.expandByScalar(kind === 'face' ? 0 : 0.14);
     let cx, cy, cz, hgt, wid;
-    if (kind === 'face') {
+    if (kind === 'torso') {
+      const c = S.stub.parts.chest.s.t; v.set(c.x, c.y, c.z).applyMatrix4(S.root.matrixWorld);
+      cx = v.x; cy = v.y - 0.02; cz = v.z; hgt = 0.62; wid = 0.6;
+    } else if (kind === 'face') {
       const h = S.stub.parts.head.s.t; v.set(h.x, h.y, h.z).applyMatrix4(S.root.matrixWorld);
       cx = v.x; cy = v.y - 0.02; cz = v.z; hgt = 0.36; wid = 0.36;
     } else { cx = (box.min.x + box.max.x) / 2; cy = (box.min.y + box.max.y) / 2; cz = (box.min.z + box.max.z) / 2; hgt = box.max.y - box.min.y; wid = Math.max(box.max.x - box.min.x, box.max.z - box.min.z); }
     const fov = S.cam.fov * Math.PI / 180, need = Math.max(hgt, wid / aspect) * pad;
     const d = need / 2 / Math.tan(fov / 2) + 0.2;
-    const tilt = kind === 'face' ? 0.02 : 0.08;
+    const tilt = kind === 'full' ? 0.08 : 0.02;
     S.cam.aspect = aspect; S.cam.position.set(cx + Math.sin(yaw) * d, cy + d * tilt, cz + Math.cos(yaw) * d); S.cam.lookAt(cx, cy, cz); S.cam.updateProjectionMatrix();
     S.key.position.set(cx + 2.2, cy + 3.2, cz + 3.4); S.key.target.position.set(cx, cy, cz);
   }
@@ -113,14 +119,14 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
   }
   function picture(kit, o = {}) {
     const look = o.look || 'arena', w = o.w || 300, h = o.h || 420, pose = o.pose || 'victory', fr = o.frame || 'full';
-    const key = JSON.stringify([kit.skin, kit.top, kit.shorts, kit.hair, kit.hs, look, w, h, pose, fr, o.yaw]);
+    const key = JSON.stringify([kit.skin, kit.top, kit.shorts, kit.hair, kit.hs, kit.design, look, w, h, pose, fr, o.yaw, o.face]);
     if (cache.has(key)) return cache.get(key);
     try {
       const { r, S } = stillR();
       dress(S, kit, look);
       S.root.rotation.set(0, 0, 0); S.root.position.set(0, 0, 0);
       S.stub.set(typeof pose === 'string' ? (POSE[pose] || pose) : pose); S.view.update();
-      S.blob.visible = fr !== 'face';
+      S.blob.visible = fr === 'full'; S.view.setFace?.(o.face || 'happy', 0, true);
       frame(S, fr, w / h, o.yaw ?? (fr === 'face' ? 0.18 : 0.32));
       r.setPixelRatio(1); r.setSize(w, h, false);
       r.render(S.scene, S.cam);
@@ -174,10 +180,17 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
       // idle: breathe, sway, and every few seconds a wave or a flex
       base = o.pose || (o.anim === 'turn' ? 'proud' : 'victory');
       S.stub.set(base); frame(S, 'full', w / h, R.yaw, o.pad || 1.06);   // frame on the still pose so gestures don't move the camera
-      const b = Math.sin(t * 2.1), cyc = t % 9, alt = Math.floor(t / 9) % 2 ? 'flex' : 'wave';
+      // every 8 s a gesture: wave, chalk up (claps and a puff of chalk), flex, salute
+      const b = Math.sin(t * 2.1), cyc = t % 8, alt = (o.gestures || ['wave', 'chalk', 'flex', 'salute1'])[Math.floor(t / 8) % (o.gestures || [0, 0, 0, 0]).length];
       let p = expand(base);
-      const gest = cyc > 5 && cyc < 8 ? ease((cyc - 5) / 0.6) * (1 - ease((cyc - 7.4) / 0.6)) : 0;
-      if (gest > 0 && !o.still) { let g = expand(alt); if (alt === 'wave') g.elL += Math.sin(t * 9) * 0.35 * gest; p = mix(p, g, gest); }
+      const gest = cyc > 4 && cyc < 7.4 ? ease((cyc - 4) / 0.5) * (1 - ease((cyc - 6.9) / 0.5)) : 0;
+      if (gest > 0 && !o.still) {
+        let g;
+        if (alt === 'chalk') { const k = Math.floor((cyc - 4.4) / 0.2); g = mix(expand('clapB'), expand('clapA'), k >= 0 && k < 6 && k % 2 === 0 ? 1 : 0.15); if (k === 7 && R.puffAt !== Math.floor(t / 8)) { R.puffAt = Math.floor(t / 8); S.view.puff?.(); } }
+        else { g = expand(alt); if (alt === 'wave') g.elL += Math.sin(t * 9) * 0.35 * gest; }
+        p = mix(p, g, gest);
+      }
+      S.view.setFace?.(alt === 'flex' && gest > 0.5 ? 'grin' : 'happy');
       p.spine += b * 0.025; p.neck += Math.sin(t * 0.9) * 0.05; p.shL += b * 0.03; p.shR += b * 0.03;
       p.knL += 0.03 + Math.max(0, Math.sin(t * 1.05)) * 0.05; p.knR += 0.03 + Math.max(0, -Math.sin(t * 1.05)) * 0.05;
       S.stub.set(p);
@@ -223,6 +236,7 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
     const sh = sk.__shape || (sk.__shape = skillShape(sk));
     const T = sh.hold ? 4.2 : 2.6 + sh.turns * 0.35, u = (t % T) / T;
     rings(S, !!sh.hang);
+    S.view.setFace?.(sh.hold ? (u > 0.2 && u < 0.85 ? 'focus' : 'happy') : u > 0.22 && u < 0.8 ? 'focus' : u >= 0.8 ? 'grin' : 'happy');
     if (sh.hold) {
       const a = sh.hang ? 'hang' : sh.inv ? 'stand' : 'stand', k = ease((u - 0.12) / 0.3) * (1 - ease((u - 0.82) / 0.15));
       S.stub.set(mix(expand(a === 'hang' ? 'hang' : 'stand'), expand(sh.hold), k));
