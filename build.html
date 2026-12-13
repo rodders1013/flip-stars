@@ -68,6 +68,13 @@ body.playing #build{display:none}
 @media (max-width:620px){.tool{width:60px;height:64px;font-size:12px}.tool svg,.tool .em{width:30px;height:30px;font-size:26px;line-height:30px}.go{min-width:96px;height:70px;font-size:21px}.pill .lbl{display:none}.slots button{width:42px}#kit{bottom:calc(env(safe-area-inset-bottom) + 92px)}}
 @media (max-width:420px){#kit{bottom:calc(env(safe-area-inset-bottom) + 170px)}.bottom{flex-direction:column;align-items:stretch}.go{margin-left:0;height:60px}.tools{justify-content:space-between}}
 @media (max-height:500px){.tool{height:58px}.go{height:62px}.grid button{min-height:80px}.grid button .em{font-size:34px}}
+/* gesture flash: same as Free Play (controls thread, gestures.js) */
+#gzFlash{position:fixed;left:50%;top:max(24%,120px);transform:translate(-50%,-50%);display:flex;align-items:center;gap:12px;padding:8px 20px 8px 10px;border-radius:999px;background:#0b1233d9;color:#fff;font-weight:800;font-size:clamp(22px,4.6vw,36px);pointer-events:none;opacity:0;white-space:nowrap;z-index:30;box-shadow:0 6px 22px #0008}
+#gzFlash .gi{display:grid;place-items:center;min-width:1.6em;height:1.6em;padding:0 .25em;border-radius:999px;background:#ffcf3a;color:#1b1400;font-size:.8em}
+#gzFlash.bad .gi{background:#ff5a6a;color:#fff}#gzFlash.hint{font-size:clamp(17px,3.4vw,24px);font-weight:600}#gzFlash.hint .gi{background:#ffffff33;color:#fff}
+#gzFlash.go{animation:gzPop .9s ease-out forwards}
+@keyframes gzPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}14%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}24%{transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%) scale(1)}}
+@media (prefers-reduced-motion:reduce){#gzFlash.go{animation:gzFade .9s forwards}@keyframes gzFade{0%,75%{opacity:1}100%{opacity:0}}}
 </style>
 <script type="importmap">
 {"imports":{"three":"./vendor/three.module.js","three/addons/geometries/RoundedBoxGeometry.js":"./vendor/RoundedBoxGeometry.js","rapier":"./vendor/rapier.mjs"}}
@@ -77,6 +84,7 @@ body.playing #build{display:none}
 <div id="load"><div><h2>🛠️ Build a course</h2><p id="lmsg">Loading the gym…</p></div></div>
 <svg id="trail"><polyline id="trailL" fill="none" stroke="#ffcf3a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/></svg>
 <div id="toast"><span></span></div>
+<div id="gzFlash"></div>
 
 <!-- BUILD HUD -->
 <div class="hud" id="build">
@@ -379,41 +387,44 @@ function go(withFlip) {
   }
 }
 function act(kind, a = {}) {
-  if (!gym || gym.st.ragdoll || P.done || !playing) return;
+  if (!gym || P.done || !playing) return;
+  if (gym.st.ragdoll || gym.st.phase === 'getup') { gzFlash('…', 'Getting up', 'hint'); return; }
   hintSeen();
   const st = P.station;
   if (st && (st.phase === 'hang')) return appAct(kind, a);
-  if (st && (st.phase === 'mush' || st.phase === 'dismount')) { if (kind === 'go') P.after = 'go'; return; }
+  if (st && (st.phase === 'mush' || st.phase === 'dismount')) { if (kind === 'go') { P.after = 'go'; gzFlash('➡', 'Run'); } else gzFlash('…', 'Wait till he lands', 'hint'); return; }
   if (st && st.phase === 'vault' && kind === 'flip' && P.q && P.q.includes('vaultHandspring')) { // circle during the run-up: flip off the table
-    go(true); return;
+    gzFlash('⟲', 'Vault + flip!'); go(true); return;
   }
   const z = comZ(), entry = exitOf(P.q?.length ? P.q[P.q.length - 1] : gym.busy ? P.cur : null);
   const onTramp = trampAt(z) && !gym.busy;
   if (st && (st.phase === 'vault' || st.phase === 'approach')) { // let the run-up finish (unless it is stuck)
-    if (performance.now() - st.t < 7000) return; P.station = null;
+    if (performance.now() - st.t < 7000) { gzFlash('…', 'Running up', 'hint'); return; } P.station = null;
   }
-  if (kind === 'go') { go(false); return; }
+  if (kind === 'go') { gzFlash('➡', 'Run'); go(false); return; }
   if (kind === 'flip') {
     const back = entry === 'rebound' ? true : entry === 'punchF' ? false : Math.sign(a.turn) < 0;
     let id = back ? (a.loops > 1 ? 'doubleBack' : 'backTuck') : (a.loops > 1 ? 'frontPike' : 'frontTuck');
     if (onTramp) id = back ? (a.loops > 1 ? 'trampDouble' : 'trampBack') : 'trampFront';
     if (P.cur === 'run' && gym.busy) shortenRun();
     queue({ id, opts: { input: free.input } }); say(a.loops > 1 ? 'Double!' : 'Flip!');
-  } else if (kind === 'jump') queue({ id: onTramp ? 'boing' : 'leap', opts: { input: free.input } });
-  else if (kind === 'tap') queue({ id: onTramp ? 'boing' : 'tuckJump', opts: { input: free.input } });
-  else if (kind === 'back') queue('backHandspring');
-  else if (kind === 'handstand') { if (entry === 'stand') queue({ id: 'handstand', opts: { hold: 1.2 } }); }
+    gzFlash(a.loops > 1 ? '⟲⟲' : '⟲', a.loops > 1 ? 'Double!' : NAME(id));
+  } else if (kind === 'jump') { queue({ id: onTramp ? 'boing' : 'leap', opts: { input: free.input } }); gzFlash('⬆', onTramp ? 'Boing!' : 'Jump'); }
+  else if (kind === 'tap') { queue({ id: onTramp ? 'boing' : 'tuckJump', opts: { input: free.input } }); gzFlash('⬆', onTramp ? 'Boing!' : 'Tuck jump'); }
+  else if (kind === 'back') { queue('backHandspring'); gzFlash('⬅', 'Back handspring'); }
+  else if (kind === 'handstand') { if (entry === 'stand') { queue({ id: 'handstand', opts: { hold: 1.2 } }); gzFlash('⬇', 'Handstand'); } else gzFlash('⬇', 'Land first!', 'bad'); }
 }
 let runOpts = null;
 function shortenRun() { if (runOpts) runOpts.to = Math.min(runOpts.to, comZ() + 0.7); }
 // on the bar or rings
 function appAct(kind, a) {
   const st = P.station, bar = st.p.t === 'bar';
-  if (kind === 'tap' || kind === 'jump') { queue(bar ? { id: 'hbGiant', opts: { n: 1 } } : { id: 'rgSwing', opts: { swings: 2, amp: 1.3 } }); say(bar ? 'Giant!' : 'Big swing!'); st.idle = 0; }
+  if (kind === 'tap' || kind === 'jump') { queue(bar ? { id: 'hbGiant', opts: { n: 1 } } : { id: 'rgSwing', opts: { swings: 2, amp: 1.3 } }); say(bar ? 'Giant!' : 'Big swing!'); gzFlash('⬆', bar ? 'Giant!' : 'Big swing!'); st.idle = 0; }
   else if (kind === 'flip' || kind === 'go') {
     // (layout flyaways do not let go from these kid-height bars yet, so: tuck, or double on the bar)
     const id = bar ? (a.loops > 1 ? 'hbDoubleBack' : 'hbFlyaway') : 'rgFlyaway';
     queue({ id, opts: { input: free.input } }); st.phase = 'dismount'; say(a.loops > 1 ? 'Double!' : 'Let go!');
+    if (!a.auto) gzFlash(a.loops > 1 && bar ? '⟲⟲' : kind === 'go' ? '➡' : '⟲', a.loops > 1 && bar ? 'Double!' : 'Let go!');
   }
 }
 const trampAt = z => { const p = pieceAt(Math.floor(z)); return p && p.t === 'tramp' ? p : null; };
@@ -443,7 +454,7 @@ function stationTick(dt) {
     if (!gym.busy || (P.cur && /Mount|Giant|Inverted/.test(P.cur) && !P.q?.length && gym.st.phase !== 'air')) {
       if (!gym.busy) { st.idle = (st.idle || 0) + 1; queue({ id: st.p.t === 'bar' ? 'hbSwing' : 'rgSwing', opts: { swings: 1 } }); }
     }
-    if ((st.idle || 0) > 3) { appAct('go', {}); } // nothing pressed for a while: he dismounts by himself so the course keeps flowing
+    if ((st.idle || 0) > 3) { appAct('go', { auto: true }); } // nothing pressed for a while: he dismounts by himself so the course keeps flowing
   }
   if (st.phase === 'finish' && !gym.busy && comZ() > courseEnd() - 0.3) finish();
 }
@@ -497,6 +508,8 @@ function finish() {
 }
 
 // ---------- HUD feedback ----------
+// the instant a gesture is read: icon + the move it means (same pill as Free Play)
+function gzFlash(icon, name, cls = '') { const f = $('gzFlash'); f.innerHTML = `<span class="gi">${icon}</span><span>${name}</span>`; f.className = cls; void f.offsetWidth; f.className = cls + ' go'; }
 let skillT = 0;
 function say(t) { $('skill').textContent = t; skillT = 1.4; }
 function combo() { $('combo').textContent = P.chain >= 3 ? `${P.chain} in a row!` : ''; }

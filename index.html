@@ -531,7 +531,10 @@ function drawHome(){
   $('#ageChip').textContent=lv().n;
   $('#playBtn').innerHTML=`PLAY`;
 }
-$('#playBtn').onclick=()=>show('pick');
+/* menus thread: a brand-new player's first PLAY goes straight into the game: Fun floor, one tap = a back flip, then Free Play */
+let firstRun=!store.get('ff',false)&&!Object.keys(store.get('best',{})).length;
+if(firstRun)setTimeout(()=>{try{ensureFrame()}catch(e){}},0);
+$('#playBtn').onclick=()=>{if(firstRun){RUN=null;startGame();return}show('pick')};
 $('#faceBtn').onclick=()=>show('my-gymnast');
 $('#ageChip').onclick=()=>show('age');
 
@@ -575,13 +578,14 @@ function cfg(){const c={mode:MODE_MAP[S.mode],age:AGE_MAP[S.level]||'sw2',look:S
   if(RUN)Object.assign(c,{apparatus:APPID[RUN.app],mode:RUN.mode,age:RUN.age,appLevel:RUN.appLevel,career:true,banner:RUN.banner,look:S.auto?'arena':S.look});
   /* menus thread: Lab sandbox, Fun and Crazy only, never Real or Career */
   c.play=RUN?'routine':(S.play||'routine');
-  labRun=!RUN&&S.mode!=='real'&&!!window.__lab?.active();if(labRun)c.sandbox=window.__lab.values();
+  if(firstRun&&!RUN)Object.assign(c,{first:true,play:'free',apparatus:'floor',mode:'arcade'});
+  labRun=!RUN&&!firstRun&&S.mode!=='real'&&!!window.__lab?.active();if(labRun)c.sandbox=window.__lab.values();
   return c}
 let labRun=false;
 function startGame(){
   hist=RUN?['home','career']:['home','pick'];show('play',false);
   $('#play').classList.remove('ready');
-  $('#ldT').textContent='Warming up…';$('#ldS').textContent='Getting the '+APP[RUN?RUN.app:S.app].n.toLowerCase()+' ready';
+  $('#ldT').textContent='Warming up…';$('#ldS').textContent='Getting the '+(firstRun&&!RUN?'floor':APP[RUN?RUN.app:S.app].n.toLowerCase())+' ready';
   ensureFrame();
   clearTimeout(loadT);loadT=setTimeout(()=>{if(!ready)$('#ldS').textContent='Still loading. The first time can take a little while on slow internet.'},12000);
   if(ready)launch();else pending=true;
@@ -592,7 +596,7 @@ function launch(){
   pending=false;
   const e=E();
   if(!e){$('#ldT').textContent='Oops';$('#ldS').textContent='The game did not start. Go back and try again.';return}
-  try{e.start(cfg());$('#play').classList.add('ready');frame.focus()}catch(err){$('#ldT').textContent='Oops';$('#ldS').textContent='The game did not start: '+err.message}
+  try{e.start(cfg());if(firstRun){firstRun=false;store.set('ff',true)}$('#play').classList.add('ready');frame.focus()}catch(err){$('#ldT').textContent='Oops';$('#ldS').textContent='The game did not start: '+err.message}
 }
 addEventListener('message',ev=>{
   if(!frame||ev.source!==frame.contentWindow||!ev.data||typeof ev.data!=='object')return;

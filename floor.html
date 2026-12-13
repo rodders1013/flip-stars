@@ -6231,6 +6231,8 @@ function v2VaultEnd() {
 let FREE = /(^|[#&])free\b/.test(location.hash);
 // Free Play input: 'buttons' = the move tray below; 'gestures' = the controls thread's swipe/circle/hold scheme once it is wired in (freeGestures)
 let FREE_INPUT = 'gestures';
+// menus thread: first ever play (cfg.first) skips the salute and opens with one tap = a back flip, then normal Free Play
+let FIRST_FLIP = false;
 
 // what the tray offers on each apparatus. kind: pass (run + rings), move (from standing, tap to go), hold (slide to balance)
 const FREE_FLOOR = [
@@ -6278,7 +6280,10 @@ const FREE_ELS = {
   pommel: { mrCircles: 'circle', phCircles: 'circle' },
 };
 
-function freePlaySteps() { return [{ kind: 'salute2', label: 'Salute' }, { kind: 'free', label: 'Free play' }]; }
+function freePlaySteps() {
+  if (FIRST_FLIP && APP === 'floor') { FIRST_FLIP = false; return [{ kind: 'move2', label: 'Back flip', id: 'backTuck', first: true }, { kind: 'free', label: 'Free play' }]; }
+  return [{ kind: 'salute2', label: 'Salute' }, { kind: 'free', label: 'Free play' }];
+}
 
 // ---------- the tray ----------
 function trayShow(items) {
@@ -6321,7 +6326,7 @@ function stFree() {
 // a move from standing, where he is now: tap to go
 function stMove2(s) {
   G.phase = 'ready';
-  prompt('TAP', `<b>${s.label}</b>: tap to go`);
+  prompt('TAP', s.first ? 'Tap the blue button to do a <b>back flip</b>!' : `<b>${s.label}</b>: tap to go`);
   G.onPress = () => {
     G.onPress = null; G.phase = 'move';
     G.mv = { id: s.id, live: true, done: false, t0: G.time };
@@ -6451,6 +6456,220 @@ function movesAdapt() {
   }
   return A;
 }
+
+// Free Play gestures on the floor (controls thread). The player drives the physics gymnast directly:
+//   swipe up = jump (keep holding = tuck jump) · draw a circle = flip (2 circles = double, 3 = triple)
+//   keep the finger down (or the left thumb on HOLD in landscape) = tuck, let go = open and land
+//   straight sideways slide while flipping = full twist · swipe left/right = tumble that way · swipe down = handstand
+// Every gesture acts at once (gym.interrupt blends from wherever he is); a new gesture replaces anything waiting.
+// The moment a gesture is recognised its move name flashes with a gesture icon, so the player always sees what was read.
+// Rules mirror the control test page (/mnt/project-files/controls/index.html). Used by free.js stFree via freeGestures(then).
+
+const GZ = { on: false, ptr: null, padId: null, held: false, padHeld: false, kind: null, kind2: null, extra: 0,
+  heldInAir: false, opened: false, twistTo: null, cur: null, pending: null, edgeT: 0, el: null };
+const GICON = { up: '⬆', down: '⬇', left: '⬅', right: '➡', circle: '⟲', circle2: '⟲⟲', circle3: '⟲⟲⟲', hold: '✊', slide: '↔', tap: '👆' };
+const GZ_BACK = new Set(['roundoff', 'backHandspring', 'backTuck', 'backPike', 'backLayout', 'backFull', 'backDoubleFull', 'doubleBack']);
+const GZ_FRONT = new Set(['frontHandspring', 'frontTuck', 'frontPike']);
+const GZ_SALTO = new Set(['backTuck', 'backPike', 'backLayout', 'backFull', 'backDoubleFull', 'doubleBack', 'frontTuck', 'frontPike']);
+
+// ---------- the flash: gesture icon + move name, shown the instant a gesture is read ----------
+function gzUI() {
+  if (GZ.el) return GZ.el;
+  const css = document.createElement('style');
+  css.textContent = `#gzFlash{position:fixed;left:50%;top:max(24%,120px);transform:translate(-50%,-50%);display:flex;align-items:center;gap:12px;padding:8px 20px 8px 10px;border-radius:999px;background:#0b1233d9;color:#fff;font-weight:800;font-size:clamp(22px,4.6vw,36px);pointer-events:none;opacity:0;white-space:nowrap;z-index:30;box-shadow:0 6px 22px #0008}
+#gzFlash .gi{display:grid;place-items:center;min-width:1.6em;height:1.6em;padding:0 .25em;border-radius:999px;background:#ffcf3a;color:#1b1400;font-size:.8em}
+#gzFlash.bad .gi{background:#ff5a6a;color:#fff}#gzFlash.hint{font-size:clamp(17px,3.4vw,24px);font-weight:600}#gzFlash.hint .gi{background:#ffffff33;color:#fff}
+#gzFlash.go{animation:gzPop .9s ease-out forwards}
+@keyframes gzPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}14%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}24%{transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%) scale(1)}}
+@media (prefers-reduced-motion:reduce){#gzFlash.go{animation:gzFade .9s forwards}@keyframes gzFade{0%,75%{opacity:1}100%{opacity:0}}}
+#gzTrail{position:fixed;inset:0;pointer-events:none;z-index:29}
+#gzPad{position:fixed;left:calc(env(safe-area-inset-left) + 16px);bottom:calc(env(safe-area-inset-bottom) + 18px);width:140px;height:140px;border-radius:50%;border:4px solid #ffffff55;background:#ffffff14;display:none;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;font-weight:800;font-size:22px;color:#fff;z-index:29}
+#gzPad small{font-size:14px;font-weight:600;opacity:.75}#gzPad.on{background:#ffcf3a55;border-color:#ffcf3a}
+@media (orientation:landscape){body.gzOn #gzPad{display:flex}}
+body.gzOn #main{visibility:hidden}`;
+  document.head.appendChild(css);
+  const f = document.createElement('div'); f.id = 'gzFlash'; document.body.appendChild(f);
+  const t = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); t.id = 'gzTrail';
+  t.innerHTML = '<polyline fill="none" stroke="#ffcf3a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity=".65"/>';
+  document.body.appendChild(t);
+  const p = document.createElement('div'); p.id = 'gzPad'; p.innerHTML = 'HOLD<small>to tuck</small>'; document.body.appendChild(p);
+  return (GZ.el = { f, line: t.firstChild, pad: p });
+}
+function gzFlash(icon, name, cls = '') {
+  const { f } = gzUI();
+  f.innerHTML = `<span class="gi">${icon}</span><span>${name}</span>`;
+  f.className = cls; void f.offsetWidth; f.className = cls + ' go';
+}
+
+// ---------- state helpers ----------
+const gzName = id => (GY.SKILLS[id] && GY.SKILLS[id].name) || id;
+// which way he faces on screen (+1 = right): projects the lane direction through the rig and camera
+function gzScreenFacing() {
+  const c = GY.com().p, a = new THREE.Vector3(c[0], c[1], c[2]), b = new THREE.Vector3(c[0], c[1], c[2] + 1);
+  rig.localToWorld(a); rig.localToWorld(b); a.project(camera); b.project(camera);
+  return Math.sign(b.x - a.x || 1) * GY.facing;
+}
+function gzEntry() {
+  if (GZ.pending) return GZ_BACK.has(GZ.pending) ? 'rebound' : GZ_FRONT.has(GZ.pending) ? 'punchF' : 'stand';
+  if (!GY.busy || !GZ.cur) return 'stand';
+  return GZ_BACK.has(GZ.cur) ? 'rebound' : GZ_FRONT.has(GZ.cur) ? 'punchF' : 'stand';
+}
+function gzInput() {
+  const st = GY.st, held = GZ.held || GZ.padHeld;
+  if (st.phase === 'air' && held) GZ.heldInAir = true;
+  let twist;
+  if (GZ.twistTo !== null) { const left = GZ.twistTo - st.phi; twist = Math.abs(left) > 0.08 ? Math.sign(left) * 1.7 : 0; }
+  if (GZ.heldInAir && !held) GZ.opened = true; // once open, the press for the NEXT move must not close him again
+  const shape = GZ.kind === 'jump' ? (held ? 'tuck' : 'set') : undefined;
+  return { open: GZ.kind === 'jump' ? undefined : GZ.heldInAir ? GZ.opened : undefined, twist, shape };
+}
+
+// ---------- do a move ----------
+function gzAct(kind, a = {}) {
+  GZ.kind2 = kind;
+  if (!GZ.on || GY.st.ragdoll || GY.st.phase === 'fall' || GY.st.phase === 'getup') { gzFlash('…', 'Getting up', 'hint'); return; }
+  const st = gzEntry(), f = gzScreenFacing();
+  let id, icon, label;
+  if (kind === 'flip') {
+    // mid-tumble the flip carries on the way he already spins; from standing, the way you draw is the way he spins
+    const back = st === 'rebound' ? true : st === 'punchF' ? false : Math.sign(a.turn) * f < 0;
+    id = back ? (a.loops > 1 ? 'doubleBack' : 'backTuck') : 'frontTuck';
+    icon = a.loops > 2 ? GICON.circle3 : a.loops > 1 ? GICON.circle2 : GICON.circle;
+  } else if (kind === 'jump') { id = 'jump'; icon = GICON.up; label = 'Jump'; }
+  else if (kind === 'tumble') { id = a.s === f ? (st === 'punchF' ? 'frontHandspring' : 'roundoff') : 'backHandspring'; icon = a.s > 0 ? GICON.right : GICON.left; }
+  else if (kind === 'handstand') { id = 'handstand'; icon = GICON.down; }
+  const opts = { quick: true };
+  if (kind === 'flip' || kind === 'jump') opts.input = gzInput;
+  if (kind === 'handstand') opts.hold = 1.2;
+  // in the air: a circle adds a somersault (or turns a jump into a flip); anything else waits for the landing
+  if (GY.canMorph) {
+    if (kind === 'flip') {
+      const sid = GZ_SALTO.has(GZ.cur) ? GZ.cur : id;
+      if (GY.interrupt({ id: sid, opts })) { gzFlash(icon, a.upgrade && a.loops > 2 ? 'Triple!' : GZ_SALTO.has(GZ.cur) ? 'Double!' : gzName(sid)); return; }
+      if (a.upgrade) { gzFlash(icon, 'Not enough height!', 'bad'); return; }
+    }
+    GY.clearQueue(); GY.perform({ id, opts }); GZ.pending = id; GZ.pendingKind = kind;
+    gzFlash(icon, (label || gzName(id)) + ' next');
+    return;
+  }
+  if (GY.interrupt({ id, opts })) { GZ.pending = id; GZ.pendingKind = kind; gzFlash(icon, label || gzName(id)); return; }
+  if (a.upgrade) { gzFlash(icon, 'Too late for a double', 'bad'); return; }
+  GY.clearQueue(); GY.perform({ id, opts }); GZ.pending = id; GZ.pendingKind = kind;
+  gzFlash(icon, label || gzName(id));
+}
+
+// ---------- reading the finger ----------
+function gzDown(e) {
+  if (!GZ.on || paused || e.target.closest('button, .ovl, #tray, #sheet')) return;
+  if (GZ.padId === null && innerWidth > innerHeight && e.clientX < innerWidth * 0.3) {
+    GZ.padId = e.pointerId; GZ.padHeld = true; gzUI().pad.classList.add('on'); return;
+  }
+  if (GZ.ptr) return;
+  GZ.ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), lx: e.clientX, ly: e.clientY, ang: null, turn: 0, turns: [], hist: [], trail: [[e.clientX, e.clientY]] };
+  Object.assign(GZ, { held: true, kind2: null, extra: 0 });
+}
+function gzMove(e) {
+  const P = GZ.ptr; if (!P || e.pointerId !== P.id) return;
+  const now = performance.now();
+  P.trail.push([e.clientX, e.clientY]); if (P.trail.length > 26) P.trail.shift();
+  P.hist.push([now, e.clientX, e.clientY]); if (P.hist.length > 40) P.hist.shift();
+  const sx0 = e.clientX - P.lx, sy0 = e.clientY - P.ly;
+  if (Math.hypot(sx0, sy0) >= 10) { // how far the finger has turned: + = clockwise on screen
+    const ang = Math.atan2(sy0, sx0);
+    if (P.ang !== null) { let d = ang - P.ang; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; P.turn += d; P.turns.push([now, d]); }
+    P.ang = ang; P.lx = e.clientX; P.ly = e.clientY;
+  }
+  const dx = e.clientX - P.x, dy = e.clientY - P.y, at = Math.abs(P.turn);
+  if (GZ.kind2 === 'flip') {
+    // a straight sideways slide (not the end of the circle): 50 px in 0.2 s with hardly any turning = full twist
+    const old = P.hist.find(q => now - q[0] < 200), bend = P.turns.filter(q => now - q[0] < 200).reduce((s, q) => s + Math.abs(q[1]), 0);
+    const sx = old ? e.clientX - old[1] : 0, sy = old ? e.clientY - old[2] : 0;
+    if (GZ.twistTo === null && Math.abs(sx) > 50 && Math.abs(sx) > 2 * Math.abs(sy) && bend < 0.5 && GY.st.phase === 'air' && GY.com().v[1] > -1.5) {
+      GZ.twistTo = GY.st.phi + Math.sign(sx) * Math.PI * 2; gzFlash(GICON.slide, 'Full twist!');
+    }
+    // each extra circle asks for one more somersault
+    if (GZ.extra < 2 && at > 8.5 + 6.3 * GZ.extra) { GZ.extra++; gzAct('flip', { turn: P.turn, loops: GZ.extra + 1, upgrade: true }); }
+    return;
+  }
+  if (at > 2.6) return gzAct('flip', { turn: P.turn, loops: 1 }); // a circle is clear after about 150 degrees
+  if (GZ.kind2) return;
+  if (at < 0.6) {
+    if (Math.abs(dx) > 45 && Math.abs(dx) > 2 * Math.abs(dy)) return gzAct('tumble', { s: dx > 0 ? 1 : -1 });
+    if (dy > 45 && dy > 2 * Math.abs(dx)) return gzAct('handstand');
+  }
+  if (dy < -70 && -dy > 2 * Math.abs(dx) && at < 0.5) return gzAct('jump');
+}
+function gzUp(e) {
+  if (e.pointerId === GZ.padId) { GZ.padId = null; GZ.padHeld = false; gzUI().pad.classList.remove('on'); return; }
+  const P = GZ.ptr; if (!P || e.pointerId !== P.id) return;
+  GZ.ptr = null; GZ.held = false;
+  if (GZ.kind2 || !GZ.on) return;
+  const dx = e.clientX - P.x, dy = e.clientY - P.y, d = Math.hypot(dx, dy), dt = performance.now() - P.t;
+  if (Math.abs(P.turn) > 2.2) return gzAct('flip', { turn: P.turn, loops: 1 });
+  if (d < 30 && dt < 450) return gzAct('jump');
+  if (d >= 30) {
+    if (Math.abs(dx) > Math.abs(dy) * 1.2) return gzAct('tumble', { s: dx > 0 ? 1 : -1 });
+    if (-dy > Math.abs(dx) * 1.2) return gzAct('jump');
+    if (dy > Math.abs(dx) * 1.2) return gzAct('handstand');
+  }
+  gzFlash('?', 'Swipe ⬆ ⬅ ➡ or draw a circle ⟲', 'hint'); // never a silent misread
+}
+addEventListener('pointerdown', gzDown); addEventListener('pointermove', gzMove);
+addEventListener('pointerup', gzUp); addEventListener('pointercancel', gzUp);
+
+// ---------- game side: events, scoring, the floor edge ----------
+function gzEvent(ev) {
+  if (ev.type === 'skillStart') {
+    GZ.cur = ev.id; if (GZ.pending === ev.id) GZ.pending = null;
+    GZ.heldInAir = false; GZ.opened = false; GZ.twistTo = null; GZ.kind = GZ.pendingKind || GZ.kind;
+    if (ev.id !== 'run') sfx('floor.tumble');
+  } else if (ev.type === 'touchdown') sfx(ev.impact > 6 ? 'landing.wobble' : 'landing.stick');
+  else if (ev.type === 'result') {
+    const r = ev.result, d = GY.SKILLS[r.id] || {}, n = Math.abs(r.saltos || 0);
+    const name = n >= 2 && r.morph ? (n === 2 ? 'Double ' : 'Triple ') + (r.saltos < 0 ? 'back' : 'front') + (r.shape && r.shape !== 'tuck' ? ' ' + r.shape : '') : d.name || r.id;
+    const fell = r.landing === 'fall';
+    showCall({ name, fig: d.fig || '', letter: '' }, { landing: cap1(r.landing === 'rebound' ? 'flowing' : r.landing || 'done'), ded: r.landing === 'rebound' ? 0 : r.ded || 0, kind: fell ? 'fall' : 'ok' });
+    if (!fell && r.landing !== 'rebound') sfx('crowd.applause');
+  } else if (ev.type === 'fall') {
+    showCall({ name: gzName(GZ.cur || 'jump'), fig: '', letter: '' }, { landing: 'Fall', ded: 1, kind: 'fall' });
+    sfx('landing.fall'); GZ.pending = null;
+  }
+}
+function gzTick() {
+  if (!GZ.on) return;
+  if (!G || G.phase !== 'freeLive') return gzStop();
+  const t = GZ.ptr ? GZ.ptr.trail : [];
+  gzUI().line.setAttribute('points', t.map(p => p.join(',')).join(' '));
+  if (!GZ.ptr && t.length) t.shift();
+  // standing still near the end of the floor: pop back to a corner facing in, so he never tumbles off
+  if (!GY.busy && GY.st.phase === 'idle') {
+    GZ.edgeT += 1 / 60; GZ.cur = null;
+    const u = fo + fs * GY.com().p[2];
+    if (GZ.edgeT > 0.6 && Math.abs(u) > line.len - 1.2) { GZ.edgeT = -99; fadeCut(() => { placeAt(-Math.sign(u)); GZ.edgeT = 0; }); }
+  } else if (GZ.edgeT > 0) GZ.edgeT = 0;
+  requestAnimationFrame(gzTick);
+}
+function gzStop() {
+  GZ.on = false; GZ.ptr = null; GZ.padHeld = false; GZ.held = false;
+  document.body.classList.remove('gzOn');
+  if (GZ.el) GZ.el.line.setAttribute('points', '');
+  if (G && G.mv && G.mv.gz) G.mv = null;
+}
+
+// the free step on the floor: gestures instead of the tray (the tray stays as the 'buttons' setting)
+function freeGestures(then) {
+  gzUI();
+  G.phase = 'freeLive';
+  prompt('', '<b>Swipe ⬆</b> jump · <b>draw a circle ⟲</b> flip · <b>hold</b> to tuck · <b>swipe ⬅ ➡</b> tumble · <b>⬇</b> handstand');
+  trayShow([]); // just the End button
+  // results go through showCall (points, combo, HUD) via our own event handler; t0 Infinity keeps the step open
+  G.mv = { gz: true, id: 'jump', live: true, done: false, t0: Infinity };
+  Object.assign(GZ, { on: true, cur: null, pending: null, edgeT: 0 });
+  document.body.classList.add('gzOn');
+  requestAnimationFrame(gzTick);
+}
+// route physics events to us while gestures are live (free.js's mvEvent handles tray moves as before)
+{ const mv0 = mvEvent; mvEvent = ev => (G && G.mv && G.mv.gz) ? gzEvent(ev) : mv0(ev); }
 
 // ================= instant replay (polish thread) =================
 // Records every rigid body of the physics world (gymnast + moving apparatus such as rings) once per rendered
@@ -7670,6 +7889,7 @@ const embed = {
     if (cfg.mode && MODES[cfg.mode]) { modeKey = cfg.mode; store.set('mode', modeKey); }
     if (cfg.age && RULESETS[cfg.age]) { ageId = cfg.age; store.set('age', ageId); }
     if (cfg.play) FREE = cfg.play === 'free';
+    FIRST_FLIP = !!cfg.first && FREE; /* menus thread: first ever play */
     SANDBOX = cfg.sandbox && typeof cfg.sandbox === 'object' && cfg.mode !== 'realistic' && modeKey !== 'realistic' ? cfg.sandbox : null;
     if (cfg.freeInput) FREE_INPUT = cfg.freeInput;   // Free Play: any moves, any order, points and combos
     APP_LEVEL = cfg.appLevel && APPAR.LEVELS.some(l => l.id === cfg.appLevel) ? cfg.appLevel : null;   // career apparatus level
