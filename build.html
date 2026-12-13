@@ -595,7 +595,7 @@ function handle(ev) {
     if (/Mount$/.test(ev.id) && course.endless && P.station && /Giant|Swing/.test(P.armed || '')) { P.station.armedTrick = P.armed; P.armed = null; }
   } else if (ev.type === 'morph') { if (course.endless) trickMorph(ev);
   } else if (ev.type === 'result') {
-    const r = ev.result;
+    const r = ev.result; window.__onResult?.(r, gym);
     if (course.endless && !P.done) trickResult(r);
     if (SALTO.test(r.id) || r.saltos) P.flips++;
     if (r.landing === 'stuck' && !gym.busy) grade('Stuck it!', 'var(--acc)');
@@ -947,13 +947,13 @@ const $$ = q => [...document.querySelectorAll(q)];
 const TR = { recent: [], score: 0, best: 0, combo: 0, lastT: 0, wave: [], waveT: 1, ctx: '', tricks: 0, moreT: 0 };
 try { TR.best = +localStorage.getItem('fs-trick-best') || 0; } catch {}
 // [id, balloon name, points, tier 0 bronze / 1 silver / 2 gold]
-const T_JUMP = [['tuckJump', 'Tuck jump', 150, 0], ['straddleJump', 'Straddle jump', 200, 0], ['splitJump', 'Split leap', 250, 0], ['pikeJump', 'Pike jump', 250, 0], ['wolfJump', 'Wolf jump', 250, 0], ['sissone', 'Sissone', 250, 0], ['ringJump', 'Ring jump', 450, 1], ['frontHandspring', 'Front handspring', 400, 0]];
-const T_FLIP = [['frontTuck', 'Front tuck', 500, 0], ['frontPike', 'Front pike', 600, 1], ['frontLayout', 'Front layout', 700, 1], ['doubleFront', 'Double front', 1500, 2],
+const T_JUMP = [['tuckJump', 'Tuck jump', 150, 0], ['straddleJump', 'Straddle jump', 200, 0], ['splitJump', 'Split leap', 250, 0], ['pikeJump', 'Pike jump', 250, 0], ['wolfJump', 'Wolf jump', 250, 0], ['sissone', 'Sissone', 250, 0], ['ringJump', 'Ring jump', 450, 1], ['tuckJumpFull', 'Tuck jump full turn', 450, 1], ['jumpDoubleTurn', 'Double turn jump', 600, 1], ['frontHandspring', 'Front handspring', 400, 0]];
+const T_FLIP = [['frontTuck', 'Front tuck', 500, 0], ['frontPike', 'Front pike', 600, 1], ['frontLayout', 'Front layout', 700, 1], ['frontFull', 'Front full', 1000, 1], ['frontDoubleFull', 'Front double full!', 1800, 2], ['doubleFront', 'Double front', 1500, 2],
   ['frontHandspring+frontTuck', 'Handspring front', 1100, 1], ['frontHandspring+frontLayout', 'Handspring layout', 1400, 1], ['frontHandspring+doubleFront', 'Handspring double front', 2400, 2], ['frontHandspring+frontPike', 'Handspring pike', 1250, 1], ['frontTuck+frontTuck', 'Front, front!', 1300, 1], ['frontHandspring+frontHandspring+frontTuck', 'Spring, spring, flip!', 1700, 2], ['frontPike+frontLayout', 'Pike then layout', 1600, 2]];
-const T_TRAMP = [['boing', 'Big bounce', 300, 0], ['trampFront', 'Super front flip', 1200, 1], ['trampPike', 'Super pike', 1300, 1], ['trampLayout', 'Super layout', 1400, 1], ['trampDoubleF', 'Super double front!', 2400, 2], ['trampTriple', 'TRIPLE front!!', 3600, 2]];
+const T_TRAMP = [['boing', 'Big bounce', 300, 0], ['trampFront', 'Super front flip', 1200, 1], ['trampPike', 'Super pike', 1300, 1], ['trampLayout', 'Super layout', 1400, 1], ['trampFull', 'Super twister', 1600, 1], ['trampDoubleFull', 'Super double twist!', 2600, 2], ['trampDoubleF', 'Super double front!', 2400, 2], ['trampTriple', 'TRIPLE front!!', 3600, 2]];
 const T_BAR = [['hbGiant', 'Giant swing', 800, 1], ['hbFlyaway', 'Flyaway', 1000, 1], ['hbFlyawayPike', 'Pike flyaway', 1200, 1], ['hbDoubleBack', 'Double back off', 2200, 2]];
 const T_RINGS = [['rgSwing', 'Big swing', 400, 0], ['rgFlyaway', 'Flyaway', 1000, 1], ['rgFlyawayPike', 'Pike flyaway', 1200, 1], ['rgDoubleBack', 'Double back off', 2200, 2]];
-const T_VAULT = [['vaultHandspring', 'Handspring vault', 800, 0], ['vaultPike', 'Piked handspring', 1000, 0], ['vaultFrontTuck', 'Front tuck vault', 1500, 1], ['vaultFrontLayout', 'Layout vault', 1700, 1], ['vaultRoche', 'Double front vault!', 3200, 2]];
+const T_VAULT = [['vaultHandspring', 'Handspring vault', 800, 0], ['vaultPike', 'Piked handspring', 1000, 0], ['vaultFrontTuck', 'Front tuck vault', 1500, 1], ['vaultFrontLayout', 'Layout vault', 1700, 1], ['vaultFull', 'Full twist vault', 1800, 1], ['vaultFrontTuckFull', 'Tuck full vault', 2200, 2], ['vaultRoche', 'Double front vault!', 3200, 2]];
 const PTS = Object.fromEntries([...T_JUMP, ...T_FLIP, ...T_TRAMP, ...T_BAR, ...T_RINGS, ...T_VAULT].map(t => [t[0], t[2]]));
 Object.assign(PTS, { mrCircles: 400, frontTuck: 500, backTuck: 500, doubleBack: 1500, frontPike: 600, hbMount: 100, rgMount: 100 });
 const fmt = n => n.toLocaleString();
@@ -1392,7 +1392,7 @@ else if (/^#c-[0-9A-Za-z]+$/.test(location.hash)) setTimeout(() => openShare(loc
 arena = null; setArena(course.arena); buildWorld(); resetBuildCam();
 $('load').remove();
 requestAnimationFrame(frame);
-window.__cam = { camera, V: THREE.Vector3 }; window.__build = { E, encodeCourse, decodeCourse, startEndless,  get gym() { return gym; }, get P() { return P; }, act, enterPlay, enterBuild, get course() { return course; }, nextStop, surf };
+window.__cam = { camera, V: THREE.Vector3 }; window.__build = { doTrick, trickCtx, E, encodeCourse, decodeCourse, startEndless,  get gym() { return gym; }, get P() { return P; }, act, enterPlay, enterBuild, get course() { return course; }, nextStop, surf };
 </script>
 </body>
 </html>
