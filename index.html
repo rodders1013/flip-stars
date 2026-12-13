@@ -282,7 +282,7 @@ img.gp{display:block;height:100%;width:auto;max-width:100%;object-fit:contain;po
 <link rel="stylesheet" href="career.css"><!-- career thread -->
 <style>/* build thread: six home tiles, two rows on narrow phones */@media (max-width:480px) and (orientation:portrait){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}</style>
 <link rel="stylesheet" href="polish.css"><!-- polish thread -->
-<link rel="stylesheet" href="tutorial.css"><link rel="stylesheet" href="lab.css"><!-- menus thread -->
+<link rel="stylesheet" href="tutorial.css"><link rel="stylesheet" href="lab.css"><link rel="stylesheet" href="daily.css"><!-- menus thread -->
 </head>
 <body>
 <div id="app">
@@ -530,6 +530,7 @@ function drawHome(){
   $('#meName').textContent=S.name;$('#plinthName').textContent=S.name;
   $('#ageChip').textContent=lv().n;
   $('#playBtn').innerHTML=`PLAY`;
+  try{window.__daily?.home()}catch(e){} /* menus thread: daily challenge */
 }
 /* menus thread: a brand-new player's first PLAY goes straight into the game: Fun floor, one tap = a back flip, then Free Play */
 let firstRun=!store.get('ff',false)&&!Object.keys(store.get('best',{})).length;
@@ -634,7 +635,8 @@ function resTip(r){const v=(r.dedsV||[]).filter(d=>d&&d.v>0).sort((a,b)=>b.v-a.v
   if(v.length)return `<b>Next time:</b> ${kidTip(v[0].label)} for <b>+${(+v[0].v).toFixed(v[0].v<0.1?2:1)}</b>`;
   const l=(r.deds||[]).map(d=>typeof d==='string'?d:d&&d.label).filter(Boolean);
   return l.length?`<b>Next time:</b> ${kidTip(l[0])}`:'<b>No faults.</b> Perfect! Try a harder move next time.'}
-function drawRes(){
+function drawRes(){drawRes0();try{window.__daily?.res(lastRes)}catch(e){}} /* menus thread: daily challenge line */
+function drawRes0(){
   const r=lastRes;if(!r){show('home',false);return}
   E()?.pause?.();
   hist=['home','pick'];
@@ -718,6 +720,7 @@ function drawSkills(){
   $('#skCount').textContent=`${L.length} skills`;
   $('#skGrid').innerHTML=L.map(([n,d,,v],i)=>`<button class="sk" data-i="${i}"><span class="tag" style="background:${DCOL[d]}">${DIFF[d]}${v?' · '+v:''}</span><b>${esc(n)}</b><span class="st">${[1,2,3,4,5].map(x=>star(x<=d)).join('')}</span></button>`).join('');
   $$('#skGrid .sk').forEach(b=>b.onclick=()=>openSkill(L[+b.dataset.i]));
+  try{window.__daily?.skills(skApp)}catch(e){} /* menus thread: gold move cards */
 }
 function openSkill([n,d,how,v]){
   $('#skName').textContent=n;
@@ -762,6 +765,7 @@ $('#yesReset').onclick=()=>{sheet('confirm',false);try{for(const k of Object.key
 /* career thread: what career.js needs from the shell */
 window.__shell={$,$$,S,store,show,sheet,toast,esc,star,appSvg,gym,APP,draw:DRAW,saveS:save,startGame,setRun:r=>{RUN=r},setHist:h=>{hist=h}};
 Object.assign(window.__shell,{E,ensureFrame}); /* polish thread */
+Object.assign(window.__shell,{resStarsN,isLab:()=>labRun}); /* menus thread */
 /* boot */
 const valid=['home','pick','my-gymnast','age','skills','trophies','career','options'];
 const start=valid.includes(location.hash.slice(1))?location.hash.slice(1):'home';
@@ -772,7 +776,7 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(valid.inclu
 </script>
 <script src="career.js"></script><!-- career thread -->
 <script src="gymsound.js"></script><script src="polish.js"></script><!-- polish thread -->
-<script src="tutorial.js"></script><script src="lab.js"></script><!-- menus thread -->
+<script src="tutorial.js"></script><script src="lab.js"></script><script src="daily.js"></script><!-- menus thread -->
 <script type="module">/* gymnast look thread: menus show the same 3D gymnast as the game */
 import * as THREE from './vendor/three.module.js';
 import { createGymnastView } from './gymnast-view.js';

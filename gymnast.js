@@ -8,7 +8,7 @@
 // Whole-body attitude is tracked as: theta = somersault angle about the lane's lateral axis
 // (backward rotation is negative), phi = twist about the body's long axis, tilt = lean out of plane.
 
-export const VERSION = '0.16.0';
+export const VERSION = '0.20.2';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -326,8 +326,19 @@ export function createGymnast(R, world, opts = {}) {
   }
   // small life while he stands: breathing, a slow sway of the arms, soft knees
   function life(J) {
-    if (st.phase !== 'idle' || !soft) return 0;
+    if (!soft) return 0;
     const t = st.t, n = J.name, sd = n.endsWith('L') ? 1 : -1;
+    if (st.phase === 'hold' && curDef && !curDef.apparatus) { // a held balance is never still: the shoulders, hips and ankles keep correcting, each side a little differently
+      const w = st.wobble || 0;
+      if (n === 'spine') return (0.07 * w + 0.012 * Math.sin(t * 2.3)) * soft;
+      if (n.startsWith('sh')) return (0.13 * w + 0.02 * Math.sin(t * 1.7 + sd)) * soft;
+      if (n.startsWith('hip')) return (-0.17 * w + 0.03 * sd * Math.sin(t * 1.3 + 0.5)) * soft;
+      if (n.startsWith('kn')) return 0.025 * (1 + Math.sin(t * 2.1 + sd)) * soft;
+      if (n.startsWith('an')) return 0.09 * Math.sin(t * 2.9 + 2 * sd) * soft;
+      if (n === 'neck') return 0.04 * Math.sin(t * 0.9) * soft;
+      return 0;
+    }
+    if (st.phase !== 'idle') return 0;
     if (n === 'spine') return 0.018 * Math.sin(t * 1.9) * soft;
     if (n === 'neck') return 0.03 * Math.sin(t * 0.7 + 1) * soft;
     if (n.startsWith('sh')) return (0.035 * Math.sin(t * 1.9 + 0.6) + 0.03 * sd * Math.sin(t * 0.8)) * soft;
@@ -336,21 +347,24 @@ export function createGymnast(R, world, opts = {}) {
     if (n.startsWith('kn')) return 0.03 * soft;
     return 0;
   }
+  const EASE0 = 0.4, EASEG = 4.0;
   function driveJoints() {
     const w = cmd.w;
     cmd.gainNow += (cmd.gain - cmd.gainNow) * Math.min(1, dt * 14);
     const g = cmd.gainNow, gd = Math.sqrt(g);
+    // how hard the joints may start and stop: gentle for ordinary pose changes (ease in, ease out), harder only for explosive ones (punch, push, snap)
+    const ease = EASE0 + (1 - EASE0) * clamp((cmd.gain - 1) / EASEG, 0, 1);
     for (const J of joints) {
-      const target = clamp(cmd.pose[J.name], J.lim[0], J.lim[1]);
+      const target = clamp(cmd.pose[J.name], J.lim[0], J.lim[1]), amax = J.amax * ease;
       // critically damped follower (implicit, so any blend time is stable) with a human speed limit
       // ... and a human limit on how hard a joint can start moving, so a new pose never snaps in within one frame:
       // speeding up is capped at amax; the speed is also capped so that braking into the target needs no more than amax
       // Looseness: arms, head and spine follow a little later than the legs and settle with a small overshoot
       // (overlapping action), unless the move has locked them stiff for support.
       const loose = J.boostTo > 1.5 || st.ragdoll || grips.L || grips.R ? 0 : J.loose * soft, bias = J.side ? sideBias(J, J.side) : [0, 1], wj = w * (1 - 0.3 * loose) * bias[1], z = 1 - 0.32 * loose;
-      const e = clamp(target + bias[0], J.lim[0], J.lim[1]) + life(J) - J.pos, cap = Math.min(J.vmax, Math.sqrt(2 * J.amax * Math.abs(e)) + J.amax * dt);
+      const e = clamp(target + bias[0], J.lim[0], J.lim[1]) + life(J) - J.pos, cap = Math.min(J.vmax, Math.sqrt(2 * amax * Math.abs(e)) + amax * dt);
       let v = clamp((J.vel + wj * wj * e * dt) / (1 + 2 * z * wj * dt + wj * wj * dt * dt), -cap, cap);
-      if (Math.abs(v) > Math.abs(J.vel) || v * J.vel < 0) v = clamp(v, J.vel - J.amax * dt, J.vel + J.amax * dt);
+      if (Math.abs(v) > Math.abs(J.vel) || v * J.vel < 0) v = clamp(v, J.vel - amax * dt, J.vel + amax * dt);
       J.vel = v; J.pos += J.vel * dt;
       J.boost += (J.boostTo - J.boost) * Math.min(1, dt * 14);
       const give = 1 - 0.28 * loose; // loose joints also give a little under load instead of holding like rods
@@ -368,6 +382,7 @@ export function createGymnast(R, world, opts = {}) {
     return { p: [x / MASS, y / MASS, z / MASS], v: [vx / MASS, vy / MASS, vz / MASS] };
   }
   // angular momentum and inertia about the lane's lateral axis through the COM
+  const GYRO = 1;
   function spin(c = com()) {
     let L = 0, I = 0;
     for (const p of list) {
@@ -429,6 +444,7 @@ export function createGymnast(R, world, opts = {}) {
     parts.pelvis.body.applyTorqueImpulse(i, true);
     parts.chest.body.applyTorqueImpulse({ x: i.x * 0.8, y: i.y * 0.8, z: i.z * 0.8 }, true);
   }
+  const FFK = 0, SOFTK = 1; let ffTh = 0, ffW = 0; // the guide for supported moves is followed softly (half the old stiffness), with its turning speed fed forward
   function applyAssists() {
     if (as.att === 'off' || st.ragdoll) return;
     const air = as.att === 'air';
@@ -437,8 +453,13 @@ export function createGymnast(R, world, opts = {}) {
     const lean = as.leanNow;
     const thRef = air ? st.theta : as.thetaRef;
     const qRef = !air && as.qRef ? as.qRef : qmul(qmul(qmul(laneQ, qaxis(1, 0, 0, thRef)), qaxis(0, 1, 0, as.phiRef)), qaxis(1, 0, 0, air ? 0 : lean));
-    const wR = !air && as.qRef && as.wRef ? as.wRef : null; // the reference's own turning speed (circles), so the damping does not drag behind it
-    const K = air ? 520 : 900, D = air ? 46 : 90, maxT = (air ? 300 : 260) * s;
+    // the reference's own turning speed, so the damping does not drag behind it: given for circles, measured from the moving guide otherwise
+    let wR = !air && as.qRef && as.wRef ? as.wRef : null;
+    if (!air && !as.qRef && FFK) {
+      const dth = clamp((thRef - ffTh) / dt, -12, 12); ffTh = thRef; ffW += (dth - ffW) * Math.min(1, dt * 30);
+      if (Math.abs(ffW) > 0.05) wR = [eX[0] * ffW * FFK, eX[1] * ffW * FFK, eX[2] * ffW * FFK];
+    } else { ffTh = thRef; ffW = 0; }
+    const K = air ? 520 : 900 * (as.qRef ? 1 : SOFTK), D = air ? 46 : 90, maxT = (air ? 300 : 260) * s;
     for (const [p, k, extra] of [[parts.pelvis, 1, 0], [parts.chest, 0.8, air ? null : cmd.pose.spine]]) {
       const b = p.body, q = b.rotation();
       let ref = qRef;
@@ -458,7 +479,16 @@ export function createGymnast(R, world, opts = {}) {
       }
       let t = [(K * e[0] - D * wv[0]) * k * s, (K * e[1] - D * wv[1]) * k * s, (K * e[2] - D * wv[2]) * k * s];
       const n = Math.hypot(...t); if (n > maxT) t = t.map(v => v * maxT / n);
-      if (air) { const tx = dot(t, eX); t = [t[0] - tx * eX[0], t[1] - tx * eX[1], t[2] - tx * eX[2]]; torqueBoth(t); } else b.applyTorqueImpulse({ x: t[0] * dt, y: t[1] * dt, z: t[2] * dt }, true);
+      if (air) {
+        const tx = dot(t, eX); t = [t[0] - tx * eX[0], t[1] - tx * eX[1], t[2] - tx * eX[2]];
+        if (Math.abs(as.phiRate) > 1 && GYRO) { // fast twist: the twist's angular momentum has to be carried round with the somersault, or the body tips over sideways
+          const c = com(), u = qrot(q, [0, 1, 0]); let Iu = 0;
+          for (const pp of list) { const tr = pp.body.translation(), r = [tr.x - c.p[0], tr.y - c.p[1], tr.z - c.p[2]], ru = dot(r, u); Iu += pp.mass * (dot(r, r) - ru * ru) + pp.It * 0.3; }
+          const wS = spin(c).w * GYRO, Lt = Iu * as.phiRate, g = cross([eX[0] * wS, eX[1] * wS, eX[2] * wS], [u[0] * Lt, u[1] * Lt, u[2] * Lt]);
+          t = [t[0] + g[0], t[1] + g[1], t[2] + g[2]];
+        }
+        torqueBoth(t);
+      } else b.applyTorqueImpulse({ x: t[0] * dt, y: t[1] * dt, z: t[2] * dt }, true);
     }
     if (as.com > 0 && (as.on === 'hands' ? touch.hands : as.on === 'feet' ? touch.feet : parts[as.on].touch)) { // keep the COM over the supporting feet or hands
       const c = com(); let tx, tz;
@@ -553,21 +583,23 @@ export function createGymnast(R, world, opts = {}) {
       const tw = def.twists || 0, nShape = o.shape || def.shape;
       // the same plain salto again = one more somersault; a different shape or a twisting salto = change this one
       let add = (def.saltos || 0) * face(); if (sg && add && (tw || (nShape && nShape !== shape))) add = 0;
-      const feasible = () => {
-        const dir = Math.sign(add); if (sg && dir !== sg) return false;
-        const tA = tr - 0.14, sh = nShape || shape, Is = poseInertia(sh === 'layout' && Math.abs(saltos + add) > 1 ? 'tuck' : sh); if (tA < 0.2) return false;
-        const Ln = dir * ((sg ? target : th0 + aim) + TAU * add - thB) * Is / tA, Lc = Math.max(0, dir * sp.L);
-        return !(Ln > Lc * (mode.tol > 1 ? (mode.power > 1.2 ? 3 : 1.7) : 1.08) && Ln / Is > (mode.tol > 1 ? (mode.power > 1.2 ? 18 : 15.5) : 0));
+      // what one more somersault would take: the spin to add, and (Fun and Crazy, while still rising) extra height when the spin alone would be too fast
+      const plan = () => {
+        const dir = Math.sign(add); if (sg && dir !== sg) return null;
+        const tgt2 = (sg ? target : th0 + aim) + TAU * add, sh = nShape || shape, Is = poseInertia(sh === 'layout' && Math.abs(saltos + add) > 1 ? 'tuck' : sh);
+        const boost = mode.tol > 1 ? (mode.power > 1.2 ? 3 : 1.7) : 1.08, wMax = mode.tol > 1 ? (mode.power > 1.2 ? 18 : 15.5) : 0, Lcur = Math.max(0, dir * sp.L);
+        let tA = tr - 0.14, vy = null;
+        if (tA >= 0.2) { const Ln = dir * (tgt2 - thB) * Is / tA; if (Ln <= Lcur * boost || Ln / Is <= wMax) return { dir, tgt2, sh, Lneed: Ln, Lcur, vy }; }
+        if (!wMax || c.v[1] <= 0.5) return null;
+        tA = dir * (tgt2 - thB) / (wMax * 0.92); const t2 = tA + 0.14, dy = groundY + LAND_H - c.p[1];
+        vy = (dy + 0.5 * G * t2 * t2) / t2; if (vy > (mode.power > 1.2 ? 7.5 : 6.4) * Math.sqrt(sb.air)) return null;
+        return { dir, tgt2, sh, Lneed: dir * (tgt2 - thB) * Is / tA, Lcur, vy: Math.max(vy, c.v[1]) };
       };
-      if (add && !feasible()) { if (!sg || (!tw && (!nShape || nShape === shape))) return false; add = 0; }
+      const pl = add ? plan() : null;
+      if (add && !pl) { if (!sg || (!tw && (!nShape || nShape === shape))) return false; add = 0; }
       if (add) {
-        const dir = Math.sign(add); if (sg && dir !== sg) return false;
-        const tgt2 = (sg ? target : th0 + aim) + TAU * add, tAvail = tr - 0.14, sh = nShape || shape, Is = poseInertia(sh === 'layout' && Math.abs(saltos + add) > 1 ? 'tuck' : sh);
-        if (tAvail < 0.2) return false;
-        const Lneed = dir * (tgt2 - thB) * Is / tAvail, Lcur = Math.max(0, dir * sp.L);
-        const boost = mode.tol > 1 ? (mode.power > 1.2 ? 3 : 1.7) : 1.08, wMax = mode.tol > 1 ? (mode.power > 1.2 ? 18 : 15.5) : 0;
-        if (Lneed > Lcur * boost && Lneed / Is > wMax) return false;
-        if (Lneed > Lcur) { const v = toLane(c.v); nudge({ vx: v[0], vy: v[1], vz: v[2], L: dir * Lneed }, 1); }
+        const { dir, tgt2, sh, Lneed, Lcur, vy } = pl;
+        if (Lneed > Lcur || vy !== null) { const v = toLane(c.v); nudge({ vx: v[0], vy: vy ?? v[1], vz: v[2], L: dir * Math.max(Lneed, Lcur) }, 1); if (vy !== null) res.T = t + timeTo(groundY + LAND_H); }
         saltos += add; target = tgt2; sg = dir; as.steer.target = target; res.extra = (res.extra || 0) + def.saltos;
         shape = sh === 'layout' && Math.abs(saltos) > 1 ? 'tuck' : sh; open = false; half = false; saved = false; res.ideal = undefined; res.opened = null;
       } else {
@@ -633,6 +665,7 @@ export function createGymnast(R, world, opts = {}) {
     return res;
   }
   // Landing on the feet: absorb, balance, judge. Returns the landing record.
+  const STEP_T = 0.12, STEP_E = 0.42;
   function* land(res = {}, { lean } = {}) {
     st.phase = 'land'; landRes = res;
     emit('touchdown', { impact: -com().v[1] });
@@ -655,11 +688,11 @@ export function createGymnast(R, world, opts = {}) {
     }
     { const a = parts.footL.body.translation(), b = parts.footR.body.translation(); res.feetApart = Math.hypot(a.x - b.x, a.z - b.z) - 0.18; }
     res.hands = false;
-    let peak = 0, t = 0, up = false, fin = false, adj = false, dir = 1; const watch = queue.length ? 0.3 : 0.6;
+    let peak = 0, t = 0, up = false, fin = false, adj = false, dir = 1, stepped = false; const watch = queue.length ? 0.3 : 0.6, lateFwd = toLane(com().v)[2] * face() > 0.3;
     while (t < watch) {
       if (touch.hands) res.hands = true;
       const k = Math.min(1, t / 0.06) * mode.assist; as.strength = k; as.com = k;
-      if (t <= (opts.reboundGrace ?? 0.17) && t > 0 && reboundNext() && !res.hands) { res.landing = 'rebound'; res.ded = 0; res.late = t; res.peak = peak; lateRebound = true; return res; } // a move queued just after touchdown still rebounds
+      if (t <= (opts.reboundGrace ?? 0.17) && t > 0 && !res.hands && (lateFwd ? punchNext() : reboundNext())) { res.landing = 'rebound'; res.ded = 0; res.late = t; res.peak = peak; lateRebound = lateFwd ? 'punchF' : 'rebound'; return res; } // a move queued just after touchdown still rebounds
       if (!up && t > 0.13) { up = true; setPose('stick', { gain: 1.3, blend: 0.24 }); as.lean = null; }
       // a clean landing flows straight on up: legs straighten and the arms carry on rising to the finish
       // slightly off balance but holding it: one foot shifts a little on its own to settle (no step, no deduction)
@@ -667,12 +700,12 @@ export function createGymnast(R, world, opts = {}) {
       if (up && !fin && t > (adj ? 0.5 : 0.34) && peak < 0.3 * mode.tol && !queue.length) { fin = true; setPose('salute', { gain: 1.2, blend: 0.34 }); }
       const err = Math.abs((st.theta - as.thetaRef) * face() - as.leanNow) + Math.abs(st.tilt);
       if (t > 0.05 && err > peak) { peak = err; dir = Math.sign((st.theta - as.thetaRef) * face() - as.leanNow) || 1; }
-      if (t > 0.3 && peak >= 0.4 * mode.tol && opts.landingSteps !== false) break; // off balance: go and step it out
-      if (peak > mode.fall + 0.35) { res.landing = 'fall'; res.ded = 1.0; res.peak = peak; return res; }
+      if (t > STEP_T && peak >= Math.min(0.4 * mode.tol, STEP_E) && opts.landingSteps !== false) { stepped = true; break; } // off balance: a foot goes out to catch him straight away, before the lean looks impossible
+      if (peak > Math.min(mode.fall + 0.35, mode.power > 1.2 ? 1.2 : 1.05)) { res.landing = 'fall'; res.ded = 1.0; res.peak = peak; return res; }
       t += dt; yield;
     }
     res.peak = peak;
-    if (peak < 0.4 * mode.tol) { res.landing = 'stuck'; res.ded = 0; }
+    if (peak < 0.4 * mode.tol && !stepped) { res.landing = 'stuck'; res.ded = 0; }
     else if (peak < 0.65 * mode.tol) { res.landing = 'small step'; res.ded = 0.1; }
     else { res.landing = 'large step'; res.ded = 0.3; }
     if (res.landing !== 'stuck' && opts.landingSteps !== false) yield* landingStep(dir * face(), res.landing === 'large step');
@@ -687,12 +720,14 @@ export function createGymnast(R, world, opts = {}) {
     as.hover = 1; as.lift = 1; as.liftY = Math.max(0.78, parts.pelvis.body.translation().y - groundY);
     const y0 = as.liftY, pose = { ...cmd.pose }; cmd.pose = pose; cmd.gain = 1.5; cmd.w = 6 / 0.08; st.pose = 'step';
     for (const J of joints) J.boostTo = 1;
+    const arm0 = {}; for (const J of joints) if (/^(sh|ab|el)/.test(J.name)) arm0[J.name] = J.pos;
     let p = 0.52; // start with a foot just leaving the floor
     for (let t = 0; t < T; t += dt) {
       const k = t / T, v = v0 * Math.sin(Math.PI * Math.min(1, k * 1.15)) ** 0.7 * (k < 0.87 ? 1 : 0);
       as.lean = 0.04 * f; as.drive = { vz: v * s, max: 700 }; as.liftY = y0 + (0.9 - y0) * smooth(k);
       const gt = gait(pose, p, Math.max(0.05, v), as.lean, as.liftY - 0.165, f); p += 1 / T * dt;
-      for (const sd of ['L', 'R']) { pose['sh' + sd] = -1.9; pose['ab' + sd] = 0.55; pose['el' + sd] = -0.25; }
+      // arms out for balance; stepping backward they circle back and up, one a little after the other
+      for (const [sd, ph] of [['L', 0], ['R', 0.9]]) { const c = f < 0 ? Math.sin(TAU * 1.3 * k + ph) * (1 - k) : 0; const m = smooth(t / 0.28); pose['sh' + sd] = arm0['sh' + sd] + (-1.9 + 0.8 * c - arm0['sh' + sd]) * m; pose['ab' + sd] = arm0['ab' + sd] + (0.55 + 0.25 * Math.abs(c) - arm0['ab' + sd]) * m; pose['el' + sd] = arm0['el' + sd] + (-0.25 - 0.3 * Math.abs(c) - arm0['el' + sd]) * m; } // the arms travel there from where they were, they do not jump
       pose.spine = 0.05; pose.neck = 0;
       yield;
     }
@@ -701,7 +736,7 @@ export function createGymnast(R, world, opts = {}) {
     for (let t = 0; t < 0.22; t += dt) { as.lift = 1 - t / 0.22; yield; }
     as.lift = 0;
   }
-  let lateRebound = false, resultDone = false, landRes = null, fl = null, skillT0 = 0, ctxEntry = 'stand';
+  let lateRebound = false, resultDone = false, landRes = null, fl = null, skillT0 = 0, ctxEntry = 'stand', cut = false, skipNext = 0, linkNow = false;
   function* recover(pose = 'stand', t = 0.45) {
     if (lateRebound) return;
     const k = queue.length ? 0.35 : 0.75; // straight on to the next move when there is one
@@ -711,7 +746,7 @@ export function createGymnast(R, world, opts = {}) {
     } else yield* wait(t * k);
   }
   function finish(def, res) {
-    res.id = def.id; res.name = def.name; res.fig = def.fig;
+    res.id = def.id; res.name = def.name; res.fig = def.fig; if (linkNow) res.link = true;
     res.ok = res.landing !== 'fall'; st.lastResult = res; resultDone = true;
     emit('result', { result: res });
     return res;
@@ -729,36 +764,80 @@ export function createGymnast(R, world, opts = {}) {
     st.wantUp = false;
     yield* getUp();
   }
+  // Getting up the way a person does: from the back he sits up, tucks the feet in and rocks forward onto them; from the front he
+  // pushes up on the hands and draws the knees under; then both rise from a deep squat. No lift until the feet are under him.
   function* getUp() {
     st.phase = 'getup'; st.ragdoll = false;
-    // face the nearest way along the lane, stand where we are
-    as.phiRef = Math.PI * Math.round(st.phi / Math.PI); as.phiRate = 0;
-    as.att = 'full'; as.thetaRef = upright(st.theta); as.lean = 0.5; as.com = 0; as.steer = null;
-    setPose('crouch', { gain: 0.7, blend: 0.45 });
-    as.liftY = 0.6;
-    for (let t = 0; t < 0.8; t += dt) { const k = smooth(t / 0.5); as.strength = 2.2 * k; as.lift = k; as.com = t > 0.45 ? 1.2 : 0; yield; }
-    setPose('stand', { gain: 1, blend: 0.4 }); as.lean = null;
-    for (let t = 0; t < 0.7; t += dt) { as.liftY = 0.6 + 0.37 * smooth(t / 0.5); as.lift = 1 - smooth((t - 0.4) / 0.3); as.com = 1.6; yield; }
-    as.lift = 0; ground(1.6);
+    as.phiRef = Math.PI * Math.round(st.phi / Math.PI); as.phiRate = 0; // face the nearest way along the lane
+    const d = face(), up = upright(st.theta), e0 = clamp(st.theta - up, -1.9, 1.9), prone = e0 * d > 0;
+    const y0 = Math.max(0.1, parts.pelvis.body.translation().y - groundY);
+    as.att = 'full'; as.thetaRef = st.theta; as.lean = 0; as.com = 0; as.steer = null; as.on = 'feet'; as.liftY = y0; as.lift = 0; as.strength = 0;
+    const ramp = function* (T, f) { for (let t = 0; t < T; t += dt) { f(smooth(t / T), t); yield; } f(1, T); };
+    emit('getUp', { from: prone ? 'front' : 'back' });
+    if (prone) {
+      // hands under the shoulders, press the chest up
+      setPose({ spine: -0.15, neck: -0.35, sh: -1.35, ab: 0.25, el: -1.7, hip: -0.1, kn: 0.15, an: 0.6 }, { gain: 0.8, blend: 0.4 });
+      yield* ramp(0.4, k => { as.strength = 0.8 * k; });
+      setPose({ spine: -0.25, neck: -0.4, sh: -1.3, ab: 0.2, el: -0.25, hip: -0.25, kn: 0.3, an: 0.3 }, { gain: 1.2, blend: 0.5, stiff: ARMS });
+      yield* ramp(GU.a, k => { as.strength = 0.8 + 1.0 * k; as.thetaRef = up + e0 * (1 - 0.22 * k); as.lift = 0.5 * k; as.liftY = y0 + (0.3 - y0) * k; });
+      // knees come under, weight back onto the feet, hands still on the floor
+      setPose({ spine: 0.5, neck: 0.1, sh: -1.25, ab: 0.2, el: -0.2, hip: -2.15, kn: 2.35, an: -0.5 }, { gain: 1.2, blend: 0.55 });
+      const e1 = e0 * 0.78;
+      yield* ramp(GU.b, k => { as.strength = 1.8 + 0.4 * k; as.thetaRef = up + e1 * (1 - k); as.lean = 1.0 * k; as.lift = 0.5 + 0.4 * k; as.liftY = 0.3 + 0.06 * k; as.com = touch.feet ? 1.2 * k : 0; });
+    } else {
+      // sit up, hands on the floor beside the hips, knees bending
+      setPose({ spine: 0.45, neck: 0.35, sh: 0.45, ab: 0.3, el: -0.3, hip: -1.25, kn: 1.3, an: 0.1 }, { gain: 0.9, blend: 0.55 });
+      yield* ramp(GU.a + 0.15, k => { as.strength = 1.8 * k; as.thetaRef = up + e0 + (-0.45 * d - e0) * k; as.lift = 0.35 * k; as.liftY = y0 + (0.14 - y0) * k; });
+      // feet tuck in close, arms reach forward, rock over the feet
+      setPose({ spine: 0.5, neck: 0.15, sh: -1.2, ab: 0.15, el: -0.2, hip: -2.15, kn: 2.4, an: -0.5 }, { gain: 1.2, blend: 0.5 });
+      yield* ramp(GU.b, k => { as.strength = 1.8 + 0.4 * k; as.thetaRef = up - 0.45 * d * (1 - k); as.lean = 1.0 * k; as.lift = 0.35 + 0.55 * k; as.liftY = 0.14 + 0.22 * k; as.com = touch.feet ? 1.2 * k : 0; });
+    }
+    // rise from the squat: legs push, trunk comes up last, arms hang then settle
+    setPose('crouch', { gain: 1.0, blend: 0.5 });
+    yield* ramp(GU.c * 0.5, k => { as.lean = 1.0 + (0.55 - 1.0) * k; as.liftY = 0.36 + 0.3 * k; as.com = 1.4; as.lift = 0.9; });
+    setPose('stand', { gain: 1, blend: 0.5 });
+    yield* ramp(GU.c * 0.5, k => { as.lean = 0.55 * (1 - k); as.liftY = 0.66 + 0.31 * k; as.com = 1.6; as.lift = 0.9 * (1 - k * k); });
+    as.lift = 0; as.lean = null; ground(1.6);
+    yield* wait(0.2);
     emit('gotUp', {});
   }
+  const GU = { a: 0.6, b: 0.7, c: 0.9 };
 
   // ----- skills -----
   // Each skill: { name, fig (official wording), entry: which states it can start from, run }.
   // run(def, o, ctx) is a generator; ctx.entry is 'stand' or 'rebound'; it returns 'stand' or 'rebound'.
   // 'rebound' = two-foot punch travelling backward, 'punchF' = two-foot punch travelling forward, 'hurdle' = running step onto one leg
   const nextTakes = e => queue.length && SKILLS[queue[0].id].entry.includes(e);
-  const reboundNext = () => nextTakes('rebound');
+  // Which way a move travels: +1 forward, -1 backward, 0 on the spot. Used to keep the momentum between moves.
+  const travelOf = def => def.dir ?? (def.run === saltoSkill ? (def.saltos ? (def.front || def.saltos > 0 ? 1 : -1) : 0) : 0);
+  const nextDef = () => queue.length && queue[0].id ? SKILLS[queue[0].id] : null;
+  // bounce out of a backward landing: the next move takes a rebound, or it goes forward (he turns in the bounce and carries on)
+  const reboundNext = () => { const n = nextDef(); return !!n && !n.apparatus && (n.entry.includes('rebound') || (opts.autoLink !== false && travelOf(n) > 0)); };
+  // bounce out of a forward landing: the next move takes a punch, or it goes backward (a round-off turns him)
+  const punchNext = () => { const n = nextDef(); return !!n && !n.apparatus && (n.entry.includes('punchF') || n.entry.includes('hurdle') || (opts.autoLink !== false && travelOf(n) < 0)); };
+  // The link between a backward move and a forward one: a low bounce with a half turn, so he faces the way he is already travelling.
+  function* turnLink(q) {
+    const ph0 = as.phiRef, v = toLane(com().v)[2], wasFwd = q.m > 0, vz = q.m * face() * clamp(v * q.m * face(), 1.4, 3.0);
+    st.phase = 'punch'; setPose('punch', { gain: 2.4, blend: 0.05 }); ground(0.6, 0);
+    yield* launch({ vy: 2.5, vz, w: 0 }, 0.08);
+    emit('link', { what: 'turn' });
+    st.phase = 'air'; as.att = 'full'; as.strength = 2.2; as.lean = 0; setPose('set', { gain: 1.5, blend: 0.14 });
+    for (let t = 0; t < 0.7 && !(touch.feet && t > 0.16); t += dt) { as.phiRef = ph0 + Math.PI * smooth(t / 0.3); if (t > 0.22) setPoseOnce('prep', { gain: 1.4, blend: 0.16 }); yield; }
+    as.phiRef = ph0 + Math.PI;
+    if (wasFwd) return nextTakes('rebound') ? 'rebound' : 'stand'; // now travelling backward
+    return nextTakes('punchF') ? 'punchF' : nextTakes('hurdle') ? 'hurdle' : 'stand';
+  }
+  const LINKS = { turn: { id: 'turnLink', name: 'Half turn', entry: ['stand', 'rebound', 'punchF', 'hurdle'], run: turnLink, link: true } };
   function* saltoSkill(def, o, ctx) {
     const back = def.saltos <= 0 && !def.front, shape = o.shape || def.shape;
     const pw = clamp(typeof o.power === 'function' ? o.power() : o.power ?? 1, 0, 1); // take-off quality from the player's timing
-    const P = mode.power * (0.84 + 0.16 * pw), d = face(), saltos = def.saltos * d, aim = (def.aim ?? 0) * d;
+    const P = mode.power * (0.84 + 0.16 * pw), d = face(), saltos = def.saltos * d, aim = ((ctx.entry === 'rebound' || ctx.entry === 'punchF' ? def.aimR : undefined) ?? def.aim ?? 0) * d;
     let vy, vz, T;
     if (ctx.entry === 'rebound' || ctx.entry === 'punchF') {
       st.phase = 'punch'; setPose('punch', { gain: 2.4, blend: 0.05 }); ground(0.6, 0);
       vy = (def.vyR ?? def.vy + (def.saltos ? 0.6 : 0.3)) * P; vz = def.vzR ?? (def.saltos ? (back ? -1.4 : 1.4) : ctx.entry === 'punchF' ? 0.9 : -0.9); T = 0.09; // a jump just carries on the way he was travelling
     } else {
-      st.phase = 'set'; ground(1.6); emit('cue', { what: 'takeoff', in: 0.37 }); setPose('crouch', { blend: o.quick ? 0.12 : 0.2 }); yield* wait(Math.max(0.03, (o.quick ? 0.13 : 0.26) - (ctx.skip || 0))); // one dip, arms swinging back, straight into the drive
+      st.phase = 'set'; ground(1.6); emit('cue', { what: 'takeoff', in: 0.37 }); setPose('crouch', { blend: o.quick ? 0.16 : 0.3 }); yield* wait(Math.max(0.03, (o.quick ? 0.13 : 0.26) - (ctx.skip || 0))); // one dip, arms swinging back, straight into the drive
       vy = def.vy * P; vz = def.vz ?? (back ? -0.5 : 0.7); T = 0.11;
       st.phase = 'push'; setPose(back ? 'push' : 'pushF', { gain: 2.2, blend: 0.08 }); ground(1.0, 0); as.lean = back ? -0.15 : 0.1;
     }
@@ -770,7 +849,7 @@ export function createGymnast(R, world, opts = {}) {
     const res = yield* flight({ saltos, twists: def.twists || 0, shape, aim, input: o.input, morphable: true });
     res.saltos = def.saltos + (res.extra || 0);
     const exit = back ? 'rebound' : 'punchF';
-    if (nextTakes(exit) && res.saltos) { finish(def, { ...res, landing: 'rebound', ded: 0 }); return exit; }
+    if ((back ? reboundNext() : punchNext()) && res.saltos) { finish(def, { ...res, landing: 'rebound', ded: 0 }); return exit; }
     yield* land(res);
     finish(def, res);
     if (res.landing === 'fall') return 'fall';
@@ -804,10 +883,25 @@ export function createGymnast(R, world, opts = {}) {
   // ----- supported (slow) moves: the upright torque tracks a moving reference while hands or feet carry the weight -----
   const ARMS = { el: 5, sh: 3, ab: 3 };
   const quality = (res, dev) => { res.peak = dev; if (dev < 0.2 * mode.tol) { res.landing = 'stuck'; res.ded = 0; } else if (dev < 0.45 * mode.tol) { res.landing = 'small step'; res.ded = 0.1; } else { res.landing = 'large step'; res.ded = 0.3; } return res; };
-  function* handstandSkill(def, o) {
+  const FH = { vy: 2.3, vz: 2.2, w: 6.0, aim: 2.85 };
+  const SNAP = { vy: 1.7, vz: 1.0, w: 8, lean: 0.3 };
+  function* handstandSkill(def, o, ctx) {
     const d = face(), hold = o.hold ?? def.hold ?? 1.0; let th0 = upright(st.theta);
-    let t = 0, dev = 0;
-    if (def.backRoll) { // backward roll that opens out through the hands to handstand
+    let t = 0, dev = 0, back = false;
+    if (ctx && ctx.entry === 'rebound' && !def.press && !def.backRoll) { // coming out of a backward move: carry on backwards, flic onto the hands and stop there
+      back = true;
+      st.phase = 'push'; setPose('arch', { gain: 2.3, blend: 0.1 }); ground(0.5, 0); as.lean = -0.5;
+      yield* launch({ vy: FH.vy, vz: -FH.vz * d, w: -FH.w * d }, 0.08);
+      st.phase = 'air'; as.att = 'air'; as.strength = 1; as.com = 0;
+      as.steer = { target: th0 - FH.aim * d, h: groundY + 0.82, k: Math.max(0.6, mode.air) };
+      while (!(touch.hands && t > 0.08) && t < 0.7) { t += dt; yield; }
+      emit('hands', {});
+      st.phase = 'support'; as.steer = null; as.att = 'full'; as.thetaRef = st.theta; as.strength = 2.8; as.lean = 0; as.on = 'hands'; as.com = 1.6; as.lift = 0.5; as.liftY = 1.0;
+      setPose('handstand', { gain: 1.9, blend: 0.3, stiff: ARMS });
+      const a0 = st.theta; th0 -= d * TAU;
+      for (t = 0; t < 0.45; t += dt) { as.thetaRef = a0 + (th0 + d * Math.PI - a0) * smooth(t / 0.38); yield; }
+      as.lift = 0.4;
+    } else if (def.backRoll) { // backward roll that opens out through the hands to handstand
       st.phase = 'set'; ground(1.6); setPose('squat', { blend: 0.32 }); yield* wait(0.34);
       st.phase = 'roll'; st.allowBody = true; as.com = 0; as.lean = 0; as.strength = 2.6;
       setPose({ spine: 0.75, neck: 0.7, sh: -2.9, el: -1.3, hip: -2.3, kn: 2.4, an: 0.2 }, { gain: 1.5, blend: 0.25 });
@@ -859,17 +953,33 @@ export function createGymnast(R, world, opts = {}) {
       for (t = 0; t < 0.6 && !(touch.feet && !touch.body && t > 0.12); t += dt) yield;
       as.drive = null; st.allowBody = false; as.lean = null;
       ground(2.0); as.lift = 0.6; as.liftY = 0.55; yield* wait(0.15);
+      if (queue.length) { finish(def, holdResult({ shape: 'handstand', hold }, bal, dev)); return yield* rollExit(1); }
       setPose('stick', { blend: 0.32 }); as.liftY = 0.9; yield* wait(0.34); as.lift = 0;
       finish(def, holdResult({ shape: 'handstand', hold }, bal, dev));
       yield* recover('stand', 0.35);
       return 'stand';
     }
+    if ((cut || back || (def.backRoll && queue.length)) && !bal.lost) { // a new move was asked for: snap down off the hands onto both feet and bounce straight into it
+      st.phase = 'block'; as.lift = 0; setPose('snap', { gain: 2.2, blend: 0.16, stiff: ARMS });
+      yield* launch({ vy: SNAP.vy, vz: -SNAP.vz * d, w: -SNAP.w * d }, 0.08);
+      st.phase = 'air'; as.att = 'air'; as.strength = 1; as.steer = { target: th0 + d * 0.2, h: groundY + 0.82, k: Math.max(0.6, mode.air) };
+      for (t = 0; !(touch.feet && t > 0.05) && t < 0.7; t += dt) yield;
+      const res = holdResult({ shape: 'handstand', hold, snapDown: true }, bal, dev);
+      if (reboundNext()) { finish(def, { ...res, landing: 'rebound', ded: 0 }); return 'rebound'; }
+      const q0 = { landing: res.landing, ded: res.ded };
+      yield* land(res, { lean: SNAP.lean });
+      if (res.landing !== 'fall') Object.assign(res, q0);
+      finish(def, res);
+      if (res.landing === 'fall') return 'fall';
+      yield* recover('stand', 0.35);
+      return 'stand';
+    }
     // step down: one leg reaches for the floor while the hands still carry him, then he stands up over it
     st.phase = 'down'; setPose(def.backRoll ? { neck: -0.3, sh: -3.05, hip: -1.9, kn: 0.15, an: -0.2 } : 'stepDown', { gain: 1.5, blend: 0.45, stiff: ARMS }); as.lift = 0.3; as.liftY = 0.95;
-    for (t = 0; t < 0.9 && !(touch.feet && t > 0.25); t += dt) { as.thetaRef = th0 + d * (Math.PI - 0.75 * smooth(t / 0.55)); yield; }
+    for (t = 0; t < 0.9 && !(touch.feet && t > 0.25); t += dt * (cut ? 1.6 : 1)) { as.thetaRef = th0 + d * (Math.PI - 0.75 * smooth(t / 0.55)); yield; }
     const a1 = as.thetaRef; as.on = 'feet'; as.com = 1.3; as.lift = 0.9; as.liftY = 0.9;
     setPose(def.backRoll ? 'stick' : 'lunge', { gain: 1.2, blend: 0.5 });
-    for (t = 0; t < 0.6; t += dt) { as.thetaRef = a1 + (th0 - a1) * smooth(t / 0.48); as.lift = 0.9 * (1 - smooth((t - 0.35) / 0.25)); yield; }
+    for (t = 0; t < 0.6; t += dt * (cut ? 1.6 : 1)) { as.thetaRef = a1 + (th0 - a1) * smooth(t / 0.48); as.lift = 0.9 * (1 - smooth((t - 0.35) / 0.25)); yield; }
     as.lift = 0;
     const res = holdResult({ shape: 'handstand', hold }, bal, dev);
     finish(def, res);
@@ -883,12 +993,12 @@ export function createGymnast(R, world, opts = {}) {
     emit('cue', { what: 'hold', in: 0, hold });
     for (; t < hold; t += dt) {
       const u0 = o.input ? o.input().balance : undefined, player = u0 !== undefined;
-      const hard = (o.wobble ?? (player ? 1 : 0.3)) / mode.tol;
+      const hard = (o.wobble ?? (player ? 1 : 0.45)) / mode.tol;
       const n = 0.6 * Math.sin(3.1 * t + ph) + 0.4 * Math.sin(7.3 * t + 2.3 * ph);
       const u = player ? clamp(u0, -1, 1) : clamp(-3 * w - 1.2 * vw, -1, 1);
       vw += (2.2 * w + 1.5 * hard * n + 5 * u - 1.0 * vw) * dt; w += vw * dt;
       peak = Math.max(peak, Math.abs(w)); st.wobble = clamp(w, -1, 1); apply(st.wobble);
-      if (Math.abs(w) > 1) break;
+      if (Math.abs(w) > 1 || cut) break;
       yield;
     }
     const lost = Math.abs(w) > 1; st.wobble = 0;
@@ -908,8 +1018,8 @@ export function createGymnast(R, world, opts = {}) {
     for (; t < 1.0; t += dt) { as.lean = lean * smooth(t / 0.85); yield; }
     st.phase = 'hold';
     const bal = yield* balanceHold(hold, o, w => { as.lean = lean + 0.2 * w; dev = Math.max(dev, Math.abs(st.tilt) + Math.abs(st.theta - as.thetaRef - as.leanNow)); });
-    st.phase = 'rise'; setPose('salute', { gain: 1.2, blend: bal.lost ? 0.35 : 0.7 });
-    const l0 = as.lean, Tr = bal.lost ? 0.45 : 0.85;
+    st.phase = 'rise'; setPose('salute', { gain: 1.2, blend: bal.lost || cut ? 0.35 : 0.7 });
+    const l0 = as.lean, Tr = bal.lost || cut ? 0.45 : 0.85;
     for (t = 0; t < Tr; t += dt) { as.lean = l0 * (1 - smooth(t / (Tr * 0.85))); yield; }
     as.lean = null; ground(1.6);
     finish(def, holdResult({ shape: def.pose, hold }, bal, dev));
@@ -945,11 +1055,20 @@ export function createGymnast(R, world, opts = {}) {
     ground(2.0); as.lift = 0.6; as.liftY = 0.55; yield* wait(0.15);
     const dev = Math.abs((st.theta - as.thetaRef) * d - 0.75) + Math.abs(st.tilt);
     const res = quality({ shape: 'dive', peakY }, dev * 0.5);
+    if (queue.length) { finish(def, res); return yield* rollExit(1); }
     setPose('stick', { blend: 0.32 }); as.liftY = 0.9; yield* wait(0.34); as.lift = 0;
     finish(def, res);
     yield* recover('stand', 0.35);
     return 'stand';
   }
+  // leaving a roll in the squat with a move queued: straight on; if that move goes the other way, bounce so the half turn link can face him round
+  function* rollExit(dirn) {
+    const n = nextDef(); if (n && !n.apparatus && opts.autoLink !== false && travelOf(n) * dirn < 0) return dirn > 0 ? 'punchF' : 'rebound';
+    if (mode.tol <= 1) { setPose('stick', { blend: RX.b }); as.liftY = 0.9; yield* wait(RX.t); as.lift = 0; } // Real: up onto the legs first, the take-off needs a firm base
+    else skipNext = 0.12;
+    return 'stand';
+  }
+  const RX = { b: 0.24, t: 0.18 };
   function* endoSkill(def, o) { // forward roll up to a straddle stand, press to a moment in handstand, roll out
     yield* rollSkill({ ...def, dir: 1, quiet: true });
     return yield* handstandSkill({ ...def, press: true, rollOut: true, fold0: 1.3, hold: 0.35 }, o);
@@ -970,6 +1089,7 @@ export function createGymnast(R, world, opts = {}) {
     ground(2.0); as.lift = 0.6; as.liftY = 0.55; yield* wait(0.15);
     const dev = Math.abs((st.theta - as.thetaRef) * face() - 0.75) + Math.abs(st.tilt);
     const res = quality({ shape: 'roll' }, dev * 0.5);
+    if (queue.length && !def.quiet) { finish(def, res); return yield* rollExit(def.dir); } // the legs push straight up into the next move
     if (def.quiet) { // straight up into a folded straddle stand, weight still helped, ready to press
       setPose('pressFold', { gain: 1.3, blend: 0.4 }); as.lift = 0.9; as.lean = 0; const a0 = as.thetaRef;
       for (t = 0; t < 0.42; t += dt) { const k = smooth(t / 0.38); as.liftY = 0.55 + 0.17 * k; as.thetaRef = a0 + face() * 1.3 * k; yield; }
@@ -985,6 +1105,7 @@ export function createGymnast(R, world, opts = {}) {
   function* wheelSkill(def, o, ctx) {
     const d = face(), th0 = upright(st.theta), ph0 = as.phiRef, round = !!def.round;
     const fast = ctx.entry === 'hurdle';
+    const fwdOut = !round && !!nextDef() && travelOf(nextDef()) > 0; // cartwheel into a forward move: turn out to face the way he is going
     if (!fast) {
       st.phase = 'set'; ground(1.6); setPose('lunge', { blend: 0.3 }); yield* wait(0.32);
     } else ground(1.6, 0);
@@ -995,14 +1116,14 @@ export function createGymnast(R, world, opts = {}) {
     for (; t < T; t += dt) {
       const k = t / T, a = end * (0.12 * k + 0.88 * smooth(k));
       as.thetaRef = th0 + d * a;
-      as.phiRef = ph0 + (a < 3.3 ? Math.PI / 2 * smooth(a / 1.5) : Math.PI / 2 * (1 + smooth((a - 3.3) / (end - 3.3))));
+      as.phiRef = ph0 + (a < 3.3 ? Math.PI / 2 * smooth(a / 1.5) : Math.PI / 2 * (1 + (fwdOut ? -1 : 1) * smooth((a - 3.3) / (end - 3.3))));
       as.liftY = 0.95 + 0.3 * Math.sin(Math.min(a, Math.PI * 1.4) / 2) ** 2;
       if (!hands && touch.hands) { hands = true; emit('hands', {}); }
       if (round && a > 2.6) setPoseOnce('snap', { gain: 2.2, blend: 0.16, stiff: ARMS });
       if (!round && a > 4.0) setPoseOnce('wheelIn', { gain: 1.4, blend: 0.25 });
       yield;
     }
-    as.phiRef = ph0 + Math.PI; as.lift = 0; as.drive = null;
+    as.phiRef = ph0 + (fwdOut ? 0 : Math.PI); as.lift = 0; as.drive = null;
     if (round) { // snap down: leave the hands and fly to the feet, travelling backward (he now faces the start)
       st.phase = 'block';
       yield* launch({ vy: 1.7, vz: 2.9 * d, w: 8.0 * d }, 0.08);
@@ -1014,7 +1135,7 @@ export function createGymnast(R, world, opts = {}) {
       finish(def, res);
       if (res.landing === 'fall') return 'fall';
     } else {
-      st.phase = 'land'; ground(2.2, 1.2); as.thetaRef = th0 + d * TAU; setPose('lunge', { blend: 0.3 }); yield* wait(0.45);
+      st.phase = 'land'; ground(2.2, 1.2); as.thetaRef = th0 + d * TAU; setPose('lunge', { blend: 0.3 }); yield* wait(queue.length ? 0.24 : 0.45);
       finish(def, quality({ shape: 'cartwheel' }, Math.abs(st.theta - as.thetaRef) + Math.abs(st.tilt)));
     }
     yield* recover(queue.length ? 'stand' : 'salute', queue.length ? 0.35 : 0.6);
@@ -1077,12 +1198,14 @@ export function createGymnast(R, world, opts = {}) {
       const gt = gait(pose, p, v, lean, as.liftY - 0.165); f = gt.f; p += f * dt;
       as.liftY = base + bob * Math.cos(2 * TAU * (p - (gt.sf + 0.5) / 2)); // highest in the middle of each flight
     };
-    const wantsHurdle = nextTakes('hurdle'), wantsPunch = nextTakes('punchF');
+    const backNext = () => { const n = nextDef(); return !!n && opts.autoLink !== false && travelOf(n) < 0 && n.entry.includes('rebound'); }; // run into a backward move: a round-off links them
+    let wantsHurdle = nextTakes('hurdle') || backNext(), wantsPunch = !wantsHurdle && nextTakes('punchF');
     const tail = wantsHurdle || wantsPunch ? 0.9 : 0.6;
     if (o.to !== undefined) { // hurdle so the feet come down at lane position o.to (e.g. the springboard)
-      while (o.to * d - lz() > Math.max(2.5, v) * 0.36 + 0.05) { tick(speedOf()); yield; }
+      while (!cut && o.to * d - lz() > Math.max(2.5, v) * 0.36 + 0.05) { tick(speedOf()); yield; }
     } else {
-      while (lz() - z0 < dist - tail) { tick(speedOf()); yield; }
+      while (!cut && lz() - z0 < dist - tail) { tick(speedOf()); yield; }
+      if (cut) { wantsHurdle = nextTakes('hurdle') || backNext(); wantsPunch = !wantsHurdle && nextTakes('punchF'); } // a new move cuts the run short: hurdle on the next step
       if (wantsHurdle || wantsPunch) while ((p - Math.floor(p)) > 0.06) { tick(speedOf()); yield; }
     }
     if (wantsHurdle || wantsPunch) { // hurdle: a long low skip off one leg
@@ -1097,7 +1220,7 @@ export function createGymnast(R, world, opts = {}) {
       finish(def, { shape: 'run', speed: v, landing: 'rebound', ded: 0 });
       return wantsPunch ? 'punchF' : 'hurdle';
     }
-    while (v > 0.6) { tick(0); yield; } // slow to a stop
+    while (v > (cut ? 1.6 : 0.6)) { tick(0); yield; } // slow to a stop
     legsCollide(true); as.hover = 0; as.drive = null;
     for (let t = 0; t < 0.25; t += dt) { as.lift = 1 - t / 0.25; yield; }
     finish(def, { shape: 'run', speed: 0, landing: 'stuck', ded: 0 });
@@ -1121,7 +1244,7 @@ export function createGymnast(R, world, opts = {}) {
     as.steer = { target: th0 + d * (TAU - 0.12), h: groundY + 0.9, k: Math.max(0.6, mode.air) };
     for (t = 0; !(touch.feet && t > 0.05) && t < 0.8; t += dt) { if (t > 0.1) setPoseOnce('prep', { gain: 1.4, blend: 0.18 }); yield; }
     const res = { saltos: 1, twists: 0, shape: 'handspring', err: (st.theta - (th0 + TAU * d)) * d };
-    if (nextTakes('punchF')) { finish(def, { ...res, landing: 'rebound', ded: 0 }); return 'punchF'; }
+    if (punchNext()) { finish(def, { ...res, landing: 'rebound', ded: 0 }); return 'punchF'; }
     yield* land(res, { lean: 0.1 });
     finish(def, res);
     if (res.landing === 'fall') return 'fall';
@@ -1186,6 +1309,7 @@ export function createGymnast(R, world, opts = {}) {
   }
   // one tick of swinging: shape the body by where it is in the swing and regulate the swing energy
   function swingTick(bar, sg, Et, k = 1, tap = true) {
+    if (kit.over.swingTick) return kit.over.swingTick(bar, sg, Et, k, tap);
     const b = barState(bar), TW = TAU, x = (((b.psi * sg) % TW) + TW) % TW; // 0 = bottom, pi = top, rising in front
     const big = Et > MASS * G * b.R * 1.2;
     const want = x > 5.75 || x < 0.3 ? 'hbArch' : x < 2.3 ? 'hbKick' : 'hang';
@@ -1326,6 +1450,7 @@ export function createGymnast(R, world, opts = {}) {
   // angle th (+ = legs behind, pi = handstand), arms kept upright by matching the shoulder angle to it.
   const pb = { A: 0, phi: 0, th0: 0, th: 0 };
   function supportShape(th, hip = 0, kn = 0) {
+    if (kit.over.supportShape) return kit.over.supportShape(th, hip, kn);
     pb.th = th; as.att = 'full'; as.strength = 2.8; as.com = 0; as.lift = 0; as.lean = 0; as.steer = null; as.drive = null; as.on = 'feet';
     as.thetaRef = pb.th0 + face() * th;
     const up = clamp(th, 0, 1), fr = clamp(-th, 0, 1);
@@ -1335,6 +1460,7 @@ export function createGymnast(R, world, opts = {}) {
   }
   // one tick of support swing toward amplitude At (radians behind; the front swing is capped by the shoulders and finished with a pike)
   function supportTick(At) {
+    if (kit.over.supportTick) return kit.over.supportTick(At);
     pb.A = Math.max(0, pb.A + clamp(At - pb.A, -1.3 * dt, 0.9 * dt));
     const w = 3.5 / (1 + 0.4 * Math.max(0, pb.A - 0.8)); pb.phi += w * dt;
     const sn = Math.sin(pb.phi), Af = Math.min(pb.A, 0.95);
@@ -1597,25 +1723,25 @@ export function createGymnast(R, world, opts = {}) {
     S('backTuck', 'Back tuck', 'Salto backward tucked', { vy: 4.4, aim: -0.25 }),
     S('backPike', 'Back pike', 'Salto backward piked', { shape: 'pike', vy: 4.5, aim: -0.25 }),
     S('backLayout', 'Back layout', 'Salto backward stretched', { shape: 'layout', vy: 4.7, aim: -0.25 }),
-    S('backFull', 'Back full', 'Salto backward stretched with 1/1 twist', { shape: 'layout', twists: 1, vy: 4.8, aim: -0.25 }),
-    S('backDoubleFull', 'Double full', 'Salto backward stretched with 2/1 twist', { shape: 'layout', twists: 2, vy: 5.0, aim: -0.45 }),
+    S('backFull', 'Back full', 'Salto backward stretched with 1/1 twist', { shape: 'layout', twists: 1, vy: 4.8, aim: -0.25, aimR: 0.02 }),
+    S('backDoubleFull', 'Double full', 'Salto backward stretched with 2/1 twist', { shape: 'layout', twists: 2, vy: 5.0, aim: -0.15 }),
     S('doubleBack', 'Double back tuck', 'Double salto backward tucked', { saltos: -2, vy: 5.6, aim: -0.25 }),
     S('frontTuck', 'Front tuck', 'Salto forward tucked', { saltos: 1, front: true, vy: 4.4, vz: 1.0, vzR: 0.8, aim: -0.12 }),
     S('frontPike', 'Front pike', 'Salto forward piked', { saltos: 1, front: true, shape: 'pike', vy: 4.6, vz: 1.0, aim: -0.06 }),
-    { id: 'backHandspring', name: 'Back handspring', fig: 'Flic-flac', entry: ['stand', 'rebound'], run: handspringBack },
-    { id: 'handstand', name: 'Handstand', fig: 'Handstand (2 s)', entry: ['stand'], run: handstandSkill },
+    { id: 'backHandspring', dir: -1, name: 'Back handspring', fig: 'Flic-flac', entry: ['stand', 'rebound'], run: handspringBack },
+    { id: 'handstand', name: 'Handstand', fig: 'Handstand (2 s)', entry: ['stand', 'rebound'], run: handstandSkill },
     { id: 'pressHandstand', name: 'Press to handstand', fig: 'Straddle press to handstand (2 s)', entry: ['stand'], run: handstandSkill, press: true, hold: 2 },
     { id: 'scale', name: 'Scale', fig: 'Front scale (2 s)', entry: ['stand'], run: scaleSkill, pose: 'scale' },
     { id: 'arabesque', name: 'Arabesque', fig: 'Arabesque (2 s)', entry: ['stand'], run: scaleSkill, pose: 'arabesque' },
-    { id: 'diveRoll', name: 'Dive roll', fig: 'Dive roll', entry: ['stand', 'punchF'], run: diveRollSkill },
-    { id: 'backRollHandstand', name: 'Back roll to handstand', fig: 'Roll backward to handstand, pike down', entry: ['stand'], run: handstandSkill, backRoll: true, hold: 0.4 },
-    { id: 'endoRoll', name: 'Endo roll', fig: 'Straddle roll forward to handstand, roll forward', entry: ['stand'], run: endoSkill },
-    { id: 'forwardRoll', name: 'Forward roll', fig: 'Roll forward', entry: ['stand'], run: rollSkill, dir: 1 },
-    { id: 'backwardRoll', name: 'Backward roll', fig: 'Roll backward', entry: ['stand'], run: rollSkill, dir: -1 },
-    { id: 'cartwheel', name: 'Cartwheel', fig: 'Cartwheel', entry: ['stand', 'hurdle'], run: wheelSkill },
-    { id: 'roundoff', name: 'Round-off', fig: 'Round-off', entry: ['stand', 'hurdle'], run: wheelSkill, round: true },
-    { id: 'frontHandspring', name: 'Front handspring', fig: 'Handspring forward', entry: ['stand', 'hurdle'], run: handspringFront },
-    { id: 'run', name: 'Run', fig: 'Run', entry: ['stand'], run: runSkill },
+    { id: 'diveRoll', dir: 1, name: 'Dive roll', fig: 'Dive roll', entry: ['stand', 'punchF'], run: diveRollSkill },
+    { id: 'backRollHandstand', dir: -1, name: 'Back roll to handstand', fig: 'Roll backward to handstand, pike down', entry: ['stand'], run: handstandSkill, backRoll: true, hold: 0.4 },
+    { id: 'endoRoll', dir: 1, name: 'Endo roll', fig: 'Straddle roll forward to handstand, roll forward', entry: ['stand'], run: endoSkill },
+    { id: 'forwardRoll', dir: 1, name: 'Forward roll', fig: 'Roll forward', entry: ['stand'], run: rollSkill, dir: 1 },
+    { id: 'backwardRoll', dir: -1, name: 'Backward roll', fig: 'Roll backward', entry: ['stand'], run: rollSkill, dir: -1 },
+    { id: 'cartwheel', dir: 1, name: 'Cartwheel', fig: 'Cartwheel', entry: ['stand', 'hurdle'], run: wheelSkill },
+    { id: 'roundoff', dir: 1, name: 'Round-off', fig: 'Round-off', entry: ['stand', 'hurdle'], run: wheelSkill, round: true },
+    { id: 'frontHandspring', dir: 1, name: 'Front handspring', fig: 'Handspring forward', entry: ['stand', 'hurdle'], run: handspringFront },
+    { id: 'run', dir: 1, name: 'Run', fig: 'Run', entry: ['stand'], run: runSkill },
     { id: 'vaultHandspring', name: 'Handspring vault', fig: 'Handspring forward', entry: ['punchF'], run: vaultSkill, apparatus: 'vault', saltos: 1, shape: 'layout' },
     { id: 'vaultFrontTuck', name: 'Handspring front tuck', fig: 'Handspring forward and salto forward tucked', entry: ['punchF'], run: vaultSkill, apparatus: 'vault', saltos: 2, shape: 'tuck', vy: 3.9 },
     { id: 'vaultFrontPike', name: 'Handspring front pike', fig: 'Handspring forward and salto forward piked', entry: ['punchF'], run: vaultSkill, apparatus: 'vault', saltos: 2, shape: 'pike', vy: 4.3 },
@@ -1649,11 +1775,21 @@ export function createGymnast(R, world, opts = {}) {
   let cur = null, curDef = null, entry = 'stand';
   function* hangIdle() { st.phase = 'hang'; hangAssist(); const sg = face(); while (!queue.length) { swingTick(hangBar, sg, 0, 0.6); yield; } return 'hang'; }
   function* idle() { st.phase = 'idle'; ground(1.6); if (st.pose !== 'stand' && st.pose !== 'salute') setPose('stand', { blend: 0.35 }); while (!queue.length) yield; return 'stand'; }
-  const idleFor = () => entry === 'hang' ? hangIdle() : entry === 'support' ? supportIdle() : idle();
+  const idleFor = () => entry === 'hang' ? (kit.idles.hang || hangIdle)() : entry === 'support' ? (kit.idles.support || supportIdle)() : idle();
   function startNext() {
     st.allowBody = false;
     if (queue.length) {
-      const q = queue.shift(); curDef = SKILLS[q.id];
+      const nd = SKILLS[queue[0].id];
+      if (nd && !nd.apparatus && (entry === 'rebound' || entry === 'punchF' || entry === 'hurdle')) { // keep the momentum: link moves that travel opposite ways
+        const vrel = toLane(com().v)[2] * face(), m = vrel > 1.5 ? 1 : vrel < -1.5 ? -1 : entry === 'rebound' ? -1 : 1, need = travelOf(nd), auto = opts.autoLink !== false;
+        if (auto && need < 0 && m > 0 && nd.entry.includes('rebound') && vrel > 2.4) { queue.unshift({ id: 'roundoff', opts: { link: true } }); entry = 'hurdle'; }
+        else if (auto && need * m < 0) queue.unshift({ link: 'turn', m });
+        else if (entry === 'punchF' && !nd.entry.includes('punchF') && nd.entry.includes('hurdle')) entry = 'hurdle';
+        else if (m > 0 && entry === 'rebound') entry = nd.entry.includes('punchF') ? 'punchF' : 'stand';
+        else if (m < 0 && entry !== 'rebound') entry = nd.entry.includes('rebound') ? 'rebound' : 'stand';
+      }
+      const q = queue.shift(); curDef = q.link ? LINKS[q.link] : SKILLS[q.id]; linkNow = !!(q.link || (q.opts && q.opts.link));
+      if (q.link) { st.skill = curDef.id; resultDone = false; skillT0 = st.t; ctxEntry = entry; fl = null; cut = false; cur = curDef.run(q); return; }
       if (!curDef.entry.includes(entry)) {
         const on = entry === 'hang' || entry === 'support', needs = curDef.entry[0] === 'hang' || curDef.entry[0] === 'support';
         if (on || needs) { queue.length = 0; emit('skipped', { id: q.id, why: on ? 'on the bar' : 'not on the bar' }); curDef = null; st.skill = null; cur = idleFor(); return; }
@@ -1661,13 +1797,13 @@ export function createGymnast(R, world, opts = {}) {
       }
       legsCollide(true);
       st.skill = q.id; emit('skillStart', { id: q.id, name: curDef.name, entry });
-      resultDone = false; skillT0 = st.t; ctxEntry = entry; fl = null;
-      cur = curDef.run(curDef, q.opts || {}, { entry });
+      resultDone = false; skillT0 = st.t; ctxEntry = entry; fl = null; cut = false;
+      cur = curDef.run(curDef, q.opts || {}, { entry, skip: skipNext }); skipNext = 0;
     } else { curDef = null; st.skill = null; cur = idleFor(); }
   }
   function swap(q, e, skip) { // drop the running move and go straight into another from the state he is in
     const def = SKILLS[q.id]; if (cur) cur.return(); queue.length = 0; if (!def.entry.includes(e)) e = 'stand';
-    curDef = def; st.skill = q.id; st.allowBody = false; st.adjust = null; legsCollide(true); as.hover = 0; as.drive = null; fl = null; lateRebound = false; resultDone = false; skillT0 = st.t; ctxEntry = e; entry = e;
+    curDef = def; st.skill = q.id; st.allowBody = false; st.adjust = null; legsCollide(true); as.hover = 0; as.drive = null; fl = null; lateRebound = false; resultDone = false; cut = false; linkNow = false; skillT0 = st.t; ctxEntry = e; entry = e;
     emit('skillStart', { id: q.id, name: def.name, entry: e, interrupt: true });
     cur = def.run(def, q.opts || {}, { entry: e, skip });
   }
@@ -1687,13 +1823,30 @@ export function createGymnast(R, world, opts = {}) {
     const r = cur.next();
     if (r.done) {
       if (r.value === 'fall') { cur = null; fall('landing'); cur.next(); }
-      else { entry = lateRebound && r.value !== 'fall' ? 'rebound' : r.value || 'stand'; lateRebound = false; startNext(); cur.next(); }
+      else { entry = lateRebound && r.value !== 'fall' ? lateRebound : r.value || 'stand'; lateRebound = false; startNext(); cur.next(); }
     }
-    driveJoints(); applyAssists();
+    driveJoints(); applyAssists(); if (kit.hooks.step) kit.hooks.step();
   }
 
+  // ----- kit: the internals, for add-on modules (apparatus.js replaces the apparatus runners; moves.js can build new motions) -----
+  const kit = {
+    R, world, dt, opts, mode, sb, parts, list, joints, st, cmd, as, touch, grips, sliding, queue, events, SKILLS, POSES, MASS, ARMS, pb, eX, laneQ,
+    math: { TAU, clamp, smooth, qmul, qconj, qaxis, qrot, rotvec, dot, cross },
+    expandPose, poseInertia, toLane, fromLane, emit, setPose, setPoseOnce, com, spin, timeTo, torqueBoth, nudge, wait, launch, ground, flight, land, recover, finish, quality,
+    face, upright, handPos, grab, release, releaseAll, barState, swingTick, kickOf, kickCue, giantE, hangAssist, ringBarUpdate, supportShape, supportTick, armAim, armsCollide, legsCollide, slideGrips, balanceHold, holdResult, planSpin, pbCue, LAND_H, I_PREP,
+    idles: {}, // idles.hang / idles.support: generator functions that replace the built-in waiting on the bar / in support
+    over: {},  // over.supportShape / over.supportTick / over.swingTick: replace those built-in helpers (same arguments), so the built-in runners use them too
+    hooks: {}, // hooks.step(): called every tick after the joints and assists, for extra forces
+    get G() { return G; }, get groundY() { return groundY; }, set groundY(v) { groundY = v; },
+    get hangBar() { return hangBar; }, set hangBar(v) { hangBar = v; },
+    get psiRaw() { return psiRaw; }, set psiRaw(v) { psiRaw = v; },
+    get kickArmed() { return kickArmed; }, set kickArmed(v) { kickArmed = v; },
+    get entry() { return entry; },
+  };
   const api = {
-    VERSION, parts, list, joints, st, events, touch, mode, SKILLS, mass: MASS,
+    kit, VERSION, parts, list, joints, st, events, touch, mode, SKILLS, mass: MASS,
+    /** somersault spin about the lateral axis: { L angular momentum, I inertia, w = L / I } */
+    spin: () => spin(),
     /** advance the controller one tick; call just before world.step() */
     step,
     /** queue one or more skills: perform('backHandspring', 'backTuck') or perform({id, opts}) */
@@ -1714,10 +1867,14 @@ export function createGymnast(R, world, opts = {}) {
       if (ph === 'set' || ph === 'push' || ph === 'punch') { swap(q, ctxEntry, st.t - skillT0); return true; }
       if (ph === 'land' || ph === 'recover' || ph === 'step' || ph === 'bounce') {
         if (!resultDone) finish(curDef, { ...(landRes || {}), landing: 'rebound', ded: 0, interrupted: true });
-        const fwd = toLane(com().v)[2] * face() > 0.3, e = fwd && def.entry.includes('punchF') ? 'punchF' : def.entry.includes('rebound') ? 'rebound' : def.entry.includes('punchF') ? 'punchF' : 'stand';
+        const vr = toLane(com().v)[2] * face();
+        if (opts.autoLink !== false && travelOf(def) * vr < 0 && Math.abs(vr) > 0.6) { // still travelling the other way: bounce, turn (or round-off) and carry on
+          if (cur) cur.return(); queue.length = 0; queue.push(q); entry = vr > 0 ? 'punchF' : 'rebound'; lateRebound = false; st.adjust = null; legsCollide(true); as.hover = 0; as.drive = null; as.lift = 0; startNext(); return true;
+        }
+        const fwd = vr > 0.3, e = fwd && def.entry.includes('punchF') ? 'punchF' : def.entry.includes('rebound') ? 'rebound' : def.entry.includes('punchF') ? 'punchF' : 'stand';
         swap(q, e, 0.2); return true;
       }
-      queue.length = 0; queue.push(q); return true; // mid-tumble: carries on to the feet, then goes
+      queue.length = 0; queue.push(q); cut = true; return true; // mid-tumble: carries on to the feet (holds end, exits hurry), then goes
     },
     /** true while a flight can still be changed by interrupt() */
     get canMorph() { return !!fl; },

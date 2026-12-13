@@ -5643,6 +5643,7 @@ function tick2() {
 function onGymEvent(ev) {
   const P = G.pass2;
   if (ev.type === 'result' && ev.result && ev.result.link) return;   // physics-inserted link moves (round-off / turn between opposite moves) are not scored
+  if (ev.type === 'result' && ev.result) G.lastResId = ev.result.id;   // id for gym:landed
   if (G.mv && G.mv.live) return mvEvent(ev);
   if (P && P.app2 && P.live) return app2Event(ev);
   if (P && P.vault2 && P.live) return vaultEvent(ev);
@@ -6785,7 +6786,8 @@ const $ = id => document.getElementById(id);
 // Embed contract: the game shell (menus) loads this page in an iframe at #embed.
 const EMBED = /embed/.test(location.hash);
 const post = (m) => {
-  if (m && m.type === 'gym:result' && sandboxOn()) m.sandbox = true;
+  if (m && (m.type === 'gym:result' || m.type === 'gym:landed') && sandboxOn()) m.sandbox = true;
+  if (m && m.type === 'gym:result' && !m.landed) m.landed = G && G.landed ? G.landed.slice() : [];
   // points actually lost per deduction (after Fun's halving), plus neutral deductions, for the shell's stars and tips
   if (m && m.type === 'gym:result' && !m.dedsV) m.dedsV = m.free || !G ? [] : [...G.deds.map(d => ({ label: d.label, v: +(d.v * (mode.eHalf ? 0.5 : 1)).toFixed(3) })), ...G.neutral.map(n => ({ label: n.label, v: n.v, neutral: true }))]; if (EMBED) try { parent.postMessage(m, '*'); } catch {} };
 // sandbox (Fun / Crazy only, from the menus): multipliers, 1 = normal. The physics applies gravity, bounce, spin, air;
@@ -7473,10 +7475,20 @@ function renderChecklist() {
     el.appendChild(d);
   });
 }
+// every finished move (routine or Free Play, any apparatus): tell the shell, for gold move cards and daily challenges
+function landedPost(rec, r, landingTxt) {
+  if (!G || !rec || !rec.name) return;
+  const fall = r ? r.kind === 'fall' : landingTxt === 'Fall';
+  const clean = !fall && (r ? r.kind === 'ok' : landingTxt === 'Held!' || landingTxt === 'Done!');
+  const id = G.lastResId || '';
+  (G.landed = G.landed || []).push({ id, name: rec.name, clean });
+  post({ type: 'gym:landed', apparatus: APP, id, name: rec.name, clean, fall });
+}
 function showCall(rec, r, landingTxt) {
   const sk = $('skill'), fig = $('fig'), land = $('land');
   if (!rec) { sk.textContent = ''; fig.textContent = ''; land.hidden = true; return; }
   freePoints(rec, r, landingTxt);
+  landedPost(rec, r, landingTxt);
   sk.innerHTML = rec.name + (rec.letter ? ` <span class="letter">${rec.letter}</span>` : '');
   fig.textContent = rec.fig || '';
   land.hidden = false;

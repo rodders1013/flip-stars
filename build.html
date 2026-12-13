@@ -364,6 +364,7 @@ function go(withFlip) {
   if (s.kind === 'hop') {
     // aim the feet at the middle of the first column: standing leap ~1.6 m, running leap ~2.85 m past where the run ends
     const target = s.p.c + 0.5, d = target - z;
+    P.hopTo = target;
     if (d < 2.2) queue('leapS'); else if (d - 2.85 >= 0.8) queue(run(target - 2.85), 'leap'); else queue(run(target - 0.7), 'leapS');
     say(s.p.t === 'tramp' ? 'Bounce!' : 'Hop up!');
   } else if (s.kind === 'mount') {
@@ -433,6 +434,10 @@ const trampNear = z => course.pieces.find(p => p.t === 'tramp' && z > p.c - 0.35
 // events from the gymnast
 function handle(ev) {
   if (ev.type === 'skillStart') {
+    if (ev.id === 'leapS') { // aim the standing hop: forward speed so the feet come down on the target column
+      const K = gym.SKILLS.leapS, z = comZ(), to = P.hopTo ?? z + 1.6, h = surf(to) - surf(z), vy = K.vy, T = (vy + Math.sqrt(Math.max(0.1, vy * vy - 2 * 9.81 * h))) / 9.81;
+      K.vz = Math.max(0.4, Math.min(3.2, (to - z) / T)); P.hopTo = null;
+    }
     P.cur = ev.id; if (P.q?.[0] === ev.id) P.q.shift();
     if (ev.id !== 'run' && !/Swing$/.test(ev.id)) { P.chain++; say(ev.name); combo(); }
     if (/Mount$/.test(ev.id) && P.station) P.station.phase = 'hang';
@@ -443,7 +448,7 @@ function handle(ev) {
     if (r.landing === 'fall') grade('Oops!', 'var(--red)');
     const st = P.station;
     if (st && /Flyaway|DoubleBack|FullTwist|^vault/.test(r.id)) { P.station = null; P.chain = 0; if (P.after === 'go') setTimeout(() => go(false), 350); P.after = null; }
-    if (st && r.id === 'mrCircles') { P.station = null; P.after = null; queue('leapS'); }
+    if (st && r.id === 'mrCircles') { P.station = null; P.after = null; P.hopTo = st.p.c + 2.6; queue('leapS'); }
     if (r.landing !== 'rebound' && !gym.busy) P.chain = 0;
   } else if (ev.type === 'fall') { gym.clearQueue(); P.q = null; say('Oops! Up you get'); P.chain = 0; if (P.station && P.station.phase !== 'finish') P.station = null; }
 }
@@ -509,9 +514,10 @@ function finish() {
 
 // ---------- HUD feedback ----------
 // the instant a gesture is read: icon + the move it means (same pill as Free Play)
-function gzFlash(icon, name, cls = '') { const f = $('gzFlash'); f.innerHTML = `<span class="gi">${icon}</span><span>${name}</span>`; f.className = cls; void f.offsetWidth; f.className = cls + ' go'; }
+let flashAt = -1e9;
+function gzFlash(icon, name, cls = '') { flashAt = performance.now(); $('skill').textContent = ''; const f = $('gzFlash'); f.innerHTML = `<span class="gi">${icon}</span><span>${name}</span>`; f.className = cls; void f.offsetWidth; f.className = cls + ' go'; }
 let skillT = 0;
-function say(t) { $('skill').textContent = t; skillT = 1.4; }
+function say(t) { if (performance.now() - flashAt < 1000) return; $('skill').textContent = t; skillT = 1.4; } // the gesture flash already names it
 function combo() { $('combo').textContent = P.chain >= 3 ? `${P.chain} in a row!` : ''; }
 function grade(text, color) { const el = $('combo'); el.textContent = text; el.style.color = color; setTimeout(() => { el.style.color = ''; }, 900); }
 function toast(t) { const el = $('toast'); el.firstElementChild.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1600); }
