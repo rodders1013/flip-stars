@@ -42,7 +42,7 @@ function close() { sh.classList.remove('on'); }
 $('#labDone').onclick = close;
 
 window.__lab = {
-  ready: false, /* true once the game applies cfg.sandbox */
+  ready: true, /* the game applies cfg.sandbox (floor.html 14:44) */
   open() { paint(); sh.classList.add('on'); },
   active: () => isOn(),
   values: () => ({ ...V }),

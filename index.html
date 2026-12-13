@@ -58,7 +58,7 @@ h1,h2,h3{margin:0;font-weight:700;line-height:1.05}
 .me button{flex:none}
 .logo{font-size:clamp(34px,6vw,58px);color:var(--sun);text-shadow:0 4px 0 var(--coral)}
 #home .go{align-self:stretch;height:104px;font-size:44px}
-.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .tile{background:#fff;color:var(--ink);border-radius:22px;padding:10px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:600;font-size:16px;box-shadow:0 5px 0 #b9c6e8}
 .tile svg{width:40px;height:40px}
 
@@ -286,6 +286,7 @@ body.at-home #nb{display:block}
     <button class="go" id="playBtn">PLAY</button>
     <div class="tiles">
       <button class="tile" data-go="career"><svg viewBox="0 0 40 40"><path d="M6 34h28M10 34V22h6v12M17 34V14h6v20M24 34V6h6v28" stroke="#1747c9" stroke-width="3.5" fill="none" stroke-linejoin="round"/></svg>Career</button>
+      <button class="tile" id="buildTile" onclick="location.href='build.html'"><svg viewBox="0 0 40 40"><rect x="5" y="26" width="30" height="9" rx="3" fill="#2f6bff"/><rect x="5" y="16" width="19" height="9" rx="3" fill="#ff5a6a"/><rect x="5" y="6" width="10" height="9" rx="3" fill="#ffd23f"/><path d="M29 22V8M27 8h6" stroke="#0d1b3d" stroke-width="3" stroke-linecap="round"/></svg>Build</button><!-- build thread -->
       <button class="tile" data-go="skills"><svg viewBox="0 0 40 40"><rect x="5" y="7" width="30" height="26" rx="5" fill="#ff5a5f"/><path d="M17 14l9 6-9 6z" fill="#fff"/></svg>Skills</button>
       <button class="tile" data-go="trophies"><svg viewBox="0 0 40 40"><path d="M12 6h16v8a8 8 0 0 1-16 0zM20 22v6M13 34h14M15 28h10" stroke="#d99a00" stroke-width="3.5" fill="#ffd23f" stroke-linecap="round"/></svg>Trophies</button>
       <button class="tile" id="learnTile"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" fill="#38d39f"/><path d="M15 15a5 5 0 1 1 7 4.6c-1.3.6-2 1.4-2 2.9v1" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="20" cy="29" r="2.3" fill="#fff"/></svg>Learn</button>
@@ -528,9 +529,9 @@ function drawPick(){
   $$('#modes .mode').forEach(b=>b.onclick=()=>{S.mode=b.dataset.m;save();drawPick()});
   $$('#apps .app').forEach(b=>b.onclick=()=>{const k=b.dataset.a;if(!AVAIL[k]){toast(APP[k].n+' is coming soon!');return}S.app=k;save();drawPick()});
   $('#pickSum').textContent=`${APP[S.app].n} · ${MODES.find(m=>m.k===S.mode).n}`;
-  /* menus thread: Routine or Free play; Lab only in Fun, Crazy and Free play */
+  /* menus thread: Routine or Free play; Lab only in Fun and Crazy */
   $$('#playKind button').forEach(b=>{b.classList.toggle('sel',(S.play||'routine')===b.dataset.p);b.onclick=()=>{S.play=b.dataset.p;save();drawPick()}});
-  {const lb=$('#labBtn');if(lb){lb.style.display=(!window.__lab?.ready||(S.mode==='real'&&S.play!=='free'))?'none':'';lb.onclick=()=>window.__lab?.open()}}
+  {const lb=$('#labBtn');if(lb){lb.style.display=(!window.__lab?.ready||S.mode==='real')?'none':'';lb.onclick=()=>window.__lab?.open()}}
   $('#pickSum').textContent+=(S.play==='free'?' · Free play':'');
 }
 $('#goBtn').onclick=()=>startGame();
@@ -558,7 +559,7 @@ function cfg(){const c={mode:MODE_MAP[S.mode],age:AGE_MAP[S.level]||'sw2',look:S
   if(RUN)Object.assign(c,{apparatus:APPID[RUN.app],mode:RUN.mode,age:RUN.age,appLevel:RUN.appLevel,career:true,banner:RUN.banner,look:S.auto?'arena':S.look});
   /* menus thread: Lab sandbox, Fun and Crazy only, never Real or Career */
   c.play=RUN?'routine':(S.play||'routine');
-  labRun=!RUN&&(S.mode!=='real'||S.play==='free')&&!!window.__lab?.active();if(labRun)c.sandbox=window.__lab.values();
+  labRun=!RUN&&S.mode!=='real'&&!!window.__lab?.active();if(labRun)c.sandbox=window.__lab.values();
   return c}
 let labRun=false;
 function startGame(){

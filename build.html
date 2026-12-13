@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flip Stars: Build a course</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link href="fonts/fonts.css" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a1230;--ink:#f4f6ff;--dim:#c6cdea;--acc:#ffcf3a;--red:#ff5a6a;--blue:#2f6bff;--green:#2fd27a;--glass:#0b1238cc;--font:"Fredoka",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.25 var(--font);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+button{font:600 17px var(--font);color:var(--ink);border:0;cursor:pointer;pointer-events:auto;background:none}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;
+  padding:calc(env(safe-area-inset-top) + 10px) calc(env(safe-area-inset-right) + 12px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 12px)}
+.top{display:flex;gap:8px;align-items:center}
+.round{width:56px;height:56px;border-radius:18px;background:var(--glass);display:grid;place-items:center;font-size:26px;box-shadow:0 3px 10px #0006;flex:none}
+.pill{min-height:56px;border-radius:18px;background:var(--glass);padding:0 14px;display:flex;align-items:center;gap:8px;box-shadow:0 3px 10px #0006}
+.pill .ic{font-size:26px}
+.slots{display:flex;gap:4px;background:var(--glass);border-radius:18px;padding:4px}
+.slots button{width:48px;height:48px;border-radius:14px;font-size:20px}
+.slots button[aria-pressed=true]{background:var(--acc);color:#1b1400}
+.grow{flex:1}
+.bottom{margin-top:auto;display:flex;align-items:flex-end;gap:10px}
+.tools{display:flex;gap:6px;background:var(--glass);border-radius:22px;padding:6px;box-shadow:0 3px 14px #0007;overflow-x:auto;scrollbar-width:none;flex:0 1 auto}
+.tool{width:74px;height:74px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:14px;flex:none}
+.tool svg,.tool .em{width:36px;height:36px;font-size:30px;line-height:36px;text-align:center}
+.tool[aria-pressed=true]{background:var(--acc);color:#1b1400}
+.tool[aria-pressed=true] svg{color:#1b1400}
+.go{min-width:132px;height:84px;border-radius:24px;background:var(--acc);color:#1b1400;font-size:26px;font-weight:700;box-shadow:0 6px 0 #b08a10,0 10px 20px #0007;display:flex;align-items:center;justify-content:center;gap:8px;margin-left:auto;flex:none}
+.go:active{transform:translateY(4px);box-shadow:0 2px 0 #b08a10}
+#kit{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 108px);display:none;gap:6px;background:#141c4ef2;border-radius:22px;padding:8px;box-shadow:0 6px 24px #000a;pointer-events:auto}
+#kit.on{display:flex}
+#kit .tool{background:#ffffff12}
+#kit .tool[aria-pressed=true]{background:var(--acc);color:#1b1400}
+#toast{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 84px);text-align:center;pointer-events:none;font-size:clamp(18px,3.4vw,24px);font-weight:600;opacity:0;transition:opacity .25s}
+#toast span{background:#000a;border-radius:14px;padding:6px 14px}
+#toast.on{opacity:1}
+/* play HUD */
+#play{display:none}
+body.playing #play{display:flex}
+body.playing #build{display:none}
+.score{font-size:28px;font-weight:700;text-shadow:0 2px 10px #000a}
+#call{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top) + 78px);text-align:center;pointer-events:none}
+#skill{font-size:clamp(26px,5.6vw,44px);font-weight:700;text-shadow:0 3px 16px #000a;line-height:1.05}
+#combo{font-size:clamp(18px,3.6vw,28px);font-weight:700;color:var(--acc);text-shadow:0 2px 10px #000a;min-height:1.2em}
+#hint{margin:0 auto;text-align:center;font-size:clamp(16px,2.8vw,21px);background:#000a;border-radius:16px;padding:8px 16px;max-width:640px;transition:opacity .4s}
+#hint b{color:var(--acc)}
+#hint.off{opacity:0}
+#trail{position:fixed;inset:0;pointer-events:none}
+/* overlays */
+.sheet{position:fixed;inset:0;background:#050a22d9;display:none;align-items:center;justify-content:center;padding:20px;z-index:4}
+.sheet.on{display:flex}
+.card{background:#16205a;border-radius:28px;padding:20px;max-width:640px;width:100%;box-shadow:0 10px 40px #000c;text-align:center}
+.card h2{margin:0 0 12px;font-size:30px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.grid button{border-radius:20px;background:#ffffff14;padding:12px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:16px;min-height:108px}
+.grid button .em{font-size:44px}
+.grid button[aria-pressed=true]{outline:4px solid var(--acc);background:#ffffff26}
+.big{font-size:64px;line-height:1}
+.row{display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+.btn{min-height:64px;padding:0 24px;border-radius:20px;background:#ffffff1f;font-size:21px}
+.btn.y{background:var(--acc);color:#1b1400;box-shadow:0 5px 0 #b08a10}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:9;text-align:center;padding:24px}
+#load h2{font-size:38px;margin:0 0 6px}
+#load p{color:var(--dim);margin:0;font-size:18px}
+@media (max-width:620px){.tool{width:60px;height:64px;font-size:12px}.tool svg,.tool .em{width:30px;height:30px;font-size:26px;line-height:30px}.go{min-width:96px;height:70px;font-size:21px}.pill .lbl{display:none}.slots button{width:42px}#kit{bottom:calc(env(safe-area-inset-bottom) + 92px)}}
+@media (max-width:420px){#kit{bottom:calc(env(safe-area-inset-bottom) + 170px)}.bottom{flex-direction:column;align-items:stretch}.go{margin-left:0;height:60px}.tools{justify-content:space-between}}
+@media (max-height:500px){.tool{height:58px}.go{height:62px}.grid button{min-height:80px}.grid button .em{font-size:34px}}
+</style>
+<script type="importmap">
+{"imports":{"three":"./vendor/three.module.js","three/addons/geometries/RoundedBoxGeometry.js":"./vendor/RoundedBoxGeometry.js","rapier":"./vendor/rapier.mjs"}}
+</script>
+</head>
+<body>
+<div id="load"><div><h2>🛠️ Build a course</h2><p id="lmsg">Loading the gym…</p></div></div>
+<svg id="trail"><polyline id="trailL" fill="none" stroke="#ffcf3a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/></svg>
+<div id="toast"><span></span></div>
+
+<!-- BUILD HUD -->
+<div class="hud" id="build">
+  <div class="top">
+    <button class="round" id="bBack" aria-label="Back">⬅</button>
+    <div class="slots" id="slots" role="group" aria-label="My courses"></div>
+    <div class="grow"></div>
+    <button class="pill" id="bArena" aria-label="Choose arena"><span class="ic" id="arenaIc">🏟️</span><span class="lbl" id="arenaName">Club Gym</span></button>
+    <button class="round" id="bNew" aria-label="Start a new course">🧹</button>
+  </div>
+  <div class="bottom">
+    <div class="tools" id="tools" role="group" aria-label="Pieces"></div>
+    <button class="go" id="bPlay">▶ Play</button>
+  </div>
+</div>
+<div id="kit" role="group" aria-label="Gym kit"></div>
+
+<!-- PLAY HUD -->
+<div class="hud" id="play">
+  <div class="top">
+    <button class="round" id="pEdit" aria-label="Back to building">✏️</button>
+    <div class="pill score" id="pStars">⭐ 0/0</div>
+    <div class="grow"></div>
+    <button class="round" id="pAgain" aria-label="Start again">↺</button>
+  </div>
+  <div class="bottom"><div id="hint"></div></div>
+</div>
+<div id="call"><div id="skill"></div><div id="combo"></div></div>
+
+<div class="sheet" id="arenaSheet"><div class="card"><h2>Pick an arena</h2><div class="grid" id="arenaGrid"></div><div class="row"><button class="btn" id="arenaClose">Done</button></div></div></div>
+<div class="sheet" id="doneSheet"><div class="card"><div class="big" id="dStars">⭐⭐⭐</div><h2 id="dTitle">Course complete!</h2><p id="dInfo" style="font-size:20px;margin:0;color:var(--dim)"></p>
+  <div class="row"><button class="btn" id="dEdit">✏️ Build</button><button class="btn y" id="dAgain">↺ Again</button></div></div></div>
+<div class="sheet" id="newSheet"><div class="card"><h2>Start a new course?</h2><p style="font-size:19px;color:var(--dim);margin:0">This clears course <span id="newN">1</span>.</p>
+  <div class="row"><button class="btn" id="newNo">Keep it</button><button class="btn y" id="newYes">🧹 Clear it</button></div></div></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import RAPIER from 'rapier';
+import { createWorld, createGymnast, createBar, createRings, createMushroom, GROUP_WORLD } from './gymnast.js';
+import { createGymnastView } from './gymnast-view.js';
+import { ARENAS, arenaById, createArena } from './arenas.js';
+
+const $ = id => document.getElementById(id);
+// the player's gymnast and mode from the game shell (menus), if this runs inside the game
+let SH = {}; try { SH = JSON.parse(localStorage.getItem('gymui-s')) || {}; } catch {}
+const hex = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? parseInt(c.slice(1), 16) : undefined;
+const DRESS = Object.fromEntries(Object.entries({ top: hex(SH.top), shorts: hex(SH.pants), skin: hex(SH.skin), hair: hex(SH.hair) }).filter(([, v]) => v !== undefined));
+const GMODE = { fun: 'arcade', real: 'realistic', crazy: 'crazy' }[SH.mode] || 'arcade';
+const IN_GAME = /build\.html$/.test(location.pathname);
+try { await RAPIER.init(); } catch (e) { $('lmsg').textContent = 'The physics engine could not start on this browser: ' + e.message; throw e; }
+
+// ====================================================================================
+// Course data. The lane runs along +Z; column c covers z in [c, c+1). Column 0-1 is the start pad.
+// ====================================================================================
+const LV = 0.25, MAXLV = 3;
+const TYPES = {
+  block: { w: 1, name: 'Block' },
+  tramp: { w: 1, name: 'Bouncer', top: 0.32 },
+  bar:   { w: 3, name: 'High bar', H: 2.5 },
+  rings: { w: 3, name: 'Rings', H: 2.6 },
+  vault: { w: 6, name: 'Vault', H: 1.15 },
+  mush:  { w: 2, name: 'Mushroom', H: 0.5 },
+};
+const PRESETS = [
+  { arena: 'gym', pieces: [{ t: 'block', c: 4, h: 1 }, { t: 'block', c: 5, h: 2 }, { t: 'block', c: 6, h: 2 }, { t: 'bar', c: 9 }, { t: 'tramp', c: 14 }, { t: 'block', c: 17, h: 1 }, { t: 'block', c: 18, h: 1 }, { t: 'vault', c: 24 }],
+    stars: [{ z: 5.5, y: 1.9 }, { z: 10, y: 3.1 }, { z: 14.5, y: 3.4 }, { z: 20, y: 1.6 }, { z: 28.5, y: 2.4 }] },
+  { arena: 'beach', pieces: [{ t: 'tramp', c: 4 }, { t: 'tramp', c: 7 }, { t: 'block', c: 10, h: 1 }, { t: 'block', c: 11, h: 2 }, { t: 'block', c: 12, h: 3 }, { t: 'rings', c: 15 }, { t: 'mush', c: 21 }],
+    stars: [{ z: 4.5, y: 3.2 }, { z: 7.5, y: 3.4 }, { z: 12.5, y: 2.3 }, { z: 16, y: 3.2 }] },
+  { arena: 'space', pieces: [{ t: 'vault', c: 6 }, { t: 'tramp', c: 15 }, { t: 'bar', c: 19 }, { t: 'block', c: 25, h: 2 }, { t: 'block', c: 26, h: 3 }],
+    stars: [{ z: 10, y: 2.6 }, { z: 15.5, y: 3.5 }, { z: 20, y: 3.3 }, { z: 26.5, y: 2.2 }] },
+];
+const clone = o => JSON.parse(JSON.stringify(o));
+const SAVE = 'fs-build-v1';
+let store;
+try { store = JSON.parse(localStorage.getItem(SAVE)); } catch {}
+if (!store || !Array.isArray(store.slots)) store = { slot: 0, slots: PRESETS.map(clone), tool: 'block' };
+const save = () => { try { localStorage.setItem(SAVE, JSON.stringify(store)); } catch {} };
+let course = store.slots[store.slot];
+
+const pieceAt = (c, list = course.pieces) => list.find(p => c >= p.c && c < p.c + TYPES[p.t].w);
+const courseEnd = () => Math.max(12, ...course.pieces.map(p => p.c + TYPES[p.t].w + 3), ...course.stars.map(s => Math.ceil(s.z) + 3));
+function fits(t, c, ignore) { for (let k = 0; k < TYPES[t].w; k++) { const p = pieceAt(c + k); if ((p && p !== ignore) || c + k < 2 || c + k > 70) return false; } return true; }
+// height of the surface you stand on at lane position z
+function surf(z) {
+  const p = pieceAt(Math.floor(z)); if (!p) return 0;
+  if (p.t === 'block') return p.h * LV;
+  if (p.t === 'tramp') return TYPES.tramp.top;
+  if (p.t === 'vault') { const v = vaultGeo(p); return z >= v.matZ0 && z <= v.matZ1 ? 0.2 : 0; }
+  return 0;
+}
+const vaultGeo = p => { const boardZ = p.c + 0.6, tableZ = boardZ + 1.7; return { boardZ, tableZ, tableL: 1.2, matZ0: tableZ + 1.2, matZ1: p.c + 6, H: TYPES.vault.H }; };
+
+// ====================================================================================
+// Scene
+// ====================================================================================
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 200);
+let arena = null;
+const courseG = new THREE.Group(); scene.add(courseG);
+let ringsVis = null, trampVis = [], starVis = [];
+
+function setArena(id) {
+  if (arena) arena.dispose();
+  arena = createArena(THREE, scene, id, { from: -15, to: Math.max(60, courseEnd() + 20) });
+  $('arenaIc').textContent = arena.A.icon; $('arenaName').textContent = arena.A.name;
+  drawCourse();
+}
+
+const mats = {};
+function mat(key, color, o = {}) { const k = key + color; return mats[k] ??= new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o }); }
+const geo = {
+  block: new RoundedBoxGeometry(1.6, LV - 0.01, 0.98, 3, 0.05),
+  post: new THREE.CylinderGeometry(0.045, 0.06, 1, 10),
+  rail: new THREE.CylinderGeometry(0.028, 0.028, 2.6, 12),
+  ring: new THREE.TorusGeometry(0.09, 0.016, 8, 24),
+  strap: new THREE.CylinderGeometry(0.012, 0.012, 1, 6),
+};
+function starShape() {
+  const s = new THREE.Shape(), n = 5, R = 0.32, r = 0.14;
+  for (let i = 0; i <= n * 2; i++) { const a = Math.PI / 2 + i * Math.PI / n, rr = i % 2 ? r : R; i ? s.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : s.moveTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 }); g.center(); return g;
+}
+geo.star = starShape();
+function textTex(text, bg, fg) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = bg; x.fillRect(0, 0, 512, 128); x.fillStyle = fg; x.font = '700 84px Fredoka, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 256, 68);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const add = (parent, g, m, x, y, z, sh = true) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = sh; o.receiveShadow = true; parent.add(o); return o; };
+
+function drawCourse() {
+  courseG.clear(); trampVis = []; starVis = []; ringsVis = null;
+  const pal = arena.A, metal = mat('metal', pal.bar, { metalness: 0.6, roughness: 0.3 });
+  // start pad
+  const start = add(courseG, new THREE.PlaneGeometry(1.6, 1.4), new THREE.MeshStandardMaterial({ map: textTex('START', '#2fd27a', '#ffffff') }), 0, 0.006, 0.9, false);
+  start.rotation.set(-Math.PI / 2, -Math.PI / 2, 0, 'YXZ'); // text reads left to right from the camera side
+  for (const p of course.pieces) {
+    const g = new THREE.Group(); g.userData.piece = p; courseG.add(g);
+    const z0 = p.c;
+    if (p.t === 'block') {
+      for (let i = 0; i < p.h; i++) add(g, geo.block, mat('m', pal.mats[i % 3], { roughness: 0.85 }), 0, i * LV + LV / 2, z0 + 0.5);
+    } else if (p.t === 'tramp') {
+      const T = TYPES.tramp.top, pad = mat('m', pal.mats[1], { roughness: 0.8 });
+      add(g, new THREE.BoxGeometry(1.7, 0.08, 0.14), pad, 0, T, z0 + 0.07); add(g, new THREE.BoxGeometry(1.7, 0.08, 0.14), pad, 0, T, z0 + 0.93);
+      add(g, new THREE.BoxGeometry(0.14, 0.08, 1), pad, 0.78, T, z0 + 0.5); add(g, new THREE.BoxGeometry(0.14, 0.08, 1), pad, -0.78, T, z0 + 0.5);
+      const bed = add(g, new THREE.BoxGeometry(1.42, 0.02, 0.72), mat('bed', 0x15151c, { roughness: 0.9 }), 0, T - 0.02, z0 + 0.5, false);
+      for (const x of [-0.75, 0.75]) for (const z of [0.1, 0.9]) add(g, new THREE.CylinderGeometry(0.03, 0.03, T, 6), metal, x, T / 2, z0 + z);
+      trampVis.push({ p, bed, base: T - 0.02, dip: 0 });
+    } else if (p.t === 'bar') {
+      const H = TYPES.bar.H, z = z0 + 0.8;
+      for (const s of [-1, 1]) { const po = add(g, geo.post, metal, s * 1.25, H / 2, z); po.scale.y = H; }
+      const r = add(g, geo.rail, mat('steel', 0xe8edf5, { metalness: 0.8, roughness: 0.25 }), 0, H, z); r.rotation.z = Math.PI / 2;
+      add(g, new THREE.BoxGeometry(2, 0.06, 3), mat('m', pal.mats[0], { roughness: 0.9 }), 0, 0.03, z0 + 1.5, false);
+    } else if (p.t === 'rings') {
+      const H = TYPES.rings.H, top = H + 3, z = z0 + 0.8;
+      for (const s of [-1, 1]) { const po = add(g, geo.post, metal, s * 1.6, top / 2, z); po.scale.y = top; }
+      const beam = add(g, geo.rail, metal, 0, top, z); beam.rotation.z = Math.PI / 2; beam.scale.y = 1.3;
+      add(g, new THREE.BoxGeometry(2, 0.06, 3), mat('m', pal.mats[2], { roughness: 0.9 }), 0, 0.03, z0 + 1.5, false);
+      const rv = []; for (const s of [1, -1]) {
+        const ring = add(g, geo.ring, mat('wood', 0xc8935a, { roughness: 0.5 }), s * 0.25, H, z); ring.rotation.y = Math.PI / 2;
+        const strap = add(g, geo.strap, mat('strap', 0x222831), s * 0.25, H + 1.5, z, false); rv.push({ ring, strap, s, top, z });
+      }
+      g.userData.rings = rv;
+    } else if (p.t === 'vault') {
+      const v = vaultGeo(p);
+      const board = add(g, new THREE.BoxGeometry(0.6, 0.12, 1.2), mat('board', 0xf2f2f2), 0, 0.1, v.boardZ - 0.2); board.rotation.x = -0.09;
+      add(g, new THREE.BoxGeometry(0.6, 0.03, 1.2), mat('m', pal.mats[0]), 0, 0.17, v.boardZ - 0.2);
+      add(g, new RoundedBoxGeometry(0.95, 0.2, 1.2, 3, 0.08), mat('m', pal.accent, { roughness: 0.7 }), 0, v.H - 0.1, v.tableZ + 0.6);
+      add(g, new THREE.CylinderGeometry(0.1, 0.12, v.H - 0.2, 12), metal, 0, (v.H - 0.2) / 2, v.tableZ + 0.6);
+      add(g, new THREE.BoxGeometry(1.2, 0.05, 0.9), metal, 0, 0.025, v.tableZ + 0.6);
+      add(g, new RoundedBoxGeometry(2.2, 0.2, v.matZ1 - v.matZ0, 2, 0.04), mat('m', pal.mats[1], { roughness: 0.9 }), 0, 0.1, (v.matZ0 + v.matZ1) / 2);
+    } else if (p.t === 'mush') {
+      const H = TYPES.mush.H, z = z0 + 0.9;
+      add(g, new THREE.CylinderGeometry(0.16, 0.42, H - 0.18, 16), mat('m', pal.mats[0], { roughness: 0.8 }), 0, (H - 0.18) / 2, z);
+      add(g, new THREE.SphereGeometry(0.32, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat('leather', 0x7a4a2a, { roughness: 0.6 }), 0, H - 0.2, z).scale.y = 0.6;
+    }
+  }
+  // finish arch
+  const end = courseEnd(), arch = new THREE.Group(); courseG.add(arch);
+  const pole = mat('m', arena.A.accent);
+  for (const s of [-1, 1]) { const po = add(arch, geo.post, pole, s * 1.4, 1.6, end); po.scale.set(2, 3.2, 2); }
+  const ban = add(arch, new THREE.BoxGeometry(0.06, 0.6, 3.1), [mat('fin', 0xffffff), new THREE.MeshStandardMaterial({ map: textTex('FINISH', '#111827', '#ffcf3a') }), mat('fin', 0xffffff), mat('fin', 0xffffff), mat('fin', 0xffffff), mat('fin', 0xffffff)], 0, 3.0, end);
+  ban.material[1].map.rotation = 0; ban.material[1].map.center.set(0.5, 0.5);
+  // stars
+  const gold = mat('gold', 0xffd23f, { emissive: 0xffa800, emissiveIntensity: 0.6, metalness: 0.3, roughness: 0.3 });
+  for (const s of course.stars) { const m = add(courseG, geo.star, gold, 0, s.y, s.z); m.userData.star = s; starVis.push(m); }
+  // build grid (only while building)
+  if (!playing) {
+    const gm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.22 });
+    for (let c = 2; c <= end; c++) add(courseG, new THREE.PlaneGeometry(1.9, 0.03), gm, 0, 0.004, c, false).rotation.x = -Math.PI / 2;
+  }
+}
+
+// ====================================================================================
+// Physics world: course colliders + gymnast
+// ====================================================================================
+let world = null, gym = null, view = null, rings = null, bars = {}, ringsOf = {}, mushOf = {};
+const S = {}; // game-side skills, added to every gymnast
+function addSkills(g) {
+  const K = g.SKILLS;
+  K.leap = { ...K.straddleJump, id: 'leap', name: 'Leap', vz: 2.4, vzR: 2.8, entry: ['stand', 'punchF', 'rebound'] };
+  K.leapS = { ...K.leap, id: 'leapS', entry: ['stand'] };
+  K.boing = { ...K.tuckJump, id: 'boing', name: 'Boing!', vy: 6.0, vyR: 6.0, vz: 2.35, vzR: 2.35, entry: ['stand', 'punchF', 'rebound'] };
+  K.trampFront = { ...K.frontTuck, id: 'trampFront', name: 'Super front flip', vy: 6.4, vyR: 6.4, vz: 1.8, vzR: 1.8 };
+  K.trampBack = { ...K.backTuck, id: 'trampBack', name: 'Super back flip', vy: 6.4, vyR: 6.4, vz: 1.6, vzR: 1.6, entry: ['stand', 'rebound', 'punchF'] };
+  K.trampDouble = { ...K.doubleBack, id: 'trampDouble', name: 'Super double!', vy: 7.2, vyR: 7.2, vz: 1.6, vzR: 1.6, entry: ['stand', 'rebound', 'punchF'] };
+}
+function buildWorld() {
+  if (view) { scene.remove(view.group); view = null; }
+  if (world) world.free();
+  world = createWorld(RAPIER);
+  const fixed = (x, y, z) => world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y, z));
+  const box = (hx, hy, hz, x, y, z, f = 1.2) => world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setFriction(f).setCollisionGroups(GROUP_WORLD), fixed(x, y, z));
+  bars = {}; ringsOf = {}; mushOf = {};
+  for (const p of course.pieces) {
+    if (p.t === 'block') box(0.8, p.h * LV / 2, 0.5, 0, p.h * LV / 2, p.c + 0.5);
+    else if (p.t === 'tramp') box(0.8, TYPES.tramp.top / 2, 0.5, 0, TYPES.tramp.top / 2, p.c + 0.5);
+    else if (p.t === 'bar') bars[p.c] = createBar(RAPIER, world, { height: TYPES.bar.H, z: p.c + 0.8 });
+    else if (p.t === 'rings') ringsOf[p.c] = createRings(RAPIER, world, { height: TYPES.rings.H, z: p.c + 0.8 });
+    else if (p.t === 'mush') mushOf[p.c] = createMushroom(RAPIER, world, { height: TYPES.mush.H, z: p.c + 0.9, collider: false });
+    else if (p.t === 'vault') {
+      const v = vaultGeo(p);
+      box(0.475, 0.1, 0.6, 0, v.H - 0.1, v.tableZ + 0.6, 1); box(0.18, (v.H - 0.2) / 2, 0.25, 0, (v.H - 0.2) / 2, v.tableZ + 0.6, 1);
+      box(0.3, 0.06, 0.6, 0, 0.06, v.boardZ - 0.2, 1.3); box(1.1, 0.1, (v.matZ1 - v.matZ0) / 2, 0, 0.1, (v.matZ0 + v.matZ1) / 2, 1.3);
+    }
+  }
+  gym = createGymnast(RAPIER, world, { mode: GMODE, position: [0, 0, 0.9] });
+  addSkills(gym);
+  view = createGymnastView(THREE, gym, { colors: DRESS }); scene.add(view.group);
+  view.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  Object.assign(P, { q: null, cur: null, station: null, chain: 0, flips: 0, idleOnApp: 0, got: new Set(), t0: 0, done: false, tramp: null });
+}
+
+// ====================================================================================
+// Play: what each gesture does on the course
+// ====================================================================================
+const P = { q: null, cur: null, station: null, chain: 0, flips: 0, got: new Set(), done: false };
+const com = () => gym.com();
+const comZ = () => com().p[2];
+const NAME = id => gym.SKILLS[id]?.name ?? id;
+const BACKS = new Set(['backHandspring', 'backTuck', 'backPike', 'backLayout', 'doubleBack', 'trampBack', 'trampDouble']);
+const FRONTS = new Set(['frontTuck', 'frontPike', 'trampFront', 'frontHandspring', 'leap', 'leapS', 'boing']);
+const SALTO = /Tuck|Pike|Layout|double|Double|Flyaway|Salto|tramp(Front|Back)/;
+const exitOf = id => !id ? 'stand' : BACKS.has(id) ? 'rebound' : FRONTS.has(id) ? 'punchF' : id === 'run' ? 'run' : 'stand';
+function queue(...items) {
+  gym.clearQueue(); // only one thing waits at a time: a new gesture replaces it
+  P.q = items.map(i => typeof i === 'string' ? i : i.id);
+  gym.perform(items);
+}
+// the next place he should stop, scanning forward from z
+function nextStop(z) {
+  let h = surf(z);
+  const list = course.pieces.filter(p => p.c + TYPES[p.t].w > z + 0.2).sort((a, b) => a.c - b.c);
+  for (const p of list) {
+    if (p.c <= z && (p.t === 'block' || p.t === 'tramp')) { h = surf(z); continue; } // standing on it
+    if (p.t === 'block') { const top = p.h * LV; if (top > h + 0.05) return { kind: 'hop', at: p.c - 2.2, p }; h = top; continue; }
+    if (p.t === 'tramp') return { kind: 'hop', at: p.c - 2.2, p };
+    if (p.c < z - 0.5) continue; // already past its start (e.g. landed off the bar onto its mat)
+    if (p.t === 'bar' || p.t === 'rings') return { kind: 'mount', at: p.c + 0.8, p };
+    if (p.t === 'vault') return { kind: 'vault', at: vaultGeo(p).boardZ, p };
+    if (p.t === 'mush') return { kind: 'mush', at: p.c + 0.9 - mushOf[p.c].standBack, p };
+    h = 0;
+  }
+  return { kind: 'finish', at: courseEnd() + 0.6 };
+}
+const RUN = 4.6;
+function go(withFlip) {
+  const z = comZ(), s = nextStop(z);
+  const run = d => { const o = { to: d, speed: RUN }; runOpts = o; return { id: 'run', opts: o }; };
+  if (s.kind === 'hop') {
+    // aim the feet at the middle of the first column: standing leap ~1.6 m, running leap ~2.85 m past where the run ends
+    const target = s.p.c + 0.5, d = target - z;
+    if (d < 2.2) queue('leapS'); else if (d - 2.85 >= 0.8) queue(run(target - 2.85), 'leap'); else queue(run(target - 0.7), 'leapS');
+    say(s.p.t === 'tramp' ? 'Bounce!' : 'Hop up!');
+  } else if (s.kind === 'mount') {
+    const m = s.p.t === 'bar' ? 'hbMount' : 'rgMount';
+    if (s.p.t === 'rings') gym.useRings(ringsOf[s.p.c]); else gym.useBar(bars[s.p.c]);
+    P.station = { p: s.p, phase: 'approach', t: performance.now() };
+    queue(...(Math.abs(s.at - z) > 0.3 ? [run(s.at)] : []), m);
+  } else if (s.kind === 'vault') {
+    const v = vaultGeo(s.p);
+    gym.useVault({ tableY: v.H, tableZ: v.tableZ, tableLength: 1.2, tableWidth: 0.95, boardZ: v.boardZ, boardY: 0.12, matY: 0.2, matZ: v.matZ0 });
+    P.station = { p: s.p, phase: 'vault', t: performance.now() };
+    queue({ id: 'run', opts: { to: v.boardZ, speed: 6.2 } }, withFlip ? 'vaultFrontTuck' : 'vaultHandspring');
+    say(withFlip ? 'Vault + flip!' : 'Vault!');
+  } else if (s.kind === 'mush') {
+    gym.useMushroom(mushOf[s.p.c]);
+    P.station = { p: s.p, phase: 'mush' };
+    queue(...(Math.abs(s.at - z) > 0.2 ? [run(s.at)] : []), { id: 'mrCircles', opts: { n: 2 } });
+  } else {
+    queue(run(s.at));
+    P.station = { phase: 'finish' };
+  }
+}
+function act(kind, a = {}) {
+  if (!gym || gym.st.ragdoll || P.done || !playing) return;
+  hintSeen();
+  const st = P.station;
+  if (st && (st.phase === 'hang')) return appAct(kind, a);
+  if (st && (st.phase === 'mush' || st.phase === 'dismount')) { if (kind === 'go') P.after = 'go'; return; }
+  if (st && st.phase === 'vault' && kind === 'flip' && P.q && P.q.includes('vaultHandspring')) { // circle during the run-up: flip off the table
+    go(true); return;
+  }
+  const z = comZ(), entry = exitOf(P.q?.length ? P.q[P.q.length - 1] : gym.busy ? P.cur : null);
+  const onTramp = trampAt(z) && !gym.busy;
+  if (st && (st.phase === 'vault' || st.phase === 'approach')) { // let the run-up finish (unless it is stuck)
+    if (performance.now() - st.t < 7000) return; P.station = null;
+  }
+  if (kind === 'go') { go(false); return; }
+  if (kind === 'flip') {
+    const back = entry === 'rebound' ? true : entry === 'punchF' ? false : Math.sign(a.turn) < 0;
+    let id = back ? (a.loops > 1 ? 'doubleBack' : 'backTuck') : (a.loops > 1 ? 'frontPike' : 'frontTuck');
+    if (onTramp) id = back ? (a.loops > 1 ? 'trampDouble' : 'trampBack') : 'trampFront';
+    if (P.cur === 'run' && gym.busy) shortenRun();
+    queue({ id, opts: { input: free.input } }); say(a.loops > 1 ? 'Double!' : 'Flip!');
+  } else if (kind === 'jump') queue({ id: onTramp ? 'boing' : 'leap', opts: { input: free.input } });
+  else if (kind === 'tap') queue({ id: onTramp ? 'boing' : 'tuckJump', opts: { input: free.input } });
+  else if (kind === 'back') queue('backHandspring');
+  else if (kind === 'handstand') { if (entry === 'stand') queue({ id: 'handstand', opts: { hold: 1.2 } }); }
+}
+let runOpts = null;
+function shortenRun() { if (runOpts) runOpts.to = Math.min(runOpts.to, comZ() + 0.7); }
+// on the bar or rings
+function appAct(kind, a) {
+  const st = P.station, bar = st.p.t === 'bar';
+  if (kind === 'tap' || kind === 'jump') { queue(bar ? { id: 'hbGiant', opts: { n: 1 } } : { id: 'rgSwing', opts: { swings: 2, amp: 1.3 } }); say(bar ? 'Giant!' : 'Big swing!'); st.idle = 0; }
+  else if (kind === 'flip' || kind === 'go') {
+    // (layout flyaways do not let go from these kid-height bars yet, so: tuck, or double on the bar)
+    const id = bar ? (a.loops > 1 ? 'hbDoubleBack' : 'hbFlyaway') : 'rgFlyaway';
+    queue({ id, opts: { input: free.input } }); st.phase = 'dismount'; say(a.loops > 1 ? 'Double!' : 'Let go!');
+  }
+}
+const trampAt = z => { const p = pieceAt(Math.floor(z)); return p && p.t === 'tramp' ? p : null; };
+const trampNear = z => course.pieces.find(p => p.t === 'tramp' && z > p.c - 0.35 && z < p.c + 1.35) || null;
+
+// events from the gymnast
+function handle(ev) {
+  if (ev.type === 'skillStart') {
+    P.cur = ev.id; if (P.q?.[0] === ev.id) P.q.shift();
+    if (ev.id !== 'run' && !/Swing$/.test(ev.id)) { P.chain++; say(ev.name); combo(); }
+    if (/Mount$/.test(ev.id) && P.station) P.station.phase = 'hang';
+  } else if (ev.type === 'result') {
+    const r = ev.result;
+    if (SALTO.test(r.id) || r.saltos) P.flips++;
+    if (r.landing === 'stuck' && !gym.busy) grade('Stuck it!', 'var(--acc)');
+    if (r.landing === 'fall') grade('Oops!', 'var(--red)');
+    const st = P.station;
+    if (st && /Flyaway|DoubleBack|FullTwist|^vault/.test(r.id)) { P.station = null; P.chain = 0; if (P.after === 'go') setTimeout(() => go(false), 350); P.after = null; }
+    if (st && r.id === 'mrCircles') { P.station = null; P.after = null; queue('leapS'); }
+    if (r.landing !== 'rebound' && !gym.busy) P.chain = 0;
+  } else if (ev.type === 'fall') { gym.clearQueue(); P.q = null; say('Oops! Up you get'); P.chain = 0; if (P.station && P.station.phase !== 'finish') P.station = null; }
+}
+// keep swinging while he hangs and the player has not chosen anything
+function stationTick(dt) {
+  const st = P.station; if (!st) return;
+  if (st.phase === 'hang' && !gym.st.ragdoll) {
+    if (!gym.busy || (P.cur && /Mount|Giant|Inverted/.test(P.cur) && !P.q?.length && gym.st.phase !== 'air')) {
+      if (!gym.busy) { st.idle = (st.idle || 0) + 1; queue({ id: st.p.t === 'bar' ? 'hbSwing' : 'rgSwing', opts: { swings: 1 } }); }
+    }
+    if ((st.idle || 0) > 3) { appAct('go', {}); } // nothing pressed for a while: he dismounts by himself so the course keeps flowing
+  }
+  if (st.phase === 'finish' && !gym.busy && comZ() > courseEnd() - 0.3) finish();
+}
+
+// trampoline: whatever he lands on it with, he bounces out of
+function trampTick() {
+  const c = com();
+  if (!gym.busy && !gym.st.ragdoll && !P.station) { // standing on a bouncer: it throws him on
+    const f = (gym.parts.footL.body.translation().z + gym.parts.footR.body.translation().z) / 2;
+    if (trampAt(f)) { queue({ id: 'boing', opts: { input: free.input } }); return; }
+  }
+  if (gym.st.phase !== 'air' || c.v[1] > 0) return;
+  const zLand = P.zLand ?? landingZ(c), tp = trampNear(zLand);
+  if (!tp || P.tramp === tp && P.trampT > performance.now() - 400) return;
+  const pending = P.q?.[0];
+  const map = { frontTuck: 'trampFront', frontPike: 'trampFront', backTuck: 'trampBack', backPike: 'trampBack', doubleBack: 'trampDouble', leap: 'boing', leapS: 'boing', tuckJump: 'boing' };
+  const next = pending ? (map[pending] || pending) : 'boing';
+  if (pending === next && pending) return;
+  P.tramp = tp; P.trampT = performance.now();
+  queue({ id: next, opts: { input: free.input } });
+}
+function landingZ(c) { const vy = c.v[1], y = c.p[1] - 0.93, g = 9.81; const t = (vy + Math.sqrt(Math.max(0, vy * vy + 2 * g * Math.max(0, y)))) / g; return c.p[2] + c.v[2] * t; }
+// the surface he will land on: where his feet are on the ground, or where the flight comes down
+function groundTick() {
+  const c = com();
+  if (gym.st.phase === 'air' || gym.st.phase === 'block') {
+    const vy = c.v[1]; let zq = c.p[2];
+    for (let k = 0; k < 2; k++) { const y = c.p[1] - 0.93 - surf(zq), t = (vy + Math.sqrt(Math.max(0, vy * vy + 2 * 9.81 * Math.max(0, y)))) / 9.81; zq = c.p[2] + c.v[2] * t; }
+    P.zLand = zq; gym.setGround(Math.max(surf(zq), surf(zq - 0.25), surf(zq + 0.15)));
+  } else if (!P.station || P.station.phase !== 'hang') {
+    const f = (gym.parts.footL.body.translation().z + gym.parts.footR.body.translation().z) / 2;
+    gym.setGround(surf(f));
+  }
+}
+function starsTick() {
+  const c = com().p, hd = gym.parts.head.body.translation();
+  for (const m of starVis) {
+    const s = m.userData.star; if (P.got.has(s)) continue;
+    const d = Math.min(Math.hypot(c[1] - s.y, c[2] - s.z), Math.hypot(hd.y - s.y, hd.z - s.z));
+    if (d < 0.65) { P.got.add(s); m.userData.pop = 0; grade('⭐', 'var(--acc)'); updStars(); }
+  }
+}
+const updStars = () => { $('pStars').textContent = `⭐ ${P.got.size}/${course.stars.length}`; };
+function finish() {
+  if (P.done) return; P.done = true; P.station = null;
+  const n = P.got.size, N = course.stars.length, t = (performance.now() - P.t0) / 1000;
+  $('dStars').textContent = N ? '⭐'.repeat(n) + '☆'.repeat(N - n) : '🏁';
+  $('dTitle').textContent = N && n === N ? 'All the stars!' : 'Course complete!';
+  $('dInfo').textContent = `${P.flips} flip${P.flips === 1 ? '' : 's'} · ${t.toFixed(1)} seconds`;
+  setTimeout(() => $('doneSheet').classList.add('on'), 900);
+}
+
+// ---------- HUD feedback ----------
+let skillT = 0;
+function say(t) { $('skill').textContent = t; skillT = 1.4; }
+function combo() { $('combo').textContent = P.chain >= 3 ? `${P.chain} in a row!` : ''; }
+function grade(text, color) { const el = $('combo'); el.textContent = text; el.style.color = color; setTimeout(() => { el.style.color = ''; }, 900); }
+function toast(t) { const el = $('toast'); el.firstElementChild.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1600); }
+const HINT = '<b>Swipe ➡</b> to run · <b>Swipe ⬆</b> to jump · <b>Draw a circle ⟲</b> to flip<br>On a bar or rings: <b>tap</b> for a trick, <b>circle</b> to let go';
+function hintSeen() { if (!$('hint').classList.contains('off')) setTimeout(() => $('hint').classList.add('off'), 2500); }
+
+// ====================================================================================
+// Gestures (same vocabulary as Free Play in the controls test)
+// ====================================================================================
+const cv = renderer.domElement;
+let ptr = null; const trail = [];
+const free = {
+  held: false, heldInAir: false, opened: false,
+  input() {
+    const h = free, st = gym.st;
+    if (st.phase === 'air' && h.held) h.heldInAir = true;
+    if (h.heldInAir && !h.held) h.opened = true;
+    return { open: h.heldInAir ? !!h.opened : undefined };
+  },
+};
+function onStartFlight() { free.heldInAir = false; free.opened = false; }
+cv.addEventListener('pointerdown', e => {
+  if (!playing) return buildDown(e);
+  if (ptr) return; ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), lx: e.clientX, ly: e.clientY, ang: null, turn: 0, turns: [], decided: false, upAt: null };
+  try { cv.setPointerCapture(e.pointerId); } catch {} trail.length = 0; trail.push([e.clientX, e.clientY]); free.held = true;
+});
+cv.addEventListener('pointermove', e => {
+  if (!playing) return buildMove(e);
+  if (!ptr || e.pointerId !== ptr.id) return;
+  trail.push([e.clientX, e.clientY]); if (trail.length > 24) trail.shift();
+  const sx = e.clientX - ptr.lx, sy = e.clientY - ptr.ly;
+  if (Math.hypot(sx, sy) >= 10) {
+    const a = Math.atan2(sy, sx);
+    if (ptr.ang !== null) { let d = a - ptr.ang; d -= Math.round(d / (2 * Math.PI)) * 2 * Math.PI; ptr.turn += d; ptr.turns.push([performance.now(), d]); }
+    ptr.ang = a; ptr.lx = e.clientX; ptr.ly = e.clientY;
+  }
+  if (ptr.decided) return;
+  if (Math.abs(ptr.turn) > 1.2) ptr.upAt = -1; // the finger is drawing a circle: never read it as a jump
+  const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
+  if (Math.abs(ptr.turn) > 10.5) return decide('flip', { turn: ptr.turn, loops: 2 });
+  if (Math.abs(ptr.turn) < 0.9) {
+    if (Math.abs(dx) > 80 && Math.abs(dx) > 2 * Math.abs(dy)) return decide(dx > 0 ? 'go' : 'back');
+    if (dy > 80 && dy > 2 * Math.abs(dx)) return decide('handstand');
+    if (dy < -60 && ptr.upAt === null) ptr.upAt = performance.now();
+  }
+});
+function decide(kind, a) { ptr.decided = true; act(kind, a); }
+function gestureTick() { // a finished circle (finger stopped turning) or an up-swipe that paused: go now
+  if (!ptr || ptr.decided) return;
+  const t = performance.now(), recent = ptr.turns.filter(x => t - x[0] < 110).reduce((s, x) => s + x[1], 0);
+  if (Math.abs(ptr.turn) > 3.8 && Math.abs(recent) < 0.25) return decide('flip', { turn: ptr.turn, loops: 1 });
+  if (ptr.upAt !== null && ptr.upAt > 0 && Math.abs(ptr.turn) < 1.2 && t - ptr.upAt > 160 && Math.abs(recent) < 0.15) return decide('jump');
+}
+function up(e) {
+  if (!playing) return buildUp(e);
+  if (!ptr || e.pointerId !== ptr.id) return;
+  const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y, dt = performance.now() - ptr.t, d = Math.hypot(dx, dy), turn = ptr.turn, done = ptr.decided;
+  ptr = null; free.held = false;
+  if (done) return;
+  if (Math.abs(turn) > 3.5) act('flip', { turn, loops: Math.abs(turn) > 9 ? 2 : 1 });
+  else if (d < 30) act(dt < 450 ? 'tap' : 'tap');
+  else if (Math.abs(dx) > Math.abs(dy)) act(dx > 0 ? 'go' : 'back');
+  else act(dy < 0 ? 'jump' : 'handstand');
+}
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+
+// ====================================================================================
+// Build mode: tap to place, drag a piece to move it, drag empty space to look along the course
+// ====================================================================================
+const TOOLS = [
+  { id: 'block', label: 'Block', svg: '<svg viewBox="0 0 36 36"><rect x="4" y="22" width="28" height="9" rx="3" fill="#3d7bff"/><rect x="4" y="12" width="28" height="9" rx="3" fill="#ff5a6a"/><rect x="4" y="2" width="28" height="9" rx="3" fill="#ffcf3a"/></svg>' },
+  { id: 'tramp', label: 'Bouncer', svg: '<svg viewBox="0 0 36 36"><path d="M4 16h28" stroke="#2fd2b0" stroke-width="5" stroke-linecap="round"/><path d="M7 17q11 8 22 0" stroke="#111" stroke-width="3" fill="none"/><path d="M8 18v14M28 18v14" stroke="currentColor" stroke-width="3"/><path d="M14 9l4-6 4 6" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/></svg>' },
+  { id: 'kit', label: 'Gym kit', em: '🤸' },
+  { id: 'star', label: 'Star', em: '⭐' },
+  { id: 'rubber', label: 'Rubber', em: '🧽' },
+];
+const KIT = [
+  { id: 'bar', label: 'High bar', svg: '<svg viewBox="0 0 36 36"><path d="M6 34V6M30 34V6M6 7h24" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>' },
+  { id: 'rings', label: 'Rings', svg: '<svg viewBox="0 0 36 36"><path d="M12 2v18M24 2v18" stroke="currentColor" stroke-width="2.5"/><circle cx="12" cy="25" r="5" stroke="#c8935a" stroke-width="3.5" fill="none"/><circle cx="24" cy="25" r="5" stroke="#c8935a" stroke-width="3.5" fill="none"/></svg>' },
+  { id: 'vault', label: 'Vault', svg: '<svg viewBox="0 0 36 36"><rect x="13" y="8" width="17" height="6" rx="3" fill="#ffcf3a"/><path d="M21 14v18M15 33h12" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><path d="M2 33l9-4v4z" fill="currentColor"/></svg>' },
+  { id: 'mush', label: 'Mushroom', svg: '<svg viewBox="0 0 36 36"><path d="M6 18a12 8 0 0 1 24 0z" fill="#7a4a2a"/><path d="M14 18h8l4 15H10z" fill="#3d7bff"/></svg>' },
+];
+let tool = store.tool || 'block', kitTool = store.kitTool || 'bar';
+function drawTools() {
+  const mk = (t, sel, on) => { const b = document.createElement('button'); b.className = 'tool'; b.setAttribute('aria-pressed', sel); b.innerHTML = (t.svg || `<span class="em">${t.em}</span>`) + `<span>${t.label}</span>`; b.onclick = on; return b; };
+  const kitSel = KIT.find(k => k.id === kitTool);
+  $('tools').replaceChildren(...TOOLS.map(t => {
+    const isKit = t.id === 'kit', show = isKit ? { ...t, svg: kitSel.svg, label: kitSel.label } : t;
+    return mk(show, tool === t.id || (isKit && KIT.some(k => k.id === tool)), () => {
+      if (isKit) { const open = !$('kit').classList.contains('on'); $('kit').classList.toggle('on', open); tool = kitTool; }
+      else { $('kit').classList.remove('on'); tool = t.id; }
+      store.tool = tool; save(); drawTools();
+    });
+  }));
+  $('kit').replaceChildren(...KIT.map(k => mk(k, tool === k.id, () => { tool = kitTool = k.id; store.tool = tool; store.kitTool = kitTool; save(); $('kit').classList.remove('on'); drawTools(); toast('Tap the floor to put the ' + k.label.toLowerCase() + ' down'); })));
+}
+function drawSlots() {
+  $('slots').replaceChildren(...store.slots.map((_, i) => { const b = document.createElement('button'); b.textContent = i + 1; b.setAttribute('aria-pressed', i === store.slot); b.setAttribute('aria-label', 'Course ' + (i + 1)); b.onclick = () => { store.slot = i; course = store.slots[i]; save(); drawSlots(); setArena(course.arena); resetBuildCam(); }; return b; }));
+}
+const ray = new THREE.Raycaster(), lanePlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 0);
+function lanePoint(e) {
+  const v = new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(v, camera); const p = new THREE.Vector3();
+  return ray.ray.intersectPlane(lanePlane, p) ? p : null;
+}
+let bp = null; // build pointer
+function buildDown(e) {
+  if (bp) return; const p = lanePoint(e); if (!p) return;
+  const c = Math.floor(p.z), pc = pieceAt(c), star = course.stars.find(s => Math.hypot(s.z - p.z, s.y - p.y) < 0.5);
+  bp = { id: e.pointerId, x: e.clientX, y: e.clientY, p, piece: star ? null : pc && p.y < pieceTop(pc) + 0.8 ? pc : null, star, camZ: cam.z, moved: false, off: pc ? p.z - pc.c : 0 };
+  try { cv.setPointerCapture(e.pointerId); } catch {}
+}
+const pieceTop = p => p.t === 'block' ? p.h * LV : p.t === 'tramp' ? 0.4 : p.t === 'bar' ? TYPES.bar.H : p.t === 'rings' ? TYPES.rings.H : p.t === 'vault' ? 1.2 : 0.6;
+function buildMove(e) {
+  if (!bp || e.pointerId !== bp.id) return;
+  if (!bp.moved && Math.hypot(e.clientX - bp.x, e.clientY - bp.y) < 12) return;
+  bp.moved = true;
+  const p = lanePoint(e); if (!p) return;
+  if (bp.star && tool !== 'rubber') { bp.star.z = Math.max(2.5, Math.round(p.z * 2) / 2); bp.star.y = Math.min(4, Math.max(0.8, Math.round(p.y * 4) / 4)); drawCourse(); }
+  else if (bp.piece && tool !== 'rubber') { const c = Math.round(p.z - bp.off); if (c !== bp.piece.c && fits(bp.piece.t, c, bp.piece)) { bp.piece.c = c; drawCourse(); } }
+  else { // pan: keep the lane point under the finger
+    const dxPx = e.clientX - bp.x, mPerPx = 2 * cam.dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / innerHeight;
+    cam.z = cam.tz = Math.min(courseEnd() + 2, Math.max(2, bp.camZ - dxPx * mPerPx));
+  }
+}
+function buildUp(e) {
+  if (!bp || e.pointerId !== bp.id) return;
+  const b = bp; bp = null;
+  if (b.moved) { save(); setArena(course.arena); return; }
+  const p = b.p, c = Math.floor(p.z), pc = pieceAt(c);
+  if (c < 2) { toast('That is the start. Build further along!'); return; }
+  if (tool === 'rubber') {
+    if (b.star) course.stars.splice(course.stars.indexOf(b.star), 1);
+    else if (pc) { if (pc.t === 'block' && pc.h > 1) pc.h--; else course.pieces.splice(course.pieces.indexOf(pc), 1); }
+    else return;
+  } else if (tool === 'star') {
+    if (b.star) return;
+    if (course.stars.length >= 12) { toast('12 stars is the most'); return; }
+    course.stars.push({ z: Math.round(p.z * 2) / 2, y: Math.min(4, Math.max(0.8, Math.round(p.y * 4) / 4)) });
+  } else if (tool === 'block') {
+    if (pc && pc.t === 'block') pc.h = pc.h % MAXLV + 1;
+    else if (pc) { toast('No room there'); return; }
+    else course.pieces.push({ t: 'block', c, h: 1 });
+  } else {
+    if (b.piece) { toast('Drag it to move it. The 🧽 takes it away.'); return; }
+    let at = null; for (const d of [0, -1, 1, -2, 2, -3, 3]) if (fits(tool, c + d)) { at = c + d; break; }
+    if (at === null) { toast('No room there'); return; }
+    course.pieces.push({ t: tool, c: at });
+  }
+  save(); setArena(course.arena); // redraws, and grows the arena if the course got longer
+}
+
+// ====================================================================================
+// Camera, modes, loop
+// ====================================================================================
+let playing = false;
+const cam = { z: 6, tz: 6, y: 1.6, ty: 1.6, dist: 12 };
+function fitDist(width, height) {
+  const vf = THREE.MathUtils.degToRad(camera.fov), hf = 2 * Math.atan(Math.tan(vf / 2) * camera.aspect);
+  return Math.max((width / 2) / Math.tan(hf / 2), (height / 2) / Math.tan(vf / 2));
+}
+function resetBuildCam() { cam.z = cam.tz = Math.max(4, fitWidth() / 2 - 1.2); }
+const fitWidth = () => Math.min(14, Math.max(7, 14 * Math.min(1, camera.aspect / 1.2)));
+function enterBuild() {
+  playing = false; document.body.classList.remove('playing'); $('doneSheet').classList.remove('on');
+  ptr = null; buildWorld(); drawCourse(); $('skill').textContent = ''; $('combo').textContent = '';
+}
+function enterPlay() {
+  playing = true; document.body.classList.add('playing'); $('kit').classList.remove('on'); $('doneSheet').classList.remove('on');
+  drawCourse(); buildWorld(); P.t0 = performance.now(); updStars();
+  $('hint').innerHTML = HINT; $('hint').classList.remove('off');
+  cam.z = cam.tz = 3; say('Go!');
+}
+$('bPlay').onclick = enterPlay;
+$('pEdit').onclick = enterBuild; $('dEdit').onclick = enterBuild;
+$('pAgain').onclick = enterPlay; $('dAgain').onclick = enterPlay;
+$('bBack').onclick = () => { if (IN_GAME) location.href = 'index.html'; else if (history.length > 1) history.back(); else toast('This is the whole test page'); };
+$('bArena').onclick = () => {
+  $('arenaGrid').replaceChildren(...ARENAS.map(A => { const b = document.createElement('button'); b.setAttribute('aria-pressed', A.id === course.arena); b.innerHTML = `<span class="em">${A.icon}</span>${A.name}`; b.onclick = () => { course.arena = A.id; save(); setArena(A.id); $('arenaSheet').classList.remove('on'); }; return b; }));
+  $('arenaSheet').classList.add('on');
+};
+$('arenaClose').onclick = () => $('arenaSheet').classList.remove('on');
+$('bNew').onclick = () => { $('newN').textContent = store.slot + 1; $('newSheet').classList.add('on'); };
+$('newNo').onclick = () => $('newSheet').classList.remove('on');
+$('newYes').onclick = () => { course.pieces = []; course.stars = []; save(); setArena(course.arena); resetBuildCam(); $('newSheet').classList.remove('on'); };
+
+addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
+
+const DT = 1 / 120; let acc = 0, last = performance.now(), clock = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
+  if (playing) gestureTick();
+  acc += dt; let n = 0;
+  while (acc >= DT && n < 6) {
+    if (playing && !P.done) { groundTick(); trampTick(); }
+    gym.step(); world.step(); acc -= DT; n++;
+    for (const ev of gym.events.splice(0)) { if (ev.type === 'skillStart') onStartFlight(); if (playing) handle(ev); }
+  }
+  if (n === 6) acc = 0;
+  if (playing && !P.done) { stationTick(dt); starsTick(); }
+  view.update();
+  // rings follow their bodies
+  for (const g of courseG.children) if (g.userData.rings) {
+    const rr = ringsOf[g.userData.piece.c];
+    for (const r of g.userData.rings) {
+      const b = rr ? (r.s > 0 ? rr.L.body : rr.R.body).translation() : { x: r.s * 0.25, y: TYPES.rings.H, z: r.z };
+      r.ring.position.set(b.x, b.y, b.z);
+      const top = new THREE.Vector3(r.s * 0.25, r.top, r.z), bot = new THREE.Vector3(b.x, b.y + 0.09, b.z), mid = top.clone().add(bot).multiplyScalar(0.5);
+      r.strap.position.copy(mid); r.strap.scale.y = top.distanceTo(bot); r.strap.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), bot.sub(top).normalize());
+    }
+  }
+  // stars spin, collected ones fly up
+  for (const m of starVis) { m.rotation.y = clock * 2 + m.position.z; if (playing && P.got.has(m.userData.star)) { m.position.y += dt * 4; m.scale.multiplyScalar(0.92); } else if (!playing) { m.scale.setScalar(1); m.position.y = m.userData.star.y; } }
+  // trampoline bed dips under him
+  if (gym) for (const t of trampVis) { const f = (gym.parts.footL.body.translation().z + gym.parts.footR.body.translation().z) / 2, fy = Math.min(gym.parts.footL.body.translation().y, gym.parts.footR.body.translation().y); const on = f > t.p.c && f < t.p.c + 1 && fy < 0.5; t.dip += ((on ? 0.12 : 0) - t.dip) * Math.min(1, dt * 14); t.bed.position.y = t.base - t.dip; }
+  arena.update(clock);
+  // camera
+  if (playing) {
+    const c = gym.com().p; cam.tz = c[2] + 1.2; cam.ty = Math.max(1.4, c[1] * 0.7 + 0.5); cam.dist = fitDist(9, 4.8);
+  } else { cam.ty = 1.9; cam.dist = fitDist(fitWidth(), 5.5); }
+  cam.z += (cam.tz - cam.z) * Math.min(1, dt * (playing ? 4 : 10)); cam.y += (cam.ty - cam.y) * Math.min(1, dt * 3);
+  const lift = playing ? 0.9 : cam.dist * 0.22;
+  camera.position.set(-cam.dist, cam.y + lift, cam.z); camera.lookAt(0, cam.y - (playing ? 0 : 0.5), cam.z);
+  if (skillT > 0) { skillT -= dt; if (skillT <= 0) $('skill').textContent = ''; }
+  $('trailL').setAttribute('points', ptr ? trail.map(p => p.join(',')).join(' ') : '');
+  renderer.render(scene, camera);
+}
+
+drawTools(); drawSlots();
+arena = null; setArena(course.arena); buildWorld(); resetBuildCam();
+$('load').remove();
+requestAnimationFrame(frame);
+window.__cam = { camera, V: THREE.Vector3 }; window.__build = { get gym() { return gym; }, get P() { return P; }, act, enterPlay, enterBuild, get course() { return course; }, nextStop, surf };
+</script>
+</body>
+</html>
