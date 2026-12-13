@@ -2734,7 +2734,7 @@ const GYM2 = (() => {
 // Whole-body attitude is tracked as: theta = somersault angle about the lane's lateral axis
 // (backward rotation is negative), phi = twist about the body's long axis, tilt = lean out of plane.
 
-const VERSION = '0.24.0';
+const VERSION = '0.24.1';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -3025,7 +3025,7 @@ function createGymnast(R, world, opts = {}) {
   // stiff: optional extra stiffness per joint family, e.g. { el: 4, sh: 2.5 } to lock the arms for support
   function setPose(pose, { gain = 1, blend = 0.18, stiff = null } = {}) {
     st.pose = typeof pose === 'string' ? pose : 'custom';
-    cmd.pose = expandPose(pose); cmd.gain = gain; cmd.w = 6 / Math.max(0.03, blend); rollAsym();
+    cmd.pose = expandPose(pose); cmd.gain = gain; cmd.w = 6 / Math.max(0.03, blend); cmd.track = false; rollAsym();
     for (const J of joints) J.boostTo = stiff ? stiff[J.name.replace(/[LR]$/, '')] ?? 1 : 1;
   }
   const soft = opts.looseness ?? 1, asymK = opts.asymmetry ?? 1;
@@ -3082,7 +3082,7 @@ function createGymnast(R, world, opts = {}) {
     const ease = grips.L || grips.R ? 1 : EASE0 + (1 - EASE0) * clamp((cmd.gain - 1) / EASEG, 0, 1); // on the apparatus the swing needs its full speed (the apparatus module shapes that motion)
     const armSoft = ease === 1 && (grips.L || grips.R) ? false : ARMPH.has(st.phase); // arms carry little of the move in the air and on landing, so they never need to whip
     for (const J of joints) {
-      const target = clamp(cmd.pose[J.name], J.lim[0], J.lim[1]), amax = J.amax * (armSoft && J.arm ? Math.min(ease, ARMEASE) : ease);
+      const target = clamp(cmd.pose[J.name], J.lim[0], J.lim[1]), amax = J.amax * (armSoft && J.arm ? Math.min(ease, ARMEASE) : cmd.track && !J.arm ? 1 : ease);
       // critically damped follower (implicit, so any blend time is stable) with a human speed limit
       // ... and a human limit on how hard a joint can start moving, so a new pose never snaps in within one frame:
       // speeding up is capped at amax; the speed is also capped so that braking into the target needs no more than amax
@@ -3917,6 +3917,7 @@ function createGymnast(R, world, opts = {}) {
   }
   // Running gait, feet placed by IK in the hip frame. Each leg: touch down just ahead of the hip, drive back to a straight leg behind it,
   // heel flicks up toward the seat, knee drives through high, then the foot reaches down for the next step. Short flight between steps.
+  const RUNB = 0.07, RUNTRACK = true;
   function gait(pose, p, v, lean, hipY, dirn = 1) {
     const f = clamp(0.9 + 0.25 * v, 1.7, 2.3), sf = clamp(0.62 * f / Math.max(v, 0.5), 0.2, 0.5), D = v * sf / f;
     const aF = 0.32 * D + 0.03, aB = 0.68 * D, L = 0.80, lift = clamp(0.12 + 0.075 * v, 0.14, 0.5);
@@ -3946,7 +3947,7 @@ function createGymnast(R, world, opts = {}) {
     st.phase = 'run'; legsCollide(false);
     as.att = 'full'; as.thetaRef = upright(st.theta); as.strength = 2.4; as.com = 0; as.steer = null; as.on = 'feet';
     as.hover = 1; as.lift = 1; as.liftY = 0.9;
-    const pose = { ...cmd.pose }; cmd.pose = pose; cmd.gain = 1.5; cmd.w = 6 / 0.07; st.pose = 'run';
+    const pose = { ...cmd.pose }; cmd.pose = pose; cmd.gain = 1.5; cmd.w = 6 / RUNB; cmd.track = RUNTRACK; st.pose = 'run'; // track: the legs follow the gait exactly (a stance foot must stand still on the floor), no easing
     for (const J of joints) J.boostTo = 1;
     let p = 0.1, v = toLane(com().v)[2] * d, z0 = lz(), f = 1, leanS = 0.05;
     const tick = vt => {
@@ -3954,7 +3955,7 @@ function createGymnast(R, world, opts = {}) {
       leanS += ((0.08 + 0.035 * v + (acc > 0 ? 0.16 : acc < 0 ? -0.2 : 0)) - leanS) * Math.min(1, dt * 8); // into the run when speeding up, sit back to stop
       const lean = leanS; as.lean = lean; as.drive = { vz: v * d, max: 1100 };
       const base = 0.935 - 0.012 * Math.min(v, 6), bob = 0.012 + 0.006 * Math.min(v, 6);
-      const gt = gait(pose, p, v, lean, as.liftY - 0.165); f = gt.f; p += f * dt;
+      const gt = gait(pose, p, v, lean, as.liftY - 0.178); f = gt.f; p += f * dt;
       as.liftY = base + bob * Math.cos(2 * TAU * (p - (gt.sf + 0.5) / 2)); // highest in the middle of each flight
     };
     const backNext = () => { const n = nextDef(); return !!n && opts.autoLink !== false && travelOf(n) < 0 && n.entry.includes('rebound'); }; // run into a backward move: a round-off links them
@@ -4706,7 +4707,7 @@ const MOVESMOD = (() => {
 // wip: true = not passing every mode yet; installed only with { wip: true }.
 // Values are working values from the FIG MAG Code of Points 2025-2028 element tables as far as we could verify them;
 // floor and vault saltos are valued by judge.js from the result itself (saltos, shape, twists), so a value here is display only.
-const MOVES_VERSION = '1.8.2';
+const MOVES_VERSION = '1.8.3';
 
 const MOVE_POSES = {
   mv_split:   { sh: -2.6, ab: 0.75, el: -0.15, hipL: -1.45, knL: 0, hipR: 0.62, knR: 0, an: 1.2, spine: -0.05 },
@@ -4823,7 +4824,7 @@ const MOVES = [
   S('phFlairs3', 'pommel', { needs: 'apparatus', base: 'phFlairs', n: 3, name: '3 flairs', fig: 'Thomas flairs (3)', v: 'B', g: 2, min: 'u12', lib: 'flair', named: 'Kurt Thomas (USA)', how: 'Circles with your legs wide apart and high, three in a row.' }),
   S('phFlairs5', 'pommel', { needs: 'apparatus', base: 'phFlairs', n: 5, name: '5 flairs', fig: 'Thomas flairs (5)', v: 'B', g: 2, min: 'u14', lib: 'flair', named: 'Kurt Thomas (USA)', how: 'Five big straddled circles in a row.' }),
   S('phScissors2', 'pommel', { needs: 'apparatus', base: 'phScissors', n: 2, name: 'Scissors', fig: 'Scissors forward (2)', v: 'A', g: 1, min: 'sw2', lib: 'scissorF', how: 'Swing your legs from side to side and switch them over the horse, one forward, one back.' }),
-  S('phScissors4', 'pommel', { wip: true, needs: 'apparatus', base: 'phScissors', n: 4, name: '4 scissors', fig: 'Scissors (4)', v: 'A', g: 1, min: 'u12', lib: 'scissorF', how: 'Four scissors in a row, keeping your hips high.' }),
+  S('phScissors4', 'pommel', { needs: 'apparatus', base: 'phScissors', n: 4, name: '4 scissors', fig: 'Scissors (4)', v: 'A', g: 1, min: 'u12', lib: 'scissorF', how: 'Four scissors in a row, keeping your hips high.' }),
   S('phCircles5', 'pommel', { base: 'phCircles', n: 5, name: '5 circles', fig: 'Double leg circles (5)', v: 'A', g: 2, min: 'sw2', lib: 'circle', how: 'Five double leg circles in a row.' }),
 ];
 
@@ -5168,7 +5169,7 @@ const APPMOD = (() => {
 // Flip Stars apparatus motion: force and body wave on pommel, rings, parallel bars and high bar.
 // Add-on for gymnast.js: call installApparatus(gym) once after createGymnast(). No imports: everything comes from gym.kit.
 // Owned by the apparatus-motion thread. gymnast.js keeps its own (older) runners as a fallback when this is not installed.
-const APPARATUS_VERSION = '0.2.5';
+const APPARATUS_VERSION = '0.2.6';
 // Sizes every move is tested at (test/grips.mjs with SIZES / WIDTH / PGAP), in metres. Heights are above the surface he stands on
 // (the mat top), as passed to createBar / createRings / createPBars / createMushroom / createPommelHorse.
 const APPARATUS_LIMITS = { bar: { height: [2.1, 2.8] }, rings: { height: [2.19, 3.0], width: [0.4, 0.6] }, pbars: { height: [1.3, 2.0], width: [0.4, 0.6] },
@@ -5265,6 +5266,7 @@ function installApparatus(gym, cfg = {}) {
       const q0 = coneQ(Math.PI, a0), sideQ = be => qmul(qF, qaxis(0, 0, 1, be * sdir));
       const nl = (qa, qb, u) => { const dp = qa.x * qb.x + qa.y * qb.y + qa.z * qb.z + qa.w * qb.w, f = dp < 0 ? -1 : 1, q = { x: qa.x + (f * qb.x - qa.x) * u, y: qa.y + (f * qb.y - qa.y) * u, z: qa.z + (f * qb.z - qa.z) * u, w: qa.w + (f * qb.w - qa.w) * u }, m = Math.hypot(q.x, q.y, q.z, q.w); return { x: q.x / m, y: q.y / m, z: q.z / m, w: q.w / m }; };
       pelG = parts.pelvis.collider.collisionGroups();
+      as.strength = cfg.scTrunk ?? 3; // lifting the whole body up each side takes more of the guide than circling does
       const hold = cfg.scSettle ?? 0.4, total = Te + n * Math.PI / om + Te + hold; let ts = 0; st.track = 0; // ends with a moment in front support, both hands on, before the feet come down
       while (ts < total) {
         ts += dt * clamp(1.5 - 2 * (st.track || 0), cfg.scWait ?? 0.3, 1); const q = kickOf(o); // the swing waits for the body when it lags (changing hands at the bottom), instead of dragging it along
@@ -6844,7 +6846,7 @@ function movesAdapt() {
       ['Tkatchev', 'kip, Tkatchev, giants, double back', ['hbKip', 'hbTkatchev'], 'hbDoubleBack']],
   };
   // pommel flairs (moves.js 1.8.1 + apparatus.js 0.2.4): mushroom flairs for the young ages, Thomas flairs on the horse; card.on = which pommel it needs
-  const FL = [['Circles and flairs', '5 circles, 3 flairs', 5, 'mrFlairs3', 'mush'], ['Circles, 3 flairs', '10 circles, 3 flairs', 10, 'phFlairs3', 'horse'], ['Circles, 5 flairs', '10 circles, 5 flairs', 10, 'phFlairs5', 'horse'], ['Scissors and circles', 'scissors, then 5 circles', 5, 'phScissors2', 'horse', true]];
+  const FL = [['Circles and flairs', '5 circles, 3 flairs', 5, 'mrFlairs3', 'mush'], ['Circles, 3 flairs', '10 circles, 3 flairs', 10, 'phFlairs3', 'horse'], ['Circles, 5 flairs', '10 circles, 5 flairs', 10, 'phFlairs5', 'horse'], ['Scissors and circles', 'scissors, then 5 circles', 5, 'phScissors2', 'horse', true], ['4 scissors and circles', '4 scissors, then 10 circles', 10, 'phScissors4', 'horse', true]];
   for (const [label, sub, n, id, on, first] of FL) if (GY.SKILLS[id] && !MOVES_HIDE.has(id) && !MV[id]?.wip) {
     const circ = { id: 'mrCircles', opts: { n } };
     (A.pommel = A.pommel || []).push({ label, sub, moves: first ? [{ id }, circ] : [circ, { id }], dis: null, els: { mrCircles: 'circle', phCircles: 'circle', [id]: MV[id]?.lib || 'flair' }, min: MV[id]?.min, combo: true, on });
