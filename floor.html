@@ -2733,7 +2733,7 @@ const GYM2 = (() => {
 // Whole-body attitude is tracked as: theta = somersault angle about the lane's lateral axis
 // (backward rotation is negative), phi = twist about the body's long axis, tilt = lean out of plane.
 
-const VERSION = '0.22.0';
+const VERSION = '0.23.0';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -3002,7 +3002,7 @@ function createGymnast(R, world, opts = {}) {
     const j = world.createImpulseJoint(jd, pa.body, pb.body, true);
     j.setContactsEnabled(false);
     j.configureMotorModel(R.MotorModel.ForceBased);
-    return { name, j, k, lim, pos: 0, vel: 0, vmax: /^(sh|ab|el)/.test(name) ? 15 : 13, amax: (opts.jointAccel ?? 1) * (/^(sh|ab|el)/.test(name) ? 520 : /^(neck|spine)/.test(name) ? 300 : 460), boost: 1, boostTo: 1, loose: /^(el|neck)/.test(name) ? 1 : /^(sh|ab)/.test(name) ? 0.8 : name === 'spine' ? 0.45 : /^an/.test(name) ? 1 : 0, fam: name.replace(/[LR]$/, ''), side: /L$/.test(name) ? 1 : /R$/.test(name) ? -1 : 0 };
+    return { name, j, k, lim, pos: 0, vel: 0, vmax: /^(sh|ab|el)/.test(name) ? 15 : 13, amax: (opts.jointAccel ?? 1) * (/^(sh|ab|el)/.test(name) ? 520 : /^(neck|spine)/.test(name) ? 300 : 460), boost: 1, boostTo: 1, loose: /^(el|neck)/.test(name) ? 1 : /^(sh|ab)/.test(name) ? 0.8 : name === 'spine' ? 0.45 : /^an/.test(name) ? 1 : 0, fam: name.replace(/[LR]$/, ''), arm: /^(sh|ab|el)/.test(name), side: /L$/.test(name) ? 1 : /R$/.test(name) ? -1 : 0 };
   });
   const MASS = list.reduce((s, p) => s + p.mass, 0);
   const I_PREP = poseInertia('prep'), I_HALF = poseInertia('halfOpen');
@@ -3072,15 +3072,16 @@ function createGymnast(R, world, opts = {}) {
     if (n.startsWith('kn')) return 0.03 * soft;
     return 0;
   }
-  const EASE0 = 0.4, EASEG = 4.0, OPENT = 0.08; // OPENT: seconds of extra turn while he opens out
+  const EASE0 = 0.4, EASEG = 4.0, OPENT = 0.08, BRAKE = 1, ARMEASE = 0.42, ARMPH = new Set(['air', 'land', 'step', 'punch', 'run', 'hurdle']); // OPENT: seconds of extra turn while he opens out. BRAKE: braking limit as a share of the start-up limit. ARMEASE: arm limit in the phases where arms only follow
   function driveJoints() {
     const w = cmd.w;
     cmd.gainNow += (cmd.gain - cmd.gainNow) * Math.min(1, dt * 14);
     const g = cmd.gainNow, gd = Math.sqrt(g);
     // how hard the joints may start and stop: gentle for ordinary pose changes (ease in, ease out), harder only for explosive ones (punch, push, snap)
     const ease = grips.L || grips.R ? 1 : EASE0 + (1 - EASE0) * clamp((cmd.gain - 1) / EASEG, 0, 1); // on the apparatus the swing needs its full speed (the apparatus module shapes that motion)
+    const armSoft = ease === 1 && (grips.L || grips.R) ? false : ARMPH.has(st.phase); // arms carry little of the move in the air and on landing, so they never need to whip
     for (const J of joints) {
-      const target = clamp(cmd.pose[J.name], J.lim[0], J.lim[1]), amax = J.amax * ease;
+      const target = clamp(cmd.pose[J.name], J.lim[0], J.lim[1]), amax = J.amax * (armSoft && J.arm ? Math.min(ease, ARMEASE) : ease);
       // critically damped follower (implicit, so any blend time is stable) with a human speed limit
       // ... and a human limit on how hard a joint can start moving, so a new pose never snaps in within one frame:
       // speeding up is capped at amax; the speed is also capped so that braking into the target needs no more than amax
@@ -3090,7 +3091,9 @@ function createGymnast(R, world, opts = {}) {
       const e = clamp(target + bias[0], J.lim[0], J.lim[1]) + life(J) - J.pos, cap = Math.min(J.vmax, Math.sqrt(2 * amax * Math.abs(e)) + amax * dt);
       let v = clamp((J.vel + wj * wj * e * dt) / (1 + 2 * z * wj * dt + wj * wj * dt * dt), -cap, cap);
       if (Math.abs(v) > Math.abs(J.vel) || v * J.vel < 0) v = clamp(v, J.vel - amax * dt, J.vel + amax * dt);
+      else if (BRAKE > 0) { const ab = amax * BRAKE * dt; v = clamp(v, J.vel - ab, J.vel + ab); } // a new pose that asks a moving limb to stop or turn back: it slows down first, it never stops dead
       J.vel = v; J.pos += J.vel * dt;
+      if (J.pos < J.lim[0] - 0.05) { J.pos = J.lim[0] - 0.05; J.vel = Math.max(0, J.vel); } else if (J.pos > J.lim[1] + 0.05) { J.pos = J.lim[1] + 0.05; J.vel = Math.min(0, J.vel); }
       J.boost += (J.boostTo - J.boost) * Math.min(1, dt * 14);
       const give = 1 - 0.28 * loose; // loose joints also give a little under load instead of holding like rods
       J.j.configureMotor(J.pos, J.vel, J.k[0] * g * J.boost * give, J.k[1] * gd * Math.sqrt(J.boost) * give);
@@ -7360,6 +7363,169 @@ body.replaying #rpl{display:block}
   return { clear, update, after, play, stop, get frames() { return n; }, get playing() { return playing; }, get events() { return events; } };
 })();
 
+// Crazy mode play layer (menus thread). Kid-simple version of the Crazy design doc:
+//  - Crazy Meter: every clean move fills a quarter of it (falls never empty it).
+//  - ⚡ button (glows when full): on the floor in Free Play it fires a big crazy trick grown from a real one
+//    (Rocket Salto, Tornado Twister, Comet Triple, Moon Bounce). Everywhere else it is a Hype Burst: +0.5 Hype, +1 Wow.
+//  - Power-ups: a floating token drifts in now and then; tap it to keep it in the slot, tap the slot to use it.
+//    Feather (float), Spring Shoes (higher take-offs), Spin Boost, Slow-Mo, Crowd Roar (fills the meter).
+// Crazy mode only. Hooks in game.js (landedPost, newRun) are guarded with typeof CRAZY.
+const CRAZY = (() => {
+  const C = { meter: 0, n: 0, slot: null, active: null, until: 0, nextToken: 0, token: null, ui: null, t0: 0 };
+  const TRICKS = [
+    { id: 'cz_rocket', base: 'backTuck', name: 'Rocket Salto', from: 'Back tuck', p: { vy: 7.4 } },
+    { id: 'cz_tornado', base: 'backFull', name: 'Tornado Twister', from: 'Back full', p: { vy: 7.0, twists: 3 } },
+    { id: 'cz_comet', base: 'doubleBack', name: 'Comet Triple', from: 'Double back', p: { vy: 7.8, saltos: -3 } },
+    { id: 'cz_moon', base: 'frontTuck', name: 'Moon Bounce', from: 'Front tuck', p: { vy: 7.4, saltos: 2 } },
+  ];
+  const PU = {
+    feather: { icon: '🪶', name: 'Feather', how: 'Everything floats', secs: 8, sb: { gravity: 0.35 } },
+    spring: { icon: '🦘', name: 'Spring Shoes', how: 'Super high jumps', secs: 8, sb: { air: 2 } },
+    spin: { icon: '🌀', name: 'Spin Boost', how: 'Extra fast spins', secs: 8, sb: { spin: 2 } },
+    slowmo: { icon: '🐢', name: 'Slow-Mo', how: 'Time slows down', secs: 6, sb: { slowmo: 0.5 } },
+    roar: { icon: '📣', name: 'Crowd Roar', how: 'Fills the Crazy Meter', secs: 0 },
+  };
+  const on = () => typeof modeKey !== 'undefined' && modeKey === 'crazy' && G && G.steps && G.steps.length && G.phase !== 'end';
+  const now = () => performance.now() / 1000;
+
+  // ---------- UI ----------
+  function ui() {
+    if (C.ui) return C.ui;
+    const css = document.createElement('style');
+    css.textContent = `
+#czBtn{position:fixed;z-index:30;width:84px;height:84px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;font:800 15px/1 system-ui,sans-serif;color:#fff;
+  background:conic-gradient(#ffe14d calc(var(--m)*1%),rgba(255,255,255,.18) 0);box-shadow:0 6px 18px rgba(0,0,0,.35);touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#czBtn i{position:absolute;inset:7px;border-radius:50%;background:linear-gradient(160deg,#ff3df2,#7b2bff);display:grid;place-items:center;font-style:normal;font-size:34px}
+#czBtn b{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);font-size:13px;white-space:nowrap;text-shadow:0 1px 3px #000}
+#czBtn.full{animation:czPulse .8s ease-in-out infinite alternate}
+#czBtn.full i{background:linear-gradient(160deg,#ffe14d,#ff3df2)}
+@keyframes czPulse{from{transform:scale(1);box-shadow:0 0 0 0 rgba(255,225,77,.7)}to{transform:scale(1.08);box-shadow:0 0 0 14px rgba(255,225,77,0)}}
+#czSlot{position:fixed;z-index:30;width:64px;height:64px;border-radius:50%;border:3px dashed rgba(255,255,255,.55);background:rgba(20,10,60,.45);font-size:32px;display:grid;place-items:center;padding:0;touch-action:manipulation}
+#czSlot.has{border:3px solid #ffe14d;background:rgba(123,43,255,.75);animation:czPulse 1s ease-in-out infinite alternate}
+#czSlot.act{border:3px solid #29f3ff;background:conic-gradient(#29f3ff calc(var(--t)*1%),rgba(20,10,60,.6) 0)}
+#czTok{position:fixed;z-index:31;width:78px;height:78px;border-radius:50%;border:4px solid #fff;background:radial-gradient(#fff6,#7b2bff);font-size:40px;display:grid;place-items:center;padding:0;
+  box-shadow:0 0 24px #ff3df2;animation:czBob .6s ease-in-out infinite alternate;touch-action:manipulation}
+@keyframes czBob{from{margin-top:-6px}to{margin-top:6px}}
+#czBig{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%) scale(.6);z-index:32;pointer-events:none;font:900 clamp(30px,7vw,64px)/1.05 system-ui,sans-serif;color:#fff;text-align:center;
+  text-shadow:0 0 18px #ff3df2,0 0 4px #29f3ff,0 4px 0 #7b2bff;opacity:0;transition:opacity .2s,transform .25s cubic-bezier(.3,1.6,.5,1)}
+#czBig small{display:block;font-size:.38em;font-weight:700;text-shadow:0 2px 4px #000}
+#czBig.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+@media (max-height:430px){#czBtn{width:68px;height:68px}#czBtn i{font-size:28px;inset:6px}#czSlot{width:54px;height:54px;font-size:26px}}`;
+    document.head.appendChild(css);
+    const b = document.createElement('button'); b.id = 'czBtn'; b.setAttribute('aria-label', 'Crazy button'); b.innerHTML = '<i>⚡</i><b>CRAZY</b>';
+    const s = document.createElement('button'); s.id = 'czSlot'; s.setAttribute('aria-label', 'Power-up');
+    const big = document.createElement('div'); big.id = 'czBig';
+    for (const e of [b, s]) { e.addEventListener('pointerdown', ev => ev.stopPropagation()); e.addEventListener('touchstart', ev => ev.stopPropagation(), { passive: true }); }
+    b.onclick = ev => { ev.stopPropagation(); burst(); };
+    s.onclick = ev => { ev.stopPropagation(); usePU(); };
+    document.body.append(b, s, big);
+    C.ui = { b, s, big }; return C.ui;
+  }
+  let bigT = 0;
+  function big(txt, sub) { const B = ui().big; B.innerHTML = txt + (sub ? `<small>${sub}</small>` : ''); B.classList.add('on'); clearTimeout(bigT); bigT = setTimeout(() => B.classList.remove('on'), 1600); }
+  const lefty = () => { try { return !!JSON.parse(localStorage.getItem('gymui-s') || '{}').lefty; } catch { return false; } };
+  function place() {
+    const U = ui(), show = on() && !paused && G.phase !== 'choose' && $('sheet').hidden && ($('menu') ? $('menu').hidden : true);
+    U.b.style.display = U.s.style.display = show ? '' : 'none';
+    if (C.token) C.token.style.display = show ? '' : 'none';
+    if (!show) return;
+    const m = $('main'), r = m && m.offsetParent ? m.getBoundingClientRect() : null, L = lefty();
+    const bw = U.b.offsetWidth || 84;
+    if (r && r.width > 10) { U.b.style.left = (L ? r.right + 14 : r.left - bw - 14) + 'px'; U.b.style.top = Math.max(80, r.top + r.height / 2 - bw / 2) + 'px'; U.b.style.right = U.b.style.bottom = ''; }
+    else { U.b.style.left = L ? '20px' : ''; U.b.style.right = L ? '' : '20px'; U.b.style.top = ''; U.b.style.bottom = '150px'; }
+    U.s.style.top = 'calc(env(safe-area-inset-top) + 84px)'; U.s.style.left = L ? '' : 'calc(env(safe-area-inset-left) + 16px)'; U.s.style.right = L ? 'calc(env(safe-area-inset-right) + 16px)' : '';
+    U.b.style.setProperty('--m', Math.round(C.meter * 100)); U.b.classList.toggle('full', C.meter >= 1);
+    U.s.classList.toggle('has', !!C.slot && !C.active); U.s.classList.toggle('act', !!C.active);
+    U.s.textContent = C.active ? PU[C.active].icon : C.slot ? PU[C.slot].icon : '';
+    if (C.active) U.s.style.setProperty('--t', Math.max(0, Math.round((C.until - now()) / PU[C.active].secs * 100)));
+  }
+
+  // ---------- meter ----------
+  function landed(rec, clean, fall) {
+    if (!on() || !rec) return;
+    const t = TRICKS.find(x => x.name === rec.name);
+    if (t) {
+      if (clean) {
+        G.hype = Math.min(3, (G.hype || 1) + 0.25); G.wow = (G.wow || 0) + 0.5;
+        if (G.free && G.fp) { const pts = Math.round(1000 * Math.max(1, Math.min(5, G.fp.combo || 1))); G.fp.points += pts; try { flash(`+${pts} CRAZY!`, 'good'); } catch {} }
+        big(rec.name + '!', 'Crazy trick landed');
+      } else big('Boing!', 'Crazy crash. Try again!');
+      try { updateScore(); } catch {}
+      return;
+    }
+    if (clean) { const was = C.meter; C.meter = Math.min(1, C.meter + 0.25); if (C.meter >= 1 && was < 1) { big('⚡ CRAZY READY!', 'Tap the ⚡ button'); try { sfx('crazy.mega'); } catch {} } }
+  }
+  // ---------- the ⚡ button ----------
+  function canTrick() {
+    return typeof APP !== 'undefined' && APP === 'floor' && G.free && typeof GZ !== 'undefined' && GZ.on && GY && !GY.st.ragdoll &&
+      !['air', 'fall', 'getup'].includes(GY.st.phase) && !GY.busy;
+  }
+  function burst() {
+    if (!on()) return;
+    if (C.meter < 1) { big('Not yet!', 'Land clean moves to fill the ⚡'); return; }
+    if (canTrick()) {
+      const t = TRICKS[C.n++ % TRICKS.length];
+      if (!GY.SKILLS[t.id]) { const b = GY.SKILLS[t.base]; if (!b) return; GY.SKILLS[t.id] = { ...b, ...t.p, id: t.id, name: t.name, fig: 'Crazy ' + t.from }; }
+      C.meter = 0;
+      try { GY.clearQueue(); GY.perform({ id: t.id, opts: { quick: true, power: 1, input: typeof gzInput === 'function' ? gzInput : undefined } }); GZ.pending = t.id; GZ.pendingKind = 'flip'; } catch (e) { console.warn('crazy', e); return; }
+      try { gzFlash('⚡', t.name); } catch {}
+      big(t.name + '!', 'grows from a ' + t.from.toLowerCase());
+      try { sfx('crazy.mega'); } catch {}
+      return;
+    }
+    if (G.free && APP === 'floor') { big('Wait for it…', 'Use it when he is standing'); return; }
+    // routines and other apparatus: Hype Burst
+    C.meter = 0; G.hype = Math.min(3, (G.hype || 1) + 0.5); G.wow = (G.wow || 0) + 1;
+    if (G.free && G.fp) { G.fp.points += 500; try { flash('+500 HYPE BURST!', 'good'); } catch {} }
+    big('HYPE BURST!', '+0.5 Hype · +1 Wow');
+    try { sfx('crazy.mega'); sfx('crowd.cheer'); } catch {}
+    try { updateScore(); } catch {}
+  }
+
+  // ---------- power-ups ----------
+  function applySB(extra) {
+    try { const base = (typeof SANDBOX !== 'undefined' && SANDBOX) || {}; SBR = GY.setSandbox ? GY.setSandbox({ ...base, ...(extra || {}) }) : SBR; } catch (e) { console.warn('crazy sandbox', e); }
+  }
+  function usePU() {
+    if (!on()) return;
+    if (C.active) { big(PU[C.active].icon + ' ' + PU[C.active].name, 'is on!'); return; }
+    if (!C.slot) { big('Empty', 'Tap a floating power-up to grab it'); return; }
+    const k = C.slot, P = PU[k]; C.slot = null;
+    if (k === 'roar') { C.meter = 1; big('📣 Crowd Roar!', 'Crazy Meter full'); try { sfx('crowd.cheer'); } catch {} return; }
+    C.active = k; C.until = now() + P.secs; applySB(P.sb);
+    big(P.icon + ' ' + P.name + '!', P.how);
+  }
+  function spawnToken() {
+    const keys = Object.keys(PU), k = keys[(Math.random() * keys.length) | 0];
+    const t = document.createElement('button'); t.id = 'czTok'; t.textContent = PU[k].icon; t.setAttribute('aria-label', 'Power-up: ' + PU[k].name);
+    const L = lefty(), y = 18 + Math.random() * 22; t.style.top = y + '%';
+    const from = L ? 105 : -12, to = L ? -12 : 105, life = 9, t0 = now();
+    t.style.left = from + 'vw';
+    t.addEventListener('pointerdown', ev => ev.stopPropagation());
+    t.onclick = ev => { ev.stopPropagation(); if (C.slot) { big('Slot is full', 'Use your power-up first'); } else { C.slot = k; big(PU[k].icon + ' Got ' + PU[k].name + '!', 'Tap it in the corner to use it'); } kill(); };
+    const kill = () => { t.remove(); if (C.token === t) C.token = null; };
+    document.body.appendChild(t); C.token = t;
+    (function fly() { if (C.token !== t) return; const f = (now() - t0) / life; if (f >= 1) return kill(); if (!paused) t.style.left = (from + (to - from) * f) + 'vw'; requestAnimationFrame(fly); })();
+  }
+  // ---------- loop ----------
+  function tick() {
+    requestAnimationFrame(tick);
+    if (!C.ui && !on()) return;
+    place();
+    if (!on() || paused) return;
+    const t = now();
+    if (C.active && t >= C.until) { C.active = null; applySB(null); big('Power-up over', ''); }
+    if (!C.token && !C.slot && !C.active && t > C.nextToken) { spawnToken(); C.nextToken = t + 16 + Math.random() * 10; }
+  }
+  requestAnimationFrame(tick);
+  function reset() {
+    if (C.token) { C.token.remove(); C.token = null; }
+    if (C.active) { C.active = null; try { applySB(null); } catch {} }
+    C.meter = 0; C.slot = null; C.nextToken = now() + 8;
+  }
+  const api = { landed, reset, burst, C, TRICKS, PU }; window.__crazy = api; return api;
+})();
+
 
 
 const $ = id => document.getElementById(id);
@@ -7717,6 +7883,7 @@ function newRun() {
   nextStep();
   paused = false;
   updateScore();
+  if (typeof CRAZY !== 'undefined') CRAZY.reset(); /* menus thread: crazy */
 }
 function step() { return G.steps[G.i]; }
 function nextStep() {
@@ -8063,6 +8230,7 @@ function landedPost(rec, r, landingTxt) {
   const id = G.lastResId || '';
   (G.landed = G.landed || []).push({ id, name: rec.name, clean });
   post({ type: 'gym:landed', apparatus: APP, id, name: rec.name, clean, fall });
+  if (typeof CRAZY !== 'undefined') CRAZY.landed(rec, clean, fall); /* menus thread: crazy meter */
 }
 function showCall(rec, r, landingTxt) {
   const sk = $('skill'), fig = $('fig'), land = $('land');
