@@ -4638,7 +4638,7 @@ const MOVESMOD = (() => {
 // wip: true = not passing every mode yet; installed only with { wip: true }.
 // Values are working values from the FIG MAG Code of Points 2025-2028 element tables as far as we could verify them;
 // floor and vault saltos are valued by judge.js from the result itself (saltos, shape, twists), so a value here is display only.
-const MOVES_VERSION = '1.3.1';
+const MOVES_VERSION = '1.4.1';
 
 const MOVE_POSES = {
   mv_split:   { sh: -2.6, ab: 0.75, el: -0.15, hipL: -1.45, knL: 0, hipR: 0.62, knR: 0, an: 1.2, spine: -0.05 },
@@ -4691,6 +4691,9 @@ const MOVES = [
   S('frontWalkover', 'floor', { make: 'walkover', base: 'handstand', wdir: 1, dir: 1, name: 'Front walkover', fig: 'Walkover forward', v: '', g: 1, min: 'sw2', how: 'Kick through a handstand, let one leg reach over to the floor and stand up.', gesture: 'swipe down' }),
   S('backWalkover', 'floor', { make: 'walkover', base: 'handstand', wdir: -1, dir: -1, name: 'Back walkover', fig: 'Walkover backward', v: '', g: 1, min: 'sw2', how: 'Bend back into a bridge, kick your legs over one at a time and stand up.', gesture: 'swipe down' }),
   S('bridgeKickover', 'floor', { make: 'walkover', base: 'handstand', wdir: -1, bridge: 1.5, dir: -1, name: 'Bridge kickover', fig: 'Bridge (1.5 s), kick over backward', v: '', g: 1, min: 'sw2', how: 'Bend back into a bridge, hold it, then kick your legs over to stand.', gesture: 'swipe down' }),
+  S('frontSplits', 'floor', { make: 'floorSit', base: 'scale', sit: 'split', hold: 2, name: 'Front splits', fig: 'Front split (2 s)', v: '', g: 1, min: 'sw2', how: 'Slide one leg forward and one back until you sit flat in the splits.', gesture: 'swipe down' }),
+  S('straddleSplits', 'floor', { make: 'floorSit', base: 'scale', sit: 'straddle', hold: 2, name: 'Straddle splits', fig: 'Straddle split (2 s)', v: '', g: 1, min: 'sw2', how: 'Open your legs wide to the sides and sit down in a straddle split.', gesture: 'swipe down' }),
+  S('headstand', 'floor', { make: 'headstand', base: 'handstand', hold: 2, name: 'Headstand', fig: 'Headstand (2 s)', v: '', g: 1, min: 'sw2', how: 'Make a triangle with your hands and head on the floor, then lift your legs up straight.', gesture: 'swipe down' }),
   S('aerial', 'floor', { make: 'aerial', base: 'cartwheel', vy: 3.6, dir: 1, name: 'Aerial cartwheel', fig: 'Aerial cartwheel (no hands)', v: 'A', g: 2, min: 'u12', how: 'A cartwheel in the air without putting your hands down.', gesture: 'swipe sideways' }),
   S('needleScale', 'floor', { base: 'arabesque', pose: 'mv_needle', name: 'Needle scale', fig: 'Needle scale (2 s)', v: '', g: 1, min: 'sw2', how: 'Fold forward with your hands near the floor and one leg pointing straight up.', gesture: 'swipe down' }),
   S('yScale', 'floor', { base: 'arabesque', pose: 'mv_yscale', name: 'Y scale', fig: 'Side scale (2 s)', v: '', g: 1, min: 'sw2', how: 'Stand on one leg and lift the other high out to the side.', gesture: 'swipe down' }),
@@ -4764,6 +4767,58 @@ const LIB_EXTRA = {
 // ---------- brand-new motions, built on gym.kit (physics 0.19+) ----------
 // Each MAKERS entry: (K) => generator(def, o, ctx), K = gym.kit. They return the exit state like built-in runners.
 const MAKERS = {
+  // Headstand: crouch, head and hands down in a triangle, tuck the legs up, extend, hold, come back down.
+  headstand: K => function* headstand(def, o) {
+    const { as, st, setPose, wait, ground, finish, quality, recover, face, upright, ARMS, math: { smooth } } = K, dt = K.dt;
+    const d = face(), th0 = upright(st.theta), PI = Math.PI;
+    st.phase = 'set'; ground(1.6); setPose('squat', { blend: 0.35 }); yield* wait(0.4);
+    st.phase = 'place'; st.allowBody = true; as.com = 0; as.lean = 0; as.strength = 2.4; as.lift = 0;
+    setPose({ spine: 0.6, neck: 0.4, sh: -1.6, el: -1.7, ab: 0.45, hip: -2.4, kn: 2.4, an: 0.3 }, { gain: 1.2, blend: 0.5, stiff: ARMS });
+    let t = 0;
+    for (; t < 0.7; t += dt) { as.thetaRef = th0 + d * 2.0 * smooth(t / 0.65); yield; }
+    st.phase = 'up'; as.on = 'hands'; as.com = 1.4; as.lift = 0.6; as.liftY = 0.75;
+    setPose({ spine: 0.2, neck: 0.25, sh: -1.6, el: -1.7, ab: 0.45, hip: -2.2, kn: 2.3, an: 1.0 }, { gain: 1.2, blend: 0.4, stiff: ARMS });
+    for (t = 0; t < 0.6; t += dt) { as.thetaRef = th0 + d * (2.0 + (PI - 2.0) * smooth(t / 0.5)); yield; }
+    setPose({ spine: 0, neck: 0.2, sh: -1.6, el: -1.7, ab: 0.45, hip: 0, kn: 0, an: 1.2 }, { gain: 1.1, blend: 0.7, stiff: ARMS });
+    as.liftY = 0.85; for (t = 0; t < 0.8; t += dt) yield;
+    st.phase = 'hold'; const hold = o.hold ?? def.hold ?? 2; let dev = 0;
+    for (t = 0; t < hold; t += dt) { dev = Math.max(dev, Math.abs(st.theta - as.thetaRef) + Math.abs(st.tilt)); yield; }
+    st.phase = 'down'; setPose({ spine: 0.4, neck: 0.3, sh: -1.6, el: -1.7, ab: 0.45, hip: -2.3, kn: 2.3, an: 0.4 }, { gain: 1.1, blend: 0.6, stiff: ARMS }); as.liftY = 0.7;
+    for (t = 0; t < 0.6; t += dt) yield;
+    for (t = 0; t < 0.7; t += dt) { as.thetaRef = th0 + d * (PI - (PI - 0.9) * smooth(t / 0.6)); as.lift = 0.6 * (1 - smooth(t / 0.6)); yield; }
+    st.phase = 'rise'; as.on = 'feet'; as.com = 1.4; as.lift = 0.9; as.liftY = 0.5; setPose('squat', { gain: 1.2, blend: 0.3 });
+    for (t = 0; t < 0.6; t += dt) { as.thetaRef = th0 + d * 0.9 * (1 - smooth(t / 0.5)); yield; }
+    st.allowBody = false; as.liftY = 0.9; setPose('stick', { blend: 0.35 }); yield* wait(0.35); as.lift = 0;
+    finish(def, quality({ shape: 'headstand', hold }, dev * 0.5));
+    yield* recover('stand', 0.4);
+    return 'stand';
+  },
+  // Floor holds sitting on the floor: front splits ('split') or straddle sit ('straddle'). Lower slowly, hold, come back up.
+  floorSit: K => function* floorSit(def, o) {
+    const { as, st, setPose, wait, ground, finish, quality, recover, upright, math: { smooth } } = K, dt = K.dt;
+    const th0 = upright(st.theta), sp = def.sit === 'split';
+    const low = sp ? { spine: -0.1, neck: -0.2, sh: -2.6, ab: 0.9, el: -0.15, hipL: -1.55, knL: 0, anL: 1.2, hipR: 1.25, knR: 0, anR: 1.2 }
+      : { spine: 0.15, neck: 0, sh: -1.6, ab: 1.3, el: -0.1, hip: -1.45, hab: 1.35, kn: 0, an: 1.2 };
+    st.phase = 'set'; ground(1.8); as.lean = 0; setPose(sp ? 'lunge' : { sh: -1.6, ab: 1.2, kn: 0.2, an: -0.15 }, { blend: 0.3 }); yield* wait(sp ? 0.35 : 0.25);
+    st.phase = 'lower'; st.allowBody = true; as.strength = 2.2; as.com = sp ? 1.0 : 0; as.lift = sp ? 1.0 : 0; as.liftY = 0.85;
+    setPose(low, { gain: 0.9, blend: 1.1 });
+    let t = 0;
+    const x0 = K.toLane(K.com().p)[0];
+    for (; t < 1.3; t += dt) {
+      as.liftY = 0.85 - (sp ? 0.62 : 0.55) * smooth(t / 1.2); as.thetaRef = th0;
+      if (!sp) { const c = K.com(), lp = K.toLane(c.p), lv = K.toLane(c.v, true); K.nudge({ vx: (x0 - lp[0]) * 4, vy: lv[1], vz: lv[2], w: K.spin(c).w }, 0.15); } // keep the straddle centred
+      yield;
+    }
+    st.phase = 'hold'; const hold = o.hold ?? def.hold ?? 2;
+    for (t = 0; t < hold; t += dt) yield;
+    st.phase = 'rise'; setPose(sp ? 'lunge' : { sh: -1.6, ab: 1.2, hab: 0.5, kn: 0.25, an: -0.2 }, { gain: 1.0, blend: 0.9 });
+    const y0 = as.liftY;
+    for (t = 0; t < 1.1; t += dt) { as.liftY = y0 + (0.95 - y0) * smooth(t / 1.0); yield; }
+    st.allowBody = false; as.lift = 0; as.com = 1.6;
+    finish(def, quality({ shape: def.sit, hold }, Math.abs(st.tilt) + Math.abs(st.theta - th0) * 0.5));
+    yield* recover('stand', 0.4);
+    return 'stand';
+  },
   // Aerial cartwheel: a cartwheel with no hands. Turn sideways in the step, kick the legs over in a straddle, land on one foot then the other.
   aerial: K => function* aerial(def, o, ctx) {
     const { as, st, touch, setPose, wait, ground, launch, flight, land, finish, recover, face, upright, poseInertia, math: { smooth, TAU } } = K, dt = K.dt;
@@ -4829,7 +4884,7 @@ const MAKERS = {
   },
 };
 
-const COPY = ['dir', 'aimR', 'wdir', 'make', 'bridge', 'name', 'fig', 'shape', 'saltos', 'twists', 'vy', 'vz', 'vyR', 'vzR', 'aim', 'energy', 'hold', 'rollOut', 'pose', 'n'];
+const COPY = ['dir', 'aimR', 'wdir', 'make', 'bridge', 'sit', 'name', 'fig', 'shape', 'saltos', 'twists', 'vy', 'vz', 'vyR', 'vzR', 'aim', 'energy', 'hold', 'rollOut', 'pose', 'n'];
 /** Add every move to this gymnast. POSES: the POSES export of gymnast.js (new mv_ poses are added to it once). */
 function installMoves(gym, POSES, { wip = false } = {}) {
   if (POSES) for (const k in MOVE_POSES) if (!POSES[k]) POSES[k] = MOVE_POSES[k];
