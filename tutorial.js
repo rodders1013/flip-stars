@@ -1,5 +1,5 @@
 /* menus thread: kid tutorial. Short, skippable, with practice taps.
-   Separate from play (Chris): opened only from the home Learn tile or Options > How to play, never before a game. Talks to the shell only through window.__shell. */
+   Separate from play (Chris): opened only from Options > How to play (the home Learn tile became Endless, 18:2x), never before a game. Talks to the shell only through window.__shell. */
 (() => {
 const SH = window.__shell;
 if (!SH) return;

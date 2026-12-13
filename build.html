@@ -94,7 +94,6 @@ body.playing #build{display:none}
     <button class="round" id="bBack" aria-label="Back">⬅</button>
     <div class="slots" id="slots" role="group" aria-label="My courses"></div>
     <div class="grow"></div>
-    <button class="pill" id="bEndless" aria-label="Endless run"><span class="ic">♾️</span><span class="lbl">Endless</span></button>
     <button class="pill" id="bArena" aria-label="Choose arena"><span class="ic" id="arenaIc">🏟️</span><span class="lbl" id="arenaName">Club Gym</span></button>
     <button class="round" id="bShare" aria-label="Share a course">📤</button>
     <button class="round" id="bNew" aria-label="Start a new course">🧹</button>
@@ -435,7 +434,7 @@ function act(kind, a = {}) {
   }
   if (kind === 'go') { gzFlash('➡', 'Run'); go(false); return; }
   if (kind === 'flip') {
-    const back = entry === 'rebound' ? true : entry === 'punchF' ? false : Math.sign(a.turn) < 0;
+    const back = course.endless ? false : entry === 'rebound' ? true : entry === 'punchF' ? false : Math.sign(a.turn) < 0; // Endless: always forward
     let id = back ? (a.loops > 1 ? 'doubleBack' : 'backTuck') : (a.loops > 1 ? 'frontPike' : 'frontTuck');
     if (onTramp) id = back ? (a.loops > 1 ? 'trampDouble' : 'trampBack') : 'trampFront';
     if (P.cur === 'run' && gym.busy) shortenRun();
@@ -443,6 +442,7 @@ function act(kind, a = {}) {
     gzFlash(a.loops > 1 ? '⟲⟲' : '⟲', a.loops > 1 ? 'Double!' : NAME(id));
   } else if (kind === 'jump') { queue({ id: onTramp ? 'boing' : 'leap', opts: { input: free.input } }); gzFlash('⬆', onTramp ? 'Boing!' : 'Jump'); }
   else if (kind === 'tap') { queue({ id: onTramp ? 'boing' : 'tuckJump', opts: { input: free.input } }); gzFlash('⬆', onTramp ? 'Boing!' : 'Tuck jump'); }
+  else if (kind === 'back' && course.endless) gzFlash('➡', 'Keep going forward!', 'bad');
   else if (kind === 'back') { queue('backHandspring'); gzFlash('⬅', 'Back handspring'); }
   else if (kind === 'handstand') { if (entry === 'stand') { queue({ id: 'handstand', opts: { hold: 1.2 } }); gzFlash('⬇', 'Handstand'); } else gzFlash('⬇', 'Land first!', 'bad'); }
 }
@@ -669,7 +669,6 @@ $('shLoad').onclick = () => {
   store.slots[store.slot] = course = cr; save(); setArena(cr.arena); resetBuildCam();
   $('shareSheet').classList.remove('on'); toast(`Got it! It's in course ${store.slot + 1}`);
 };
-$('bEndless').onclick = () => startEndless();
 
 // ---------- HUD feedback ----------
 // the instant a gesture is read: icon + the move it means (same pill as Free Play)
@@ -854,7 +853,11 @@ function enterPlay() {
   cam.z = cam.tz = 3; say('Go!');
 }
 $('bPlay').onclick = enterPlay;
-$('pEdit').onclick = enterBuild; $('dEdit').onclick = enterBuild;
+// Endless is its own game mode (build.html#endless from the home screen): its buttons go home, not to Build
+const ENDLESS_ONLY = location.hash === '#endless';
+const goHome = () => { if (IN_GAME) location.href = 'index.html'; else enterBuild(); };
+if (ENDLESS_ONLY) { $('pEdit').textContent = '🏠'; $('pEdit').setAttribute('aria-label', 'Home'); $('dEdit').textContent = '🏠 Home'; }
+$('pEdit').onclick = () => ENDLESS_ONLY ? goHome() : enterBuild(); $('dEdit').onclick = () => ENDLESS_ONLY ? goHome() : enterBuild();
 $('pAgain').onclick = enterPlay; $('dAgain').onclick = enterPlay;
 $('bBack').onclick = () => { if (IN_GAME) location.href = 'index.html'; else if (history.length > 1) history.back(); else toast('This is the whole test page'); };
 $('bArena').onclick = () => {
@@ -910,7 +913,8 @@ function frame(now) {
 }
 
 drawTools(); drawSlots();
-if (/^#c-[0-9A-Za-z]+$/.test(location.hash)) setTimeout(() => openShare(location.hash.slice(3)), 300);
+if (location.hash === '#endless') { $('load').textContent = ''; setTimeout(() => startEndless(), 0); }
+else if (/^#c-[0-9A-Za-z]+$/.test(location.hash)) setTimeout(() => openShare(location.hash.slice(3)), 300);
 arena = null; setArena(course.arena); buildWorld(); resetBuildCam();
 $('load').remove();
 requestAnimationFrame(frame);
