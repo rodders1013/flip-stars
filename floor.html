@@ -42,8 +42,9 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #fig{font-size:17px;color:var(--dim);margin-top:2px;text-shadow:0 1px 4px #000}
 #land{display:inline-block;margin-top:6px;font-size:21px;font-weight:700;padding:2px 14px;border-radius:10px}
 #land.good{background:var(--green);color:#002a14}#land.ok{background:#ffffff30}#land.bad{background:var(--red)}
-#flash{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%) scale(.8);font-size:clamp(34px,8vw,64px);font-weight:800;opacity:0;pointer-events:none;text-shadow:0 4px 20px #000c;transition:opacity .15s,transform .15s}
-#flash.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#flash{position:fixed;right:calc(max(env(safe-area-inset-right),0px) + 14px);bottom:calc(max(env(safe-area-inset-bottom),0px) + 200px);z-index:20;transform:scale(.8);transform-origin:100% 100%;text-align:right;white-space:nowrap;font-size:clamp(28px,5.5vw,52px);font-weight:800;opacity:0;pointer-events:none;text-shadow:0 4px 20px #000c;transition:opacity .15s,transform .15s}
+#flash.show{opacity:1;transform:scale(1)}
+@media (max-height:520px){#flash{bottom:calc(max(env(safe-area-inset-bottom),0px) + 146px)}}
 #fade{position:fixed;inset:0;background:#05081a;opacity:0;pointer-events:none;transition:opacity .25s;z-index:2}#fade.on{opacity:1}
 #flash.good{color:var(--green)}#flash.ok{color:var(--acc)}#flash.bad{color:var(--red)}
 #bottom{margin-top:auto;display:flex;align-items:flex-end;gap:12px}
@@ -670,9 +671,9 @@ import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 // Body pitch: + = leaning forward (head toward +z). Back saltos turn pitch negative.
 
 const MODES = {
-  realistic: { name: 'Realistic', vy: [3.8, 5.2], w: [2.6, 4.0], layoutBoost: 2.4, assist: 1.3, air: 0, tol: 1, fall: 0.62, gravity: 9.81, eHalf: false,
+  realistic: { name: 'Real', vy: [3.8, 5.2], w: [2.6, 4.0], layoutBoost: 2.4, assist: 1.3, air: 0, tol: 1, fall: 0.62, gravity: 9.81, eHalf: false,
     win: [0.07, 0.15], wobble: 1.0 },
-  arcade: { name: 'Arcade', vy: [4.0, 5.6], w: [3.0, 4.4], layoutBoost: 1.8, assist: 1.8, air: 1.6, aim: -0.25, tol: 1.4, cap: 4.8, fall: 0.95, gravity: 9.81,
+  arcade: { name: 'Fun', vy: [4.0, 5.6], w: [3.0, 4.4], layoutBoost: 1.8, assist: 1.8, air: 1.6, aim: -0.25, tol: 1.4, cap: 4.8, fall: 0.95, gravity: 9.81,
     eHalf: true, win: [0.14, 0.3], wobble: 0.55 },
   crazy: { name: 'Crazy', vy: [6.0, 11.5], w: [3.0, 5.6], layoutBoost: 1.6, assist: 2.4, air: 1.4, aim: -0.35, tol: 1.4, cap: 4.5, fall: 1.25, gravity: 9.81,
     eHalf: true, win: [0.14, 0.3], wobble: 0.7 },
@@ -2733,7 +2734,7 @@ const GYM2 = (() => {
 // Whole-body attitude is tracked as: theta = somersault angle about the lane's lateral axis
 // (backward rotation is negative), phi = twist about the body's long axis, tilt = lean out of plane.
 
-const VERSION = '0.23.0';
+const VERSION = '0.23.1';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -3008,7 +3009,7 @@ function createGymnast(R, world, opts = {}) {
   const I_PREP = poseInertia('prep'), I_HALF = poseInertia('halfOpen');
 
   // ----- state -----
-  const st = {
+  const st = { ext: { lift: 0, push: 0, torque: 0 },
     t: 0, mode: opts.mode || 'arcade', skill: null, phase: 'idle', ragdoll: false,
     theta: 0, phi: 0, tilt: 0, thetaRate: 0, grounded: true, airTime: 0, psi: 0, bar: null,
     pose: 'stand', lastResult: null,
@@ -3172,8 +3173,9 @@ function createGymnast(R, world, opts = {}) {
     parts.pelvis.body.applyTorqueImpulse(i, true);
     parts.chest.body.applyTorqueImpulse({ x: i.x * 0.8, y: i.y * 0.8, z: i.z * 0.8 }, true);
   }
-  const FFK = 0, SOFTK = 1; let ffTh = 0, ffW = 0; // the guide for supported moves is followed softly (half the old stiffness), with its turning speed fed forward
+  const FFK = 0, SOFTK = 1, AXD = 0.45; let ffTh = 0, ffW = 0; // AXD: share of the guide's damping used about the body's own long axis (chatter starts near 0.7); the guide for supported moves is followed softly (half the old stiffness), with its turning speed fed forward
   function applyAssists() {
+    st.ext.lift = 0; st.ext.push = 0; st.ext.torque = 0;
     if (as.att === 'off' || st.ragdoll) return;
     const air = as.att === 'air';
     const s = as.strength;
@@ -3194,7 +3196,8 @@ function createGymnast(R, world, opts = {}) {
       if (extra === null) { // chest in the air: follow the pelvis reference but keep its own pitch
         ref = null;
       } else if (extra) ref = qmul(qRef, qaxis(1, 0, 0, extra));
-      const w = b.angvel(); let wv = wR ? [w.x - wR[0], w.y - wR[1], w.z - wR[2]] : [w.x, w.y, w.z];
+      const w = b.angvel();
+      let wv = wR ? [w.x - wR[0], w.y - wR[1], w.z - wR[2]] : [w.x, w.y, w.z];
       let e;
       if (ref) e = rotvec(qmul(ref, qconj(q)));
       else { // air + chest: only use twist/tilt error of the pelvis (shared), skip
@@ -3204,6 +3207,9 @@ function createGymnast(R, world, opts = {}) {
         const ex = dot(e, eX); e = [e[0] - ex * eX[0], e[1] - ex * eX[1], e[2] - ex * eX[2]];
         const wx = dot(wv, eX); wv = [wv[0] - wx * eX[0], wv[1] - wx * eX[1], wv[2] - wx * eX[2]];
         const u = qrot(q, [0, 1, 0]); wv = [wv[0] - as.phiRate * u[0], wv[1] - as.phiRate * u[1], wv[2] - as.phiRate * u[2]];
+      }
+      if (!air) { // about his own long axis the body is light: full damping there overshoots within one tick and chatters at 60 Hz, using up the whole guide torque
+        const u = qrot(q, [0, 1, 0]), wu = dot(wv, u) * (1 - AXD); wv = [wv[0] - wu * u[0], wv[1] - wu * u[1], wv[2] - wu * u[2]];
       }
       let t = [(K * e[0] - D * wv[0]) * k * s, (K * e[1] - D * wv[1]) * k * s, (K * e[2] - D * wv[2]) * k * s];
       const n = Math.hypot(...t); if (n > maxT) t = t.map(v => v * maxT / n);
@@ -3216,7 +3222,7 @@ function createGymnast(R, world, opts = {}) {
           t = [t[0] + g[0], t[1] + g[1], t[2] + g[2]];
         }
         torqueBoth(t);
-      } else b.applyTorqueImpulse({ x: t[0] * dt, y: t[1] * dt, z: t[2] * dt }, true);
+      } else { b.applyTorqueImpulse({ x: t[0] * dt, y: t[1] * dt, z: t[2] * dt }, true); st.ext.torque += Math.hypot(...t); }
     }
     if (as.com > 0 && (as.on === 'hands' ? touch.hands : as.on === 'feet' ? touch.feet : parts[as.on].touch)) { // keep the COM over the supporting feet or hands
       const c = com(); let tx, tz;
@@ -3228,7 +3234,7 @@ function createGymnast(R, world, opts = {}) {
       }
       let fx = (1400 * (tx - c.p[0]) - 260 * c.v[0]) * as.com, fz = (1400 * (tz - c.p[2]) - 260 * c.v[2]) * as.com;
       const n = Math.hypot(fx, fz), mx = 500 * as.com; if (n > mx) { fx *= mx / n; fz *= mx / n; }
-      parts.pelvis.body.applyImpulse({ x: fx * dt, y: 0, z: fz * dt }, true);
+      parts.pelvis.body.applyImpulse({ x: fx * dt, y: 0, z: fz * dt }, true); st.ext.push = Math.hypot(fx, fz) / (MASS * G);
     }
     if (st.adjust) { st.adjust.t += dt; if (st.adjust.t >= st.adjust.T) st.adjust = null; }
     if (sliding.length) slideGrips();
@@ -3246,7 +3252,7 @@ function createGymnast(R, world, opts = {}) {
     if (as.lift > 0) {
       const b = parts.pelvis.body, y = b.translation().y - groundY, vy = b.linvel().y;
       const F = clamp((as.hover ? MASS * G : 0) + 3000 * (as.liftY - y) - 300 * vy, 0, (as.hover ? 2.4 : 1.7) * MASS * G) * as.lift;
-      b.applyImpulse({ x: 0, y: F * dt, z: 0 }, true);
+      b.applyImpulse({ x: 0, y: F * dt, z: 0 }, true); st.ext.lift = F / (MASS * G);
     }
     if (as.steer) { // nudge the somersault so the predicted contact angle hits the target
       const c = com(), tr = timeTo(as.steer.h, c);
@@ -4990,10 +4996,10 @@ const APPMOD = (() => {
 // Flip Stars apparatus motion: force and body wave on pommel, rings, parallel bars and high bar.
 // Add-on for gymnast.js: call installApparatus(gym) once after createGymnast(). No imports: everything comes from gym.kit.
 // Owned by the apparatus-motion thread. gymnast.js keeps its own (older) runners as a fallback when this is not installed.
-const APPARATUS_VERSION = '0.2.2';
+const APPARATUS_VERSION = '0.2.3';
 // Sizes every move is tested at (test/grips.mjs with SIZES / WIDTH / PGAP), in metres. Heights are above the surface he stands on
 // (the mat top), as passed to createBar / createRings / createPBars / createMushroom / createPommelHorse.
-const APPARATUS_LIMITS = { bar: { height: [2.2, 2.8] }, rings: { height: [2.3, 3.0], width: [0.4, 0.6] }, pbars: { height: [1.3, 2.0], width: [0.4, 0.6] },
+const APPARATUS_LIMITS = { bar: { height: [2.1, 2.8] }, rings: { height: [2.19, 3.0], width: [0.4, 0.6] }, pbars: { height: [1.3, 2.0], width: [0.4, 0.6] },
   mushroom: { height: [0.2, 0.6] }, horse: { height: [0.8, 1.15], pommelGap: [0.43, 0.64] } };
 function installApparatus(gym, cfg = {}) {
   const K = gym.kit; if (!K) { console.warn('apparatus.js: this gymnast.js has no gym.kit'); return gym; }
@@ -5068,7 +5074,7 @@ function installApparatus(gym, cfg = {}) {
     // 2. circles. The shoulders are placed by the arms and the trunk is steered round the cone; everything below the
     // waist is thrown: soft hips, the legs trail the hips (hip lead), hang a little under gravity (pike in front, side
     // bend at the sides, slight arch behind), each hand push speeds the circle up and it coasts in between.
-    st.phase = 'circle'; as.com = 0; as.strength = cfg.circleTrunk ?? 3; as.lift = 0;
+    st.phase = 'circle'; as.com = 0; as.strength = cfg.circleTrunk ?? 2.2; as.lift = 0;
     let phi = Math.PI, w = 0, turns = 0, err = 0, cnt = 0, qPrev = null, cued = false, lost = 0, tc = 0, tEnd = 0;
     const w0 = TAU / (o.period ?? def.period ?? 1.0), habLim = JN.habL.lim.slice();
     const setHab = lo => { for (const n of ['habL', 'habR']) { JN[n].lim[0] = lo; JN[n].j.setLimits(lo, JN[n].lim[1]); } };
@@ -5216,7 +5222,7 @@ function installApparatus(gym, cfg = {}) {
     let anyway = false, shape = o.shape || def.shape, saltos = def.saltos, twists = def.twists || 0, Is = poseInertia(shape), top = Is > 8 ? 0.99 : 0.96, down = false;
     const relAt = def.release ?? 1.0, away = bar.rings ? -9 : cfg.relAway ?? 1.3; // on the bar he must still be travelling away from it, or he flies straight up into it
     const cap = bar.rings ? 1.9 : 1.6, tMin = () => anyway ? 0 : (0.53 + 0.22 * saltos + (saltos > 1 ? 0.1 * twists : 0)) * (mode.air >= 1 ? 0.9 : 1); // air time the dismount needs
-    let t = 0, Ek = def.energy ?? 1.04, pass = 0, seen = false, over = 0, under = 0, short = false, tries = 0, lastDir = 0, damp = 1, late = false, lates = 0, vz0 = 0, prevE = 0, builtE = 0;
+    let t = 0, Ek = def.energy ?? 1.04, pass = 0, seen = false, over = 0, under = 0, short = 0, tries = 0, lastDir = 0, damp = 1, late = false, lates = 0, vz0 = 0, prevE = 0, builtE = 0;
     // When the swing cannot give the dismount he set out to do (not enough spin or height even at full swing, typically after
     // poor timing or on low rings), he does the nearest one that fits instead of throwing it and falling: first without the
     // twist, then tighter (layout, pike, tuck), then one somersault fewer. The result says what he really did.
@@ -5243,21 +5249,22 @@ function installApparatus(gym, cfg = {}) {
           const eps = Math.min(0.3, 0.03 * Math.max(0, tries - 3)); // each swing that does not fit makes him less fussy, so he never swings for ever
           const low = T < tMin() * (1 - eps);
           if (usable || !seen) { over = need < lo * (1 - eps) ? lo / need : 0; const hi = tw2 ? Math.min(rotMax * top, rotOpen * loF * (mode.air < 1 ? 1.2 : 1.5)) : rotMax * top; // a twisting double only works with nearly all the spin it needs (tucking harder over-rotates it)
-            under = need > hi * (1 + eps) ? need / hi : 0; short = low; } // judge the swing by the part he could let go in
+            under = need > hi * (1 + eps) ? need / hi : 0; short = low ? (tMin() / T) ** 1.5 : 0; } // judge the swing by the part he could let go in
           if (!seen) { late = !bar.rings && b.E < 0.97 * Et && b.E > 1.03 * prevE && lates < 3; prevE = b.E; } // the swing is still growing: whatever is missing is not the plan's fault
           seen = true;
           if (!low && !over && !under && usable && !late) break; // not off a half-built swing: it is low and short of time
         }
       } else {
-        if (seen && pass === 0 && x > relAt + 0.75 && x < 3) {
+        if (seen && pass === 0 && (x > relAt + 0.75 && x < 3 || b.w * sg < 0)) { // past the window, or the swing has turned back before its end (rings)
           if (late) { lates++; pass = 2; t += dt; yield; continue; } // the swing was still growing: no verdict on the plan yet
           const dirNow = over ? -1 : 1; if (lastDir && dirNow !== lastDir) damp *= 0.5; lastDir = dirNow; tries++; // overshot the other way: take half the step next time
-          if (over) { // still too much at the end of the window: ease off (a bar swing never parks on top: either clearly over or clearly not)
+          if (over && short && easier()) { /* too much spin and still too low: this bar cannot give that dismount at any swing */ }
+          else if (over) { // still too much at the end of the window: ease off (a bar swing never parks on top: either clearly over or clearly not)
             let e = Ek * clamp(over ** (-1.2 * damp), 0.85, 1 - 0.03 * damp);
             if (!bar.rings && e > 0.84 && e < 1.0) e = Ek > 1.0 ? 1.0 : 0.84;
             Ek = e;
           } else if ((under || short) && (Ek >= cap - 1e-6 || builtE && prevE < 1.04 * builtE)) { if (!easier()) anyway = true; } // the swing has no more to give: do the easier dismount, or the simplest one as it comes
-          else { builtE = prevE; Ek = Math.min(cap, Ek * clamp(Math.max(under, 1) ** (1.2 * damp), 1 + 0.04 * damp, 1.25)); }
+          else { builtE = prevE; Ek = Math.min(cap, Ek * clamp(Math.max(under, short, 1) ** (1.2 * damp), 1 + 0.04 * damp, 1.25)); }
           pass = 2;
         }
         if (x > 3.3) { pass = 0; seen = false; }
@@ -5620,7 +5627,7 @@ function showVaultResults() {
   const R = scoreVault(rules, run);
   const f2 = v => v.toFixed(2), f3 = v => v.toFixed(3);
   const v = G.vault;
-  let h = `<h2>${rules.setworks ? 'Setworks vault' : 'Vault judges’ sheet'}</h2><div class="sub">${rules.label} · ${mode.name}${mode.eHalf ? ' (execution faults count half)' : ''}</div>`;
+  let h = `<h2>${rules.setworks ? 'Setworks vault' : 'Vault judges’ sheet'}</h2><div class="sub">${modeTag()}${mode.eHalf ? ' (faults count half)' : ''}</div>`;
   h += `<div class="big">${R.final.toFixed(rules.setworks ? 2 : 3)}</div>`;
   h += `<h3>${v ? v.name : 'No vault'}</h3><p class="note">${v ? v.fig : ''}</p>`;
   if (R.setworks) {
@@ -6536,7 +6543,7 @@ function freeHud() {
   $('sb').innerHTML = `<small>Moves</small>${F.log.filter(l => l.pts).length}`;
   $('st').innerHTML = `<small>Points</small>${F.points}`;
   $('hype').hidden = true;
-  $('rulesTag').textContent = 'Free play · ' + mode.name;
+  $('rulesTag').textContent = mode.name;   // the step chip already says Free play
 }
 function freeEnd() {
   G.phase = 'end'; G.onPress = null; G.onTap = null; G.passTick = null;
@@ -6677,8 +6684,17 @@ function gzInput() {
 }
 
 // ---------- do a move ----------
+// one short tip at a time (QA: a 4-line wall of text on phones); each tip moves on once he has done it, then they fade out
+const GZ_TIPS = [['jump', '<b>Swipe ⬆</b> to jump'], ['flip', '<b>Draw a circle ⟲</b> to flip'], ['tumble', '<b>Swipe ⬅ or ➡</b> to tumble'], ['handstand', '<b>Swipe ⬇</b> for a handstand'], [null, 'Flying: <b>hold</b> to tuck, <b>slide up</b> to pike']];
+function gzTip(kind) {
+  if (kind !== undefined && GZ_TIPS[GZ.tip] && GZ_TIPS[GZ.tip][0] === kind) GZ.tip++;
+  const t = GZ_TIPS[GZ.tip];
+  if (!t) return;
+  prompt('', t[1]);
+  if (!t[0]) { const n = GZ.tip; setTimeout(() => { if (GZ.on && GZ.tip === n) { GZ.tip++; prompt('', ''); } }, 6000); }
+}
 function gzAct(kind, a = {}) {
-  GZ.kind2 = kind;
+  GZ.kind2 = kind; gzTip(kind);
   if (!GZ.on || GY.st.ragdoll || GY.st.phase === 'fall' || GY.st.phase === 'getup') { gzFlash('…', 'Getting up', 'hint'); return; }
   const st = gzEntry(), f = gzScreenFacing();
   let id, icon, label;
@@ -6823,7 +6839,7 @@ function gzStop() {
 function freeGestures(then) {
   gzUI();
   G.phase = 'freeLive';
-  prompt('', '<b>Swipe ⬆</b> jump · <b>draw a circle ⟲</b> flip · flying: <b>hold</b> tuck, <b>slide up</b> pike, <b>let go</b> layout · <b>swipe ⬅ ➡</b> tumble · <b>⬇</b> handstand');
+  GZ.tip = 0; gzTip();
   trayShow([]); // just the End button
   // results go through showCall (points, combo, HUD) via our own event handler; t0 Infinity keeps the step open
   G.mv = { gz: true, id: 'jump', live: true, done: false, t0: Infinity };
@@ -7431,9 +7447,10 @@ const CRAZY = (() => {
     if (!show) return;
     const m = $('main'), r = m && m.offsetParent ? m.getBoundingClientRect() : null, L = lefty();
     const bw = U.b.offsetWidth || 84;
-    if (r && r.width > 10) { U.b.style.left = (L ? r.right + 14 : r.left - bw - 14) + 'px'; U.b.style.top = Math.max(80, r.top + r.height / 2 - bw / 2) + 'px'; U.b.style.right = U.b.style.bottom = ''; }
+    if (r && r.width > 10 && innerWidth < 700 && innerHeight > innerWidth) { U.b.style.left = (r.left + r.width / 2 - bw / 2) + 'px'; U.b.style.top = Math.max(80, r.top - bw - 30) + 'px'; U.b.style.right = U.b.style.bottom = ''; } /* phone portrait: above the blue button, clear of the hint text */
+    else if (r && r.width > 10) { U.b.style.left = (L ? r.right + 14 : r.left - bw - 14) + 'px'; U.b.style.top = Math.max(80, r.top + r.height / 2 - bw / 2) + 'px'; U.b.style.right = U.b.style.bottom = ''; }
     else { U.b.style.left = L ? '20px' : ''; U.b.style.right = L ? '' : '20px'; U.b.style.top = ''; U.b.style.bottom = '150px'; }
-    U.s.style.top = 'calc(env(safe-area-inset-top) + 84px)'; U.s.style.left = L ? '' : 'calc(env(safe-area-inset-left) + 16px)'; U.s.style.right = L ? 'calc(env(safe-area-inset-right) + 16px)' : '';
+    U.s.style.top = 'calc(env(safe-area-inset-top) + 106px)'; U.s.style.left = L ? '' : 'calc(env(safe-area-inset-left) + 16px)'; U.s.style.right = L ? 'calc(env(safe-area-inset-right) + 16px)' : '';
     U.b.style.setProperty('--m', Math.round(C.meter * 100)); U.b.classList.toggle('full', C.meter >= 1);
     U.s.classList.toggle('has', !!C.slot && !C.active); U.s.classList.toggle('act', !!C.active);
     U.s.textContent = C.active ? PU[C.active].icon : C.slot ? PU[C.slot].icon : '';
@@ -7706,6 +7723,8 @@ let trailPts = [];
 // ================= game state =================
 const DT = 1 / 120;
 let sim = null, rules = RULESETS[ageId], mode = MODES[modeKey];
+// HUD / sheet line: age rules and the menu's mode name (Fun / Real / Crazy), each once
+const modeTag = () => rules.id === 'crazy' ? 'Crazy' : rules.label + ' · ' + mode.name;
 // routine line: world = lineO + lineD * u; gymnast local z maps to u = fo + fs * z
 const line = { o: new THREE.Vector3(), d: new THREE.Vector3(1, 0, 0), len: 6 };
 let fo = 0, fs = 1;          // local -> line frame
@@ -8268,7 +8287,7 @@ function updateScore() {
   $('sb').innerHTML = `<small>${s.b[0]}</small>${s.b[1]}`;
   $('st').innerHTML = `<small>${rules.uncapped ? 'Crazy' : 'Score'}</small>${s.t.toFixed(rules.setworks ? 2 : 3)}`;
   $('hype').hidden = !rules.uncapped; $('hype').textContent = '×' + G.hype.toFixed(2) + ' HYPE';
-  $('rulesTag').textContent = rules.label + ' · ' + mode.name;
+  $('rulesTag').textContent = modeTag();
   $('banner').textContent = BANNER; $('banner').hidden = !BANNER;
 }
 const pring = document.querySelector('#pring circle');
@@ -8286,7 +8305,7 @@ function showResults() {
   const run = { dFn: BARS_APPS.has(APP) ? els => dScoreApparatus(APP, rules, els) : null, elements: G.elements, deds: G.deds, neutral: G.neutral, half: mode.eHalf, hype: G.hype, wow: G.wow, parts: G.parts, seed: G.seed };
   const R = scoreRoutine(rules, run);
   const f2 = v => v.toFixed(2), f3 = v => v.toFixed(3);
-  let h = `<h2>${rules.setworks && !BARS_APPS.has(APP) ? 'Setworks score' : 'Judges’ sheet'}</h2><div class="sub">${rules.label} · ${mode.name}${mode.eHalf ? ' (execution faults count half)' : ''}</div>`;
+  let h = `<h2>${rules.setworks && !BARS_APPS.has(APP) ? 'Setworks score' : 'Judges’ sheet'}</h2><div class="sub">${modeTag()}${mode.eHalf ? ' (faults count half)' : ''}</div>`;
   h += `<div class="big">${R.final.toFixed(rules.setworks ? 2 : 3)}</div>`;
   if (R.setworks) {
     h += '<table><tr><th>Part</th><th>Value</th></tr>' + G.parts.map(p => `<tr class="${p.got ? '' : 'miss'}"><td>${p.name}</td><td>${p.got ? f2(p.value) : '0.00'}</td></tr>`).join('') + `<tr class="tot"><td>Parts earned</td><td>${f2(R.sv)} / ${f2(R.maxSv)}</td></tr></table>`;
