@@ -2471,7 +2471,7 @@ const GYM2 = (() => {
 // Whole-body attitude is tracked as: theta = somersault angle about the lane's lateral axis
 // (backward rotation is negative), phi = twist about the body's long axis, tilt = lean out of plane.
 
-const VERSION = '0.19.0';
+const VERSION = '0.19.1';
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -3751,6 +3751,7 @@ function createGymnast(R, world, opts = {}) {
   }
   // one tick of swinging: shape the body by where it is in the swing and regulate the swing energy
   function swingTick(bar, sg, Et, k = 1, tap = true) {
+    if (kit.over.swingTick) return kit.over.swingTick(bar, sg, Et, k, tap);
     const b = barState(bar), TW = TAU, x = (((b.psi * sg) % TW) + TW) % TW; // 0 = bottom, pi = top, rising in front
     const big = Et > MASS * G * b.R * 1.2;
     const want = x > 5.75 || x < 0.3 ? 'hbArch' : x < 2.3 ? 'hbKick' : 'hang';
@@ -3891,6 +3892,7 @@ function createGymnast(R, world, opts = {}) {
   // angle th (+ = legs behind, pi = handstand), arms kept upright by matching the shoulder angle to it.
   const pb = { A: 0, phi: 0, th0: 0, th: 0 };
   function supportShape(th, hip = 0, kn = 0) {
+    if (kit.over.supportShape) return kit.over.supportShape(th, hip, kn);
     pb.th = th; as.att = 'full'; as.strength = 2.8; as.com = 0; as.lift = 0; as.lean = 0; as.steer = null; as.drive = null; as.on = 'feet';
     as.thetaRef = pb.th0 + face() * th;
     const up = clamp(th, 0, 1), fr = clamp(-th, 0, 1);
@@ -3900,6 +3902,7 @@ function createGymnast(R, world, opts = {}) {
   }
   // one tick of support swing toward amplitude At (radians behind; the front swing is capped by the shoulders and finished with a pike)
   function supportTick(At) {
+    if (kit.over.supportTick) return kit.over.supportTick(At);
     pb.A = Math.max(0, pb.A + clamp(At - pb.A, -1.3 * dt, 0.9 * dt));
     const w = 3.5 / (1 + 0.4 * Math.max(0, pb.A - 0.8)); pb.phi += w * dt;
     const sn = Math.sin(pb.phi), Af = Math.min(pb.A, 0.95);
@@ -4272,8 +4275,9 @@ function createGymnast(R, world, opts = {}) {
     R, world, dt, opts, mode, sb, parts, list, joints, st, cmd, as, touch, grips, sliding, queue, events, SKILLS, POSES, MASS, ARMS, pb, eX, laneQ,
     math: { TAU, clamp, smooth, qmul, qconj, qaxis, qrot, rotvec, dot, cross },
     expandPose, poseInertia, toLane, fromLane, emit, setPose, setPoseOnce, com, spin, timeTo, torqueBoth, nudge, wait, launch, ground, flight, land, recover, finish, quality,
-    face, upright, handPos, grab, release, releaseAll, barState, swingTick, kickOf, kickCue, giantE, hangAssist, ringBarUpdate, supportShape, supportTick, armAim, armsCollide, legsCollide,
+    face, upright, handPos, grab, release, releaseAll, barState, swingTick, kickOf, kickCue, giantE, hangAssist, ringBarUpdate, supportShape, supportTick, armAim, armsCollide, legsCollide, slideGrips, balanceHold, holdResult, planSpin, pbCue, LAND_H, I_PREP,
     idles: {}, // idles.hang / idles.support: generator functions that replace the built-in waiting on the bar / in support
+    over: {},  // over.supportShape / over.supportTick / over.swingTick: replace those built-in helpers (same arguments), so the built-in runners use them too
     hooks: {}, // hooks.step(): called every tick after the joints and assists, for extra forces
     get G() { return G; }, get groundY() { return groundY; }, set groundY(v) { groundY = v; },
     get hangBar() { return hangBar; }, set hangBar(v) { hangBar = v; },
@@ -4382,7 +4386,7 @@ const MOVESMOD = (() => {
 // wip: true = not passing every mode yet; installed only with { wip: true }.
 // Values are working values from the FIG MAG Code of Points 2025-2028 element tables as far as we could verify them;
 // floor and vault saltos are valued by judge.js from the result itself (saltos, shape, twists), so a value here is display only.
-const MOVES_VERSION = '1.2.0';
+const MOVES_VERSION = '1.3.0';
 
 const MOVE_POSES = {
   mv_split:   { sh: -2.6, ab: 0.75, el: -0.15, hipL: -1.45, knL: 0, hipR: 0.62, knR: 0, an: 1.2, spine: -0.05 },
@@ -4392,6 +4396,7 @@ const MOVE_POSES = {
   mv_ring:    { spine: -0.45, neck: -0.5, sh: -2.9, ab: 0.4, hipL: -1.2, knL: 0, hipR: 0.6, knR: 1.9, an: 1.2 },
   mv_needle:  { neck: -0.4, spine: 0.45, sh: -0.9, ab: 0.2, hipL: -2.2, hipR: 2.2 - 3.75, kn: 0, anL: 0, anR: 0.7, lean: 1.5 },
   mv_yscale:  { neck: -0.2, spine: -0.15, sh: -2.6, ab: 1.6, hipL: 0.05, hipR: -1.75, anL: 0, anR: 1.0, lean: 0.25 },
+  mv_aerial:  { spine: 0.3, neck: 0.15, sh: -1.3, ab: 1.2, el: -0.4, hip: -0.5, hab: 0.95, kn: 0.05, an: 1.2 },
   mv_vsit:    { spine: 0.45, neck: 0.2, sh: -0.9, hip: -2.2, an: 1.2 },
 };
 
@@ -4431,6 +4436,9 @@ const MOVES = [
   S('doubleFrontHalf', 'floor', { aim: -0.3, base: 'frontTuck', saltos: 2, twists: 0.5, vy: 5.8, vz: 1.1, name: 'Double front half-out', fig: 'Double salto forward tucked with 1/2 twist', v: 'E', g: 2, min: 'senior', how: 'Two tucked front flips with a half twist at the end.', gesture: '2 circles forward + slide' }),
   S('tripleBack', 'floor', { base: 'doubleBack', saltos: -3, vy: 7.0, name: 'Triple back (Liukin)', fig: 'Triple salto backward tucked', v: 'F', named: 'Valeri Liukin (URS)', g: 3, min: 'senior', how: 'Three back flips in one jump. Only the very best gymnasts can do it.', gesture: '3 circles' }),
   // ---------- floor: balance and strength ----------
+  S('frontWalkover', 'floor', { make: 'walkover', base: 'handstand', wdir: 1, dir: 1, name: 'Front walkover', fig: 'Walkover forward', v: '', g: 1, min: 'sw2', how: 'Kick through a handstand, let one leg reach over to the floor and stand up.', gesture: 'swipe down' }),
+  S('backWalkover', 'floor', { make: 'walkover', base: 'handstand', wdir: -1, dir: -1, name: 'Back walkover', fig: 'Walkover backward', v: '', g: 1, min: 'sw2', how: 'Bend back into a bridge, kick your legs over one at a time and stand up.', gesture: 'swipe down' }),
+  S('aerial', 'floor', { make: 'aerial', base: 'cartwheel', vy: 3.6, dir: 1, name: 'Aerial cartwheel', fig: 'Aerial cartwheel (no hands)', v: 'A', g: 2, min: 'u12', how: 'A cartwheel in the air without putting your hands down.', gesture: 'swipe sideways' }),
   S('needleScale', 'floor', { base: 'arabesque', pose: 'mv_needle', name: 'Needle scale', fig: 'Needle scale (2 s)', v: '', g: 1, min: 'sw2', how: 'Fold forward with your hands near the floor and one leg pointing straight up.', gesture: 'swipe down' }),
   S('yScale', 'floor', { base: 'arabesque', pose: 'mv_yscale', name: 'Y scale', fig: 'Side scale (2 s)', v: '', g: 1, min: 'sw2', how: 'Stand on one leg and lift the other high out to the side.', gesture: 'swipe down' }),
   S('handstandLong', 'floor', { base: 'handstand', hold: 2, name: 'Handstand hold', fig: 'Handstand (2 s)', v: '', g: 1, min: 'sw2', how: 'Kick up and hold a straight handstand for two seconds.', gesture: 'swipe down' }),
@@ -4500,7 +4508,71 @@ const LIB_EXTRA = {
   ],
 };
 
-const COPY = ['dir', 'aimR', 'name', 'fig', 'shape', 'saltos', 'twists', 'vy', 'vz', 'vyR', 'vzR', 'aim', 'energy', 'hold', 'rollOut', 'pose', 'n'];
+// ---------- brand-new motions, built on gym.kit (physics 0.19+) ----------
+// Each MAKERS entry: (K) => generator(def, o, ctx), K = gym.kit. They return the exit state like built-in runners.
+const MAKERS = {
+  // Aerial cartwheel: a cartwheel with no hands. Turn sideways in the step, kick the legs over in a straddle, land on one foot then the other.
+  aerial: K => function* aerial(def, o, ctx) {
+    const { as, st, touch, setPose, wait, ground, launch, flight, land, finish, recover, face, upright, poseInertia, math: { smooth, TAU } } = K, dt = K.dt;
+    const d = face(), th0 = upright(st.theta), ph0 = as.phiRef;
+    st.phase = 'set'; ground(1.6); setPose('lunge', { blend: 0.25 });
+    const Tt = ctx.entry === 'hurdle' ? 0.2 : 0.36;
+    for (let t = 0; t < Tt; t += dt) { as.phiRef = ph0 + Math.PI / 2 * smooth(t / Tt); yield; } // turn sideways in the lunge
+    st.phase = 'push'; ground(1.4, 0); as.lean = 0.2; setPose({ spine: 0.35, neck: 0.1, sh: -1.4, ab: 0.9, el: -0.3, hipL: -0.6, knL: 0.3, hipR: 0.4, an: 0.6 }, { gain: 2.0, blend: 0.1 });
+    yield* wait(0.08);
+    const vy = (def.vy ?? 3.6) * Math.min(K.mode.power, 1.2), T = (vy + Math.sqrt(vy * vy + 2 * K.G * 0.1)) / K.G;
+    const L = d * (TAU - 0.15) / T * poseInertia('mv_aerial') * 1.5;
+    yield* launch({ vy, vz: 1.2 * d, L }, 0.1);
+    const res = yield* flight({ saltos: d, shape: 'mv_aerial', aim: 0.05 * d, input: o.input });
+    as.phiRef = ph0 + Math.PI / 2; res.saltos = 1; res.shape = 'aerial';
+    yield* land(res);
+    for (let t = 0; t < 0.3; t += dt) { as.phiRef = ph0 + Math.PI / 2 * (1 + smooth(t / 0.3)); yield; }
+    finish(def, res);
+    if (res.landing === 'fall') return 'fall';
+    yield* recover(K.queue.length ? 'stand' : 'salute', 0.5);
+    return 'stand';
+  },
+  // Walkover: dir +1 = front (kick through handstand, lead leg reaches over, stand up), -1 = back (bend back to the hands, legs over).
+  walkover: K => function* walkover(def, o) {
+    const { as, st, touch, setPose, wait, ground, emit, finish, quality, recover, face, upright, ARMS, math: { smooth, TAU } } = K, dt = K.dt;
+    const d = face(), th0 = upright(st.theta), fw = def.wdir > 0, PI = Math.PI;
+    const split = { neck: -0.6, sh: -3.1, ab: 0.15, el: -0.05, spine: -0.9, hipR: 1.25, knR: 0.05, anR: 0.9, hipL: -1.0, knL: 0.05, anL: 1.2 };
+    let t = 0;
+    if (fw) {
+      st.phase = 'set'; ground(1.6); setPose('lunge', { blend: 0.3 }); yield* wait(0.32);
+      st.phase = 'kick'; as.com = 0; as.strength = 2.6; as.lean = 0; setPose('kick', { gain: 1.6, blend: 0.4, stiff: ARMS });
+      for (; t < 0.65 && !(touch.hands && t > 0.26); t += dt) { as.thetaRef = th0 + d * 2.75 * smooth(t / 0.5); yield; }
+    } else {
+      st.phase = 'set'; ground(1.8); as.lean = 0; setPose({ neck: -0.3, sh: -3.0, ab: 0.15, spine: -0.2, hip: 0.1, kn: 0.1, an: -0.1 }, { blend: 0.3 }); yield* wait(0.3);
+      st.phase = 'bend'; as.strength = 2.4; as.lift = 0.9; as.liftY = 0.95; st.allowBody = false;
+      as.com = 1.6; as.on = 'feet';
+      setPose({ neck: -0.8, sh: -3.1, ab: 0.2, spine: -0.95, hip: 0.6, kn: 0.75, an: -0.45, lean: -0.2 }, { gain: 1.1, blend: 0.9 });
+      for (; t < 1.9 && !(touch.hands && t > 0.6); t += dt) { const k = smooth(t / 1.5); as.thetaRef = th0 - d * 1.75 * k; as.liftY = 0.95 - 0.25 * k; yield; }
+      as.com = 0;
+    }
+    emit('hands', {});
+    st.phase = 'over'; as.on = 'hands'; as.com = 1.6; as.lift = 1.1; as.liftY = 1.0; as.strength = 2.6;
+    setPose(split, { gain: 1.6, blend: 0.45, stiff: ARMS });
+    if (!fw) { // push up through the hands to a split handstand first
+      const c0 = as.thetaRef;
+      for (t = 0; t < 0.75; t += dt) { as.thetaRef = c0 + (th0 - d * PI - c0) * smooth(t / 0.65); as.lift = 1.1 * smooth(t / 0.4); as.liftY = 1.0; yield; }
+    }
+    const a0 = as.thetaRef, a1 = th0 + d * (fw ? PI + 1.35 : -(PI + 1.35));
+    const To = 0.9;
+    for (t = 0; t < To + 0.25 && !(touch.feet && t > 0.4); t += dt) { const k = smooth(t / To); as.thetaRef = a0 + (a1 - a0) * k; as.liftY = 1.0 - 0.15 * k; yield; }
+    st.phase = 'rise'; as.on = 'feet'; as.com = 1.3; as.lift = 1.0; as.liftY = 0.85;
+    setPose(fw ? 'lunge' : { sh: -3.0, hipR: -0.7, knR: 0.6, anR: -0.1, hipL: 0.3, knL: 0.1, anL: 0.4, lean: 0.1 }, { gain: 1.2, blend: 0.5 });
+    const b0 = as.thetaRef, b1 = th0 + d * (fw ? TAU : -TAU);
+    for (t = 0; t < 0.7; t += dt) { as.thetaRef = b0 + (b1 - b0) * smooth(t / 0.55); as.lift = 0.9 * (1 - smooth((t - 0.4) / 0.3)); yield; }
+    as.lift = 0;
+    const res = quality({ shape: 'walkover' }, Math.abs(st.theta - b1) + Math.abs(st.tilt));
+    finish(def, res);
+    yield* recover(K.queue.length ? 'stand' : 'salute', 0.5);
+    return 'stand';
+  },
+};
+
+const COPY = ['dir', 'aimR', 'wdir', 'make', 'name', 'fig', 'shape', 'saltos', 'twists', 'vy', 'vz', 'vyR', 'vzR', 'aim', 'energy', 'hold', 'rollOut', 'pose', 'n'];
 /** Add every move to this gymnast. POSES: the POSES export of gymnast.js (new mv_ poses are added to it once). */
 function installMoves(gym, POSES, { wip = false } = {}) {
   if (POSES) for (const k in MOVE_POSES) if (!POSES[k]) POSES[k] = MOVE_POSES[k];
@@ -4509,6 +4581,7 @@ function installMoves(gym, POSES, { wip = false } = {}) {
     const base = gym.SKILLS[m.base];
     if (!base || gym.SKILLS[m.id] || (m.wip && !wip)) continue;
     const def = { ...base, id: m.id, moveLib: true };
+    if (m.make) { if (!gym.kit || !MAKERS[m.make]) continue; def.run = MAKERS[m.make](gym.kit); }
     for (const k of COPY) if (m[k] !== undefined) def[k] = m[k];
     gym.SKILLS[m.id] = def; added.push(m.id);
   }
@@ -5764,7 +5837,8 @@ function movesAdapt() {
     if (m.wip) continue;
     const base = GY.SKILLS[m.base] || {}, sa = m.saltos ?? base.saltos;
     if (m.app === 'floor') {
-      if (holdBase.has(m.base) && !/Roll$/.test(m.id)) A.free.floor.push({ label: m.name, kind: 'hold', move: m.id, name: m.name, fig: m.fig });
+      if (m.make) A.free.floor.push({ label: m.name, kind: 'move', id: m.id });   // brand-new motions (walkovers, aerial): from standing
+      else if (holdBase.has(m.base) && !/Roll$/.test(m.id)) A.free.floor.push({ label: m.name, kind: 'hold', move: m.id, name: m.name, fig: m.fig });
       else if (jumpBase.has(m.base) || !sa) A.free.floor.push({ label: m.name, kind: 'move', id: m.id });
       else {
         const back = sa < 0, card = { label: m.name, salto: m.id, moves: back ? ['roundoff', 'backHandspring'] : [], min: m.min };
