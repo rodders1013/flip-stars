@@ -264,18 +264,19 @@ body.at-home #nb{display:block}
 </style>
 <link rel="stylesheet" href="career.css"><!-- career thread -->
 <link rel="stylesheet" href="polish.css"><!-- polish thread -->
+<link rel="stylesheet" href="tutorial.css"><!-- menus thread -->
 </head>
 <body>
 <div id="app">
 
 <!-- HOME -->
 <section class="scr" id="home" aria-label="Home">
-  <div class="stage"><div class="spot"></div><div class="pod"><div id="homeGym"></div><div class="plinth" id="plinthName">Alex</div></div></div>
+  <div class="stage"><div class="spot"></div><div class="pod"><div id="homeGym"></div><div class="plinth" id="plinthName">Albert</div></div></div>
   <div class="side">
     <h1 class="logo">Flip Stars</h1>
     <div class="me">
       <button class="face" id="faceBtn" aria-label="Change my gymnast"></button>
-      <div style="flex:1"><b id="meName">Alex</b><span class="lbl">Tap your face to change your look</span></div>
+      <div style="flex:1"><b id="meName">Albert</b><span class="lbl">Tap your face to change your look</span></div>
       <button class="chip" id="ageChip" style="background:var(--sun);color:var(--ink)">Level 2</button>
     </div>
     <button class="go" id="playBtn">PLAY</button>
@@ -425,7 +426,8 @@ body.at-home #nb{display:block}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const store={get(k,d){try{const v=localStorage.getItem('gymui-'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('gymui-'+k,JSON.stringify(v))}catch(e){}}};
 
-const S=Object.assign({name:'Alex',skin:'#e0ac69',hair:'#3b2412',hs:'short',top:'#e63946',pants:'#ffffff',mode:'fun',app:'floor',level:'l2',look:'comic',auto:true,full:false,seen:false},store.get('s',{}));
+const S=Object.assign({name:'Albert',skin:'#e0ac69',hair:'#3b2412',hs:'short',top:'#e63946',pants:'#ffffff',mode:'fun',app:'floor',level:'l2',look:'comic',auto:true,full:false,seen:false},store.get('s',{}));
+if(S.name==='Alex')S.name='Albert'; /* old default name */
 const save=()=>store.set('s',S);
 
 /* ---------- drawings ---------- */
@@ -547,6 +549,8 @@ function cfg(){const c={mode:MODE_MAP[S.mode],age:AGE_MAP[S.level]||'sw2',look:S
   if(RUN)Object.assign(c,{apparatus:APPID[RUN.app],mode:RUN.mode,age:RUN.age,appLevel:RUN.appLevel,career:true,banner:RUN.banner,look:S.auto?'arena':S.look});
   return c}
 function startGame(){
+  /* menus thread: tutorial the first time on each apparatus */
+  {const a=RUN?RUN.app:S.app,g=RUN?RUN.age:S.level;if(window.__tut&&window.__tut.need(a,g)){ensureFrame();window.__tut.show(a,g,()=>startGame());return}}
   hist=RUN?['home','career']:['home','pick'];show('play',false);
   $('#play').classList.remove('ready');
   $('#ldT').textContent='Warming up…';$('#ldS').textContent='Getting the '+APP[RUN?RUN.app:S.app].n.toLowerCase()+' ready';
@@ -710,6 +714,7 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(valid.inclu
 </script>
 <script src="career.js"></script><!-- career thread -->
 <script src="gymsound.js"></script><script src="polish.js"></script><!-- polish thread -->
+<script src="tutorial.js"></script><!-- menus thread -->
 <script>/* release build: offline cache + update */
 if('serviceWorker' in navigator&&location.protocol!=='file:'){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(r=>{r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){const t=document.getElementById('toast');if(t){t.textContent='New version ready. It starts next time.';t.classList.add('on');setTimeout(()=>t.classList.remove('on'),4000)}}})})}).catch(()=>{})})}
 </script>

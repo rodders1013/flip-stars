@@ -1,0 +1,42 @@
+/* menus thread: kid tutorial overlay */
+#tut{position:fixed;inset:0;z-index:60;background:rgba(5,14,45,.72);display:flex;align-items:center;justify-content:center;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#tut[hidden]{display:none}
+#tut .tcard{background:#fff;color:#0d1b3d;border-radius:30px;width:min(760px,100%);max-height:100%;display:flex;flex-direction:column;gap:10px;padding:14px 18px;box-shadow:0 10px 0 rgba(0,0,0,.25);overflow:hidden}
+#tut .thead{display:flex;align-items:center;gap:10px}
+#tutApp{display:flex;align-items:center;gap:6px;font-size:18px}
+#tutApp svg{width:54px;height:36px}
+#tutDots{display:flex;gap:6px;margin-left:auto}
+#tutDots i{width:12px;height:12px;border-radius:50%;background:#d5ddf0}
+#tutDots i.on{background:#1747c9;transform:scale(1.25)}
+#tutDots i.ok{background:#38d39f}
+#tut .tskip{min-height:44px;font-size:17px;background:#eef2ff;box-shadow:none;padding:0 16px}
+#tut .tbody{display:flex;gap:16px;align-items:center;flex:1;min-height:0}
+#tut .ttext{flex:1}
+#tut h3{font-size:clamp(26px,4.5vw,36px)}
+#tut p{margin:8px 0 0;font-size:18px;line-height:1.35}
+#tut .tfb{min-height:26px;font-weight:700;color:#1747c9}
+#tut .tfb.good{color:#16a34a}
+#tut .tplay{flex:1;min-height:220px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:linear-gradient(#e9f0ff,#d9e5ff);border-radius:24px;padding:14px;overflow:hidden}
+.tpad{width:130px;height:130px;border-radius:50%;background:#2f6bff;color:#fff;font-weight:700;font-size:20px;box-shadow:0 7px 0 #1640b8;position:relative;z-index:1;touch-action:none}
+.tpad:active{transform:translateY(4px);box-shadow:none}
+.tring{position:absolute;width:130px;height:130px;border-radius:50%;border:6px solid #7aa2ff;left:50%;top:50%;margin:-65px 0 0 -65px;pointer-events:none}
+.tring.hot{border-color:#ffd23f}
+.tbar,.tbal{width:min(260px,90%);height:22px;border-radius:11px;background:#fff;position:relative;overflow:hidden;box-shadow:inset 0 0 0 3px #b9c6e8}
+.tbar .zone{position:absolute;left:60%;width:25%;top:0;bottom:0;background:#9be7c4}
+.tbar .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(23,71,201,.55)}
+.tbal .mid{position:absolute;left:35%;width:30%;top:0;bottom:0;background:#9be7c4}
+.tbal .dot{position:absolute;top:2px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:#ff5a5f}
+.tpicks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%}
+.tpick{background:#fff;border-radius:18px;padding:12px 6px;display:flex;flex-direction:column;gap:4px;align-items:center;font-size:17px;border:4px solid transparent;box-shadow:0 4px 0 #b9c6e8;min-height:80px}
+.tpick span{color:#d99a00}
+.tpick.sel{border-color:#ffd23f}
+#tut .tfoot{display:flex;justify-content:flex-end}
+#tut .go{height:70px;font-size:30px;min-width:170px}
+#tut .go.glow{box-shadow:0 7px 0 #c99a00,0 0 0 8px rgba(255,210,63,.45)}
+.howApps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.howApps .opt svg{width:72px;height:48px}
+#howBtn{align-self:flex-start}
+@media(orientation:portrait){#tut .tbody{flex-direction:column;align-items:stretch;justify-content:flex-start}#tut .tplay{min-height:190px;flex:1 1 190px}}
+@media(orientation:portrait) and (max-height:600px){#tut p{font-size:16px}.tpad,.tring{width:110px;height:110px}.tring{margin:-55px 0 0 -55px}}
+@media(max-height:440px){.howApps{grid-template-columns:repeat(6,minmax(0,1fr))}.howApps .opt svg{width:54px;height:36px}#tut .tcard{padding:10px 14px;gap:6px}#tut h3{font-size:24px}#tut p{font-size:16px;margin-top:4px}#tut .tplay{min-height:0;align-self:stretch}.tpad,.tring{width:100px;height:100px}.tring{margin:-50px 0 0 -50px}#tut .go{height:56px;font-size:24px}}
+@media(prefers-reduced-motion:reduce){.tpad:active{transform:none}}
