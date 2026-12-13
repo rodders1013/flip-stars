@@ -282,7 +282,7 @@ img.gp{display:block;height:100%;width:auto;max-width:100%;object-fit:contain;po
 <link rel="stylesheet" href="career.css"><!-- career thread -->
 <style>/* build thread: six home tiles, two rows on narrow phones */@media (max-width:480px) and (orientation:portrait){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}</style>
 <link rel="stylesheet" href="polish.css"><!-- polish thread -->
-<link rel="stylesheet" href="tutorial.css"><link rel="stylesheet" href="lab.css"><link rel="stylesheet" href="daily.css"><!-- menus thread -->
+<link rel="stylesheet" href="tutorial.css"><link rel="stylesheet" href="lab.css"><link rel="stylesheet" href="daily.css"><link rel="stylesheet" href="party.css"><!-- menus thread -->
 </head>
 <body>
 <div id="app">
@@ -580,7 +580,8 @@ function cfg(){const c={mode:MODE_MAP[S.mode],age:AGE_MAP[S.level]||'sw2',look:S
   /* menus thread: Lab sandbox, Fun and Crazy only, never Real or Career */
   c.play=RUN?'routine':(S.play||'routine');
   if(firstRun&&!RUN)Object.assign(c,{first:true,play:'free',apparatus:'floor',mode:'arcade'});
-  labRun=!RUN&&!firstRun&&S.mode!=='real'&&!!window.__lab?.active();if(labRun)c.sandbox=window.__lab.values();
+  {const pp=!RUN&&window.__party?.cur();if(pp)c.kit.top=hex(pp.col)} /* menus thread: party, each player's own colour */
+  labRun=!RUN&&!firstRun&&!window.__party?.on()&&S.mode!=='real'&&!!window.__lab?.active();if(labRun)c.sandbox=window.__lab.values();
   return c}
 let labRun=false;
 function startGame(){
@@ -592,7 +593,7 @@ function startGame(){
   if(ready)launch();else pending=true;
 }
 /* polish thread: create the game frame early (preloaded from the menus) */
-function ensureFrame(){if(!frame){frame=document.createElement('iframe');frame.title='Game';frame.allow='autoplay; fullscreen';frame.src='floor.html#embed';$('#frameBox').append(frame)}return frame}
+function ensureFrame(){if(!frame){frame=document.createElement('iframe');frame.title='Game';frame.allow='autoplay; fullscreen; web-share';frame.src='floor.html#embed';$('#frameBox').append(frame)}return frame}
 function launch(){
   pending=false;
   const e=E();
@@ -604,13 +605,13 @@ addEventListener('message',ev=>{
   const m=ev.data;
   if(m.type==='gym:ready'){ready=true;if(pending)launch()}
   else if(m.type==='gym:pause')sheet('pause');
-  else if(m.type==='gym:result'){if(RUN&&window.Career){E()?.pause?.();window.Career.onResult(m);return}lastRes=m;saveBest(m);show('results',false)}
-  else if(m.type==='gym:menu'){E()?.hideSheet?.();if(RUN&&window.Career){E()?.pause?.();window.Career.onQuit();return}show('results',false)}
+  else if(m.type==='gym:result'){if(RUN&&window.Career){E()?.pause?.();window.Career.onResult(m);return}if(window.__party?.on()){E()?.pause?.();window.__party.onResult(m);return} /* menus thread: party */lastRes=m;saveBest(m);show('results',false)}
+  else if(m.type==='gym:menu'){E()?.hideSheet?.();if(RUN&&window.Career){E()?.pause?.();window.Career.onQuit();return}if(window.__party?.on()){E()?.pause?.();window.__party.onQuit();return} /* menus thread: party */show('results',false)}
 });
-$('#ldBack').onclick=()=>{pending=false;if(RUN&&window.Career){window.Career.onQuit();return}show('pick',false)};
+$('#ldBack').onclick=()=>{pending=false;if(RUN&&window.Career){window.Career.onQuit();return}if(window.__party?.on()){window.__party.onQuit();return} /* menus thread: party */show('pick',false)};
 $('#resume').onclick=()=>{sheet('pause',false);E()?.resume()};
 $('#restart').onclick=()=>{sheet('pause',false);E()?.restart()};
-$('#quit').onclick=()=>{sheet('pause',false);if(RUN&&window.Career){E()?.pause?.();window.Career.onQuit();return}hist=['home'];show('pick',false)};
+$('#quit').onclick=()=>{sheet('pause',false);if(RUN&&window.Career){E()?.pause?.();window.Career.onQuit();return}if(window.__party?.on()){E()?.pause?.();window.__party.onQuit();return} /* menus thread: party */hist=['home'];show('pick',false)};
 function drawPlay(){}
 
 /* ---------- results ---------- */
@@ -776,7 +777,7 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(valid.inclu
 </script>
 <script src="career.js"></script><!-- career thread -->
 <script src="gymsound.js"></script><script src="polish.js"></script><!-- polish thread -->
-<script src="tutorial.js"></script><script src="lab.js"></script><script src="daily.js"></script><!-- menus thread -->
+<script src="tutorial.js"></script><script src="lab.js"></script><script src="daily.js"></script><script src="party.js"></script><!-- menus thread -->
 <script type="module">/* gymnast look thread: menus show the same 3D gymnast as the game */
 import * as THREE from './vendor/three.module.js';
 import { createGymnastView } from './gymnast-view.js';

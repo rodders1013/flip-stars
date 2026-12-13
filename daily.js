@@ -29,14 +29,14 @@
   const frameWin = () => document.querySelector('#frameBox iframe')?.contentWindow;
   addEventListener('message', ev => {
     const m = ev.data; if (!m || typeof m !== 'object' || ev.source !== frameWin()) return;
-    if (m.type === 'gym:landed') { if (m.sandbox || labOn()) return; liveLands++; land(m.apparatus, m.name, m.clean !== false && !m.fall); }
+    if (m.type === 'gym:landed') { if (m.sandbox || labOn() || window.__party?.on()) return; liveLands++; land(m.apparatus, m.name, m.clean !== false && !m.fall); }
     else if (m.type === 'gym:result') process(m);
   });
   const labOn = () => { try { return !!SH().isLab?.(); } catch (e) { return false; } };
 
   function process(r) {
     if (!r || r._daily) return; r._daily = true;
-    if (r.lab || r.sandbox) { liveLands = 0; return; }
+    if (r.lab || r.sandbox || window.__party?.on()) { liveLands = 0; return; } // party turns don't count
     if (!liveLands && Array.isArray(r.landed)) for (const l of r.landed) land(r.apparatus, l.name, l.clean !== false);
     liveLands = 0;
     daily.onResult(r);
