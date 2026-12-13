@@ -1,0 +1,37 @@
+/* polish thread: score reveal, celebration, replay button, confetti */
+#results.celebrating #resStars svg:not(.in){transform:scale(0);opacity:0}
+#resStars svg.in{transform:scale(1);opacity:1;animation:starIn .38s cubic-bezier(.3,1.8,.5,1)}
+@keyframes starIn{from{transform:scale(0) rotate(-40deg);opacity:0}}
+#resTot.pop{animation:totPop .45s cubic-bezier(.3,1.9,.5,1)}
+@keyframes totPop{from{transform:scale(1.35)}}
+#resNew.in{animation:stamp .45s cubic-bezier(.3,1.8,.5,1)}
+@keyframes stamp{from{transform:rotate(-4deg) scale(2.4);opacity:0}}
+#resStars{min-height:50px}
+#results.celebrating #resNew:not(.in){visibility:hidden}
+#resNew.in{visibility:visible}
+#rplBtn{background:#fff}
+#rplBtn svg{flex:none}
+canvas.confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:40}
+@media(prefers-reduced-motion:reduce){#results.celebrating #resStars svg{transform:none;opacity:1}canvas.confetti{display:none}}
+/* results must fit phones: the score area scrolls, the Again button always shows */
+#results .res{min-height:0;overflow-y:auto;overflow-x:hidden;align-content:center;padding:4px 0}
+@media (max-height:720px),(max-width:500px){
+  #results .big{padding:10px 20px 12px;min-width:190px;border-radius:26px}
+  #results .stars svg{width:30px;height:30px}
+  #resStars{min-height:34px;margin:2px 0}
+  #results .big .tot{font-size:clamp(44px,9vh,70px)}
+  #resSide{gap:8px!important}
+  #resSide .btn{min-height:48px;font-size:17px}
+  #resSide .info{padding:8px 12px;border-radius:16px;font-size:15px}
+  #resSide .info:has(.lbl){display:none}
+  #results .bar .btn{min-height:50px}
+  #results .go{height:66px;font-size:30px;min-width:150px}
+}
+@media (max-height:440px){
+  #results .res{flex-wrap:nowrap;gap:12px}
+  #results .top{min-height:40px}
+  #results .top h2{font-size:24px}
+  #results .big .tot{font-size:46px}
+  #results .go{height:58px;font-size:26px}
+  #results .bar .btn{min-height:46px}
+}
