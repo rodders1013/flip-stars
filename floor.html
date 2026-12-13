@@ -7450,7 +7450,7 @@ const CRAZY = (() => {
     if (r && r.width > 10 && innerWidth < 700 && innerHeight > innerWidth) { U.b.style.left = (r.left + r.width / 2 - bw / 2) + 'px'; U.b.style.top = Math.max(80, r.top - bw - 30) + 'px'; U.b.style.right = U.b.style.bottom = ''; } /* phone portrait: above the blue button, clear of the hint text */
     else if (r && r.width > 10) { U.b.style.left = (L ? r.right + 14 : r.left - bw - 14) + 'px'; U.b.style.top = Math.max(80, r.top + r.height / 2 - bw / 2) + 'px'; U.b.style.right = U.b.style.bottom = ''; }
     else { U.b.style.left = L ? '20px' : ''; U.b.style.right = L ? '' : '20px'; U.b.style.top = ''; U.b.style.bottom = '150px'; }
-    U.s.style.top = 'calc(env(safe-area-inset-top) + 106px)'; U.s.style.left = L ? '' : 'calc(env(safe-area-inset-left) + 16px)'; U.s.style.right = L ? 'calc(env(safe-area-inset-right) + 16px)' : '';
+    U.s.style.top = 'calc(env(safe-area-inset-top) + 84px)'; U.s.style.left = L ? '' : 'calc(env(safe-area-inset-left) + 16px)'; U.s.style.right = L ? 'calc(env(safe-area-inset-right) + 16px)' : '';
     U.b.style.setProperty('--m', Math.round(C.meter * 100)); U.b.classList.toggle('full', C.meter >= 1);
     U.s.classList.toggle('has', !!C.slot && !C.active); U.s.classList.toggle('act', !!C.active);
     U.s.textContent = C.active ? PU[C.active].icon : C.slot ? PU[C.slot].icon : '';
