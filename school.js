@@ -50,12 +50,60 @@
       <span class="sc-art">${art}</span><span class="sc-copy"><b>${title}</b><small>${description}</small></span>
       ${icon('next',22)}</button>`;
   }
+  const key=(event,kind,id)=>[event==='hbar'?'highbar':event,kind,id].join('/');
+  const intro=key('floor','first','first');
+  // Older saves have move medals but no lesson history. Check once, before
+  // any new lessons, so a later Free Play session can't finish the tutorial.
+  const saved=shell().store.get('lessons',null);
+  const done=new Set(Array.isArray(saved)?saved:[]);
+  if(saved===null){
+    const known=new Set(Mastery.lessons('floor').filter(m=>m.tier!=='Start').map(m=>m.id));
+    if(['jump','starJump','roundoff','backTuck'].every(id=>known.has(id)))done.add(intro);
+    shell().store.set('lessons',[...done]);
+  }
+  function complete(event,plan){
+    const prior=shell().store.get('lessons',[]);
+    if(Array.isArray(prior))for(const id of prior)done.add(id);
+    done.add(key(event,plan.kind,plan.id));
+    shell().store.set('lessons',[...done]);
+  }
+  function nextLesson(){
+    // Start with the guided midair link, then mix floor combos with
+    // apparatus drills. Visit each apparatus before moving up a skill level.
+    const combos=lines.map(([id,title],index)=>({id,title,index}));
+    const guided=combos.findIndex(line=>line.id==='air-link');
+    if(guided>0)combos.unshift(...combos.splice(guided,1));
+    const events=Object.keys(drills);
+    for(let i=0;i<Math.max(combos.length,events.length);i++){
+      const line=combos[i], event=events[i];
+      if(line && !done.has(key('floor','combo',line.id)))
+        return tile('data-combo="'+line.index+'"',icon('endless',48),line.title,
+          line.id==='air-link'?'Up next · Jump, flip, tumble':'Up next · Floor combo','sc-first');
+      if(!event)continue;
+      const [move,title]=drills[event];
+      if(!done.has(key(event,'technique',move)))
+        return tile('data-drill="'+event+'"',icon('technique',48),title,'Up next · '+shell().APP[event].n,'sc-first');
+    }
+    const skills=events.map(event=>Mastery.lessons(event));
+    for(let i=0;i<Math.max(...skills.map(group=>group.length));i++){
+      for(const [j,event] of events.entries()){
+        const move=skills[j][i];
+        if(move && move.tier==='Start' && !done.has(key(event,'skill',move.id)))
+          return tile('data-skill="'+move.id+'" data-event="'+event+'"',icon('training',48),move.title,
+            'Up next · '+shell().APP[event].n,'sc-first');
+      }
+    }
+    return tile('data-hub="arcade"',icon('trophy',48),'Training complete!','Try your moves in Arcade.','sc-first');
+  }
   function home(){
-    return tile('data-hub="first" id="quickFlip"',icon('spin',48),'First flip','Land your first back flip.','sc-first')+
+    const replay=done.has(intro);
+    const first=tile('data-hub="first" id="quickFlip"',icon('spin',48),'First flip',
+      replay?'Play the tutorial again.':'Land your first back flip.',replay?'':'sc-first');
+    return (replay?nextLesson():first)+
       tile('data-school="skill"',icon('training'),'Skill School','Learn one move at a time.')+
       tile('data-school="combo"',icon('endless'),'Combo Training','Link moves on Floor.')+
       tile('data-school="technique"',icon('technique'),'Technique drills','Master timing and control.')+
-      tile('data-hub="skills"',icon('skills'),'Trick Book','Watch tricks and track medals.');
+      tile('data-hub="skills"',icon('skills'),'Trick Book','Watch tricks and track medals.')+(replay?first:'');
   }
   function skills(){
     const tabs=Object.keys(drills).map(event=>`<button data-apparatus="${event}" aria-pressed="${app===event}">${shell().appSvg(event)}${shell().APP[event].n}</button>`).join('');
@@ -87,7 +135,7 @@
       render('skill');
       list().querySelector('[aria-pressed=true]').focus({preventScroll:true});
     }
-    if(d.skill)skill(app,d.skill,button.querySelector('b').textContent);
+    if(d.skill)skill(d.event||app,d.skill,button.querySelector('b').textContent);
     if(d.combo)combo(Number(d.combo));
     if(d.drill)technique(d.drill);
   }
@@ -102,5 +150,5 @@
     list().querySelector(`[data-school="${prev}"]`).focus();
     return true;
   }
-  window.School={draw,back,skill};
+  window.School={draw,back,skill,complete};
 })();

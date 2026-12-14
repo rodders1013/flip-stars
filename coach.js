@@ -110,6 +110,7 @@
     index++;
     misses = 0;
     if (index === lessons[mode].length) {
+      window.Training?.firstComplete();
       skip.textContent = 'Done';
       skip.setAttribute('aria-label','Finish lesson');
     }

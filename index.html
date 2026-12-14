@@ -696,6 +696,12 @@ addEventListener('message',ev=>{
   if(m.type==='gym:result'||m.type==='gym:landed'){
     if(m.apparatus!==attempt.apparatus)return ev.stopImmediatePropagation();
   }
+  if(m.type==='gym:lessonComplete'){
+    const plan=attempt.training;
+    if(plan && m.apparatus===attempt.apparatus && m.kind===plan.kind && m.id===plan.id)
+      School.complete(attempt.apparatus,plan);
+    return;
+  }
   if(m.type==='gym:pause')pauseGame();
   else if(m.type==='gym:book')openPlayBook();
   else if(m.type==='gym:landed'){

@@ -41,6 +41,24 @@ with sync_playwright() as w:
     quit_game()
     p.click('#arcade .back')
     p.click('#playBtn')
+    assert p.locator('#quickFlip.sc-first').is_visible()
+    p.click('#quickFlip')
+    quit_game()
+    assert p.locator('#quickFlip.sc-first').is_visible()
+    def complete_banner():
+        p.click('.sc-first')
+        p.wait_for_selector('#play.ready')
+        p.evaluate('''() => dispatchEvent(new MessageEvent('message',{
+          data:{type:'gym:lessonComplete',apparatus:lastConfig.apparatus,...lastConfig.training},
+          source:__shell.ensureFrame().contentWindow,origin:location.origin
+        }))''')
+        quit_game()
+    complete_banner()
+    p.reload(wait_until='domcontentloaded')
+    assert p.locator('.sc-first b').inner_text()=='Jump to flip'
+    assert p.locator('#quickFlip:not(.sc-first)').is_visible()
+    complete_banner()
+    assert p.locator('.sc-first b').inner_text()=='Stick the landing'
     p.click('[data-school=combo]')
     p.click('[data-combo="0"]')
     assert p.evaluate('lastConfig.training.kind==="combo" && lastConfig.difficulty==="easy" && !lastConfig.freestyle')

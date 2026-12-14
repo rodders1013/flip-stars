@@ -39,6 +39,7 @@
   }
   el('lessonSlow').onclick=()=>speed(!slow);
   function success(){
+    if(!completed)parent.postMessage({type:'gym:lessonComplete',apparatus:app,kind:lesson.kind,id:lesson.id},location.origin);
     hit=completed=true;
     bar.classList.add('nailed');
   }
@@ -90,7 +91,7 @@
     const p=g.pass2;
     if(lesson.kind==='first'){
       const guide=el('coachSkip');
-      if(!hit && guide?.textContent==='Done')success();
+
       return hit?'Lesson complete!':guide?'Follow the move guide':'Try a flip or tap Retry';
     }
     if(hit)return feedback+'  ·  Retry or End';
@@ -149,6 +150,7 @@
     get kind(){return lesson?.kind},
     get scale(){return slow?0.5:1},
     get drill(){return lesson && ['skill','technique'].includes(lesson.kind)?lesson.steps?.[0]?.id||lesson.id:null},
+    firstComplete(){if(lesson?.kind==='first')success()},
     start,draw,land,waitForFlip,
     attempt(){attempts++;reset()},
     result:()=>({id:lesson.id,kind:lesson.kind,title:lesson.title,complete:completed,attempts})
