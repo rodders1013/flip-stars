@@ -39,9 +39,9 @@
   };
   const list=[
     ['crazy','Crazy','Wild tricks and power-ups'],
-    ['endless','Endless','How far can you go?'],
+    ['endless','Flip Rush','Keep your combo alive'],
     ['party','Friends','Take turns on one device'],
-    ['lab','Playground','Try low gravity in the Lab'],
+    ['lab','Lab','Try low gravity'],
     ['builder','Builder','Create and race a course']
   ];
   $('#games').innerHTML=list.map(([k,n,t],i)=>`<button class="gameTile" data-hub="${k}">${button(['crazy','endless','friends','lab','build'][i],n,t,60)}${icon('next',24)}</button>`).join('');
@@ -75,7 +75,7 @@
     const c=Career.state;
     const idx=c?Career.SEASONS.slice(0,c.season).reduce((n,x)=>n+x.comps.length,0)+c.comp:0;
     const stage=Career.STAGES.filter(t=>t.start<=idx).pop()||Career.STAGES[0];
-    $('#careerGo').innerHTML=button('career',c?'Continue career':'Start career',stage.name,50)+icon('play',40);
+    $('#careerGo').innerHTML=button('career',c?'Continue career':'Start career',Career.goal?.() || stage.name,50)+icon('play',40);
     $('#questsBtn').innerHTML=button('daily','Challenges',done===3?'Daily goals complete':done+' of 3 daily goals',32)+'<i class="dots">'+D.list.map(g=>'<i class="'+(g.done?'done':'')+'"></i>').join('')+'</i>'+icon('next',21);
   }
   function challenges(){

@@ -12,11 +12,21 @@ This repository contains a static release with changes applied after generation.
 
 ## Journey edition
 
-Start a Career, train on any apparatus or jump into Arcade. Training includes a guided First flip, free play and scored routines. Arcade has Crazy, Endless, Friends, Playground and Builder. Change difficulty on the home screen. An active meet keeps the difficulty you started with.
+Start a Career, train on any apparatus or jump into Arcade. Training includes a guided First flip, free play and scored routines. Arcade has Crazy, Flip Rush, Friends, Lab and Builder. Change difficulty on the home screen. An active meet keeps the difficulty you started with.
 
 Earn coins and XP, choose gear from bags and upgrade your gym through level 50. Earn a training bag every three scored routines. Challenges rotate on your local calendar. Weekly cups use the three best attempts and the attendance bonus needs any three days in the week. Progress lives in browser storage on each device and site. Clearing site data clears the save.
 
 Practice on Easy or Normal to use your training bonuses. Competitions, Expert and Crazy keep training boosts off. Your competition level and your athlete level are independent. Open Gymnast to check abilities or Training to see skill paths.
+
+## Flip Rush
+
+[Start a run](https://rodders1013.github.io/flip-stars/build.html#endless). Tap a move or press 1, 2 or 3. Hold for a stronger variation. On the floor, a fully charged Handspring links a round-off, back handspring and back tuck. Try different moves to refill Flow. Equipment lets you stay and build momentum before you choose a dismount. Choose Controls to switch to balloons or swipes, enter a friend code, or finish a run early and collect rewards.
+
+A 5-move combo unlocks Quiff. Reach 15 for Crest. Equip them in Gymnast under Style. Flip Rush codes start with R- and challenge friends to beat your best combo on the same course. Original codes still open Time Attack, which tracks distance. Both modes retain their own score records.
+
+## Trick Book and Career
+
+Open the Trick Book during Free Play to watch, practise and retry a skill. Successful moves build mastery across game modes. Career spans 25 meets over ten stages with rivals, title badges and kit rewards. National colours are available in Gear with earned coins.
 
 ## All-around challenge
 
@@ -38,6 +48,8 @@ The helper compares committed HTML, CSS and JavaScript at HEAD with the original
 ### Tests
 
 Run `node tests/scoring.mjs`, `node tests/training.mjs` and `node tests/journey.mjs` for scoring, timing, training bonuses, progression and icon checks. With Python Playwright and Chromium installed, run `python tests/progress.py` to check saved progress, coaching and phone layouts. Start `python -m http.server 8765` from this folder, then run `python tests/play.py` in another terminal to play all six routines and finish a Free Play session. The automated inputs test completion and browser errors. They do not measure touch latency or player skill.
+
+Run `node tests/rush.mjs` to check Flow, multipliers and named combinations. With the local server running, `python tests/fliprush.py` checks idle play, a seeded three-minute run, apparatus recycling, friend codes, retries and Time Attack. It uses a fixed frame clock and skips rendering for simulation speed.
 
 ### Measuring performance
 

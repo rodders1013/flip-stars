@@ -74,3 +74,26 @@
  #mastery footer{padding:6px 12px 10px}
  #mastery .ms-tip{font-size:14px}
 }
+#mastery .ms-events[hidden],#pauseBook[hidden]{display:none}
+#mastery .ms-path{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:16px}
+#mastery .ms-path .ms-node{width:100%;position:relative}
+#mastery .ms-path .ms-node:not(:last-child):after{content:"";position:absolute;right:-13px;width:9px;height:9px;border-right:3px solid #ace7ff;border-top:3px solid #ace7ff;transform:rotate(45deg)}
+#mastery .ms-watch{height:100%;min-height:160px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr auto;gap:10px;max-width:620px;margin:auto}
+#mastery .ms-watch .demo{height:100%;min-height:0;grid-column:span 2;position:relative;overflow:hidden;background:linear-gradient(#568fff,#bbdeff 80%,#71c6ed 80%);border-radius:20px}
+#mastery .ms-watch .demo canvas{position:absolute;inset:0}
+#mastery .ms-watch button,#mastery .ms-links span{background:#102768;padding:8px;color:white}
+#mastery .ms-watch button[aria-pressed=true]{color:#0c2456;background:#ffe36a}
+#mastery .ms-links{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#mastery .ms-links span{display:flex;gap:6px;align-items:center;border-radius:18px}
+#mastery .ms-extra .ms-node{width:100%;overflow-wrap:anywhere}
+#mastery footer button{padding-inline:12px}
+@media(max-width:570px){
+ #mastery .ms-path .ms-node{padding:8px 3px;flex-direction:column;text-align:center;font-size:14px}
+ #mastery .ms-path .ms-node small{font-size:12px}
+ #mastery footer{gap:6px}
+ #mastery footer button,#mastery footer .ms-primary{padding-inline:7px;font-size:15px;flex:1}
+}
+@media(max-height:490px) and (min-width:571px){
+ #mastery .ms-shell:not(:has(nav)) header{grid-column:span 2}
+ #mastery footer button,#mastery footer .ms-primary{font-size:15px}
+}

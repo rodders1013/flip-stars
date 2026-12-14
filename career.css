@@ -198,3 +198,43 @@
  #crAge,#crMChip{padding:0 8px;font-size:13px;gap:4px}
  #crStart{font-size:18px}
 }
+
+.cr-rival .cr-face{width:52px;height:52px}
+.cr-duel .cr-face{width:30px;height:30px;vertical-align:middle;margin-right:6px}
+.cr-loot{display:flex;gap:12px;align-items:center;background:#0d286c;color:#ffeb87;border-radius:20px;padding:6px 16px;width:100%;text-align:left;box-shadow:inset 0 0 0 2px #ffdd6340}
+.cr-loot>svg:first-child{width:48px;height:45px}
+.cr-loot>span{flex:1;font-weight:650;font-size:18px}
+.cr-loot small{display:block;color:#e6f7ff;font-size:14px;font-weight:500}
+.cr-prize-bag>svg{width:24px}
+@media(max-height:500px){
+ .cr-loot{padding:4px 12px}
+ .cr-loot>svg:first-child,.cr-rival .cr-face{width:36px;height:36px}
+ .cr-duel .cr-face{display:none}
+}
+@media(max-width:500px){
+ #pdBar{flex-wrap:nowrap;gap:10px}
+ #pdBar button{min-width:0;height:56px;padding:0 14px;font-size:18px}
+ #pdBar .go{flex:1;font-size:21px}
+}
+@media(max-height:650px) and (orientation:portrait){
+ #crBody{grid-template-rows:86px 1fr}
+ .cr-panel{gap:7px}
+ .cr-banner{padding:8px 14px}
+ .cr-banner>svg{width:40px}
+ .cr-banner h3{font-size:21px}
+ .cr-rival{padding:6px 12px}
+ .cr-rival b{font-size:17px}
+ .cr-rival span{font-size:13px}
+ .cr-rival .cr-face{width:40px;height:40px}
+ .pd-main{padding:10px}
+ .pd-msg b{font-size:17px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .pd-main{gap:5px;padding:8px 12px}
+ .pd-place{flex-direction:row;gap:8px}
+ .pd-place svg{width:45px;height:45px}
+ .pd-place .pd-num{display:none}
+ .pd-msg b{font-size:16px}
+ .pd-msg{font-size:14px}
+ .pd-tot,.pd-place b{font-size:18px}
+}

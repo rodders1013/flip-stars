@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const tiers = ['training','silver','gold','champion','legendary'];
-  const rarity = ['Common','Uncommon','Rare','Epic','Legendary','Seasonal'];
+  const rarity = ['Common','Uncommon','Rare','Epic','Legendary','Seasonal','Career'];
   const price = [100,250,480,800,1400];
   const colours = ['#4383f7','#00b790','#b348ef','#ff4861','#ffb117','#54f1e1','#ff8041','#e93ca3','#7793ff'];
   const slots = {
@@ -31,11 +31,52 @@
     const id=slot+'-'+r;
     catalogue[id]={id,slot,name,rarity:r,color:colours[(s+r)%colours.length],style:styles[r]};
   }));
+  // Append the new category after generating legacy colours, which depend on slot order.
+  slots.team=['Team kits'];
+  descriptions.team='Wear matching national colours on every event.';
+  [
+    ['gb','Great Britain','#ce163f','#152458'],['br','Brazil','#ffdf26','#008849'],
+    ['jp','Japan','#fffdf8','#b9083b'],['us','USA','#152f6d','#da2343'],
+    ['au','Australia','#108357','#ffcd1d'],['fr','France','#205ac9','#ffffff'],
+    ['de','Germany','#23232a','#d61b26'],['it','Italy','#1172d9','#172c64'],
+    ['ca','Canada','#e41d31','#ffffff'],['in','India','#ff8421','#118348'],
+    ['cn','China','#e32728','#fcd340'],['za','South Africa','#00764d','#ffc953']
+  ].forEach(([code,name,color,pants])=>{
+    const id='team-'+code;
+    catalogue[id]={id,slot:'team',name,color,pants,rarity:1};
+  });
   const seasons = ['Frostbite','Blossom','Mango','Maple'].map((name,i)=>{
     const id='season-'+i;
     catalogue[id]={id,slot:'top',name,rarity:5,color:['#72dbfd','#f189bf','#ffce46','#b84814'][i]};
     return id;
   });
+  // Career kit stays out of paid-with-coins and random bag pools.
+  const prizes=[
+    ['wrist','Club stripes','#0adddd'],
+    ['shoes','Club sprint','#079ca9'],
+    ['bag','Club duffel','#0cbfc2'],
+    ['guards','Team grips','#6651f1'],
+    ['pants','Team midnight','#211c61'],
+    ['top','Team violet','#8228da'],
+    ['landing','Aurora trail','#53ffad'],
+    ['backdrop','Northern lights','#0e9185'],
+    ['celebrate','Victory stars','#ffda61'],
+    ['top','Legend gold','#d7920a']
+  ].map(([slot,name,color],i)=>{
+    const stage=i+1,id='career-'+stage;
+    return catalogue[id]={id,slot,name,color,stage,rarity:6};
+  });
+  function grantStages(count){
+    let last;
+    for(const it of prizes){
+      if(it.stage<=count && !owned(it.id)){
+        state().items.push(it.id);
+        last=it;
+      }
+    }
+    if(last)Journey.save();
+    return last;
+  }
   const state=()=>window.Journey.state;
   const owned=id=>state().items.includes(id);
   const worn=slot=>{
@@ -43,6 +84,7 @@
     return Object.keys(catalogue).find(id=>{
       const it=catalogue[id];
       return it.slot===slot && state().equipped[slot]===it.color &&
+        (slot!=='team' || s.top===it.color && s.pants===it.pants) &&
         (!['top','pants','hair'].includes(slot) || s[slot]===it.color && (slot!=='hair'||s.hs===it.style));
     });
   };
@@ -64,13 +106,42 @@
   function art(id) {
     const it=catalogue[id];if(!it)return '';
     const cuts=['M15 51Q20 4 58 14T86 56Q62 31 15 51Z','M14 54Q0 36 20 31Q14 14 32 15Q46 0 58 14Q80 6 82 29Q103 30 86 57Q82 46 65 51Q51 37 40 47Q21 41 14 54Z','M12 62Q2 11 51 13L86 8L74 21Q100 28 85 62L68 36L25 44Z','M14 61 4 23l22 10L24 9l21 12L52 4l12 17 22-9-4 18 14-4-9 36L67 40 47 49 31 41Z'];
+    if(it.slot==='team'){
+      return `<svg viewBox="0 0 100 92" aria-hidden="true" stroke="#0a2156" stroke-width="4.5" stroke-linejoin="round">
+        <g transform="translate(18 39) scale(.64)" fill="${it.pants}">${drawing.pants}</g>
+        <g transform="translate(18 -4) scale(.64)" fill="${it.color}">${drawing.top}</g></svg>`;
+    }
     const hair=it.slot==='hair'?'<circle cx="50" cy="48" r="34" fill="#fbd1ab"/><path d="'+cuts[['buzz','curly','short','spiky'].indexOf(it.style)]+'"/><path d="M37 56v4m26-4v4"/>':'';
-    return '<svg aria-hidden="true" viewBox="0 0 100 92" fill="'+it.color+'" stroke="#0a2156" stroke-linejoin="round" stroke-linecap="round" stroke-width="3.6">'+(hair||drawing[it.slot])+'</svg>';
+    return '<svg aria-hidden="true" viewBox="0 0 100 92" fill="'+it.color+'" stroke="#0a2156" stroke-linejoin="round" stroke-linecap="round" stroke-width="3.6">'+(hair||drawing[it.slot])+(it.stage?'<g transform="translate(51 -12) scale(.6)"><circle cx="50" cy="46" r="27" fill="#ffbd25"/>'+star+'</g>':'')+'</svg>';
   }
   function equip(it,remove=false){
     const data=state(),s=window.__shell.S,k=it.slot;
     if(!owned(it.id))return;
     data.beforeGear ||= {};
+    // Unpack a team outfit before switching either piece. Keep manual edits made since.
+    if(['top','pants','team'].includes(k) && data.equipped.team){
+      const prior=data.beforeGear.team;
+      for(const part of ['top','pants']){
+        if(prior && s[part]===prior[part].applied){
+          s[part]=prior[part].value;
+          if(prior[part].gear)data.equipped[part]=prior[part].gear;
+        }
+      }
+      delete data.beforeGear.team;
+      delete data.equipped.team;
+    }
+    if(k==='team'){
+      if(!remove){
+        const prev=data.beforeGear.team={};
+        for(const part of ['top','pants']){
+          const applied=part==='top'?it.color:it.pants;
+          prev[part]={value:s[part],gear:data.equipped[part],applied};
+          s[part]=applied;
+          delete data.equipped[part];
+        }
+      }
+      window.__shell.saveS();
+    }
     if(['top','pants','hair'].includes(k)){
       if(!remove&&!worn(k))data.beforeGear[k]={value:s[k],style:s.hs};
       const old=data.beforeGear[k];
@@ -104,8 +175,8 @@
   const button=(action,text,cls='',disabled=false)=>'<button class="'+cls+'" data-act="'+action+'" '+(disabled?'disabled':'')+'>'+text+'</button>';
   const itemCard=(it,choice=false)=>{
     const have=owned(it.id),active=have&&worn(it.slot)===it.id;
-    const cls='gbCard'+(have||choice?'':' locked')+(active?' worn':'');
-    const status=choice?'Pick me':active?'Equipped':have?'Owned':price[it.rarity]?coin(price[it.rarity]):ic('calendar',17)+'Season';
+    const cls='gbCard'+(it.slot==='team'?' teamKit':'')+(it.stage?' careerKit':'')+(have||choice?'':' locked')+(active?' worn':'');
+    const status=choice?'Pick me':active?'Equipped':have?'Owned':it.stage?ic('trophy',17)+'Stage '+it.stage:price[it.rarity]?coin(price[it.rarity]):ic('calendar',17)+'Season';
     return button((choice?'claim:':'item:')+it.id,'<div class="gbArt">'+art(it.id)+'</div><b>'+it.name+'</b><small>'+(choice?slots[it.slot][0]+' · ':'')+rarity[it.rarity]+'</small><span>'+status+'</span>',cls);
   };
   function render(){
@@ -117,7 +188,7 @@
     if(it){
       const active=worn(it.slot)===it.id,cost=price[it.rarity];
       const season=['Jan – Mar','Apr – Jun','Jul – Sep','Oct – Dec'][seasons.indexOf(detail)];
-      const buy=!cost?'12 routines · '+season:d.coins>=cost?'Buy for '+coin(cost):coin(cost-d.coins)+' more to go';
+      const buy=it.stage?'Clear Stage '+it.stage:!cost?'12 routines · '+season:d.coins>=cost?'Buy for '+coin(cost):coin(cost-d.coins)+' more to go';
       html='<article><div class="gbHero">'+art(it.id)+'</div><div><small>'+rarity[it.rarity]+' · '+slots[it.slot][0]+'</small><h2>'+it.name+'</h2><p>'+descriptions[it.slot]+'</p>'+
         (owned(it.id)?button('equip',active?'Take off':'Equip','gbGo'):button('buy',buy,'gbGo',!cost||d.coins<cost))+'</div></article>';
     }else if(opening){
@@ -131,9 +202,9 @@
         html+='<section class="gbBody"><div class="gbBags">'+bagTypes.map(t=>button('bag:'+t,ic('bag',74)+'<b>'+t[0].toUpperCase()+t.slice(1)+' ×'+d.bags.filter(v=>v===t).length+'</b><span>Open</span>','gbCard')).join('')+'</div>'+
           (!bagTypes.length?'<div class="gbEmpty">'+ic('bag',102)+'<h2>Ready for a new look?</h2><p>Finish three routines to earn a training bag.</p></div>':'<p>Open a bag and choose your reward.</p>')+'</section>';
       }else{
-        html+='<div class="gbFilter"><label>Show <select aria-label="Gear category"><option value="">All gear</option><option value="owned">Owned</option>'+
-          Object.entries(slots).map(([k,n])=>'<option value="'+k+'">'+n[0]+'</option>').join('')+'</select></label><span>'+ic('lock',16)+'Tap to preview</span></div>';
-        const matches=Object.values(catalogue).filter(it=>!slot||it.slot===slot||slot==='owned'&&owned(it.id));
+        html+='<div class="gbFilter"><label>Show <select aria-label="Gear category"><option value="">All gear</option><option value="owned">Owned</option><option value="career">Career kit</option><option value="team">Team kits</option>'+
+          Object.entries(slots).filter(([k])=>k!=='team').map(([k,n])=>'<option value="'+k+'">'+n[0]+'</option>').join('')+'</select></label><span>'+ic('lock',16)+'Tap to preview</span></div>';
+        const matches=Object.values(catalogue).filter(it=>!slot||it.slot===slot||slot==='career'&&it.stage||slot==='owned'&&owned(it.id));
         html+='<section class="gbBody">'+(matches.length?'<div class="gbGrid">'+matches.map(it=>itemCard(it)).join('')+'</div>':'<p>Earn coins or open a bag to get gear.</p>')+'</section>';
       }
     }
@@ -146,6 +217,11 @@
   }
   function open(t='collection'){
     tab=t==='bags'?'bags':'collection';slot='';scroll=0;opening=detail=null;claim=false;
+    render();if(!box.open)box.showModal();
+  }
+  function preview(id){
+    if(!catalogue[id])return;
+    tab='collection';slot='career';scroll=0;opening=null;detail=id;claim=false;
     render();if(!box.open)box.showModal();
   }
   box.onchange=e=>{slot=e.target.value;scroll=0;render();box.querySelector('select').focus()};
@@ -190,11 +266,12 @@
     for(let i=0;i<24;i++){
       const chip=document.createElement('i'),a=i*Math.PI/12;
       const r=(i%2?.35:.55)*innerWidth;
-      chip.innerHTML=ic(['star','diamond','fire','trophy','star'][it.rarity],20);
+      chip.innerHTML=ic(it.stage?['trophy','star','medal'][i%3]:['star','diamond','fire','trophy','star'][it.rarity],20);
       burst.append(chip);
       chip.animate([{opacity:0},{transform:'translate('+Math.cos(a)*r+'px,'+Math.sin(a)*innerHeight*.4+'px) rotate('+it.rarity*120+'deg)',opacity:1,offset:.54},{transform:'translate('+Math.cos(a)*r+'px,60vh) rotate(500deg)',opacity:0}],{duration:1500,delay:i*14});
     }
     setTimeout(()=>burst.remove(),2000);
   });
-  window.Gear={open,art,worn,item:id=>catalogue[id],season:i=>seasons[i]};
+  grantStages(window.Career?.cleared()||0);
+  window.Gear={open,art,preview,grantStages,prize:stage=>prizes[stage-1],worn,item:id=>catalogue[id],season:i=>seasons[i]};
 })();

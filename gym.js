@@ -48,12 +48,14 @@
   let serial=0;
   function scene(level=levelNow()){
     const n=tierAt(level), e=window.Journey?.state?.equipped||{}, m=stats();
-    const final=n===7, night=n>=6, pro=n>=2, accent=gearColor(e.backdrop)||(final?'#ffb721':night?'#9044df':n>=4?'#14c6be':'#3287e9');
+    const aurora=!!e.backdrop && e.backdrop===window.Gear?.prize(8).color;
+    const final=n===7, night=n>=6||aurora, pro=n>=2, accent=gearColor(e.backdrop)||(final?'#ffb721':night?'#9044df':n>=4?'#14c6be':'#3287e9');
     const id='fsGym'+(++serial)+'_';
     const fill=name=>'url(#'+id+name+')';
     const grad=(name,a,b)=>`<linearGradient id="${id+name}" x2="0%" y2="100%"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
     const backdrop = box(0,0,600,480,0,fill('wall'))+
       box(20,62,560,209,12,'#132f70')+box(27,69,546,195,6,fill('sky'))+
+      (aurora?path('M27 134C187 171 212 74 328 94S459 177 573 70V145C472 230 427 145 320 157S133 239 27 182Z',fill('aurora')):'')+
       (night?times(26,i=>box(29+(i*101)%539,80+(i*37)%90,3,3,2,'white'))+
         times(26,i=>group(27+21*i,264,box(0,-40-(i*61)%66,21,40+(i*61)%66,0,ink)+times(6,k=>box(3+k%2*9,-10-Math.floor(k/2)*11,5,5,1,i%3?sky:gold)))) :
       path('M27 210Q97 155 180 205T363 196T573 196V264H27Z','#80c7e7')+
@@ -84,10 +86,14 @@
     const pit=n>=3?group(0,316,path('M0 0H141L165 43H0Z',ink)+times(18,i=>`<g transform="translate(${(i%6)*25} ${Math.floor(i/6)*14}) rotate(${(i*23)%55-22})">`+box(0,0,24,24,4,[gold,'#2188ff','#ff7063','#16cec2'][(i+i%3)%4])+'</g>')+box(-4,39,172,29,8,'#144bb0')+box(-4,36,172,10,4,sky)):'';
     const lights=n>=5?times(5,i=>group(28+136*i,17,path('M0 8L-115 303H128L22 8Z','#ffffff1e')+box(-5,-12,31,22,5,ink)+box(-2,4,25,9,4,'#fffcde'))):'';
     const fireworks=final?times(2,i=>group(213+i*174,170,times(12,k=>`<g transform="rotate(${30*k})">`+stroke(`M0 17V${k%2?37:57}`,k%2?'#fff':gold,4)+'</g>'))):'';
-    const podium=`<ellipse cx="300" cy="435" rx="168" ry="28" fill="#091c694d"/>`+box(158,407,284,36,17,final?'#cd6d0e':'#113491')+box(158,407,284,24,12,final?gold:accent)+box(158,400,284,15,8,final?'#ffef96':'#e0faff')+times(3,i=>star(266+i*34,425,i===1?10:6,final?ink:'#fff'));
+    const cleared=window.Career?.cleared()||0;
+    const title=['','Rookie','Club Ace','Local Hero','All-Star','National Ace','Elite','World Class','World Star','Champion','Legend'][cleared];
+    const badge=title?group(429,81,box(0,0,156,40,14,ink)+box(3,3,150,34,11,cleared>=9?gold:'#2045a6')+
+      `<g class="gymSpark">${star(20,20,11,cleared>=9?ink:gold)}</g><text x="89" y="27" text-anchor="middle" font-family="Fredoka,sans-serif" font-size="19" font-weight="650" fill="${cleared>=9?ink:'white'}">${title}</text>`):'';
+    const podium=`<ellipse cx="300" cy="435" rx="168" ry="28" fill="#091c694d"/>`+box(158,407,284,36,17,final?'#cd6d0e':'#113491')+box(158,407,284,24,12,final?gold:accent)+box(158,400,284,15,8,final?'#ffef96':'#e0faff')+(cleared?times(10,i=>star(192+i*24,425,9,i<cleared?(final?ink:gold):'#ffffff50')):times(3,i=>star(266+i*34,425,i===1?10:6,final?ink:'#fff')));
     return `<svg class="gymStage" aria-hidden="true" viewBox="0 0 600 480" preserveAspectRatio="none" style="position:absolute;inset:0;pointer-events:none;width:100%;height:100%;max-width:none;max-height:none" xmlns="http://www.w3.org/2000/svg"><defs>`+
-      grad('wall',accent,night?'#23225b':'#c3edff')+grad('roof',ink,accent)+grad('sky',night?'#181857':'#45c2ff',night?'#b64aff':'#eafcff')+grad('floor',n?'#408ac9':'#e39146',n?'#2358b0':'#fbc671')+grad('mat',final?'#4a95fd':accent,'#1754c5')+'</defs>'+
-      backdrop+seats+floor+roof+banners+lights+fireworks+rig+cabinet(m,final)+vault+pit+props(e)+podium+'</svg>';
+      grad('aurora','#29fbb3','#8fdcff33')+grad('wall',accent,night?'#23225b':'#c3edff')+grad('roof',ink,accent)+grad('sky',night?'#181857':'#45c2ff',night?'#b64aff':'#eafcff')+grad('floor',n?'#408ac9':'#e39146',n?'#2358b0':'#fbc671')+grad('mat',final?'#4a95fd':accent,'#1754c5')+'</defs>'+
+      backdrop+seats+floor+roof+banners+lights+fireworks+rig+cabinet(m,final)+vault+pit+props(e)+podium+badge+'</svg>';
   }
   function open(){
     if(document.getElementById('gymHall'))return;

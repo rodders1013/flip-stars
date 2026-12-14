@@ -73,6 +73,11 @@
     [0, 4, 7, 12].forEach((d, i) => K.tone(t + i * 0.055, 0.12, { type: 'square', f: K.mtof(b + d), lp: 3000, peak: 0.05 }));
     K.tone(t, 0.35, { type: 'sawtooth', f: 200, f2: 1200, lp: 2000, peak: 0.04 });
   });
+  D('bs.rushCrowd', (t, { level }, K) => {
+    K.applause(t, 0.8 + level * 0.2, 16 + level * 4, 0.14 + level * 0.04);
+    if (level >= 2) K.voices(t, 1.25, { n: 5 + level * 2, spread: 0.18, peak: 0.018 + level * 0.007 });
+    if (level >= 4) K.whistle(t + 0.18);
+  });
   D('bs.tick', (t, o, K) => { const hi = o.last; K.tone(t, 0.05, { type: 'triangle', f: hi ? 2100 : 1500, peak: 0.16 }); K.noise(t, 0.02, { f: 3000, q: 2, peak: 0.12 }); });
   D('bs.timeup', (t, o, K) => { K.brass(t, K.mtof(72), 0.16, 0.1, K.sfx); K.brass(t + 0.2, K.mtof(79), 0.6, 0.1, K.sfx); K.brass(t + 0.2, K.mtof(67), 0.6, 0.06, K.sfx); });
   D('bs.newbest', (t, o, K) => {
@@ -111,6 +116,20 @@
       if (m) K.lead(t, m, spb * 1.6, d, 0.035);
     },
   });
+  // Layer the Rush arrangement on the current beat. A broken chain drops
+  // the extra instruments out without restarting the song.
+  let energy = 0, checkpoint = 0, cheerAfter = 0;
+  function rushMusic(B) {
+    const mult = B.E.run?.mult || 1;
+    const level = mult >= 10 ? 5 : mult >= 8 ? 4 : mult >= 5 ? 3 : mult >= 3 ? 2 : mult >= 2 ? 1 : 0;
+    const section = Math.floor(B.E.dist / 100);
+    if ((section > checkpoint || level > energy) && now() > cheerAfter) {
+      play('bs.rushCrowd', { level: section > checkpoint ? 4 : level });
+      cheerAfter = now() + 2.5;
+    }
+    energy = level;
+    checkpoint = section;
+  }
   GS.defineSong('bs.endless', { // Endless: faster and driving. F, G, Em, Am then F, G, C, C.
     bpm: 138, steps: 256,
     chords: [[65, 69, 72], [67, 71, 74], [64, 67, 71], [69, 72, 76], [65, 69, 72], [67, 71, 74], [64, 67, 72], [64, 67, 72]],
@@ -122,7 +141,12 @@
       if (i % 2 === 1) K.hat(t, d, 0.05); else K.hat(t, d, 0.025);
       if (i % 2 === 0) K.bass(t, this.roots[bar] + (i % 4 === 2 ? 12 : 0), spb * 0.9, d, 0.17);
       K.pluck(t, c[[0, 1, 2, 1][i % 4]] + 12 + (i >= 8 ? 12 : 0), spb * 0.8, d, 0.03);
-      if (s >= 128 && (i === 0 || i === 6 || i === 10)) K.lead(t, c[i === 0 ? 2 : i === 6 ? 1 : 0] + 12, spb * (i === 10 ? 5 : 2.5), d, 0.03);
+      if (energy >= 1 && i === 14) K.kick(t, d, 0.38);
+      if (energy >= 2 && i % 4 === 2) K.hat(t, d, 0.07, 0.11);
+      if (energy >= 3 && (i === 3 || i === 11)) K.brass(t, K.mtof(c[i === 3 ? 0 : 1]), spb * 1.3, 0.034, d);
+      if (energy >= 4 && (i === 13 || i === 15)) K.snare(t, d, i === 13 ? 0.07 : 0.13);
+      if (energy >= 5 && (i === 2 || i === 8)) K.pluck(t, c[2] + 24, spb * 2, d, 0.065);
+      if ((s >= 128 || energy >= 2) && (i === 0 || i === 6 || i === 10)) K.lead(t, c[i === 0 ? 2 : i === 6 ? 1 : 0] + 12, spb * (i === 10 ? 5 : 2.5), d, 0.03);
     },
   });
   GS.defineSong('bs.build', { // Building: calm and quiet.
@@ -187,17 +211,21 @@
     requestAnimationFrame(tick);
     const B = window.__build; if (!B) return;
     let g; try { g = B.gym; } catch (e) { g = null; }
-    if (g && (g !== gym || g.events !== evs)) hookGym(g);
+    const newGym = g && g !== gym;
+    if (g && (newGym || g.events !== evs)) hookGym(g);
     const body = document.body, playing = body.classList.contains('playing'), P = B.P, E = B.E;
     endless = body.classList.contains('endless');
-    if (playing && !wasPlaying) { // a run starts
+    if (playing && (!wasPlaying || newGym)) { // includes a retry without leaving play
+      energy = checkpoint = cheerAfter = 0;
       nStars = P.got.size; nGates = E ? E.gates.filter(x => x.hit).length : 0; lastTick = 99; starRun = 0; wasDone = false;
       bestAt = endless && E ? E.best : 0; bestRung = false;
       play('bs.go');
     }
     if (!playing && wasPlaying) wasDone = false;
     wasPlaying = playing;
-    if (!on) { setMusic(null); return; }
+    if (on && playing && endless && E && !E.timed && !P.done) rushMusic(B);
+    else energy = 0;
+    if (!on || window.RushUI?.open || $('runSheet')?.classList.contains('on')) { setMusic(null); return; }
     if (!playing) {
       // building: place / remove / move sounds
       const c = B.course; if (c !== lastCourse) { lastCourse = c; lastSig = ''; }
@@ -225,13 +253,13 @@
       const s = Math.ceil(E.time);
       if (s <= 5 && s >= 1 && s < lastTick) play('bs.tick', { last: s === 1 });
       lastTick = s > 5 ? 99 : Math.min(lastTick, s);
-      if (!bestRung && bestAt >= 15 && E.dist > bestAt) { bestRung = true; play('bs.newbest'); }
+      if (E.timed && !bestRung && bestAt >= 15 && E.dist > bestAt) { bestRung = true; play('bs.newbest'); }
     }
     if (done && !wasDone) {
       wasDone = true;
       if (endless) {
-        play('bs.timeup');
-        setTimeout(() => { const tro = $('dStars')?.querySelector('[data-fs-icon="trophy"]'); play(tro ? 'bs.trophy' : 'bs.end'); }, 900);
+        if (E.timed) play('bs.timeup');
+        setTimeout(() => { if (!P.done || B.gym !== g) return; const tro = $('dStars')?.querySelector('[data-fs-icon="trophy"]'); play(tro ? 'bs.trophy' : 'bs.end'); }, 900);
       } else {
         const all = ($('dTitle') || {}).textContent === 'All the stars!';
         play('bs.finish', { all });

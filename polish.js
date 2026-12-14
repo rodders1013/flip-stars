@@ -134,7 +134,7 @@
 
   /* ---------- save: keep it safe, backup and restore for grown-ups ---------- */
   try { navigator.storage?.persist?.(); } catch (e) {}
-  const KEYS = k => /^(gymui-|floor-)/.test(k);
+  const KEYS = k => /^(gymui-|floor-|fs-(?:rush-(?:combo|links|control|best)|endless-best|trick-best)$)/.test(k);
   function dump() { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (KEYS(k)) o[k] = localStorage.getItem(k); } return { game: 'flip-stars', v: 1, at: new Date().toISOString(), data: o }; }
   try { if (!localStorage.getItem('gymui-v')) localStorage.setItem('gymui-v', '1'); } catch (e) {}
   function addBackup() {

@@ -3,7 +3,7 @@
   const paths = {
     floor: [
       ['Forward roll'], ['Handstand', 'Cartwheel'], ['Round-off'], ['Back flick'],
-      ['Back tuck'], ['Back pike', 'Back layout'], ['Full twist'], ['Double twist']
+      ['Back tuck', 'Back pike', 'Double pike'], ['Back layout', 'Full twist', 'Double twist'], ['Double back', 'Triple back']
     ],
     pommel: [['Double leg circle'], ['Flair', 'Scissors']],
     rings: [['Flyaway tuck'], ['Pike inverted hang', 'Kip to support'], ['L-sit', 'Inverted hang'], ['Flyaway layout']],
@@ -29,7 +29,8 @@
     floor: {
       'back handspring':'Back flick', 'back flip':'Back tuck', 'back full':'Full twist',
       'back double full':'Double twist', 'double full':'Double twist', 'roundoff':'Round-off',
-      'back flick jump':'Back flick'
+      'back flick jump':'Back flick', 'double back tuck':'Double back', 'double back pike':'Double pike',
+      'liukin':'Triple back', 'triple back tuck':'Triple back'
     },
     pommel: {'circles':'Double leg circle','double leg circles':'Double leg circle','flairs':'Flair','scissor forward':'Scissors'},
     rings: {'muscle up to support':'Kip to support','pike inverted':'Pike inverted hang'},
@@ -39,14 +40,51 @@
       'double back':'Double back tuck flyaway', 'double back dismount':'Double back tuck flyaway'
     }
   };
+  // The same IDs launch the physics moves in Free Play and score Flip Rush tricks.
   const ids = {
-    floor:{backHandspring:'Back flick', backFull:'Full twist', backDoubleFull:'Double twist', backLayout:'Back layout', backTuck:'Back tuck', backPike:'Back pike'},
-    pommel:{mrCircles:'Double leg circle', phCircles:'Double leg circle',phCircles5:'Double leg circle',phScissors2:'Scissors',phScissors4:'Scissors',mrFlairs3:'Flair',phFlairs3:'Flair',phFlairs5:'Flair'},
-    pbars:{pbDismount:'Dismount',pbHandstand:'Swing to handstand',pbBackSalto:'Back salto dismount'},
-    rings:{rgSupport:'Kip to support',rgPikeInverted:'Pike inverted hang'},
-    vault:{vaultHandspring:'Handspring',vaultHalf:'Handspring half turn',vaultFull:'Handspring full'},
-    highbar:{hbKipCast:'Kip to support'}
+    floor:{
+      forwardRoll:'Forward roll', handstand:'Handstand', cartwheel:'Cartwheel', roundoff:'Round-off',
+      backHandspring:'Back flick', backFull:'Full twist', backDoubleFull:'Double twist', backLayout:'Back layout',
+      backTuck:'Back tuck', backPike:'Back pike', doublePike:'Double pike', doubleBack:'Double back', tripleBack:'Triple back',
+      frontTuck:'Front tuck',frontPike:'Front pike',frontLayout:'Front layout',frontFull:'Front full',frontDoubleFull:'Front double full',
+      doubleFront:'Double front',frontHandspring:'Front handspring',tuckJump:'Tuck jump',straddleJump:'Straddle jump',
+      splitJump:'Split leap',pikeJump:'Pike jump',wolfJump:'Wolf jump',sissone:'Sissone',ringJump:'Ring jump',
+      tuckJumpFull:'Tuck jump full turn',jumpDoubleTurn:'Double turn jump'
+    },
+    pommel:{mrCircles:'Double leg circle',phCircles:'Double leg circle',phCircles5:'Double leg circle',phScissors2:'Scissors',phScissors:'Scissors',phScissors4:'Scissors',mrFlairs3:'Flair',phFlairs3:'Flair',phFlairs5:'Flair'},
+    pbars:{pbSwing:'Parallel bar swing',pbLsit:'L-sit',pbDismount:'Dismount',pbHandstand:'Swing to handstand',pbBackSalto:'Back salto dismount',pbBackPike:'Back pike dismount',pbBackLayout:'Back layout dismount'},
+    rings:{rgCross:'Iron cross',rgSwing:'Big swing',rgSupport:'Kip to support',rgPikeInverted:'Pike inverted hang',rgFlyaway:'Flyaway tuck',rgFlyawayLayout:'Flyaway layout',rgFlyawayPike:'Flyaway pike',rgLsit:'L-sit',rgInverted:'Inverted hang',rgDoubleBack:'Double back dismount'},
+    vault:{vaultHandspring:'Handspring',vaultHalf:'Handspring half turn',vaultFull:'Handspring full',vaultTsuk:'Tsukahara tucked',vaultTsukPike:'Tsukahara piked',vaultYurchenkoTuck:'Yurchenko tucked',vaultYurchenkoPike:'Yurchenko piked',vaultFrontTuck:'Front tuck vault',vaultFrontLayout:'Layout vault',vaultFrontTuckFull:'Tuck full vault',vaultRoche:'Double front vault'},
+    highbar:{hbSwing:'High bar swing',hbTkatchev:'Tkatchev',hbKipCast:'Kip to support',hbFlyaway:'Flyaway tuck',hbFlyawayLayout:'Flyaway layout',hbFlyawayPike:'Flyaway pike',hbFullTwist:'Full twisting flyaway',hbDoubleBack:'Double back tuck flyaway',hbGiant:'Giant swing'}
   };
+  const rushOnly={
+    pommel:{mrPass:'Pommel pass',phPass:'Flank off'},
+    pbars:{pbRunOff:'Run off'},vault:{vaultPike:'Piked handspring'},
+    floor:{boing:'Big bounce',trampFront:'Super front flip',trampPike:'Super pike',trampLayout:'Super layout',
+      trampFull:'Super twister',trampDoubleFull:'Super double twist',trampDoubleF:'Super double front',
+      trampTriple:'Triple front',trampBack:'Super back flip',trampDouble:'Super double back'}
+  };
+  function rush(id) {
+    j().sync?.();
+    let best='', changed=false;
+    for (const part of String(id).split('+')) {
+      const k=part.replace(/^e_/,'');
+      const app=Object.keys(ids).find(a=>Object.hasOwn(ids[a],k)||Object.hasOwn(rushOnly[a]||{},k));
+      if(!app)continue;
+      const name=ids[app][k]||rushOnly[app][k];
+      best=record({apparatus:app,free:true,landed:[{id:k,name,clean:true}]})||best;
+      changed=true;
+    }
+    if(changed)j().save();
+    return best;
+  }
+  function rushLinks(){
+    try {
+      const names=JSON.parse(localStorage.getItem('fs-rush-links'));
+      if(Array.isArray(names)&&names.length)return '<h3>Flip Rush links</h3><div class="ms-links">'+names.map(n=>'<span>'+art('star',18)+esc(String(n))+'</span>').join('')+'</div>';
+    }catch{}
+    return '';
+  }
   const norm = s => s.toLowerCase().replace(/\([^)]*\)/g,'').replace(/[-, ]+/g,' ').trim();
   function moveName(app,move) {
     const label=String(move.name||'').trim();
@@ -57,12 +95,13 @@
     const alias=canonical[app]?.[n];
     if(typeof alias==='string')return alias;
     // A downgraded dismount carries the original id. Prefer its scored name.
-    const byId=ids[app]?.[move.id];
+    const byId=/^(hb|rg|pb).*?(Flyaway|DoubleBack|BackSalto|BackLayout|BackPike|FullTwist)/.test(move.id)?null:ids[app]?.[move.id];
     return typeof byId==='string'?byId:label;
   }
   const key = (app,name) => app+'|'+norm(name);
   const book = () => j().state.mastery ||= {};
-  const get = (app,name) => book()[key(app,name)];
+  let pending;
+  const get = (app,name) => pending?.[key(app,name)] || book()[key(app,name)];
   const recorded=new WeakSet();
   function record(m, competition=false){
     if (!m || m.invalid || m.lab || m.sandbox || !Array.isArray(m.landed) || recorded.has(m)) return '';
@@ -85,40 +124,76 @@
       if(tier>before && tier>top){top=tier; msg=labels[top]+' · '+name}
     }
     const reward='bag:'+app;
-    if(!book()[reward] && paths[app].flat().every(name=>rank(get(app,name))>0)){
+    if(!book()[reward] && paths[app].flat().every(name=>rank(book()[key(app,name)])>0)){
       book()[reward]=true;
       j().state.bags.push('training');
-      return shell().APP[app].n+' path complete!';
+      return (shell()?.APP[app].n||'Skill')+' path complete!';
     }
     return msg;
   }
 
-  let view, tab, event='floor', selected, opener;
+  let view, tab, event='floor', selected, opener, inPlay=false, watching=false, scroll=0;
+  const skillId=(app=event,name=selected)=>Object.keys(ids[app]).find(id=>ids[app][id]===name);
+  function tryMove(app,label){
+    const id=skillId(app,moveName(app,{name:label}));
+    if(id)shell().practise(app,id,false);
+    else window.Hub.train(app);
+  }
+  function preview(landed){
+    pending={};
+    for(const move of landed){
+      if(move.fall||move.success===false||!(move.success||move.clean))continue;
+      const name=moveName(event,move);
+      if(!name)continue;
+      const k=key(event,name);
+      const item=pending[k] ||= {name,won:0,clean:0,...book()[k]};
+      item.won++;if(move.clean)item.clean++;
+    }
+  }
+  function watch(){
+    if(watching){window.GP?.stopLive();watching=false;render();root().scrollTop=scroll;return}
+    scroll=root().scrollTop;
+    watching=true;
+    root().innerHTML='<div class="ms-watch"><div class="demo"></div><button data-action="slow" aria-pressed="false">Slow motion</button><button data-action="spin">Turn around</button></div>';
+    const demo=view.querySelector('.demo');
+    if(window.GP)GP.live(demo,shell().S,{look:'arena',anim:'skill',skill:{name:selected,app:event},restart:true});
+    else demo.innerHTML=shell().gym(shell().S,'arena');
+    footer();
+  }
   const root=()=>view.querySelector('.ms-body');
   const gameLabel=app=>shell().APP[app].n;
-  function close(){
+  function close(resume=true){
     if(!view)return;
+    if(watching)window.GP?.stopLive();
+    watching=false;
+    pending=null;
+    if(inPlay && resume)shell().E()?.resume();
+    inPlay=false;
     view.close();
     view.remove();
     view=null;
+    if(resume && window.GP && document.querySelector('#home.on') && !document.querySelector('#homeGym canvas'))shell().drawHome();
     opener?.focus?.({preventScroll:true});
   }
-  function open(page='skills'){
+  function open(page='skills',session=null){
     if(view)close();
+    j().sync?.();
     opener=document.activeElement;
     tab=page==='stats'?'stats':'skills';
     event=Object.hasOwn(paths,shell().S.app)?shell().S.app:'floor';
-    selected=null;
+    inPlay=!!session;
+    if(inPlay)preview(session.landed);
+    selected=ids[event][session?.id]||null;
     view=document.createElement('dialog');
     view.id='mastery';
-    view.setAttribute('aria-label','My gymnast');
+    view.setAttribute('aria-label','Trick Book');
     view.innerHTML=`<div class="ms-shell">
       <header><button data-action="close" aria-label="Back">${art('back',26)}</button>
-      <h2>My gymnast</h2><strong>Lv. ${j().level()}</strong></header>
-      <nav><button data-action="stats">Abilities</button><button data-action="skills">Skill paths</button><button data-action="customize">My look</button></nav>
+      <h2>Trick Book</h2><strong>Lv. ${j().level()}</strong></header>
+      ${inPlay?'':'<nav><button data-action="stats">Abilities</button><button data-action="skills">Skill paths</button><button data-action="gallery">Guide</button></nav>'}
       <div class="ms-body"></div><footer></footer></div>`;
     document.body.append(view);
-    view.oncancel=e=>{e.preventDefault();close()};
+    view.oncancel=e=>{e.preventDefault();watching?watch():close()};
     view.onclick=click;
     view.showModal();
     render();
@@ -127,10 +202,18 @@
     const b=e.target.closest('button');
     if(!b)return;
     const action=b.dataset.action;
-    if(action==='close')return close();
-    if(action==='gallery'||action==='customize'||action==='train'){
+    if(action==='close')return watching?watch():close();
+    if(action==='watch')return watch();
+    if(action==='spin')return window.GP?.spin();
+    if(action==='slow')return b.setAttribute('aria-pressed',view.querySelector('.demo').classList.toggle('slow'));
+    if(action==='drill'||action==='try'){
+      const play=inPlay, id=skillId(), loop=action==='drill';
+      close(false);
+      return play?shell().E().practise(id,loop):shell().practise(event,id,loop);
+    }
+    if(watching){window.GP?.stopLive();watching=false}
+    if(action==='gallery'||action==='customize'){
       close();
-      if(action==='train')return window.Hub.train(event);
       return window.Hub[action]();
     }
     if(action){tab=action;render();return}
@@ -153,33 +236,44 @@
     }else{
       const tree=paths[event], all=tree.flat();
       const won=all.filter(n=>rank(get(event,n))).length;
-      const extra=Object.entries(book()).filter(([k])=>k.startsWith(event+'|')).map(([,v])=>v.name).filter(n=>!all.includes(n));
+      const extra=Object.entries({...book(),...pending}).filter(([k])=>k.startsWith(event+'|')).map(([,v])=>v.name).filter(n=>!all.includes(n));
       const next=all.find(n=>!rank(get(event,n)));
       selected ||= next || all.find(n=>rank(get(event,n))<4) || all[0];
-      root().innerHTML=`<div class="ms-events">${Object.keys(paths).map(k=>`<button data-app="${k}" aria-pressed="${event===k}">${shell().appSvg(k)}${gameLabel(k)}</button>`).join('')}</div>
+      const branch=(row,sideways=false)=>`<div class="ms-branch ${sideways?'ms-path':''}">${row.map(n=>node(n,next)).join('')}</div>`;
+      const base=event==='floor'?tree.slice(0,4):tree;
+      root().innerHTML=`<div class="ms-events" ${inPlay?'hidden':''}>${Object.keys(paths).map(k=>`<button data-app="${k}" aria-pressed="${event===k}">${shell().appSvg(k)}${gameLabel(k)}</button>`).join('')}</div>
       <div class="ms-goal">${art(won===all.length?'check':'bag',27)} <span>${won===all.length?'Training Bag earned!':'Bronze on each path move'}</span><b>${won} / ${all.length}</b></div>
-      <div class="ms-track">${tree.map(row=>`<div class="ms-branch">${row.map(n=>node(n,next)).join('')}</div>`).join('')}</div>
-      ${extra.length?`<h3>More moves</h3><div class="ms-extra">${extra.map(n=>node(n)).join('')}</div>`:''}`;
+      <div class="ms-track">${base.map(row=>branch(row)).join('')}</div>
+      ${event==='floor'?'<h3>Backflips</h3>'+tree.slice(4).map(row=>branch(row,true)).join(''):''}
+      ${extra.length?`<h3>More moves</h3><div class="ms-extra">${extra.map(n=>node(n)).join('')}</div>`:''}${rushLinks()}`;
     }
     root().scrollTop=0;
     footer();
   }
   function node(n,next){
-    const t=rank(get(event,n));
+    const item=get(event,n), t=rank(item);
+    const status=t>=3?labels[t]+' · Mastered':t?labels[t]+' · '+item.clean+'/10':n===next?'Up next':'Try it';
     return `<button data-move="${esc(n)}" aria-pressed="${selected===n}" class="ms-node ms-tier${t}">
        <span>${art(t===4?'diamond':t?'medal':n===next?'play':'star',21)}</span>
-       <div>${esc(n)}<small>${t?labels[t]:n===next?'Up next':'Try it'}</small></div></button>`;
+       <div>${esc(n)}<small>${status}</small></div></button>`;
   }
   function footer(){
     const foot=view.querySelector('footer');
     if(tab==='stats'){
-      foot.innerHTML=`<button class="ms-primary" data-action="skills">${art('skills')} Pick a skill</button>`;
+      foot.innerHTML=`<button data-action="customize">My look</button><button class="ms-primary" data-action="skills">${art('skills')} Pick a skill</button>`;
       return;
     }
     const item=get(event,selected), t=rank(item);
     const tip=['Land it for Bronze',`${item?.clean||0} / 3 clean for Silver`,`${item?.clean||0} / 10 clean for Gold`,'Go clean in competition for Diamond','Diamond earned!'][t];
     foot.innerHTML=`<div aria-live="polite" class="ms-tip"><b>${esc(selected)}</b><span>${tip}</span></div>
-    <button data-action="gallery">Guide</button><button class="ms-primary" data-action="train">Train ${gameLabel(event)}</button>`;
+    <button data-action="watch">${watching?'Back':'Watch'}</button>
+    ${skillId()?'<button data-action="drill" title="Repeat this move">Practise</button><button class="ms-primary" data-action="try">Try now</button>':'<small>Bonus move</small>'}`;
   }
-  window.Mastery={open,close,record};
+  window.addEventListener?.('storage',e=>{
+    if(!view || watching || !['gymui-journey','fs-rush-links'].includes(e.key))return;
+    const y=root().scrollTop;
+    render();
+    root().scrollTop=y;
+  });
+  window.Mastery={open,close,record,rush,tryMove};
 })();

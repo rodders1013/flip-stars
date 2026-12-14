@@ -296,7 +296,7 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
   <div class="top"><button class="back" aria-label="Back"></button><h2 id="pickTitle">Training</h2><button id="pickDiff" data-hub="difficulty"></button><button id="tourCount" aria-label="All-around stars"></button></div>
   <div id="modes">
     <button id="ageChip"></button>
-    <button data-hub="skills" data-icon="skills">Skills</button>
+    <button data-hub="skills" data-icon="skills">Trick Book</button>
     <button data-hub="builder" data-icon="build">Builder</button>
     <button data-hub="first" id="quickFlip" data-icon="play">First flip</button>
   </div>
@@ -424,6 +424,7 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 <div class="sheet" id="pause" style="align-items:center"><div class="pausebox">
   <h3 style="text-align:center;font-size:32px">Paused</h3>
   <button class="go" id="resume">Keep going</button>
+  <button class="btn" id="pauseBook" hidden>Trick Book</button>
   <div class="row" style="justify-content:center"><button class="btn" id="restart">Start again</button><button class="btn" id="quit">Menu</button></div>
 </div></div>
 
@@ -582,6 +583,7 @@ const MODE_MAP={fun:'arcade',real:'realistic',crazy:'crazy'};
 const hex=c=>parseInt(String(c).slice(1),16);
 let frame=null,ready=false,pending=false,lastRes=null,loadT=null;
 const E=()=>{try{return frame.contentWindow.__game.embed}catch(e){return null}};
+let nextTrick=null;
 let RUN=null; /* a career routine overrides app/mode/age (apparatus locked to the age group) */
 function cfg(){const c={mode:MODE_MAP[S.mode],age:AGE_MAP[S.level]||'sw2',look:S.auto?'auto':S.look,kit:{top:hex(S.top),shorts:hex(S.pants),skin:hex(S.skin),hair:hex(S.hair),hs:S.hs,design:S.design||'classic'},sound:S.snd!==false,apparatus:APPID[S.app]};
   if(RUN)Object.assign(c,{apparatus:APPID[RUN.app],mode:RUN.mode,age:RUN.age,appLevel:RUN.appLevel,career:true,banner:RUN.banner,look:S.auto?'arena':S.look});
@@ -612,13 +614,22 @@ function launch(){
   pending=false;
   const e=E();
   if(!e){$('#ldT').textContent='Oops';$('#ldS').textContent='Couldn’t start the game. Go back and try again.';return}
-  try{e.start(cfg());intro=false;$('#play').classList.add('ready');frame.focus()}catch(err){$('#ldT').textContent='Oops';$('#ldS').textContent='The game did not start: '+err.message}
+  const options=cfg();
+  if(nextTrick && options.play==='free' && !RUN){
+    options.trick=nextTrick;
+    nextTrick=null;
+  }
+  try{e.start(options);intro=false;$('#play').classList.add('ready');frame.focus()}catch(err){$('#ldT').textContent='Oops';$('#ldS').textContent='The game did not start: '+err.message}
 }
 addEventListener('message',ev=>{
   if(!frame||ev.source!==frame.contentWindow||!ev.data||typeof ev.data!=='object')return;
   const m=ev.data;
   if(m.type==='gym:ready'){ready=true;if(pending)launch()}
-  else if(m.type==='gym:pause')sheet('pause');
+  else if(m.type==='gym:pause'){
+    $('#pauseBook').hidden=!E()?.tricks?.();
+    sheet('pause');
+  }
+  else if(m.type==='gym:book')openPlayBook();
   else if(m.type==='gym:landed'){
     if(!labRun && !m.sandbox && !window.__party?.on())window.__daily?.land(m.apparatus,m.name,m.clean && !m.fall);
   }
@@ -635,7 +646,15 @@ addEventListener('message',ev=>{
   }
   else if(m.type==='gym:menu'){E()?.hideSheet?.();if(RUN&&window.Career){E()?.pause?.();window.Career.onQuit();return}if(window.__party?.on()){E()?.pause?.();window.__party.onQuit();return} /* party */show('results',false)}
 });
-$('#ldBack').onclick=()=>{pending=false;if(RUN&&window.Career){window.Career.onQuit();return}if(window.__party?.on()){window.__party.onQuit();return} /* party */show('pick',false)};
+$('#ldBack').onclick=()=>{nextTrick=null;pending=false;if(RUN&&window.Career){window.Career.onQuit();return}if(window.__party?.on()){window.__party.onQuit();return} /* party */show('pick',false)};
+function openPlayBook(){
+  const session=E()?.tricks?.();
+  if(!session)return;
+  sheet('pause',false);
+  E().pause();
+  Mastery.open('skills',session);
+}
+$('#pauseBook').onclick=openPlayBook;
 $('#resume').onclick=()=>{sheet('pause',false);E()?.resume()};
 $('#restart').onclick=()=>{sheet('pause',false);E()?.restart()};
 $('#quit').onclick=()=>{sheet('pause',false);if(RUN&&window.Career){E()?.pause?.();window.Career.onQuit();return}if(window.__party?.on()){E()?.pause?.();window.__party.onQuit();return} /* party */hist=['home'];show('pick',false)};
@@ -798,7 +817,13 @@ function drawMk(){
     i.onkeydown=e=>{if(e.key==='Enter')i.blur()};$('#nmClr').onclick=()=>{i.value='';i.focus()};
   }else if(m.k==='design'&&window.__designs){window.__designs.draw(box);
   }else if(m.k==='hs'){
-    box.innerHTML=m.v.map(v=>`<button class="txt${S.hs===v?' sel':''}" data-v="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('');
+    let combo=0;
+    try { combo=Number(localStorage.getItem('fs-rush-combo'))||0; } catch {}
+    const extra=[['quiff',5],['crest',15]];
+    const styles=[...m.v,...extra.filter(([,n])=>combo>=n).map(([v])=>v)];
+    box.innerHTML=styles.map(v=>`<button class="txt${S.hs===v?' sel':''}" data-v="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('');
+    for(const [v,n] of extra)if(combo<n)box.insertAdjacentHTML('beforeend',
+      `<button class="txt" disabled style="grid-column:span 2;font-size:14px">${window.icon('lock',16)} ${v==='quiff'?'Quiff':'Crest'}<br>Flip Rush · ${n} combo</button>`);
   }else{
     box.innerHTML=m.v.map(v=>`<button class="${S[m.k]===v?'sel':''}" data-v="${v}" style="background:${v}" aria-label="${mkTab} colour"></button>`).join('');
   }
@@ -846,7 +871,7 @@ function openSkill([n,d,how,v]){
 }
 $('#slow').onclick=()=>$('#demo').classList.toggle('slow');
 $('#spin').onclick=()=>{if(window.GP)return GP.spin();const s=$('#demo svg');s.style.scale=s.style.scale==='-1 1'?'1 1':'-1 1'};
-$('#tryBtn').onclick=()=>{sheet('skill',false);Hub.train(skApp)};
+$('#tryBtn').onclick=()=>{sheet('skill',false);Mastery.tryMove(skApp,$('#skName').textContent)};
 
 /* ---------- trophies ---------- */
 let trT='realistic';
@@ -876,7 +901,9 @@ $('#yesReset').onclick=()=>{sheet('confirm',false);try{for(const k of Object.key
 
 /* what career.js needs from the shell */
 window.__shell={$,$$,S,store,show,sheet,toast,esc,star,appSvg,gym,APP,draw:DRAW,saveS:save,startGame,setRun:r=>{RUN=r},setHist:h=>{hist=h}};
-Object.assign(window.__shell,{E,ensureFrame,drawHome,drawPick,scoreMode,route:()=>route,
+Object.assign(window.__shell,{E,
+  practise(app,id,loop){nextTrick={id,loop};Hub.train(app)},
+  ensureFrame,drawHome,drawPick,scoreMode,route:()=>route,
   setRoute:r=>{route=r;RUN=null;S.mode=r==='crazy'?'crazy':r==='lab'?'fun':baseMode();},
   firstFlip:()=>{intro=true;startGame();}
 });

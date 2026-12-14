@@ -71,22 +71,79 @@
     }).observe(toast, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   }
 
+  // Keep a short history in world space so the chalk drifts behind the wrists
+  // even when the tracking camera holds the gymnast in the centre of the view.
+  let chalk = null;
+  function startChalk(B) {
+    if (chalk || reduce.matches || B.E.timed || !B.TR?.combo || !window.__cam) return;
+    const { camera, V } = window.__cam, gymnast = B.gym;
+    const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+    if (!ctx || !gymnast?.kit?.handPos) return;
+    chalk = canvas;
+    canvas.id = 'rushChalk';
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.style.pointerEvents = 'none';
+    document.getElementById('play').before(canvas);
+    const pos = new V(), trails = [[], []];
+    let last = 0;
+    function tick(t) {
+      if (B.gym !== gymnast || !B.TR.combo || B.E.timed || B.P.done || reduce.matches ||
+          !document.body.classList.contains('endless') || !document.body.classList.contains('playing')) {
+        canvas.remove(); chalk = null; return;
+      }
+      requestAnimationFrame(tick);
+      if (window.RushUI?.open || t - last < 23) return;
+      last = t;
+      const power = Math.min(1, Math.max(B.TR.combo / 25, ((B.E.run?.mult || 1) - 1) / 9));
+      const scale = Math.min(1.5, devicePixelRatio, 1280 / Math.max(innerWidth, innerHeight));
+      const W = Math.round(innerWidth * scale), H = Math.round(innerHeight * scale);
+      if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+      ctx.clearRect(0, 0, W, H);
+      const size = Math.max(1.6, Math.min(W, H) * 0.006);
+      trails.forEach((path, i) => {
+        if (!gymnast.st.ragdoll) path.push({ hand:gymnast.kit.handPos(i ? 'R' : 'L'), t });
+        while (path.length && t - path[0].t > 160 + power * 200) path.shift();
+        let x, y;
+        for (const p of path) {
+          const age = (t - p.t) / (160 + power * 200);
+          pos.fromArray(p.hand).project(camera);
+          const nx = (pos.x + 1) * W / 2, ny = (1 - pos.y) * H / 2;
+          if (x !== undefined && Math.hypot(nx - x, ny - y) < size * 42) {
+            const alpha = (1 - age) * (0.23 + 0.64 * power);
+            ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(nx, ny);
+            ctx.strokeStyle = power > 0.74 ? '#ffcb38' : '#7cefff';
+            ctx.globalAlpha = alpha * 0.38; ctx.lineWidth = size * (1.4 + 2 * power); ctx.stroke();
+            ctx.strokeStyle = '#fff'; ctx.globalAlpha = alpha; ctx.lineWidth = size * (1 - age * 0.8); ctx.stroke();
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(nx + Math.cos(p.t) * size * age * 5, ny - age * size * 5, size * 0.46, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          x = nx; y = ny;
+        }
+      });
+    }
+    requestAnimationFrame(tick);
+  }
+
   /* ---------- Build / Endless: records ---------- */
-  let was = false, startBest = 0, startTrick = 0, banner = false, doneSeen = false;
+  let lastGym = null, startBest = 0, startTrick = 0, banner = false, doneSeen = false;
   const num = k => { try { return +localStorage.getItem(k) || 0; } catch (e) { return 0; } };
   function watchBuild() {
     const B = window.__build; if (!B) return;
     const endless = document.body.classList.contains('endless'), playing = document.body.classList.contains('playing');
     let P, E; try { P = B.P; E = B.E; } catch (e) { return; }
-    if (playing && !was) { startBest = E ? E.best : 0; startTrick = num('fs-trick-best'); banner = false; doneSeen = false; }
-    was = playing;
+    if (playing && B.gym !== lastGym) { startBest = E ? E.best : 0; startTrick = num(E.timed ? 'fs-trick-best' : 'fs-rush-best'); banner = false; doneSeen = false; }
+    lastGym = playing ? B.gym : null;
     if (!endless || !E || !P) return;
-    if (playing && !P.done && !banner && startBest >= 15 && E.dist > startBest) { banner = true; FSCelebrate({ kind: 'record', title: 'New record!', banner: true, quiet: true }); }
+    if (playing && !P.done) startChalk(B);
+    if (playing && !P.done && E.timed && !banner && startBest >= 15 && E.dist > startBest) { banner = true; FSCelebrate({ kind: 'record', title: 'New record!', banner: true, quiet: true }); }
     if (P.done && !doneSeen) {
       doneSeen = true;
-      const m = Math.floor(E.dist), pts = num('fs-trick-best');
-      const far = m > startBest && startBest > 0, trick = pts > startTrick && startTrick > 0;
-      if (far || trick) setTimeout(() => FSCelebrate({ kind: 'record', title: 'New record!', sub: far && trick ? `${m} m and ${pts.toLocaleString()} points` : far ? `You went ${m} m!` : `${pts.toLocaleString()} points!` }), 1250);
+      const m = Math.floor(E.dist), pts = num(E.timed ? 'fs-trick-best' : 'fs-rush-best');
+      const far = E.timed && m > startBest && startBest > 0, trick = pts > startTrick && startTrick > 0;
+      if (far || trick) setTimeout(() => P.done && FSCelebrate({ kind: 'record', title: 'New record!', quiet: true, sub: far && trick ? `${m} m and ${pts.toLocaleString()} points` : far ? `You went ${m} m!` : `${pts.toLocaleString()} points!` }), 1250);
     }
   }
   if (/build\.html/.test(location.pathname) || document.getElementById('doneSheet')) setInterval(watchBuild, 200);

@@ -67,3 +67,11 @@
  .gbShell .gbBody{padding-top:0}
 }
 @media(prefers-reduced-motion:reduce){#gearBook *{animation:none}}
+.gbCard.careerKit .gbArt{background:linear-gradient(150deg,#ffeda8,#ffb33e)}
+.gbCard.careerKit.locked .gbArt svg{filter:drop-shadow(0 4px 0 #ae5d173d)}
+.gbCard.teamKit .gbArt{background:linear-gradient(125deg,#a4edff 40%,#d2f8ff 40% 60%,#a4edff 60%)}
+.gbCard.teamKit.locked .gbArt svg{filter:drop-shadow(0 4px 0 #174da440)}
+@media(prefers-reduced-motion:no-preference){
+ .gymSpark{transform-box:fill-box;transform-origin:center;animation:earnedTitle .85s ease-out}
+ @keyframes earnedTitle{from{transform:scale(.1) rotate(-144deg)}65%{transform:scale(1.22) rotate(10deg)}to{transform:none}}
+}

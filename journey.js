@@ -10,15 +10,41 @@
     xp:0,coins:0,runs:0,stats:{strength:0,power:0,swing:0,technique:0,control:0,flexibility:0},
     bags:[],items:[],equipped:{},wins:{},mastery:{},tours:{},weeks:{},seasons:{},daily:{}
   });
-  function load(){
-    try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; }
+  // Rush and the main menu can be open together. Read the latest snapshot before
+  // awarding progress, keeping the state object used by the menu and gear locker.
+  const state=defaults();
+  let snapshot=null;
+  function sync(){
+    try {
+      const raw=localStorage.getItem(key);
+      if(raw===snapshot)return false;
+      const data=JSON.parse(raw)||{};
+      const fresh=defaults();
+      Object.assign(fresh.stats,data.stats);
+      for(const k of Object.keys(state))delete state[k];
+      Object.assign(state,fresh,data,{stats:fresh.stats});
+      snapshot=raw;
+      return true;
+    }catch{return false}
   }
-  const state=Object.assign(defaults(),load());
-  state.stats={...defaults().stats,...state.stats};
+  sync();
+  window.addEventListener?.('storage',event=>{
+    if((event.key===key || event.key===null) && sync())window.Hub?.refresh();
+  });
   function save(){
-    try { localStorage.setItem(key,JSON.stringify(state)); }
+    try {
+      const raw=JSON.stringify(state);
+      localStorage.setItem(key,raw);
+      snapshot=raw;
+    }
     catch { window.__shell?.toast('Storage full. Progress may not save.'); }
     window.Hub?.refresh();
+  }
+  // Snapshot pre-Flip Rush distance once. New distance records cannot count as combos.
+  if(state.legacyDistance==null){
+    try { state.legacyDistance=Number(localStorage.getItem('fs-endless-best'))||0; }
+    catch { state.legacyDistance=0; }
+    save();
   }
   // First promotion after two or three routines. Later levels take longer.
   const threshold = l => (l-1)*(100+10*(l-2));
@@ -40,14 +66,18 @@
     const collection=state.seasons[season]??={count:0,claimed:false};
     return {day,week,w,collection,quarter,season,app:names[week%6],featured:names[day%6],left:7-(day+3)%7};
   }
+  function rivalBonus(){
+    state.coins+=50;
+    save();
+  }
   function win(stage,tier){
     state.wins[stage]=(state.wins[stage]||0)+1;
     state.bags.push(tier);
     state.coins+=tier==='legendary'?150:65;
     save();
-    window.__shell?.toast(tier==='legendary'?'Legendary bag earned!':'Gold bag earned!');
   }
   function record(m,options={}){
+    sync();
     if(!m || m.invalid || m.reward || m.lab || m.sandbox || options.party)return;
     const app=m.apparatus==='hbar'?'highbar':m.apparatus;
     if(!names.includes(app))return;
@@ -99,9 +129,10 @@
     save();
     return reward;
   }
-  // Build and Endless run on their own page with the same storage.
+  // Build and Flip Rush run on their own page with the same storage.
   function course(tricks,score){
     if(!tricks)return '';
+    sync();
     const xp=20+Math.min(40,tricks*3),coins=8+Math.min(22,Math.floor(score/100));
     const prev=level();
     state.xp+=xp;state.coins+=coins;
@@ -111,5 +142,5 @@
     save();
     return ' · +'+xp+' XP · +'+coins+' coins';
   }
-  window.Journey={state,record,save,win,level,bar,calendar,course};
+  window.Journey={state,sync,record,save,win,rivalBonus,level,bar,calendar,course};
 })();

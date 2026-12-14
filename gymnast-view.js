@@ -274,6 +274,7 @@ void main() {`)
   // happy (default smile), focus (in the air / on the apparatus), grin (stuck landing), wince (a fall)
   const FACE = {
     happy: { lid: -0.62, brow: 0.0, by: 0, mouth: 'smile' },
+    strain: { lid: -0.08, brow: 0.36, by: -0.006, mouth: 'clench' },
     focus: { lid: -0.22, brow: 0.32, by: -0.005, mouth: 'line' },
     grin: { lid: -0.42, brow: -0.12, by: 0.006, mouth: 'grin' },
     wince: { lid: 1.35, brow: -0.42, by: 0.002, mouth: 'clench' },
@@ -338,12 +339,16 @@ void main() {`)
   chalk.frustumCulled = false; chalk.visible = false; group.add(chalk);
   let chT = 0, chLast = 0;
   const hand = (sd, out) => { const b = P['farm' + sd].body, t = b.translation(), q = b.rotation(); out.set(0, -0.19, 0).applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w)); out.x += t.x; out.y += t.y; out.z += t.z; return out; };
-  function puff() {
-    const a = new V3(), b = new V3(); hand('L', a); hand('R', b);
+  function puff(spot = 'hands', amount = 1) {
+    const feet = spot === 'feet';
+    const a = feet ? P.footL.body.translation() : hand('L', new V3());
+    const b = feet ? P.footR.body.translation() : hand('R', new V3());
+    chalk.material.size = 0.035 * amount;
+    const spread = feet ? 2.8 * amount : 0.9 * amount;
     for (let i = 0; i < CH; i++) {
-      const h = (i % 2 ? a : b), r = () => Math.random() - 0.5;
+      const h = spot === 'L' ? a : spot === 'R' ? b : (i % 2 ? a : b), r = () => Math.random() - 0.5;
       chPos[i * 3] = h.x + r() * 0.06; chPos[i * 3 + 1] = h.y + r() * 0.06; chPos[i * 3 + 2] = h.z + r() * 0.06;
-      chVel[i * 3] = r() * 0.9; chVel[i * 3 + 1] = 0.15 + Math.random() * 0.5; chVel[i * 3 + 2] = r() * 0.9; chAge[i] = 0;
+      chVel[i * 3] = r() * spread; chVel[i * 3 + 1] = 0.15 + Math.random() * (feet ? 0.2 : 0.5); chVel[i * 3 + 2] = r() * spread; chAge[i] = 0;
     }
     chalk.visible = true; chT = 0; chLast = performance.now(); chalk.material.color.set(0xffffff);
   }
@@ -358,6 +363,14 @@ void main() {`)
     const cap = (r, tilt, theta = 0.52, sy = 1.04) => piece(hd, new THREE.SphereGeometry(r, 24, 10, 0, Math.PI * 2, 0, Math.PI * theta), 'hair', [0, 0.012, -0.006], [-tilt, 0, 0], [0.96, sy, 1.03]);
     const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
     if (hairStyle === 'buzz') { cap(0.1235, 0.42, 0.5, 1.0); return; }
+    if (hairStyle === 'crest') {
+      cap(0.1235,0.42,0.5,1);
+      for (let i=-4;i<=4;i++) {
+        const a=i*.31;
+        piece(hd,ball(.045,12,8),'hair',[0,.012+.108*Math.cos(a),.108*Math.sin(a)-.009], [a,0,0],[.72,1.2,.75]);
+      }
+      return;
+    }
     if (hairStyle === 'spiky') {
       cap(0.1255, 0.38, 0.5);
       for (let i = 0; i < 13; i++) {
@@ -506,7 +519,7 @@ void main() {`)
       fx.oofT = 0; fx.starsUntil = now + 3200;
       const pp = P.pelvis.body.translation();
       for (let i = 0; i < CH; i++) { const r = () => Math.random() - 0.5; chPos[i * 3] = pp.x + r() * 0.3; chPos[i * 3 + 1] = 0.05; chPos[i * 3 + 2] = pp.z + r() * 0.3; chVel[i * 3] = r() * 2.2; chVel[i * 3 + 1] = 0.3 + Math.random() * 0.6; chVel[i * 3 + 2] = r() * 2.2; }
-      chalk.visible = true; chT = 0; chLast = now; chalk.material.color.set(0xe8e2d4);
+      chalk.visible = true; chT = 0; chLast = now; chalk.material.size = 0.035; chalk.material.color.set(0xe8e2d4);
     }
     fx.wasRag = rag;
     if (fx.oofT >= 0) {
@@ -527,7 +540,7 @@ void main() {`)
   function bind(next) {
     gymnast = next;
     P = next.parts;
-    lastRes = null;
+    lastPhase = null; lastRes = null;
     setFace('happy', 0, true);
     setFace('auto');
     chAge.fill(9);
@@ -540,8 +553,47 @@ void main() {`)
   }
 
   // ---------------- API ----------------
-  function update() {
+  // The body transforms are copied afresh each frame. Keep secondary motion
+  // local to the mesh so contacts, balance and recorded poses stay untouched.
+  let lastPhase, phaseStart;
+  function accents(app, impact) {
+    const {phase, t, skill, pose, wobble, ragdoll} = gymnast.st;
+    if (lastPhase !== phase || t < phaseStart) { lastPhase = phase; phaseStart = t; }
+    if (ragdoll) return;
+    const age = t - phaseStart;
+    const head = holders.head.g;
+    const pulse = (duration) => Math.sin(Math.PI * Math.min(1, age / duration));
+    if (phase === 'set' && app === 'floor') {
+      head.rotateX(0.14 * pulse(0.26));
+      if (pose === 'crouch') for (const side of ['L','R']) {
+        const arm = holders['farm' + side].g;
+        arm.translateY(0.14).rotateX(-0.22 * pulse(0.26)).translateY(-0.14);
+      }
+    }
+    if (phase === 'air' && pose === 'prep') head.rotateX(0.1);
+    if (phase === 'land') {
+      const load = Math.min(1, (impact || 3) / 6);
+      head.rotateX(load * Math.sin(age * 21) * Math.exp(-age * 6) * 0.36);
+      if (pose === 'land') for (const side of ['L','R']) {
+        holders['farm' + side].g.translateY(0.14).rotateX(-0.23 * load * pulse(0.32)).translateY(-0.14);
+      }
+    }
+    if (phase !== 'hold' || (app !== 'rings' && app !== 'pbars')) return;
+    const rings = app === 'rings', wob = Math.min(1, Math.abs(wobble || 0));
+    const settle = Math.exp(-age * 4) * Math.sin(age * 15);
+    const strain = rings ? (0.014 + wob * 0.035) : 0.008;
+    head.rotateX(0.13 * settle - (skill === 'pbHandstand' ? 0.09 : 0) * Math.min(1, age * 4));
+    for (const side of ['L','R']) {
+      const tremor = strain * Math.sin(t * 43 + (side === 'L' ? 0 : 1.8));
+      const angle = 0.09 * settle + tremor;
+      // Pivot at the fixed shoulder and wrist. Both segments meet at the elbow.
+      holders['uarm' + side].g.translateY(0.12).rotateX(angle).translateY(-0.12);
+      holders['farm' + side].g.translateY(-0.19).rotateX(-angle * 0.79).translateY(0.19);
+    }
+  }
+  function update(app, impact) {
     for (const [name, g] of items) { const b = P[name].body, t = b.translation(), q = b.rotation(); g.position.set(t.x, t.y, t.z); g.quaternion.set(q.x, q.y, q.z, q.w); }
+    if (app && opts.style !== 'blocks') accents(app, impact);
     if (trunk) trunk();
     if (faceAuto) autoFace();
     showFace();
