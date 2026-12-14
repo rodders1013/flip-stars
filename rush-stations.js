@@ -86,7 +86,7 @@ window.createRushStations = function createRushStations(api) {
       const base=st.originals.get(id), p=st.p, power=st.power;
       if (id==='boing') opts.shape='layout';
       const bounce=(4.5+power*2.1)*(gym().mode.tol>1 ? Math.sqrt(1.18) : 1);
-      const vy = id==='boing' || id==='tuckJump' ? bounce : base.vy + .38*power;
+      const vy = id==='boing' || id==='tuckJump' ? bounce*(api.region?.()==='candy'?1.12:1) : base.vy + .38*power;
       st.skills[id] = {...base, *run(def,o,ctx) {
         const dist = p.c + (exit ? 3.1 : .95) - com().p[2];
         const vz = Math.max(-1.6, Math.min(3.5, dist * gym().kit.G / (2 * vy * gym().mode.power)));
@@ -154,7 +154,8 @@ window.createRushStations = function createRushStations(api) {
     }
     if (!allowed[t].test(id) || !g.SKILLS[id]) return true;
     st.idle=0;
-    st.power=Math.min(1,st.power+.13+.16*(a.power??.5));
+    const jungle=api.region?.()==='jungle' && (t==='rings'||t==='bar');
+    st.power=Math.min(1,st.power+(jungle ? .26 : .13)+.16*(a.power??.5));
     const exit = t==='vault'||(t==='tramp'?index===2:/Flyaway|DoubleBack|FullTwist|RunOff|Pass/.test(id));
     if (!st.ready && t!=='vault') st.buffer={id,exit};
     else if (t==='vault') {

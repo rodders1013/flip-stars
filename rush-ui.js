@@ -51,6 +51,7 @@
     byId('rushMapBack').onclick=()=>ui.map.close();
     byId('rushWorlds').onclick=showWorlds;
     ui.options.onclick = () => {
+      if(ui.tour)put(byId('rushType'),ui.tour.practice?'Practice · No points saved':ui.tour.world.perk+' · '+ui.tour.goal());
       actions.reset();
       ui.panel.showModal();
     };
@@ -74,7 +75,7 @@
     put(ui.map.querySelector('header b'),data.total+' / 18');
     const grid=byId('rushGrid');
     grid.replaceChildren();
-    for(const {id,need} of RushTour.worlds){
+    for(const {id,need,prize,rival,perk} of RushTour.worlds){
       const a=arena(id), unlocked=data.total>=need;
       const button=document.createElement('button');
       button.disabled=!unlocked;
@@ -89,30 +90,83 @@
         best.textContent='Best '+data.records[id].toLocaleString();
         button.append(best);
       }
+      if(unlocked){
+        const detail=document.createElement('small');
+        const label=data.quests[id]===2?prize+' stars':data.quests[id]===1?'Final · '+rival:
+          data.badges[id]===7?'Trial open':perk;
+        detail.textContent=label;
+        button.append(detail);
+        button.setAttribute('aria-label',a.name+' · '+label);
+      }
       grid.append(button);
     }
     put(ui.map.querySelector('p'),ui.panel.open ? 'Pick a world to restart. Finish first to save this run.' : 'Pick a world to start a new run.');
+    byId('rushStyles')?.remove();
+    const prizes=RushTour.worlds.filter(w=>data.quests[w.id]===2);
+    if(prizes.length){
+      const row=document.createElement('div');
+      row.id='rushStyles';
+      row.textContent='Star style';
+      for(const w of [{id:undefined,prize:'Gold',color:0xffcf38},...prizes]){
+        const b=document.createElement('button');
+        b.type='button';b.setAttribute('aria-label',w.prize+' stars');
+        b.setAttribute('aria-pressed',data.trail===w.id);
+        b.innerHTML=icon('star',24);
+        b.style.color='#'+w.color.toString(16).padStart(6,'0');
+        b.onclick=()=>{
+          if(!RushTour.wear(w.id))return;
+          for(const el of row.querySelectorAll('button'))el.setAttribute('aria-pressed',el===b);
+          put(ui.map.querySelector('p'),w.prize+' stars · Next run');
+        };
+        row.append(b);
+      }
+      grid.after(row);
+    }
     ui.map.showModal();
   }
   function result(tour,prize){
     const {id}=tour.world, a=arena(id);
-    const multiple=prize.openedWorlds.length>1;
+    const multiple=prize.openedWorlds?.length>1;
     const play=prize.opened&&!multiple;
-    const title=multiple?'2 worlds unlocked!':play?arena(prize.opened.id).name+' unlocked!':a.name;
-    let note=tour.goal();
-    if(!prize.ok)note='Storage full. Badges could not be saved.';
-    else if(multiple)note=prize.openedWorlds.map(w=>arena(w.id).name).join(' · ');
-    else if(play)note=prize.total+' of 18 badges';
-    else if(tour.guest)note='Earn '+tour.world.need+(tour.world.need===1?' badge':' badges')+' to unlock';
-    else if(prize.total===18)note='Tour champion · 18 badges';
-    else if(prize.mask===7&&prize.next)note='Visit another world for more badges';
+    const {rival,trial,target,prize:style}=tour.world;
+    let title=a.name,note=tour.goal(),label='Worlds',pic='map',action=showWorlds;
+    if(prize.practice){
+      title=prize.passed?'Goal met!':'Try it on the course';
+      note=tour.drill?tour.world.skill:tour.goals[tour.pending]||a.name;
+      label='Run';pic='play';action=()=>choose(id);
+    } else if(!prize.ok)note='Storage full. Progress could not be saved.';
+    else if(prize.won){
+      title=rival+' beaten!';
+      note=style+' stars unlocked · Choose in Worlds';
+      pic='trophy';
+    } else if(prize.step){
+      title='Final · '+rival;
+      note='Beat '+target.toLocaleString()+' with 2 moves for '+style+' stars';
+      action=()=>choose(id);label='Race';pic='play';
+    } else if(multiple){
+      title='2 worlds unlocked!';
+      note=prize.openedWorlds.map(w=>arena(w.id).name).join(' · ');
+    } else if(play){
+      title=arena(prize.opened.id).name+' unlocked!';
+      note=prize.total+' of 18 badges';
+      action=()=>choose(prize.opened.id);label='Play';pic=prize.opened.id;
+    } else if(tour.guest)note='Earn '+tour.world.need+(tour.world.need===1?' badge':' badges')+' to unlock';
+    else if(prize.help){
+      title='Try a practice run';
+      label='Practise';pic='training';action=()=>actions.chooseWorld(id,true);
+    } else if(prize.mask===7 && !tour.stage){
+      title='Final trial';note=trial;
+    } else if(tour.stage===1)note='Beat '+rival+' · '+target.toLocaleString()+' points';
+    else if(tour.stage===2)note=style+' stars earned · Best '+prize.best.toLocaleString();
     const card=byId('rushProgress');
-    card.classList.toggle('unlocked',!!prize.opened);
-    card.innerHTML=`<div><strong>${title}</strong><span>${badges(prize.mask)}</span></div>
-      <small>${note}</small><button type="button"></button>`;
+    card.classList.toggle('unlocked',!!(prize.opened||prize.step||prize.help||prize.practice));
+    card.innerHTML='<div><strong></strong><span></span></div><small></small><button type="button"></button>';
+    put(card.querySelector('strong'),title);
+    card.querySelector('span').innerHTML=prize.practice?'':prize.won?icon('trophy',24):badges(prize.mask);
+    put(card.querySelector('small'),note);
     const go=card.querySelector('button');
-    go.innerHTML=play?icon(prize.opened.id,24)+' Play':icon('map',22)+' Worlds';
-    go.onclick=play?()=>choose(prize.opened.id):showWorlds;
+    go.innerHTML=icon(pic,22)+' '+label;
+    go.onclick=action;
   }
   function zone(tour,m,intro){
     const section=tour.section(m);
@@ -121,8 +175,20 @@
     if(pic!==ui.pic){ ui.pic=pic;ui.zone.firstElementChild.innerHTML=icon(pic,26); }
     ui.zone.classList.toggle('highlight',show);
     const area=m<14?arena(tour.world.id).name:section.title;
-    put(ui.zoneTitle,show?tour.highlight:intro&&mode==='buttons'?'Tumbling trio':area);
-    put(ui.zoneInfo,show?'Showstopper':tour.goal());
+    const racing=tour.stage===1 && !show;
+    const progress=racing?Math.min(100,Math.floor(tour.score*100/tour.world.target)):-1;
+    if(ui.progress!==progress){
+      ui.zone.classList.toggle('raceMeter',racing);
+      ui.zone.style.setProperty('--race',progress+'%');
+      ui.progress=progress;
+    }
+    const title=tour.practice?'Practice':racing?'Final · '+tour.world.rival:
+      tour.before===7 && !tour.stage?'Final trial':intro&&mode==='buttons'?'Tumbling trio':area;
+    put(ui.zoneTitle,show?tour.highlight:title);
+    const delta=tour.world.target-tour.score;
+    const line=racing && !tour.practice && delta>=0 ?
+      (delta===0?'Level! Take the lead':delta.toLocaleString()+' points behind') : tour.goal();
+    put(ui.zoneInfo,show?'Showstopper':line);
   }
   function update(state) {
     if (!ui) return;
@@ -149,6 +215,7 @@
       put(byId('rushType'), timed ? 'Land tricks to earn metres. Changing run type starts a new run.' :
         'Mix moves for Flow. Stick 5 in a row for 3,000 bonus points! Time Attack starts a new run.');
     }
+    ui.tour=state.tour;
     if(state.tour)zone(state.tour,state.metres,state.guide || state.trio);
     const guide=state.guide && control==='buttons' ? GamePadUI.direction()==='up'?'round':'up' : '';
     if(guide!==ui.guide){ui.guide=guide;document.body.dataset.rushGuide=guide;}

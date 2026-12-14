@@ -54,3 +54,53 @@ cleanSweep.evaluate(bigRun);
 assert.deepEqual(cleanSweep.finish(5000).openedWorlds.map(w=>w.id),['beach','jungle']);
 assert.equal(RushTour.saved().total,3);
 console.log('Passed Tour generation, badge requirements, replay protection and all world unlocks.');
+
+// Existing 18-badge profiles can go straight to the specialist trials.
+const key='gymui-rush-tour';
+const badges=Object.fromEntries(RushTour.worlds.map(w=>[w.id,7]));
+localStorage.setItem(key, JSON.stringify({badges,current:'candy',records:{gym:50000}}));
+assert.equal(RushTour.saved().total,18);
+assert.equal(RushTour.saved().records.gym,50000);
+assert.equal(RushTour.wear('snow'),false);
+for(const w of RushTour.worlds){
+  const trial=new RushTour(w.id);
+  assert.equal(trial.goal(),w.trial);
+  const moves=new FlipRush();
+  for(let i=0;i<5;i++)moves.land('floor'+i,true);
+  for(const station of ['tramp','rings','bar']){
+    for(const id of ['first','second']){
+      moves.land(station+id,true,{station});
+      trial.evaluate(moves,50000,9,id,station);
+    }
+  }
+  const unlocked=trial.finish(50000);
+  assert.ok(unlocked.step && !unlocked.won);
+  assert.equal(trial.finish(50000),unlocked);
+  const practice=new RushTour(w.id,true);
+  practice.evaluate(moves,50000);
+  assert.ok(practice.finish(50000).passed);
+  assert.equal(RushTour.saved().quests[w.id],1);
+  const tie=new RushTour(w.id);
+  tie.evaluate(moves,w.target);
+  assert.equal(tie.finish(w.target).won,false);
+  const spam=new RushTour(w.id);
+  spam.evaluate(runWithOneSkill(),50000);
+  assert.equal(spam.finish(50000).help,true);
+  const win=new RushTour(w.id);
+  win.evaluate(moves,w.target+100);
+  assert.equal(win.finish(w.target+100).won,true);
+  assert.equal(RushTour.saved().trail,w.id);
+  const replay=new RushTour(w.id);
+  replay.evaluate(moves,w.target+200);
+  assert.equal(replay.finish(w.target+200).won,false);
+}
+function runWithOneSkill(){
+  const run=new FlipRush();
+  for(let i=0;i<20;i++)run.land('jump',true);
+  return run;
+}
+assert.equal(RushTour.wear('gym'),true);
+assert.equal(RushTour.saved().trail,'gym');
+assert.equal(RushTour.wear(undefined),true);
+assert.equal(RushTour.saved().trail,undefined);
+console.log('Passed all six trials, finals, practice isolation, legacy progress and star styles.');

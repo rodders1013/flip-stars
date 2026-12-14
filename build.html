@@ -294,7 +294,11 @@ function textTex(text, bg, fg) {
 }
 const add = (parent, g, m, x, y, z, sh = true) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = sh; o.receiveShadow = true; parent.add(o); return o; };
 
-function drawStar(s) { const gold = mat('gold', 0xffd23f, { emissive: 0xffa800, emissiveIntensity: 0.6, metalness: 0.3, roughness: 0.3 }); const m = add(courseG, geo.star, gold, 0, s.y, s.z); if(course.endless && E.tour){ m.position.x=.42;m.scale.setScalar(.7); }
+function drawStar(s) {
+  const prize=course.endless && E.tour?.trail;
+  const gold = mat('gold', prize?.color || 0xffd23f, { emissive: prize?.color || 0xffa800, emissiveIntensity: 0.6, metalness: 0.3, roughness: 0.3 });
+  const m = add(courseG, geo.star, gold, 0, s.y, s.z);
+  if(course.endless && E.tour){ m.position.x=.42;m.scale.setScalar(.7); }
   m.userData.star = s; starVis.push(m); }
 // endless mode: a time gate across the lane (+ seconds when he runs through)
 function drawGate(gt) {
@@ -734,7 +738,13 @@ function starsTick() {
   for (const m of starVis) {
     const s = m.userData.star; if (P.got.has(s)) continue;
     const d = Math.min(Math.hypot(c[1] - s.y, c[2] - s.z), Math.hypot(hd.y - s.y, hd.z - s.z));
-    if (d < 0.65) { P.got.add(s); grade('Star!', 'var(--acc)'); updStars(); if (course.endless) { if (E.timed) E.time += 2; addPoints(250, E.timed?'Star +2 s':'Star'); } }
+    if (d >= .65) continue;
+    P.got.add(s); grade('Star!', 'var(--acc)'); updStars();
+    if (course.endless) {
+      if (E.timed) E.time += 2;
+      if (E.tour?.world.id==='snow') E.run.flow=Math.min(100,E.run.flow+3);
+      addPoints(250, E.timed?'Star +2 s':'Star');
+    }
   }
 }
 const updStars = () => { $('pStars').innerHTML = course.endless ? `${window.icon('star',22)} ${P.got.size}` : `${window.icon('star',22)} ${P.got.size}/${course.stars.length}`; };
@@ -955,7 +965,7 @@ function extendEndless(z) {
 }
 const rush = () => course.endless && !E.timed;
 const stations = window.createRushStations({
-  P:()=>P, gym:()=>gym, queue, com, surf, trampNear, vaultGeo, input:()=>INP(),
+  P:()=>P, gym:()=>gym, region:()=>course.endless && E.tour?.world.id, queue, com, surf, trampNear, vaultGeo, input:()=>INP(),
   bars:()=>bars, rings:()=>ringsOf, pbars:()=>pbOf, mush:()=>mushOf, say,
   flash:message=>gzFlash('',message), award:(id,power,station,dismount)=>E.chosen.set(id,{power,station,dismount})
 });
@@ -1028,6 +1038,9 @@ function courseSpeed(dt) {
     const waiting=air ? P.airAge>.12 && P.airAge<1.05 && com().v[1]>-2.6 : !choosing || P.airAge<.55;
     target=flowing || ready ? 1 : waiting ? .6 : .85;
   }
+  if (air && E.tour?.world.id==='space' && !P.decided && !E.shape && !queuedMove())
+    target=Math.min(target,.75);
+  if(E.tour?.practice && (approach || choosing))target=Math.min(target,.58);
   P.speed+=(target-P.speed)*(1-Math.exp(-dt*12));
   return P.speed;
 }
@@ -1165,9 +1178,9 @@ function changeRush(setting) {
   rushHUD();
 }
 RushUI.init({settings:changeRush,reset:resetInput,arenas:ARENAS,
-  chooseWorld(id){
-    if (!RushTour.select(id)) return;
-    E.friend=0; E.timed=false; beginEndless(undefined,true,id);
+  chooseWorld(id,practice=false){
+    if (!practice && !RushTour.select(id)) return;
+    E.friend=0; E.timed=false; beginEndless(undefined,true,id,practice);
   }
 });
 function startEndless(seed,timed=false,tour=seed===undefined) { E.friend=0; E.timed=timed; beginEndless(seed,tour); }
@@ -1176,7 +1189,7 @@ $('rsGo').onclick = () => { if (!playRunCode($('rsIn').value)) $('rsMsg').textCo
 $('rsIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('rsGo').onclick(); });
 $('dSame').onclick = () => beginEndless(E.seed);
 $('dShare').onclick = () => openRunSheet(true);
-function beginEndless(seed,tour=seed===undefined||!!E.tour,worldId) {
+function beginEndless(seed,tour=seed===undefined||!!E.tour,worldId,practice=false) {
   clearTimeout(E.resultTimer);
   if (arcadeRun) {
     const route = E.timed ? '#timed' : '#endless';
@@ -1204,7 +1217,7 @@ function beginEndless(seed,tour=seed===undefined||!!E.tour,worldId) {
     E.rnd=mulberry(E.seed);
   }
   const ar = ARENAS[E.seed % ARENAS.length].id;
-  E.tour=tour && !E.timed ? new RushTour(ar) : null;
+  E.tour=tour && !E.timed ? new RushTour(ar,practice) : null;
   document.body.classList.toggle('rushTour',!!E.tour); // the code makes the same course in the same place
   course = { arena: ar, pieces: [], stars: [], endless: true };
   E.newP = []; E.newS = []; E.newG = []; while (E.genTo < 64) genSeg();
@@ -1212,7 +1225,10 @@ function beginEndless(seed,tour=seed===undefined||!!E.tour,worldId) {
   setArena(ar); buildWorld(); initRushWorld(); P.t0 = performance.now(); updStars();
   $('pTime').hidden = false; updTime();
   Object.assign(TR, { score: 0, combo: 0, wave: [], waveT: 0.8, ctx: '', tricks: 0, mpts: 0 }); P.armed = null; clearBalloons(); updScore(); updStreak(); EIN.reset();
-  GH.start(); rushHUD();
+  if (E.tour?.practice) {
+    GH.drop(); GH.data=null; $('race').classList.remove('on');
+  } else GH.start();
+  rushHUD();
   lastMode=null; syncMode(); cam.z = cam.tz = E.tour?1.7:3;
   if(E.tour){
     $('gzFlash').className=''; $('pts').className='';
@@ -1228,7 +1244,7 @@ function endlessTick(dt) {
   const z = comZ(), d0 = E.dist;
   E.dist = Math.max(E.dist, z - 0.9);
   if (E.timed && E.run.active && E.dist > d0) { E.earnedMetres += E.dist - d0; TR.mpts += (E.dist - d0) * 10 * mult(); if (TR.mpts >= 10) { const k = Math.floor(TR.mpts / 10) * 10; TR.mpts -= k; TR.score += k; updScore(); } } // metres score too, times the streak
-  GH.tick(dt);
+  if(!E.tour?.practice)GH.tick(dt);
   if (Math.floor((E.timed ? E.earnedMetres : E.dist) / 100) > E.mile) milestone(++E.mile);
   // safety: if he has not got any further for 7 s (stuck somewhere odd), pop him onto clear floor just ahead
   const up = !gym.st.ragdoll && gym.st.phase !== 'getup';
@@ -1238,7 +1254,12 @@ function endlessTick(dt) {
     E.stall = 0; E.credit.reset(); gym.reset([0, 0, z2 + 0.5]); gym.setGround(surf(z2 + 0.5)); P.station = null; P.q = null; gzFlash(window.icon('star',28), 'Back on track!');
   }
   if (E.timed) E.time -= dt;
-  E.run.tick(dt,stations.active());
+  E.run.tick(E.tour?.practice ? dt*.6 : dt,stations.active());
+  if(E.tour){
+    // A star pickup can complete the Snowy Peaks trial between tricks.
+    if(E.tour.before===7)E.tour.evaluate(E.run,TR.score,P.got.size);
+    if(E.tour.practice && E.tour.success())return endEndless(true);
+  }
   if(E.tour)E.tour.starTime=Math.max(0,E.tour.starTime-dt);
   for (const g of E.gates) if (!g.hit && z > g.z) { g.hit = true; if (!E.run.active) continue; E.run.checkpoints++; E.time += g.bonus; gzFlash(window.icon('time',26), `+${g.bonus} seconds!`); addPoints(500, 'Gate'); }
   if (z > E.genTo - 60) extendEndless(z);
@@ -1263,6 +1284,17 @@ function milestone(k) {
 }
 function endEndless(banked=false) {
   if (P.done) return; P.done = true; P.station = null; E.time = 0; updTime();
+  if(E.tour?.practice){
+    const result=E.tour.finish(TR.score);
+    clearBalloons();rushHUD();
+    $('dTitle').textContent=result.passed?'Ready to compete!':'Practice complete';
+    $('dInfo').textContent='Practice · No points saved';
+    $('dStars').innerHTML=window.icon(result.passed?'check':'training',48);
+    $('dSame').hidden=$('dShare').hidden=true;
+    RushUI.result(E.tour,result);
+    $('doneSheet').classList.add('on');
+    return;
+  }
   const m = Math.floor(E.timed ? E.earnedMetres : E.dist), isBest = TR.score > TR.best;
   if (E.timed && m > E.best) { E.best = m; try { localStorage.setItem('fs-endless-best', String(m)); } catch {} }
   if (isBest) { TR.best = TR.score; try { localStorage.setItem(E.timed?'fs-trick-best':'fs-rush-best', String(TR.score)); } catch {} }
@@ -1297,7 +1329,10 @@ function endEndless(banked=false) {
     unique:E.run.unique.size, clean:E.run.clean, checkpoints:E.run.checkpoints,
     personalBest:isBest, challenges:E.run.challenges
   });
-  if(E.tour)RushUI.result(E.tour,E.tour.finish(TR.score));
+  if(E.tour){
+    E.tour.evaluate(E.run,TR.score,P.got.size);
+    RushUI.result(E.tour,E.tour.finish(TR.score));
+  }
   $('dSame').innerHTML=window.icon('gymnast',22)+(E.tour && (ghostBest || GH.data)?' Race ghost':' Same course');
   clearTimeout(E.resultTimer); E.resultTimer = setTimeout(() => $('doneSheet').classList.add('on'), banked ? 0 : 850);
 }
@@ -1512,10 +1547,13 @@ function trickResult(r) {
   addPoints(pts+earned.bonus, earned.title || (stuck ? display.name+' · Stuck!' : display.name));
   if (earned.repeat) return;
   TR.tricks++;
-  window.Mastery?.rush?.(id,clean && !r.interrupted);
+  if(!E.tour?.practice)window.Mastery?.rush?.(id,clean && !r.interrupted);
   if (E.timed) return;
   if(E.tour){
-    E.tour.evaluate(E.run);
+    if(E.tour.world.id==='beach' && move.station==='tramp' && clean && earned.points===1)
+      E.run.flow=Math.min(100,E.run.flow+10);
+    E.tour.evaluate(E.run,TR.score,P.got.size,clean?id:null,move.station);
+    if(E.tour.practice)return;
     if(clean && (earned.bonus>=1000 || (stuck && TR.combo>=3 && E.dist%100>=87))) {
       E.tour.starTime=1.45;
       E.tour.highlight=earned.bonus>=1000?earned.title:'Stuck finish';
@@ -1928,7 +1966,10 @@ if (runOnly) {
   $('dEdit').innerHTML = icon + ' ' + destination;
 }
 $('pEdit').onclick = $('dEdit').onclick = runOnly ? leaveGame : enterBuild;
-$('pAgain').onclick = $('dAgain').onclick = enterPlay;
+$('pAgain').onclick = $('dAgain').onclick = ()=>{
+  if(course.endless && E.tour?.practice)return beginEndless(undefined,true,E.tour.world.id,true);
+  enterPlay();
+};
 $('bBack').onclick = leaveGame;
 $('bArena').onclick = () => {
   $('arenaGrid').replaceChildren(...ARENAS.map(A => { const b = document.createElement('button'); b.setAttribute('aria-pressed', A.id === course.arena); b.innerHTML = `<span class="em">${window.icon(A.icon,40)}</span>${A.name}`; b.onclick = () => { course.arena = A.id; save(); setArena(A.id); $('arenaSheet').classList.remove('on'); }; return b; }));

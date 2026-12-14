@@ -149,6 +149,29 @@ with sync_playwright() as w:
     assert page.evaluate("!!localStorage.getItem('fs-ghost-tour-42') && !!localStorage.getItem('fs-ghost-rush-42')")
     page.evaluate('for(let i=0;i<900 && !__build.P.done;i++)stepGame()')
     assert page.evaluate('__build.P.done && !__build.TR.score && RushTour.saved().total===1')
+    # Earn the first beach badge, then miss the vault twice. Practice
+    # starts on the right equipment and returns without banking anything.
+    for attempt in range(3):
+        page.evaluate('''() => {
+          __build.startEndless(43,false,true);
+          for(let i=0;i<8;i++)stepGame();
+          tapMove(1,'up');
+          for(let i=0;i<110;i++)stepGame();
+        }''')
+        setting('finish')
+        page.wait_for_selector('#doneSheet.on')
+    assert 'Practise' in page.inner_text('#rushProgress')
+    profile=page.evaluate('JSON.stringify(localStorage)')
+    page.tap('#rushProgress button')
+    page.evaluate('for(let i=0;i<300&&!__build.stations.status();i++)stepGame()')
+    assert page.evaluate('__build.E.tour.practice && __build.stations.status().type==="vault"')
+    page.tap('#gymPad [data-pad="0"]')
+    page.evaluate('for(let i=0;i<190&&!__build.P.done;i++)stepGame()')
+    page.wait_for_selector('#doneSheet.on')
+    assert 'Goal met' in page.inner_text('#rushProgress')
+    assert profile==page.evaluate('JSON.stringify(localStorage)')
+    page.tap('#rushProgress button')
+    assert page.evaluate('!__build.E.tour.practice && __build.course.arena==="beach"')
     # Switching to Realistic Free Play removes assistance, even on Easy.
     page.evaluate("localStorage.setItem('gymui-s',JSON.stringify({mode:'fun',difficulty:'easy',freeReal:true}))")
     page.reload()
