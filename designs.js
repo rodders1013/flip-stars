@@ -11,16 +11,35 @@
     ['flames', 'Flames', 5, 'Earn 5 stars total'], ['gold', 'Gold', 6, 'Win gold in Career'],
     ['champion', 'Champion', 7, 'Earn all 18 stars'],
   ];
+  const progress = () => ({runs:0, stars:0, crazy:0, ...store.get('look', {})});
+  const cards = () => Object.values(store.get('allAround', {}));
+  const events = Object.keys(sh.APP);
+  // Import older records before the first result. The shell updates bests and
+  // stars before this script receives that result, so merging then would count it twice.
+  function creditHistory() {
+    const p = progress(), old = JSON.stringify(p);
+    const best = Object.values(store.get('best', {})).flatMap(a => Object.entries(a || {}))
+      .filter(([,score]) => score > 0);
+    const stars = cards().flatMap(card => events.map(app => card?.[app]))
+      .filter(n => Number.isInteger(n) && n > 0 && n <= 3);
+    const journey = store.get('journey', {});
+    // Keep previously earned outfits. A recorded Free Play best alone is
+    // evidence of a Crazy run only when the mode was Crazy.
+    p.runs = Math.max(p.runs, journey.runs || 0, stars.length, best.filter(([k]) => !k.startsWith('free-')).length);
+    p.stars = Math.max(p.stars, stars.reduce((a,b) => a+b,0));
+    if (best.some(([k]) => k === 'crazy' || k === 'free-crazy')) p.crazy = Math.max(p.crazy, 1);
+    if (store.get('career', null)?.medals?.g > 0 || Object.values(journey.meetClaims || {}).some(c => c?.gold)) p.gold = 1;
+    if (JSON.stringify(p) !== old) store.set('look', p);
+  }
+  creditHistory();
   const prog = () => {
-    const p = Object.assign({ runs: 0, stars: 0, crazy: 0 }, store.get('look', {}));
-    // credit from before this existed: any saved best counts as a finished routine
-    const best = store.get('best', {}); const nb = Object.values(best).reduce((n, a) => n + Object.keys(a || {}).length, 0);
-    if (p.runs < nb) p.runs = nb;
-    if (Object.values(best).some(a => a && Object.keys(a).some(k => /crazy/.test(k)))) p.crazy = Math.max(p.crazy, 1);
-    const car = store.get('career', null); p.gold = car && car.medals ? car.medals.g || 0 : 0;
-    p.champ = Object.values(store.get('allAround', {})).some(c => Object.keys(sh.APP).every(k => c[k] === 3));
+    const p = progress();
+    if (store.get('career', null)?.medals?.g > 0) p.gold = 1;
+    p.champ = cards().some(c => events.every(k => c?.[k] === 3));
     return p;
   };
+  // Reset scores also deletes Career. Preserve a gold won during this visit.
+  document.getElementById('yesReset')?.addEventListener('click', creditHistory, true);
   const open = (rule, p) => rule === 0 || (rule === 7 && p.champ) || (rule === 1 && p.runs >= 1) || (rule === 2 && p.runs >= 5) || (rule === 3 && p.stars >= 4) || (rule === 4 && p.crazy >= 1) || (rule === 5 && p.stars >= 5) || (rule === 6 && p.gold >= 1);
   const unlocked = () => { const p = prog(); return D.filter(d => open(d[2], p)).map(d => d[0]); };
   if (S.design && !unlocked().includes(S.design)) S.design = 'classic';
@@ -28,10 +47,13 @@
   // count results as they come in from the game
   addEventListener('message', e => {
     const m = e.data; if (!m || m.type !== 'gym:result' || m.training || m.sandbox || m.lab || m.practiceOnly || m.invalid || !(m.final>0)) return;
-    const before = unlocked(), p = Object.assign({ runs: 0, stars: 0, crazy: 0 }, store.get('look', {}));
-    p.runs++;
+    if (m.free && m.modeKey !== 'crazy') return;
+    const before = unlocked(), p = progress();
+    if (!m.free) {
+      p.runs++;
+      p.stars += sh.resStarsN(m);
+    }
     if (m.modeKey === 'crazy') p.crazy++;
-    if (!m.free && !m.invalid) p.stars = (p.stars || 0) + sh.resStarsN(m);
     store.set('look', p);
     const fresh = unlocked().filter(id => !before.includes(id));
     if (fresh.length) setTimeout(() => { const d = D.find(x => x[0] === fresh[0]); sh.toast(`New leotard: ${d[1]}! Find it in My gymnast.`); }, 2200);

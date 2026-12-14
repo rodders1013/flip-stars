@@ -486,7 +486,6 @@ if(!['easy','normal','expert'].includes(S.difficulty))S.difficulty=S.mode==='rea
 const baseMode=()=>S.difficulty==='expert'?'real':'fun';
 S.mode=baseMode();
 let route='routines', lesson=null, dailyGoal=null;
-if(S.name==='Alex')S.name='Albert'; /* old default name */
 const save=()=>store.set('s',S);
 
 /* ---------- drawings ---------- */

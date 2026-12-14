@@ -409,5 +409,5 @@
   });
   grantStages(window.Career?.cleared()||0);
   refresh();
-  window.Gear={open,art,preview,dream:()=>dream(),grantStages,prize:stage=>prizes[stage-1],worn,item:id=>catalogue[id],season:i=>seasons[i]};
+  window.Gear={refresh,open,art,preview,dream:()=>dream(),grantStages,prize:stage=>prizes[stage-1],worn,item:id=>catalogue[id],season:i=>seasons[i]};
 })();
