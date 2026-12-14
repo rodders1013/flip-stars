@@ -252,7 +252,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 <script src="gymsound.js"></script>
 <script src="venues.js"></script><script src="freestyle.js"></script><script src="perf.js"></script><script src="icons.js"></script><script src="swing-recognition.js"></script><script src="horse-motion.js"></script><script src="controls.js"></script><script src="slowmo.js"></script><script src="airtime.js"></script><script src="studio-run.js"></script><script src="training.js"></script><script src="coach.js"></script><script src="signatures.js"></script><script src="play-guide.js"></script><script type="module">
 import * as GYM2 from './gymnast.js';
-import { buildHall } from './arena-hall.js';
+import { buildHall, installHallPhysics } from './arena-hall.js';
 import { createGymnastView } from './gymnast-view.js';
 import { installApparatus } from './apparatus.js';
 import * as MOVESMOD from './moves.js';
@@ -1059,7 +1059,7 @@ function slab(ctx, w, h, d, x, z, y0, mat, role, phys = SOFT, radius = 0.03) {
 }
 
 // Cylinder between two points (tubes, cables, uprights).
-function rod(ctx, a, b, r, mat, collide = null) {
+function rod(ctx, a, b, r, mat, collide = 'structure') {
   const dir = new THREE.Vector3().subVectors(b, a);
   const len = dir.length();
   const geo = new THREE.CylinderGeometry(r, r, len, 16);
@@ -1153,7 +1153,7 @@ function buildPommelHorse(opts = {}) {
   const ctx = ctxFor('pommel', type === 'low' ? 'Low horse (no handles)' : 'Pommel horse');
   const H = opts.height ?? P.height.v, bh = P.bodyHeight.v, y0 = H - bh;
 
-  slab(ctx, 4.0, P.mat.v, 4.0, 0, 0, 0, M.mat, 'landing');
+  slab(ctx, 4.0, P.mat.v, 4.0, 0, 0, -P.mat.v, M.mat, 'landing');
 
   // Body: rounded trapezoid section, extruded, then tapered in length toward the bottom.
   const bev = 0.03, wt = P.widthTop.v / 2 - bev, wb = P.widthBottom.v / 2 - bev, r = 0.05;
@@ -1225,7 +1225,8 @@ function buildPommelHorse(opts = {}) {
 // (Gymnova mushroom spec). Dome height is approximate.
 function buildMushroom(M, standH) {
   const ctx = ctxFor('pommel', standH ? 'Mushroom (raised)' : 'Mushroom (floor)');
-  const R = 0.30, dh = 0.22;
+  const R = 0.30, dh = standH ? .15 : .30;
+  slab(ctx, 4, .12, 4, 0, 0, -.12, M.mat, 'landing');
   const prof = [];
   for (let i = 0; i <= 16; i++) {
     const a = (i / 16) * Math.PI / 2;
@@ -1316,7 +1317,7 @@ function buildRings(opts = {}) {
     ctx.pivots.push(pivot);
     const cy = A - cable - strap - R.innerDia.v / 2;
     ctx.colliders.push({ shape: 'torus', pos: [s * sp, cy, 0], plane: 'yz', majorRadius: ringR, minorRadius: tube,
-      role: 'grip', dynamic: true, ...GRIP, note: 'Approximate as 12 capsules.' });
+      role: 'grip', dynamic: true, ...GRIP, note: 'Approximate as 10 capsules.' });
     ctx.joints.push({ type: 'rope', anchor: [s * sp, A, 0], attach: [s * sp, cy + ringR, 0],
       length: cable + strap, note: 'Cable 2.12 m + strap 0.70 m. Ring mass about 0.5 kg.' });
   }
@@ -1372,29 +1373,29 @@ function buildVault(opts = {}) {
 
   // Run-up: 25 m to the start mark, 1 m wide, 2.5 cm high.
   const rh = T.runwayHeight.v, run = T.runup.v + 1.5, front = -Lh;
-  slab(ctx, run, rh, T.runwayWidth.v, front - run / 2, 0, 0, M.runway, 'floor', { friction: 0.9, restitution: 0.1 }, 0.008);
-  const mark = mesh(new THREE.PlaneGeometry(0.05, T.runwayWidth.v), M.mark, front - T.runup.v, rh + 0.002, 0);
+  slab(ctx, run, rh, T.runwayWidth.v, front - run / 2, 0, -rh, M.runway, 'floor', { friction: 0.9, restitution: 0.1 }, 0.008);
+  const mark = mesh(new THREE.PlaneGeometry(0.05, T.runwayWidth.v), M.mark, front - T.runup.v, 0.002, 0);
   mark.rotation.x = -Math.PI / 2;
   ctx.group.add(mark);
   for (let m = 5; m < T.runup.v; m += 5) {
-    const t = mesh(new THREE.PlaneGeometry(0.02, 0.15), M.mark, front - m, rh + 0.002, -T.runwayWidth.v / 2 + 0.1);
+    const t = mesh(new THREE.PlaneGeometry(0.02, 0.15), M.mark, front - m, 0.002, -T.runwayWidth.v / 2 + 0.1);
     t.rotation.x = -Math.PI / 2;
     ctx.group.add(t);
   }
 
   // Springboard: wedge 1.20 x 0.60, 0.03 -> 0.20 high, high end toward the table.
-  const bl = T.boardLength.v, bw = T.boardWidth.v, bH = T.boardHeight.v;
+  const bl = T.boardLength.v, bw = T.boardWidth.v, bH = opts.boardHeight ?? T.boardHeight.v;
   const bx1 = front - boardGap, bx0 = bx1 - bl;
   const ws = new THREE.Shape();
   ws.moveTo(0, 0); ws.lineTo(bl, 0); ws.lineTo(bl, bH); ws.quadraticCurveTo(bl * 0.6, bH * 0.98, 0, 0.03); ws.closePath();
   const wg = new THREE.ExtrudeGeometry(ws, { depth: bw, bevelEnabled: false, curveSegments: 12 });
   wg.translate(0, 0, -bw / 2);
-  const spring = mesh(wg, M.board, bx0, rh, 0);
+  const spring = mesh(wg, M.board, bx0, 0, 0);
   spring.name = 'vaultSpring';
   ctx.group.add(spring);
   ctx.colliders.push({ shape: 'convex', role: 'springboard', friction: 0.9, restitution: 0.0,
-    points: [[bx0, rh, -bw / 2], [bx0, rh, bw / 2], [bx1, rh, -bw / 2], [bx1, rh, bw / 2],
-      [bx0, rh + 0.03, -bw / 2], [bx0, rh + 0.03, bw / 2], [bx1, rh + bH, -bw / 2], [bx1, rh + bH, bw / 2]],
+    points: [[bx0, 0, -bw / 2], [bx0, 0, bw / 2], [bx1, 0, -bw / 2], [bx1, 0, bw / 2],
+      [bx0, 0.03, -bw / 2], [bx0, 0.03, bw / 2], [bx1, bH, -bw / 2], [bx1, bH, bw / 2]],
     note: 'Apply take-off impulse in the controller (board is a spring, not a bouncy surface).' });
 
   // Landing: 6.0 m x 3.0 m x 0.20 m, plus 0.10 supplementary 6.0 x 2.0 on top.
@@ -1421,10 +1422,10 @@ function buildVault(opts = {}) {
     dim(ctx, '0.95 m', [-Lh - 0.15, H + 0.05, -Wh], [-Lh - 0.15, H + 0.05, Wh]);
   }
   dim(ctx, '25.00 m run-up', [front - T.runup.v, 0.05, 0.9], [front, 0.05, 0.9]);
-  dim(ctx, '0.20 m board', [bx1 + 0.05, rh, 0.4], [bx1 + 0.05, rh + bH, 0.4]);
+  dim(ctx, bH.toFixed(2) + ' m board', [bx1 + 0.05, 0, 0.4], [bx1 + 0.05, bH, 0.4]);
   ctx.view = { target: [-0.8, 0.8, 0], dist: 6.5 };
-  ctx.figure = [bx0 - 1.2, rh, 0];
-  ctx.board = { highEnd: [bx1, rh + bH, 0], lowEnd: [bx0, rh + 0.03, 0] };
+  ctx.figure = [bx0 - 1.2, 0, 0];
+  ctx.board = { highEnd: [bx1, bH, 0], lowEnd: [bx0, 0.03, 0] };
   return ctx;
 }
 
@@ -1438,8 +1439,9 @@ function buildParallelBars(opts = {}) {
   const L = B.length.v, sh = B.sectionH.v, sw = B.sectionW.v, cy = BH - sh / 2;
   const zc = gap / 2 + sw / 2, sx = B.supports.v / 2;
 
-  // Mats around the base frame (four pieces), 20 cm.
+  // Continuous padding under the athlete.
   const iw = 2.8, id = 1.5, ow = 7.0, od = 5.0;
+  slab(ctx, iw, pmat, id, 0, 0, 0, M.mat, 'landing');
   slab(ctx, ow, pmat, (od - id) / 2, 0, (id + (od - id) / 2) / 2, 0, M.mat, 'landing');
   slab(ctx, ow, pmat, (od - id) / 2, 0, -(id + (od - id) / 2) / 2, 0, M.mat, 'landing');
   slab(ctx, (ow - iw) / 2, pmat, id, (iw + (ow - iw) / 2) / 2, 0, 0, M.mat, 'landing');
@@ -1486,6 +1488,7 @@ function buildHighBar(opts = {}) {
   slab(ctx, 4.4, B.mat.v, 8.0, 0, 0, 0, M.mat, 'landing');
   const supp = opts.supp ?? 0.10;
   if (supp) {
+    slab(ctx, 4.0, supp, 2.0, 0, 0, B.mat.v, M.matSupp, 'landing');
     slab(ctx, 4.0, supp, 2.0, 0, 2.0, B.mat.v, M.matSupp, 'landing');
     slab(ctx, 4.0, supp, 2.0, 0, -2.0, B.mat.v, M.matSupp, 'landing');
   }
@@ -1826,7 +1829,7 @@ function appMaterials(L) {
 }
 function buildAppEnv(L, box) {
   const lvl = appLevel();
-  const A = APPAR.buildApparatus(APP, lvl, { materials: appMaterials(L), ...(APP === 'pommel' ? { pommelType: pommelType() } : APP === 'vault' ? { boardGap: 1.55 } : {}) });
+  const A = APPAR.buildApparatus(APP, lvl, { materials: appMaterials(L), ...(APP === 'pommel' ? { pommelType: pommelType() } : APP === 'vault' ? { boardGap: V2GAP - .4, boardHeight: .12 } : {}) });
   env.add(A.group);
   APPOBJ = A;
   if (APP === 'vault') {
@@ -1923,9 +1926,15 @@ function v2Routine() {
   ];
 }
 
+let syncHall;
+function physicsStep() {
+  syncHall(lineYaw() + (fs < 0 ? Math.PI : 0), fs * fo, yOff);
+  GY.step(); W2.step();
+}
 function newRun2() {
   if (W2) { try { W2.free(); } catch {} }
-  W2 = GYM2.createWorld(RAPIER);
+  W2 = GYM2.createWorld(RAPIER, { floor: false });
+  fo = 0; fs = 1; yOff = 0;
   AP = null;
   if (BARS_APPS.has(APP)) apSetup();      // apparatus first, so the gymnast is never created inside it
   if (APP === 'vault') v2VaultSetup();
@@ -1937,10 +1946,12 @@ function newRun2() {
   // the moves thread's extra skills.js entries, so D scores value them
   for (const app in MOVESMOD.LIB_EXTRA) for (const s of MOVESMOD.LIB_EXTRA[app]) if (SKILLS[app] && !SKILLS[app].some(x => x.id === s.id)) SKILLS[app].push(s);
   SBR = GY.setSandbox ? GY.setSandbox(SANDBOX || {}) : { timeScale: 1, drawScale: 1 };
-  if (APPOBJ) APPOBJ.group.scale.setScalar(SBR.drawScale || 1);
+  // The sandbox changes the size of the whole playable surface, including its boundaries.
+  env.scale.setScalar(SBR.drawScale || 1);
   CAM.appFor = null;
   makeView2();
-  for (let i = 0; i < 40; i++) { GY.step(); W2.step(); }
+  syncHall = installHallPhysics(THREE, RAPIER, W2, GYM2, APP, APPOBJ);
+  for (let i = 0; i < 40; i++) { physicsStep(); }
   GY.events.length = 0;
 }
 // put the gymnast at the start corner of a pass: physics always runs down local +z, the rig flips for -u passes
@@ -1998,7 +2009,7 @@ function placeAt(go, runUp = false) {
   if (APP === 'vault') return v2VaultPlace();
   fs = go; fo = floorOrigin(go, runUp);
   GY.reset([0, 0, 0]);
-  for (let i = 0; i < 20; i++) { GY.step(); W2.step(); }
+  for (let i = 0; i < 20; i++) { physicsStep(); }
   GY.events.length = 0;
   camInit = true;
 }
@@ -2111,7 +2122,7 @@ function tick2() {
   if (G.passTick) G.passTick();
   liveGlow();
   if (GZ.on) floorControls.expire();
-  GY.step(); W2.step();
+  physicsStep();
   const c = GY.com();
   G.maxH = Math.max(G.maxH || 0, c.p[1]);
   // A pause-menu finish can interrupt a trick. Freeze the score at that instant.
@@ -2446,7 +2457,7 @@ function place2() {
 function stHold2(s) {
   fadeCut(() => {
     fs = 1; fo = -1.5; GY.reset([0, 0, 0]);
-    for (let i = 0; i < 20; i++) { GY.step(); W2.step(); }
+    for (let i = 0; i < 20; i++) { physicsStep(); }
     GY.events.length = 0; camInit = true;
     G.phase = 'waitPress';
     prompt('HOLD', `<b>${s.name}</b> · Hold, then slide to balance`);
@@ -2603,7 +2614,7 @@ function apSetup() {
   } else if (APP === 'rings') {
     const F = APPAR.FIG.rings, RH = APPAR.settingFor('rings', lvl, 'ringHeight') ?? F.ringHeight.v;
     const matTop = APPAR.settingFor('rings', lvl, 'mat') ?? F.mat.v, grip = RH + 0.09;
-    AP = { matTop, attach: F.attach.v, rings: GYM2.createRings(RAPIER, W2, { height: grip - matTop, width: F.spacing.v, cable: F.attach.v - grip }) };
+    AP = { matTop, attach: F.attach.v, rings: GYM2.createRings(RAPIER, W2, { height: grip - matTop, width: F.spacing.v, cable: F.attach.v - grip, radius: (F.innerDia.v + F.profile.v)/2 }) };
     AP.use = ['useRings', AP.rings];
     line.d.set(0, 0, 1); AP.start = [0, 0, 0];
   } else {
@@ -2618,7 +2629,7 @@ function apSetup() {
 function apPlace() {
   fs = 1; fo = 0;
   GY.reset(AP.start);
-  for (let i = 0; i < 20; i++) { GY.step(); W2.step(); }
+  for (let i = 0; i < 20; i++) { physicsStep(); }
   GY.events.length = 0; camInit = true;
 }
 function apRoutine() { return [{ kind: 'salute2', label: 'Salute' }, { kind: 'app2', label: 'Routine' }, { kind: 'finish2', label: 'Finish' }]; }
@@ -2927,7 +2938,7 @@ const VAULT_LIB = [
 const V2GAP = 1.7;
 function v2VaultSetup() {
   const Lh = APPAR.FIG.vault.length.v / 2;
-  AP = { v: GYM2.createVault(RAPIER, W2, { height: VAULT.H, boardZ: -Lh - V2GAP, gap: V2GAP, matHeight: VAULT.LT }) };
+  AP = { v: GYM2.createVault(RAPIER, W2, { height: VAULT.H, boardZ: -Lh - V2GAP, gap: V2GAP, matHeight: VAULT.LT, colliders: false }) };
   AP.use = ['useVault', AP.v];
   AP.start = [0, 0, AP.v.boardZ - 9];
   yOff = 0;
@@ -2935,7 +2946,7 @@ function v2VaultSetup() {
 function v2VaultPlace() {
   fs = 1; fo = 0;
   GY.reset(AP.start);
-  for (let i = 0; i < 20; i++) { GY.step(); W2.step(); }
+  for (let i = 0; i < 20; i++) { physicsStep(); }
   GY.events.length = 0; camInit = true;
 }
 function v2VaultRoutine() { return [{ kind: 'salute2', label: 'Salute' }, { kind: 'vault2', label: 'Vault' }, { kind: 'finish2', label: 'Finish' }]; }
@@ -5830,7 +5841,7 @@ function buildEnv(rules) {
   sun.intensity = L.sun;
   const box = (w, h, d, c, x, y, z, o) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), L.mat(c, o)); m.position.set(x, y, z); m.receiveShadow = true; env.add(m); return m; };
   const floor = box(80, 0.1, 80, L.surround, 0, -0.17, 0, { r: 1, ei: 0.05 });
-  buildHall(THREE, env, look, floor, box, L, scene.background);
+  buildHall(THREE, env, look, floor, box, L, scene.background, APP);
   if (APP !== 'floor') { buildAppEnv(L, box); return finishEnv(); }
   // 12 m area + 1 m sloped border (flat here), top surface at y = 0
   box(14, 0.12, 14, L.border, 0, -0.065, 0, { r: 0.95, ei: 0.15 });
@@ -6544,7 +6555,7 @@ function camAppPoints() {
   else if (APP !== 'floor' && APPOBJ) {
     // Frame the working surfaces, not distant guy wires, anchors and mats.
     // Including those pushed the camera to its widest lens on small screens.
-    const scale = APPOBJ.group.scale.x;
+    const scale = env.scale.x;
     CAM.app = [new THREE.Vector3(0, 0, 0)];
     for (const {pos, length} of APPOBJ.grips || []) {
       for (const side of [-1, 1]) {

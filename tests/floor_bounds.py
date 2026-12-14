@@ -13,7 +13,33 @@ HOOK = """function startFloor(){
   }
   fo=0;
 }
-window.__game = {embed, boundary(go, follow, strip) {
+window.__game = {embed, impact(go, strip) {
+  startFloor();
+  if(strip) setLine({...rules,floor:'strip'});
+  fs=go;
+  fo=go*(strip ? 21 : 10);
+  GY.reset([0,1.2,0]);
+  GY.fall('test');
+  for(const {body} of GY.kit.list) body.setLinvel({x:0,y:0,z:16},true);
+  const yaw=lineYaw()+(fs<0?Math.PI:0);
+  const normal=strip ? [go*Math.cos(yaw),go*Math.sin(yaw)] : [-go*Math.sin(yaw),go*Math.cos(yaw)];
+  const limit=strip ? 24 : 9.4;
+  let peak=0, hit=false, rebound=0;
+  for(let i=0;i<85;i++){
+    physicsStep();
+    for(const {body,collider} of GY.kit.list){
+      if(!collider) continue;
+      const p=body.translation();
+      peak=Math.max(peak, Math.abs(fo)*(strip?1:Math.SQRT1_2)+normal[0]*p.x+normal[1]*p.z);
+    }
+    hit ||= GY.kit.touch.wall;
+    const v=GY.com().v;
+    if(hit) rebound=Math.min(rebound,normal[0]*v[0]+normal[1]*v[2]);
+  }
+  if(!hit || peak>limit+.025 || rebound>-.5) throw Error(JSON.stringify({go,strip,peak,rebound,hit}));
+  paused=true;
+  return {peak,rebound};
+}, boundary(go, follow, strip) {
   embed.start({apparatus:'floor', mode:'arcade', difficulty:'easy', play:'free', sound:false});
   for (let i=0; i<550; i++) {
     if (G.onTap || G.onPress) { press('main',false); press('main',true); }
@@ -28,6 +54,8 @@ window.__game = {embed, boundary(go, follow, strip) {
   fs=go;
   fo=go*(line.len-.3);
   check(beyondMarking(strip ? 1.1 : .8, 0), 'missed a sideways exit');
+  // Two springs need room to clear the marking without reaching the stands.
+  if (follow==='right' && !strip) fo=go*(line.len-4.8);
   const near = follow==='near' || follow==='close';
   if (near) fo=go*(line.len-(follow==='near'?4.45:3.65));
   const side = follow==='side', inward = follow==='inward';
@@ -38,11 +66,12 @@ window.__game = {embed, boundary(go, follow, strip) {
   } else check(floorPad.action(1,'right',true), 'first spring refused');
   const origin=fo, direction=fs;
   let step=0, pivot=0, jog=0, last=GY.com().p;
-  let crossed=false, returning=false;
+  let crossed=false, returning=false, hit=false;
   for (let i=0; i<1500; i++) {
     tick();
+    hit ||= GY.kit.touch.wall;
     // An authored rebound already in progress must reach a safe exit.
-    if (i===8 && follow==='right') GY.perform({id:'frontHandspring',opts:{quick:true}});
+    if (i===8 && (follow==='right' || follow==='crash')) GY.perform({id:'frontHandspring',opts:{quick:true}});
     if (i===8 && follow==='down') check(floorPad.action(1,follow,true), 'input refused');
     if (i===30 && follow==='down') check(!floorPad.queued(),'stale input after 150ms');
     if (floorBlocked()) {
@@ -74,6 +103,14 @@ window.__game = {embed, boundary(go, follow, strip) {
   }
   const gap = line.len - Math.abs(uOf(last[2]));
   if (!side) check(gap>0 && gap<0.75, 'wrong corner distance '+gap);
+  if (follow==='crash') {
+    check(hit && jog>25 && returning && !GZ.returning, 'barrier did not interrupt and recover');
+    check(G.landed?.length===2 && G.landed[0].success && G.landed[1].fall, 'credited through the boards');
+    check(!outsideFloor(GY.com().p) && floorPad.idle(), 'stuck after impact');
+    paused=true;
+    return;
+  }
+  check(!hit,'unexpected impact');
   if (near) {
     check(!jog && pivot>30, 'missing half-turn');
     check(follow==='near' ? step>40 : step===0, 'wrong step length');
@@ -170,12 +207,15 @@ with sync_playwright() as w:
     page.route('**/floor.html*', lambda r: r.fulfill(content_type='text/html', body=html))
     page.goto(os.environ.get('GAME_URL', 'http://127.0.0.1:8765')+'/floor.html#embed')
     page.wait_for_function('() => !!window.__game', timeout=90000)
+    for strip in (False, True):
+        for go in (1,-1):
+            print('Impact', go, strip, page.evaluate('args=>__game.impact(...args)', [go,strip]))
     for late in (False, True):
         page.evaluate('late=>__game.flight(late)', late)
         print('Passed flight timing, late', late)
     page.evaluate('()=>__game.link()')
     print('Passed timed link')
-    for case in [(1, '', False), (-1, 'down', False), (1, 'right', False), (-1, 'right', True),
+    for case in [(1, '', False), (-1, 'down', False), (1, 'right', False), (1, 'crash', False), (-1, 'right', True),
                  (1, 'near', False), (-1, 'near', True), (1, 'close', False),
                  (1, 'side', True), (-1, 'inward', False)]:
         page.evaluate('args=>__game.boundary(...args)', case)

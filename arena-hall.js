@@ -86,7 +86,7 @@ function upperBowl(T, hall, p, random) {
   hall.add(shell);
 }
 
-function ribbons(T, hall, p, venue) {
+function ribbons(T, hall, p, venue, app) {
   const g = canvas(1024, 64);
   g.fillStyle = p.ribbon; g.fillRect(0, 0, 1024, 64);
   g.fillStyle = p.stripe; g.fillRect(0, 0, 1024, 3);
@@ -107,12 +107,17 @@ function ribbons(T, hall, p, venue) {
     }
   }
   const material = new T.MeshBasicMaterial({map: repeatMap(T, g, 3), toneMapped: false});
-  const geometry = new T.PlaneGeometry(48, 0.78);
+  const start = endBoard(app,-1), finish = endBoard(app,1);
+  const geometry = new T.PlaneGeometry(finish-start, .78);
+  const short = new T.PlaneGeometry(2*BOARD_Z, .78);
   for (const side of [-1, 1]) {
     const board = new T.Mesh(geometry, material);
-    board.position.set(0, 0.39, side * 9.4);
+    board.position.set((start+finish)/2, 0.39, side * BOARD_Z);
     board.rotation.y = side > 0 ? Math.PI : 0;
-    hall.add(board);
+    const end = new T.Mesh(short, material);
+    end.position.set(endBoard(app,side), .39, 0);
+    end.rotation.y = -side * Math.PI/2;
+    hall.add(board, end);
   }
 }
 
@@ -129,7 +134,7 @@ function maple(T, floor, random) {
   floor.material.map = repeatMap(T, g, 14, 14);
 }
 
-export function buildHall(T, hall, look, floor, box, venue, background) {
+export function buildHall(T, hall, look, floor, box, venue, background, app) {
   let seed = 853;
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const palette = palettes[look];
@@ -138,7 +143,7 @@ export function buildHall(T, hall, look, floor, box, venue, background) {
     if (look === 'comic') maple(T, floor, random);
     upperBowl(T, hall, palette, random);
   }
-  ribbons(T, hall, palette, venue);
+  ribbons(T, hall, palette, venue, app);
   const seats = venue.stands || palette.seats;
   for (let i = 0; i < 4; i++) {
     const h = 1.2 + i * 1.4;
@@ -252,4 +257,52 @@ function beams(THREE, env, lk) {
       b.position.set(x * 0.6, 9.2, z * 0.6); b.rotation.z = -x * 0.03; b.rotation.x = z * 0.03; b.renderOrder = 2; env.add(b);
     }
   }
+}
+
+// The ribbons mark the inside face of the audience barrier. Keep it fixed in
+// hall space even when a pass changes origin, heading, or sandbox scale.
+const BOARD_Z = 9.4;
+const endBoard = (app, side) => app === 'vault' && side < 0 ? -28 : side * 24;
+export function installHallPhysics(T, R, world, groups, app, equipment) {
+  const body = world.createRigidBody(R.RigidBodyDesc.fixed());
+  const add = (shape, group, friction) => world.createCollider(shape.setCollisionGroups(group).setFriction(friction), body);
+  const box = (w,h,d,x,y,z) => R.ColliderDesc.cuboid(w/2,h/2,d/2).setTranslation(x,y,z);
+  const wall = shape => add(shape.setRestitution(.68).setRestitutionCombineRule(R.CoefficientCombineRule.Max), groups.GROUP_WALL, .24);
+  // Extend the catch screen above the boards so a high salto can't clear it.
+  for (const side of [-1,1]) {
+    wall(box(84, 44, 1, 0, 20, side * (BOARD_Z + .5)));
+    wall(box(1, 44, 84, endBoard(app,side) + side*.5, 20, 0));
+  }
+  add(box(84, .4, 84, 0, -.32, 0), groups.GROUP_WORLD, 1.2);
+  if (app === 'floor') add(box(14, .12, 14, 0, -.06, 0), groups.GROUP_WORLD, 1.2);
+  const up = new T.Vector3(0,1,0);
+  for (const c of equipment?.colliders || []) {
+    // Rings and bars have their own grip bodies. Vault geometry varies by age.
+    const mat = c.role === 'landing' || c.role === 'floor';
+    const vault = app === 'vault' && (c.role === 'support' || c.role === 'springboard');
+    const handle = c.role === 'grip' && app === 'pommel';
+    if (!mat && !vault && !handle && c.role !== 'structure') continue;
+    let shape;
+    if (c.shape === 'convex') shape = R.ColliderDesc.convexHull(new Float32Array(c.points.flat()));
+    if (c.shape === 'box') shape = box(...c.size, ...c.pos);
+    if (c.shape === 'capsule') {
+      const a = new T.Vector3(...c.a), b = new T.Vector3(...c.b);
+      const mid = a.clone().lerp(b,.5), axis = b.sub(a);
+      shape = R.ColliderDesc.capsule(axis.length()/2,c.radius)
+        .setTranslation(mid.x,mid.y,mid.z).setRotation(new T.Quaternion().setFromUnitVectors(up,axis.normalize()));
+    }
+    if (c.shape === 'cylinder' && c.axis === 'x') {
+      shape = R.ColliderDesc.cylinder(c.length/2,c.radius).setTranslation(...c.pos)
+        .setRotation({x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2});
+    }
+    const group = handle ? groups.GROUP_GRIP : c.role === 'structure' ? groups.GROUP_FRAME : groups.GROUP_WORLD;
+    if (shape) add(shape, group, mat ? 1.2 : c.friction ?? .55);
+  }
+  let lastYaw, lastOffset, lastHeight;
+  return (yaw, offset, height) => {
+    if (yaw === lastYaw && offset === lastOffset && height === lastHeight) return;
+    body.setRotation({x:0,y:-Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)},false);
+    body.setTranslation({x:0,y:-height,z:-offset},false);
+    lastYaw = yaw; lastOffset = offset; lastHeight = height;
+  };
 }

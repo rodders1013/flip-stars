@@ -129,7 +129,7 @@ export function installApparatus(gym, cfg = {}) {
         const amp = B * (0.82 + 0.18 * q), be = amp * Math.cos(th), bn = be / amp;      // poor timing: a lower swing
         const kin = smooth(ts / Te), kout = smooth((ts - (total - Te - hold)) / Te);
         const free = kout <= 0; // between the first and the last top the legs pass either side of the horse body by the shape of the swing, not by bumping along it
-        legsCollide(!free); parts.pelvis.collider.setCollisionGroups(free ? 0 : pelG);
+        legsCollide(!free); parts.pelvis.collider.setCollisionGroups(free ? K.GROUP_REACH : pelG);
         let qr = sideQ(be); if (kin < 1) qr = nl(qIn, qr, kin); if (kout > 0) qr = nl(qr, q0, kout);
         // legs: together on the way in and out, split in between, changing places through each top
         const sgn = k => (k % 2 ? -1 : 1);
@@ -406,6 +406,8 @@ export function installApparatus(gym, cfg = {}) {
     const B = st.pbars; if (!B) throw new Error('no parallel bars set: call gym.usePBars(bars) first');
     const d = face(), half = B.L.half, sC = (toLane(com().p)[2] - toLane(B.p)[2]) * d, v0 = toLane(com().v)[2] * d;
     const sT = clamp(half - (o.fromEnd ?? 0.75), Math.min(-half + 0.25, half - 0.3), sC + 1.7);
+    // Guide the hands around the rails until the grip joints take over.
+    K.armsCollide(false);
     st.phase = 'push'; setPose({ spine: -0.05, sh: 0.15, el: -0.2, ab: 0.04, hip: 0.1, an: 0.65 }, { gain: 2, blend: 0.08 }); ground(1.4, 0); as.lean = 0;
     const rise = B.height - (K.groundY + 0.80) + 0.09, vy = Math.sqrt(2 * K.G * Math.max(0.1, rise)), T = vy / K.G;
     const vz = clamp((sT - sC) / (T * 0.95 + 0.05), -1, 3.6);
@@ -420,6 +422,7 @@ export function installApparatus(gym, cfg = {}) {
       if (t > 0.25 && touch.feet) break;
       yield;
     }
+    K.armsCollide(true);
     if (!got) { yield* land({}); finish(def, { shape: 'mount', landing: 'large step', ded: 0.3, missed: true }); queue.length = 0; return 'stand'; }
     pb.th0 = upright(st.theta); pb.A = clamp(0.3 * Math.max(vz, v0), 0.25, 0.9); pb.phi = Math.PI; st.phase = 'support'; // the legs swing through to the front first
     finish(def, { shape: 'mount', landing: 'stuck', ded: 0 });

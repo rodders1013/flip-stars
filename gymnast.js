@@ -161,7 +161,11 @@ export function poseInertia(pose) {
 }
 
 // ---------- world helper ----------
-export const GROUP_GYMNAST = (0x0001 << 16) | 0x0002, GROUP_WORLD = (0x0002 << 16) | 0x0001;
+export const GROUP_GYMNAST = (0x0001 << 16) | 0x001e, GROUP_WORLD = (0x0002 << 16) | 0x0001;
+export const GROUP_GRIP = (16 << 16) | 1;
+export const GROUP_WALL = (4 << 16) | 1, GROUP_FRAME = (8 << 16) | 1;
+// Scripted hand and foot placements may ignore the ground, never the perimeter or frames.
+const GROUP_REACH = (1 << 16) | 12;
 export function createWorld(R, { gravity = 9.81, floor = true } = {}) {
   const world = new R.World({ x: 0, y: -gravity, z: 0 });
   world.timestep = 1 / 120;
@@ -181,17 +185,32 @@ export function createBar(R, world, { height = 2.8, x = 0, z = 0, length = 2.4, 
 }
 
 // Parallel bars: two rails along the lane (+Z at heading 0), `width` apart. Returns what gym.usePBars() needs.
-// The rails have no colliders yet (hands are held by grips); a fall passes through them.
 export function createPBars(R, world, { height = 1.8, width = 0.5, length = 3.5, x = 0, z = 0 } = {}) {
-  const rail = sx => { const body = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(x + sx * width / 2, height, z)); return { body, p: [x + sx * width / 2, height, z], half: length / 2, radius: 0.025, dir: [0, 0, 1] }; };
+  const rail = sx => {
+    const p = [x + sx * width / 2, height, z], radius = 0.025;
+    const body = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(...p));
+    world.createCollider(R.ColliderDesc.capsule(length / 2 - radius, radius)
+      .setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }).setFriction(.8).setCollisionGroups(GROUP_GRIP), body);
+    return { body, p, half: length / 2, radius, dir: [0, 0, 1] };
+  };
   return { L: rail(1), R: rail(-1), p: [x, height, z], height, width, length };
 }
 
 // Still rings: two ring bodies hanging on rigid 'cables' from fixed points, so they swing with the gymnast. Returns what gym.useRings() needs.
-export function createRings(R, world, { height = 2.8, width = 0.5, cable = 3.0, x = 0, z = 0, damping = 1.2 } = {}) {
+export function createRings(R, world, { height = 2.8, width = 0.5, cable = 3.0, radius = .09, x = 0, z = 0, damping = 1.2 } = {}) {
   const ring = sx => {
     const body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(x + sx * width / 2, height, z).setLinearDamping(damping).setAngularDamping(4)
       .setAdditionalMassProperties(2.5, { x: 0, y: 0, z: 0 }, { x: 0.3, y: 0.3, z: 0.3 }, { x: 0, y: 0, z: 0, w: 1 }));
+    // Keep the centre open and the pendulum mass independent of the contact shapes.
+    const add = shape => world.createCollider(shape.setDensity(0).setFriction(.7).setCollisionGroups(GROUP_GRIP), body);
+    const r = radius, arc = Math.PI / 10, mid = r * Math.cos(arc);
+    for (let i = 0; i < 10; i++) {
+      const a = arc * (2 * i + 1);
+      add(R.ColliderDesc.capsule(r * Math.sin(arc), .014)
+        .setRotation({ x: Math.sin(a/2), y: 0, z: 0, w: Math.cos(a/2) })
+        .setTranslation(0, mid * Math.sin(a), -mid * Math.cos(a)));
+    }
+    add(R.ColliderDesc.capsule((cable-r)/2, .012).setTranslation(0, (cable+r)/2, 0));
     const top = world.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(x + sx * width / 2, height + cable, z));
     world.createImpulseJoint(R.JointData.spherical({ x: 0, y: 0, z: 0 }, { x: 0, y: cable, z: 0 }), top, body, true);
     return { body, top, point: true, p: [x + sx * width / 2, height, z], half: 0 };
@@ -428,12 +447,21 @@ export function createGymnast(R, world, opts = {}) {
     const w = parts.pelvis.body.angvel(); st.thetaRate = dot([w.x, w.y, w.z], eX);
   }
   function readContacts() {
+    touch.wall = false;
     for (const p of list) {
       if (!p.collider) continue;
       let hit = false;
       world.contactPairsWith(p.collider, other => {
-        if (hit) return;
-        world.contactPair(p.collider, other, m => { if (m.numContacts() > 0) hit = true; });
+        // Brushing a rail or a moving ring isn't a landing.
+        const group = other.collisionGroups();
+        if (group === GROUP_GRIP || group === GROUP_FRAME) return;
+        const wall = group === GROUP_WALL;
+        if (wall ? touch.wall : hit) return;
+        world.contactPair(p.collider, other, m => {
+          if (!m.numContacts()) return;
+          if (wall) touch.wall = true;
+          else hit = true;
+        });
       });
       p.touch = hit;
     }
@@ -1295,8 +1323,8 @@ export function createGymnast(R, world, opts = {}) {
   const LEG_COLLIDERS = ['shinL', 'shinR', 'footL', 'footR'];
   let legsOn = true;
   let armsOn = true;
-  function armsCollide(on) { if (on === armsOn) return; armsOn = on; for (const n of ['uarmL', 'uarmR', 'farmL', 'farmR']) parts[n].collider.setCollisionGroups(on ? GROUP_GYMNAST : 0); }
-  function legsCollide(on) { if (on === legsOn) return; legsOn = on; for (const n of LEG_COLLIDERS) parts[n].collider.setCollisionGroups(on ? GROUP_GYMNAST : 0); }
+  function armsCollide(on) { if (on === armsOn) return; armsOn = on; for (const n of ['uarmL', 'uarmR', 'farmL', 'farmR']) parts[n].collider.setCollisionGroups(on ? GROUP_GYMNAST : GROUP_REACH); }
+  function legsCollide(on) { if (on === legsOn) return; legsOn = on; for (const n of LEG_COLLIDERS) parts[n].collider.setCollisionGroups(on ? GROUP_GYMNAST : GROUP_REACH); }
   // leg angles that put the ankle at (z forward, y below the hip); thigh 0.40 m, shin 0.41 m
   function legIK(pose, side, z, y, pitch) {
     const l1 = 0.40, l2 = 0.41, dd = Math.min(l1 + l2 - 0.005, Math.hypot(z, y));
@@ -1736,6 +1764,8 @@ export function createGymnast(R, world, opts = {}) {
   function* supportIdle() { st.phase = 'support'; while (!queue.length) { supportTick(0); yield; } return 'support'; }
   function* pbMount(def) {
     const B = st.pbars; if (!B) throw new Error('no parallel bars set: call gym.usePBars(bars) first');
+    // Guide the hands around the rails until the grip joints take over.
+    armsCollide(false);
     st.phase = 'set'; ground(1.6); setPose({ spine: 0.25, neck: 0.1, sh: 0.5, el: -0.3, hip: -1.0, kn: 1.35, an: -0.45, lean: 0.55 }, { blend: 0.22 }); yield* wait(0.28);
     st.phase = 'push'; setPose({ spine: -0.05, sh: 0.15, el: -0.2, ab: 0.04, hip: 0.1, an: 0.65 }, { gain: 2, blend: 0.1 }); ground(1.4, 0); as.lean = 0;
     const rise = B.height - (groundY + 0.80) + 0.07; // hands hang about 0.80 m up when standing
@@ -1749,6 +1779,7 @@ export function createGymnast(R, world, opts = {}) {
       if (t > 0.25 && touch.feet) break;
       yield;
     }
+    armsCollide(true);
     if (!got) { yield* land({}); finish(def, { shape: 'mount', landing: 'large step', ded: 0.3, missed: true }); queue.length = 0; return 'stand'; }
     pb.th0 = upright(st.theta); pb.A = 0; pb.phi = 0; st.phase = 'support';
     for (t = 0; t < 0.45; t += dt) { supportShape(0); yield; }
@@ -2164,6 +2195,7 @@ export function createGymnast(R, world, opts = {}) {
     }
     // anything but feet and hands on the floor while performing = fall
     if (grace > 0) grace--; // contacts from before a reset are stale for a tick or two
+    else if (!st.ragdoll && st.phase !== 'getup' && touch.wall) fall('barrier');
     else if (!st.ragdoll && st.phase !== 'getup' && !st.allowBody && (touch.body || (touch.shins && st.phase !== 'idle' && Math.abs(st.theta - upright(st.theta)) > 0.9))) fall('body');
     if (!cur) startNext();
     const r = cur.next();
@@ -2176,7 +2208,7 @@ export function createGymnast(R, world, opts = {}) {
 
   // ----- kit: the internals, for add-on modules (apparatus.js replaces the apparatus runners; moves.js can build new motions) -----
   const kit = {
-    R, world, dt, opts, mode, sb, parts, list, joints, st, cmd, as, touch, grips, sliding, queue, events, SKILLS, POSES, MASS, ARMS, pb, eX, laneQ,
+    GROUP_REACH, R, world, dt, opts, mode, sb, parts, list, joints, st, cmd, as, touch, grips, sliding, queue, events, SKILLS, POSES, MASS, ARMS, pb, eX, laneQ,
     math: { TAU, clamp, smooth, qmul, qconj, qaxis, qrot, rotvec, dot, cross },
     expandPose, poseInertia, toLane, fromLane, emit, setPose, setPoseOnce, com, spin, timeTo, torqueBoth, nudge, wait, launch, ground, flight, land, recover, finish, quality,
     face, upright, handPos, grab, release, releaseAll, barState, swingTick, kickOf, kickCue, giantE, hangAssist, ringBarUpdate, supportShape, supportTick, armAim, armsCollide, legsCollide, slideGrips, balanceHold, holdResult, planSpin, pbCue, pbReadiness, pbPress, pbPush, gripPull, LAND_H, I_PREP,

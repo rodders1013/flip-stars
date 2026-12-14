@@ -191,7 +191,7 @@ body.endless #race.on{display:block}
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import RAPIER from 'rapier';
-import { createWorld, createGymnast, createBar, createRings, createMushroom, createPBars, GROUP_WORLD, POSES } from './gymnast.js';
+import { createWorld, createGymnast, createBar, createRings, createMushroom, createPBars, GROUP_FRAME, GROUP_WALL, GROUP_WORLD, POSES } from './gymnast.js';
 import { installApparatus } from './apparatus.js';
 import { installMoves } from './moves.js';
 import { createGymnastView } from './gymnast-view.js';
@@ -218,7 +218,7 @@ const TYPES = {
   rings: { w: 3, name: 'Rings', H: 2.6 },
   vault: { w: 6, name: 'Vault', H: 1.15 },
   mush:  { w: 2, name: 'Mushroom', H: 0.5 },
-  pbars: { w: 4, name: 'P-bars', H: 1.55, L: 2.0 },
+  pbars: { w: 4, name: 'P-bars', H: 1.55, L: 2.0, gap: .66 },
 };
 const PRESETS = [
   { arena: 'gym', pieces: [{ t: 'block', c: 4, h: 1 }, { t: 'block', c: 5, h: 2 }, { t: 'block', c: 6, h: 2 }, { t: 'bar', c: 9 }, { t: 'tramp', c: 14 }, { t: 'block', c: 17, h: 1 }, { t: 'block', c: 18, h: 1 }, { t: 'vault', c: 24 }],
@@ -305,7 +305,7 @@ function drawGate(gt) {
   const g = new THREE.Group(); g.userData.gate = gt; courseG.add(g);
   const pole = mat('m', arena.A.accent, { emissive: arena.A.accent, emissiveIntensity: 0.25 });
   for (const s of [-1, 1]) { const po = add(g, geo.post, pole, s * 1.3, 1.5, gt.z); po.scale.set(1.6, 3, 1.6); }
-  add(g, new THREE.BoxGeometry(0.06, 0.55, 2.8), [mat('fin', 0xffffff), new THREE.MeshStandardMaterial({ map: textTex('+' + gt.bonus + 's', '#111827', '#2fd27a') }), mat('fin', 0xffffff), mat('fin', 0xffffff), mat('fin', 0xffffff), mat('fin', 0xffffff)], 0, 2.9, gt.z);
+  add(g, new THREE.BoxGeometry(0.06, 0.55, 2.8), [mat('fin', 0xffffff), new THREE.MeshStandardMaterial({ map: textTex('+' + gt.bonus + 's', '#111827', '#2fd27a') }), mat('fin', 0xffffff), mat('fin', 0xffffff), mat('fin', 0xffffff), mat('fin', 0xffffff)], 1.3, 2.9, gt.z);
 }
 function drawPiece(p) {
   if (p.secondHalf) return; // One shared bed covers both physics tiles.
@@ -326,12 +326,12 @@ function drawPiece(p) {
     const H = TYPES.bar.H, z = z0 + 0.8;
     for (const s of [-1, 1]) { const po = add(g, geo.post, metal, s * 1.25, H / 2, z); po.scale.y = H; }
     const r = add(g, geo.rail, mat('steel', 0xe8edf5, { metalness: 0.8, roughness: 0.25 }), 0, H, z); r.rotation.z = Math.PI / 2;
-    add(g, new THREE.BoxGeometry(2, 0.06, 3), mat('m', pal.mats[0], { roughness: 0.9 }), 0, 0.03, z0 + 1.5, false);
+    add(g, new THREE.BoxGeometry(2, 0.06, 3), mat('m', pal.mats[0], { roughness: 0.9 }), 0, -0.029, z0 + 1.5, false);
   } else if (p.t === 'rings') {
     const H = TYPES.rings.H, top = H + 3, z = z0 + 0.8;
     for (const s of [-1, 1]) { const po = add(g, geo.post, metal, s * 1.6, top / 2, z); po.scale.y = top; }
     const beam = add(g, geo.rail, metal, 0, top, z); beam.rotation.z = Math.PI / 2; beam.scale.y = 1.3;
-    add(g, new THREE.BoxGeometry(2, 0.06, 3), mat('m', pal.mats[2], { roughness: 0.9 }), 0, 0.03, z0 + 1.5, false);
+    add(g, new THREE.BoxGeometry(2, 0.06, 3), mat('m', pal.mats[2], { roughness: 0.9 }), 0, -0.029, z0 + 1.5, false);
     const rv = []; for (const s of [1, -1]) {
       const ring = add(g, geo.ring, mat('wood', 0xc8935a, { roughness: 0.5 }), s * 0.25, H, z); ring.rotation.y = Math.PI / 2;
       const strap = add(g, geo.strap, mat('strap', 0x222831), s * 0.25, H + 1.5, z, false); rv.push({ ring, strap, s, top, z });
@@ -348,11 +348,11 @@ function drawPiece(p) {
   } else if (p.t === 'pbars') { // two rails along the lane, he runs in between, jumps to support and flies off the far end
     const T = TYPES.pbars, H = T.H, zc = z0 + 2, wood = mat('wood', 0xc8935a, { roughness: 0.5 });
     for (const sx of [-1, 1]) {
-      const r = add(g, geo.rail, wood, sx * 0.25, H, zc); r.rotation.x = Math.PI / 2; r.scale.set(1.6, T.L / 2.6, 1.6);
-      for (const e of [-1, 1]) { const po = add(g, geo.post, metal, sx * 0.25, H / 2, zc + e * (T.L / 2 - 0.25)); po.scale.y = H; }
+      const r = add(g, geo.rail, wood, sx * T.gap/2, H, zc); r.rotation.x = Math.PI / 2; r.scale.set(.025/.028, T.L / 2.6, .025/.028);
+      for (const e of [-1, 1]) { const po = add(g, geo.post, metal, sx * T.gap/2, H / 2, zc + e * (T.L / 2 - 0.25)); po.scale.y = H; }
     }
-    for (const e of [-1, 1]) add(g, new THREE.BoxGeometry(0.62, 0.05, 0.12), metal, 0, 0.025, zc + e * (T.L / 2 - 0.25));
-    add(g, new THREE.BoxGeometry(2, 0.06, 2.4), mat('m', pal.mats[1], { roughness: 0.9 }), 0, 0.03, z0 + 3.4, false);
+    for (const e of [-1, 1]) add(g, new THREE.BoxGeometry(T.gap + .12, 0.05, 0.12), metal, 0, -0.024, zc + e * (T.L / 2 - 0.25));
+    add(g, new THREE.BoxGeometry(2, 0.06, 2.4), mat('m', pal.mats[1], { roughness: 0.9 }), 0, -0.029, z0 + 3.4, false);
   } else if (p.t === 'mush') {
     const H = TYPES.mush.H, z = z0 + 0.9;
     add(g, new THREE.CylinderGeometry(0.16, 0.42, H - 0.18, 16), mat('m', pal.mats[0], { roughness: 0.8 }), 0, (H - 0.18) / 2, z);
@@ -444,14 +444,29 @@ function addPhys(p) {
     return body;
   };
   const box = (hx, hy, hz, x, y, z, f = 1.2) => world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setFriction(f).setCollisionGroups(GROUP_WORLD), fixed(x, y, z));
+  // One compound frame per station, reclaimed with the moving grips.
+  if (['bar','rings','pbars'].includes(p.t)) {
+    const frame = fixed(0, 0, p.c);
+    const attach = (shape,x,y,z) => world.createCollider(shape.setTranslation(x,y,z).setFriction(.55).setCollisionGroups(GROUP_FRAME), frame);
+    const H = TYPES[p.t].H + (p.t === 'rings' ? 3 : 0);
+    const post = (x,z) => attach(RAPIER.ColliderDesc.cylinder(H/2,.05),x,H/2,z);
+    for (const s of [-1,1]) {
+      if (p.t === 'pbars') {
+        const z = 2 + s * (TYPES.pbars.L/2 - .25);
+        post(-TYPES.pbars.gap/2,z); post(TYPES.pbars.gap/2,z);
+      } else post(s * (p.t === 'bar' ? 1.25 : 1.6),.8);
+    }
+    if (p.t === 'rings') attach(RAPIER.ColliderDesc.cuboid(1.69,.028,.028),0,H,.8);
+  }
   if (p.t === 'block') box(0.8, p.h * LV / 2, 0.5, 0, p.h * LV / 2, p.c + 0.5);
   else if (p.t === 'tramp') box(0.8, TYPES.tramp.top / 2, 0.5, 0, TYPES.tramp.top / 2, p.c + 0.5);
-  else if (p.t === 'bar') bars[p.c] = createBar(RAPIER, world, { height: TYPES.bar.H, z: p.c + 0.8 });
+  else if (p.t === 'bar') bars[p.c] = createBar(RAPIER, world, { height: TYPES.bar.H, length: 2.6, radius: .028, z: p.c + 0.8 });
   else if (p.t === 'rings') ringsOf[p.c] = createRings(RAPIER, world, { height: TYPES.rings.H, z: p.c + 0.8 });
-  else if (p.t === 'pbars') pbOf[p.c] = createPBars(RAPIER, world, { height: TYPES.pbars.H, length: TYPES.pbars.L, width: 0.5, z: p.c + 2 });
-  else if (p.t === 'mush') mushOf[p.c] = createMushroom(RAPIER, world, { height: TYPES.mush.H, z: p.c + 0.9, collider: false });
+  else if (p.t === 'pbars') pbOf[p.c] = createPBars(RAPIER, world, { height: TYPES.pbars.H, length: TYPES.pbars.L, width: TYPES.pbars.gap, z: p.c + 2 });
+  else if (p.t === 'mush') mushOf[p.c] = createMushroom(RAPIER, world, { height: TYPES.mush.H, z: p.c + 0.9 });
   else if (p.t === 'vault') {
     const v = vaultGeo(p);
+    box(.6,.025,.45,0,.025,v.tableZ+.6);
     box(0.475, 0.1, 0.6, 0, v.H - 0.1, v.tableZ + 0.6, 1); box(0.18, (v.H - 0.2) / 2, 0.25, 0, (v.H - 0.2) / 2, v.tableZ + 0.6, 1);
     box(0.3, 0.06, 0.6, 0, 0.06, v.boardZ - 0.2, 1.3); box(1.1, 0.1, (v.matZ1 - v.matZ0) / 2, 0, 0.1, (v.matZ0 + v.matZ1) / 2, 1.3);
   }
@@ -462,6 +477,13 @@ function buildWorld() {
   { // the module's floor stops at 40 m: ours runs the whole length (Endless goes on and on)
     const fb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.1, 0));
     world.createCollider(RAPIER.ColliderDesc.cuboid(40, 0.1, 5000).setFriction(1.2).setCollisionGroups(GROUP_WORLD), fb);
+    // Travel with the long course floor. Keep the crowd and scenery outside play.
+    const side = {gym:course.endless ? 7.5 : 9, space:3.14, jungle:2.2, beach:3, candy:3, snow:3.5}[course.arena] ?? 3;
+    for (const x of [-side, side]) {
+      world.createCollider(RAPIER.ColliderDesc.cuboid(.25,16,5000)
+        .setTranslation(x+Math.sign(x)*.25,14,0).setRestitution(.68)
+        .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Max).setCollisionGroups(GROUP_WALL),fb);
+    }
   }
   bars = {}; ringsOf = {}; mushOf = {}; pbOf = {};
   for (const p of course.pieces) addPhys(p);
@@ -859,9 +881,18 @@ function rushChallenge(k) {
   E.challenge = { stars, target: n + (!k ? 0 : stars ? P.got.size : TR.tricks), label };
   return label;
 }
+// Signs sit on the far post, leaving headroom over the centre of the lane.
+function gateBody(z, timed) {
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,0,z));
+  const x = timed ? 1.3 : 1.55, h = timed ? 1.5 : 1.85;
+  const add = shape => world.createCollider(shape.setCollisionGroups(GROUP_FRAME),body);
+  for (const side of [-1,1]) add(RAPIER.ColliderDesc.cylinder(h,.09).setTranslation(side*x,h,0));
+  add(RAPIER.ColliderDesc.cuboid(.05,timed ? .275 : .345, timed ? 1.4 : 1.6).setTranslation(x,timed ? 2.9 : 3.5,0));
+  return body;
+}
 function rushArch(z) {
   const gate = new THREE.Group();
-  gate.userData.checkpoint = z; courseG.add(gate);
+  gate.userData.frame = gateBody(z,false); gate.userData.checkpoint = z; courseG.add(gate);
   const trim = mat('rush', arena.A.accent, { emissive:arena.A.accent, emissiveIntensity:0.35 });
   for (const x of [-1.55,1.55]) {
     const pole = add(gate, geo.post, trim, x, 1.85, z);
@@ -869,7 +900,7 @@ function rushArch(z) {
     add(gate, geo.star, trim, x, 3.85, z).scale.setScalar(0.65);
   }
   const sign = new THREE.MeshStandardMaterial({ map:textTex(Math.round(z) + ' m', '#102760', '#ffdb53') });
-  add(gate, new THREE.BoxGeometry(0.1, 0.69, 3.2), [trim, sign, trim, trim, trim, trim], 0, 3.5, z);
+  add(gate, new THREE.BoxGeometry(0.1, 0.69, 3.2), [trim, sign, trim, trim, trim, trim], 1.55, 3.5, z);
 }
 // Keep the total after old stars leave the course without retaining their objects.
 class RunStars extends WeakSet {
@@ -883,6 +914,7 @@ function initRushWorld() {
     rushChallenge(0);
     if (course.arena === 'space') gym.setSandbox({ gravity:0.88 });
   }
+  for (const gate of E.gates) gate.frame = gateBody(gate.z,true);
   E.nextArch = 100;
   E.trackLength = arena.root.children.find(o => o.geometry?.parameters?.width === 2.2)?.geometry.parameters.depth || 215;
   // The broad floor collider is independent of the small apparatus colliders.
@@ -899,6 +931,8 @@ function recycleCourse(z) {
   for (const o of [...courseG.children]) {
     const { piece, gate, star, checkpoint } = o.userData;
     if ((piece?.c ?? gate?.z ?? star?.z ?? checkpoint ?? Infinity) >= cut) continue;
+    const frame = o.userData.frame || gate?.frame;
+    if (frame?.isValid()) world.removeRigidBody(frame);
     courseG.remove(o);
     FSPerf.disposeGroup(o, shared);
   }
@@ -911,7 +945,7 @@ function recycleCourse(z) {
       gym.useRings(null);
     }
     if (bars[c] && gym.kit.hangBar === bars[c]) gym.kit.hangBar = null;
-    const bodies = courseBodies.get(p) || [bars[c]?.body, mushOf[c]?.body, rails?.L.body, rails?.R.body,
+    const bodies = [...(courseBodies.get(p) || []), bars[c]?.body, mushOf[c]?.body, rails?.L.body, rails?.R.body,
       rings?.L.body, rings?.R.body, rings?.L.top, rings?.R.top];
     for (const body of bodies) if (body?.isValid()) world.removeRigidBody(body);
     delete bars[c]; delete ringsOf[c]; delete mushOf[c]; delete pbOf[c];
@@ -971,7 +1005,7 @@ function extendEndless(z) {
   if (!E.timed && E.nextArch < z + 60) { rushArch(E.nextArch); E.nextArch += 100; }
   for (const p of E.newP) { drawPiece(p); if (world) addPhys(p); }
   for (const st of E.newS) drawStar(st);
-  for (const g of E.newG) drawGate(g);
+  for (const g of E.newG) { drawGate(g); g.frame = gateBody(g.z,true); }
 }
 const rush = () => course.endless && !E.timed;
 const stationStick=()=>GamePadUI.prefs().mode==='buttons'?GamePadUI.motion():null;
