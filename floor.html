@@ -2913,7 +2913,7 @@ const barCards = () => [...FREE_BARS[APP], ...(movesExtra('free')[APP] || [])].f
 const circleCounts = () => eligible({min:'u12'})?[5,10,20]:[5,10];
 const pommelCards = () => (movesAdapt().freePommel || []).filter(f=>eligible(f) && (!careerRun || f.on===(AP.mush?'mush':'horse')));
 // Pick a specific Free Play move using the same cards, physics and judging as the tray.
-let freestyleEnabled = false;
+let freestyleEnabled = false, dailyGoal=null;
 let BOOK=false, TRICK=null;
 function bookSession(){
   if(!BOOK || !G?.free || G.phase==='end' || G.phase==='after' || G.phase==='prep')return null;
@@ -3823,7 +3823,24 @@ function gzInput() {
 // ---------- do a move ----------
 // one short tip at a time (QA: a 4-line wall of text on phones); each tip moves on once he has done it, then they fade out
 const GZ_TIPS = [['jump', '<b>Swipe up</b> to jump'], ['flip', '<b>Draw a circle</b> to flip'], ['tumble', '<b>Swipe left or right</b> to tumble'], ['handstand', '<b>Swipe down</b> for a handstand'], [null, 'Flying: <b>hold</b> to tuck, <b>slide up</b> to pike']];
+function dailyHint(gesture) {
+  if(!dailyGoal)return '';
+  if(dailyGoal.done || dailyGoal.k==='combo' && G.fp.best>=dailyGoal.need)return 'Done · Pause to finish';
+  if(dailyGoal.k==='combo')return gesture?'Link different clean moves':'Link clean moves · No repeats';
+  const cue={
+    'Round-off':['Tap Tumble','roundoff'],
+    'Tuck jump':['Down + Jump','tuckJump'],
+    'Back flick':['Left + Tumble','backHandspring'],
+    'Handstand':['Down + Tumble','handstand'],
+    'Front tuck':['Right + Flip','frontTuck'],
+    'Back tuck':['Tap Flip','backTuck'],
+    'Back pike':['Down + Flip','backPike'],
+    'Back layout':['Up + Flip','backLayout']
+  }[dailyGoal.name];
+  return (gesture?PadCoach.gestureLabel(cue?.[1]):cue?.[0]) || 'Pause · Trick Book';
+}
 function gzTip(kind) {
+  if(dailyGoal)return prompt('',dailyHint(true));
   if (kind !== undefined && GZ_TIPS[GZ.tip] && GZ_TIPS[GZ.tip][0] === kind) GZ.tip++;
   const t = GZ_TIPS[GZ.tip];
   if (!t) return;
@@ -4084,6 +4101,7 @@ const floorControls = (() => {
     }
     if (air()) return active.twisted ? 'Open to land' : 'Left or right + Flip to twist';
     if (holding) return 'Flip, then release Hold to land';
+    if(dailyGoal)return dailyHint(false);
     const from = active?.id || last;
     if (from === 'roundoff') return 'Link a back handspring · Left + Tumble';
     if (from === 'backHandspring') return 'Finish with Flip';
@@ -5775,7 +5793,7 @@ function newRun(retry=false) {
   }
   GY.setAirAssist(APP==='floor'?spring:0);
   Freestyle.start(freestyleEnabled ? G.fp : null, APP,
-    readPlayer('journey').freestyle?.[APP === 'hbar' ? 'highbar' : APP]);
+    readPlayer('journey').freestyle?.[APP === 'hbar' ? 'highbar' : APP],dailyGoal);
   $('steps').hidden = FREE;
   if (rules.setworks && APP === 'floor') G.parts = steps.flatMap(s => s.parts || (s.part ? [s.part] : [])).map(p => ({ ...p, got: false }));
   // start at the first corner, facing along the line
@@ -5822,7 +5840,13 @@ const partGot = (name) => { const p = G.parts.find(p => p.name === name); if (p)
 // ================= HUD =================
 function renderChecklist() {
   const el = $('steps'); el.innerHTML = '';
+  if(dailyGoal && !G.free){
+    const goal=document.createElement('span');
+    goal.textContent=dailyGoal.k==='any'?'Finish the routine':'Earn '+dailyGoal.need+' stars';
+    el.append(goal);
+  }
   G.steps.forEach((s, i) => {
+    if (dailyGoal && !G.free && i!==G.i)return;
     if (!G.free && G.steps.length > 3 && (i < G.i || i > G.i + 1)) return;
     const d = document.createElement('span');
     d.textContent = G.steps.length > 3 && !G.free ? (G.i === i ? (i + 1) + '/' + G.steps.length + ' · ' : 'Next · ') + s.label : s.label; d.className = i < G.i ? 'done' : i === G.i ? 'now' : '';
@@ -6333,7 +6357,16 @@ const embed = {
     Training.start(EMBED&&FREE&&!cfg.career&&!competition&&!SANDBOX?cfg.training:null,APP,retryLesson,finishFreeSession);
     BOOK=EMBED && FREE && !cfg.career && !competition && !SANDBOX && !Training.active;
     freestyleEnabled = !!cfg.freestyle && BOOK && !cfg.training && !cfg.first;
+    dailyGoal=cfg.daily||null;
     TRICK=Training.drill?{id:Training.drill,loop:true}:BOOK?cfg.trick||null:null;
+    // These skills have no direct ground input. Launch their existing
+    // move cards with a repeat button instead of sending kids hunting.
+    if(BOOK && dailyGoal?.k==='land'){
+      const id={'Forward roll':'forwardRoll','Cartwheel':'cartwheel',
+        'Back pike':floorStyle()==='gestures'&&!PadCoach.gestureLabel('backPike')?'backPike':null,
+        'Handstand':floorStyle()==='balloons'?'handstand':null}[dailyGoal.name];
+      if(id)TRICK={id,loop:true};
+    }
     if (cfg.freeInput) GamePadUI.set({mode:cfg.freeInput});
     APP_LEVEL = careerRun && cfg.appLevel && APPAR.LEVELS.some(l => l.id === cfg.appLevel) ? cfg.appLevel : null;   // career apparatus level
     SIZE_LEVEL = !careerRun && SIZE_LEVELS[cfg.size] || null;   // Apparatus size setting (Small/Medium/Full); Career's appLevel wins
@@ -6347,6 +6380,11 @@ const embed = {
   },
   pause: pauseRun,
   camera: cycleCam,
+  goal(target){
+    dailyGoal=target;
+    Freestyle.goal(target);
+    if(GZ.on && floorStyle()==='gestures')gzTip();
+  },
   end(){
     if(!G?.free || G.phase==='end')return;
     this.resume();

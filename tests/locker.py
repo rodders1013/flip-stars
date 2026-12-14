@@ -39,7 +39,12 @@ with sync_playwright() as pw:
       __daily.land('rings',land.name,true);
       for(let i=0;i<2;i++)__daily.land('floor',land.name,true);
       if(Journey.dailyBonus())throw Error('Paid early');
-      __daily.land('floor',land.name,true);
+      // A third clean repeat counts for the daily even when it earns zero.
+      const before=localStorage.getItem('cards');
+      __daily.land('floor',land.name,true,false);
+      const idx=goals.indexOf(land), selected=__daily.target(idx);
+      if(!selected.done || selected.prog!==3 || __daily.target(idx,selected.date-1))throw Error('Stale daily');
+      if(localStorage.getItem('cards')!==before)throw Error('Repeat paid a card');
     }""")
     assert a.evaluate("Journey.state.bags.join()==='silver' && !Journey.dailyBonus()")
     a.close()

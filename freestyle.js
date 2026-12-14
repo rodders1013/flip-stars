@@ -43,10 +43,23 @@
   const swap = document.createElement('span');
   swap.setAttribute('aria-hidden','true');
   chip.append(swap, label, count);
-  let current, fp, noticeTimer;
+  let current, fp, noticeTimer, daily;
 
   function paint() {
     if (!current) return;
+    if(daily){
+      const combo=daily.k==='combo';
+      const progress=combo?fp.best:daily.prog;
+      const done=daily.done||progress>=daily.need;
+      swap.hidden=true;
+      label.textContent=combo?'Build a ×'+daily.need+' combo':daily.txt;
+      count.textContent=done?'Done':progress+'/'+daily.need;
+      chip.classList.toggle('won',done);
+      chip.disabled=true;
+      chip.title='';
+      chip.setAttribute('aria-label',label.textContent+' '+count.textContent);
+      return;
+    }
     const goal = goals[current.index];
     const canPick = !fp.scoredMoves;
     const records = current.records || !goal;
@@ -77,7 +90,8 @@
     chip.hidden = !current;
     if (current) { current.notice = null; paint(); }
   }
-  function start(f, app, previous = {}) {
+  function start(f, app, previous = {}, target=null) {
+    daily=target;
     if (f) {
       const combo = Number(previous?.combo) || 0;
       // Offer an unstamped goal first, using the athlete save's local calendar.
@@ -131,9 +145,9 @@
   }
   function result() {
     if (!current) return;
-    const goal = goals[current.index];
+    const goal = daily ? null : goals[current.index];
     return {score:fp.points, combo:fp.best, challenge:goal?.label || '',
       completed:!!goal && goal.read(fp) >= goal.target, secrets:current.discoveries.slice()};
   }
-  window.Freestyle = {start, attach, update, land, result};
+  window.Freestyle = {start, attach, update, land, result, goal(target){daily=target;paint()}};
 })();

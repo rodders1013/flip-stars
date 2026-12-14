@@ -478,7 +478,7 @@ if('level' in S){delete S.level;store.set('s',S)}
 if(!['easy','normal','expert'].includes(S.difficulty))S.difficulty=S.mode==='real'?'expert':'easy';
 const baseMode=()=>S.difficulty==='expert'?'real':'fun';
 S.mode=baseMode();
-let route='routines', lesson=null;
+let route='routines', lesson=null, dailyGoal=null;
 if(S.name==='Alex')S.name='Albert'; /* old default name */
 const save=()=>store.set('s',S);
 
@@ -640,7 +640,8 @@ function cfg(){const c={mode:MODE_MAP[S.mode],look:S.auto?'auto':S.look,kit:{top
   if(!RUN && route==='training' && lesson){
     Object.assign(c,{training:lesson,first:lesson.kind==='first',play:'free',mode:'arcade',difficulty:'easy'});
   }
-  if(!RUN && route==='free'){
+  if(!RUN && route==='daily')c.daily=window.__daily.target(dailyGoal.index,dailyGoal.date);
+  if(!RUN && (route==='free' || route==='daily' && c.play==='free')){
     Object.assign(c,{freestyle:true,play:'free',mode:S.freeReal?'realistic':'arcade',difficulty:S.freeReal?'expert':'normal'});
   }
   c.competition=!!(RUN&&!RUN.practice)||route==='weekly'||!!window.__party?.on();
@@ -715,7 +716,12 @@ addEventListener('message',ev=>{
   }
   if(m.type==='gym:pause')pauseGame();
   else if(m.type==='gym:landed'){
-    if(!attempt.training && !labRun && !m.sandbox && !window.__party?.on())window.__daily?.land(m.apparatus,m.name,m.scored!==false && m.clean && !m.fall);
+    if(!attempt.training && !labRun && !m.sandbox && !window.__party?.on()){
+      // Only player-led, clean repeats qualify. Scores, cards and XP keep their limits.
+      const clean=m.clean===true && m.success!==false && !m.fall && (m.scored!==false || m.repeat===true);
+      window.__daily?.land(m.apparatus,m.name,clean,m.scored!==false);
+      if(attempt.daily)E()?.goal?.(window.__daily.target(attempt.daily.index,attempt.daily.date));
+    }
   }
   else if(m.type==='gym:result'){
     if(m.modeKey!==attempt.mode || !!m.free!==(attempt.play==='free') || !Number.isFinite(m.final))return ev.stopImmediatePropagation();
@@ -729,6 +735,7 @@ addEventListener('message',ev=>{
     if(window.__party?.on()){ev.stopImmediatePropagation();E()?.pause?.();window.__party.onResult(m);return}
     if(!RUN && !m.training && !m.practiceOnly){saveBest(m);bankStars(m);}
     if(!m.training&&!m.practiceOnly)window.__daily?.process(m);
+    if(replayOptions.daily)m.daily=window.__daily.target(replayOptions.daily.index,replayOptions.daily.date);
     const tour=!RUN&&!m.free&&m.gain&&starCount(scoreMode(m))===18?cardKey(scoreMode(m)):null;
     Journey.record(m,{competition:!!(RUN&&!RUN.practice)||route==='weekly',weekly:route==='weekly'&&!RUN,tour});
     if(RUN&&m.reward?.bags.length)toast('Gym bag earned!');
@@ -742,7 +749,7 @@ addEventListener('message',ev=>{
   }
 },true);
 function returnScreen(){
-  return {training:'school',free:'arcade',weekly:'events'}[route] || 'pick';
+  return {training:'school',free:'arcade',weekly:'events',daily:'events'}[route] || 'pick';
 }
 function leaveGame(){
   const screen=returnScreen();
@@ -766,6 +773,7 @@ $('#finishSession').onclick=()=>{
 $('#resume').onclick=()=>{if(!attempt)return;sheet('pause',false);E()?.resume();frame.focus()};
 $('#restart').onclick=()=>{
   if(!attempt||window.__party?.on())return;
+  if(attempt.daily)attempt.daily=window.__daily.target(attempt.daily.index,attempt.daily.date);
   sheet('pause',false);E().start(attempt);frame.focus();
 };
 $('#quit').onclick=()=>{attempt=null;sheet('pause',false);if(RUN&&window.Career){E()?.pause?.();window.Career.onQuit();return}if(window.__party?.on()){E()?.pause?.();window.__party.stop();return}leaveGame()};
@@ -935,6 +943,7 @@ function retryRoutine(){
   show('play',false);
   $('#play').classList.add('ready');
   const options={...replayOptions,kit:cfg().kit};
+  if(options.daily)options.daily=window.__daily.target(options.daily.index,options.daily.date);
   E().start(options);
   attempt=options;
   frame.focus();
@@ -1042,7 +1051,7 @@ window.__shell={$,$$,S,store,show,sheet,toast,esc,star,appSvg,gym,APP,draw:DRAW,
 Object.assign(window.__shell,{E,
   practise(app,id,loop){nextTrick={id,loop};Hub.train(app)},
   ensureFrame,drawHome,drawPick,scoreMode,route:()=>route,
-  setRoute:r=>{route=r;lesson=null;RUN=null;S.mode=r==='crazy'?'crazy':r==='lab'?'fun':baseMode();},
+  setRoute:(r,daily)=>{route=r;dailyGoal=daily;lesson=null;RUN=null;S.mode=r==='crazy'?'crazy':r==='lab'?'fun':baseMode();},
   startLesson:plan=>{lesson=plan;startGame();}
 });
 Object.assign(window.__shell,{resStarsN,isLab:()=>labRun});

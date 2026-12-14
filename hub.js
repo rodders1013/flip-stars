@@ -25,8 +25,8 @@
     S.app=app==='hbar'?'highbar':app;S.play='free';saveS();
     sh.startLesson(plan);
   }
-  function start(app,kind,route=kind==='free'?'free':'routines'){
-    sh.setRoute(route);
+  function start(app,kind,route=kind==='free'?'free':'routines',daily){
+    sh.setRoute(route,daily);
     S.app=app==='hbar'?'highbar':app;S.play=kind;saveS();sh.startGame();
   }
   const diff=[
@@ -78,8 +78,8 @@
     if(key && Object.hasOwn(routes,key))routes[key]();
     const i=e.target.closest('[data-goal]')?.dataset.goal;
     if(i!=null){
-      const goal=__daily.cur().list[Number(i)];
-      if(goal && !goal.done)start(goal.c.app,goal.c.play);
+      const goal=__daily.target(Number(i));
+      if(goal && !goal.done)start(goal.app,goal.play,'daily',goal);
     }
   });
   let outfit='';
@@ -124,8 +124,8 @@
   }
   function result(m){
     $('#earned')?.remove();$('#resNext')?.remove();
-    $('#resChange').textContent=m?.training?'Training':sh.route()==='free'?'Arcade':'Events';
-    if(m && !m.training && !m.lab && !m.sandbox && !['weekly','lab'].includes(sh.route())){
+    $('#resChange').textContent=m?.training?'Training':sh.route()==='free'?'Arcade':['daily','weekly'].includes(sh.route())?'Challenges':'Events';
+    if(m && !m.training && !m.lab && !m.sandbox && !['daily','weekly','lab'].includes(sh.route())){
       const n=document.createElement('button');n.id='resNext';n.dataset.hub='next';n.className='btn';
       n.innerHTML='Next · '+APP[nextEvent()].n+icon('next',20);$('#resSide').append(n);
     }

@@ -1,4 +1,4 @@
-// Daily goals and gallery cards. Scoring landings count even in unfinished runs.
+// Daily goals and gallery cards. A clean repeat can teach a skill without paying extra points.
 (() => {
   const SH = () => window.__shell;
   const st = (k, d) => SH().store.get(k, d), put = (k, v) => SH().store.set(k, v);
@@ -12,13 +12,14 @@
 
   /* ---------- move cards ---------- */
   const cards = () => st('cards', {});
-  function land(app, name, clean) {
+  function land(app, name, clean, scored=true) {
     if (!name || clean !== true || !Object.hasOwn(NAMES, appOf(app))) return null;
+    daily.onLand(appOf(app), name);
+    if(!scored)return null;
     const C = cards(), k = appOf(app) + '|' + key(name);
     const c = C[k] || { n: 0, name: String(name), app: appOf(app) };
     c.n++; C[k] = c; put('cards', C);
     if (c.n === 3) SH().toast(`Gallery card: ${c.name}!`);
-    daily.onLand(appOf(app), name);
     return c;
   }
   // Three distinct goals rotate with the local calendar.
@@ -38,7 +39,7 @@
     const k = kinds[((hash(n) >>> 0) + li) % 3], app = apps[(h >>> 4) % apps.length]; // the three levels always get three different kinds
     if (k === 'stars') return { k, app, need: L.stars, txt: `Get ${L.stars} stars on ${NAMES[app]}`, play: 'routine' };
     if (k === 'any') return { k, app, need: 1, txt: `Finish a routine on ${NAMES[app]}`, play: 'routine' };
-    if (k === 'land') { const nm = L.land[(h >>> 8) % L.land.length]; return { k, app: 'floor', name: nm, need: 3, txt: `Score 3 clean ${plural(nm.toLowerCase())}`, play: 'free' }; }
+    if (k === 'land') { const nm = L.land[(h >>> 8) % L.land.length]; return { k, app: 'floor', name: nm, need: 3, txt: `Land 3 clean ${plural(nm.toLowerCase())}`, play: 'free' }; }
     return { k: 'combo', app: 'floor', need: L.combo, txt: `Get a ×${L.combo} combo in Free Play`, play: 'free' };
   }
   function cur() {
@@ -49,7 +50,15 @@
       D = { date: n, list: LVL.map((L, i) => ({ lvl: L.k, c: pick(n, i), prog: 0, done: false })), streak: D.streak || 0, last: D.last || 0 };
       put('daily', D);
     }
+    for(const {c} of D.list)if(c.k==='land' && c.name)c.txt='Land 3 clean '+plural(c.name.toLowerCase());
     return D;
+  }
+  // Read progress from the saved day on launch, retry and each landing.
+  // Retain progress when an older build used the word “Score”.
+  function target(index,date=today()) {
+    const d=cur(), entry=d.list[index];
+    if(!entry || d.date!==date)return null;
+    return {...entry.c,index,date,prog:entry.prog,done:entry.done};
   }
   const nDone = D => D.list.filter(x => x.done).length;
   function progress(D, x, v) {
@@ -58,7 +67,7 @@
     if (x.prog >= x.c.need) {
       x.done = true; x.just = true;
       if (D.last < D.date) { D.streak = (D.last && dayNum(D.date) - dayNum(D.last) === 1 ? D.streak : 0) + 1; D.last = D.date; }
-      if (!document.querySelector('#results.on')) SH().toast(`${LVL.find(l => l.k === x.lvl).n} challenge done!`);
+      if (!document.querySelector('#results.on') && SH().route?.()!=='daily') SH().toast(`${LVL.find(l => l.k === x.lvl).n} challenge done!`);
     }
     put('daily', D);
   }
@@ -90,6 +99,14 @@
     if (!r) return;
     const side = document.getElementById('resSide'); if (!side || r.lab || r.sandbox || r.invalid) return;
     const D = cur(), esc = SH().esc, just = D.list.filter(x => x.just);
+    if(r.daily){
+      const goal=r.daily, done=goal.done;
+      const message=done?'Challenge complete!':goal.prog+' / '+goal.need;
+      const text=done&&nDone(D)===3?'All three done · Silver Bag earned!':goal.txt;
+      side.insertAdjacentHTML('afterbegin','<div class="info dailyRes'+(done?' done':'')+'"><span><b>'+esc(message)+'</b><br>'+esc(text)+'</span></div>');
+      if(just.length){just.forEach(x=>delete x.just);put('daily',D)}
+      return;
+    }
     if (just.length) {
       just.forEach(x => delete x.just); put('daily', D);
       const nm = just.map(x => LVL.find(l => l.k === x.lvl).n).join(' and ');
@@ -124,5 +141,5 @@
     b.insertAdjacentHTML('beforeend', n >= 3 ? '<span class="cardP g">COLLECTED</span>' : `<span class="cardP">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`);
   }
 
-  window.__daily = { res, skills, cur, land, process: daily.onResult };
+  window.__daily = { res, skills, cur, target, land, process: daily.onResult };
 })();
