@@ -11,6 +11,8 @@ def update(root):
     assets = json.loads(re.search(r'const ASSETS = (\[.*?\]);',code,re.S)[1])
     # Include local scripts and styles added to the generated HTML.
     files = set(assets)
+    if (worker.parent / 'preview-clips.js').exists():
+        files.add('preview-clips.js')
     for page in assets:
         if page.endswith('.html'):
             html = (worker.parent / page).read_text()

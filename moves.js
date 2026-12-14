@@ -18,8 +18,8 @@ export const MOVE_POSES = {
   mv_pikeJump:{ spine: 0.55, neck: 0.2, sh: -1.35, ab: 0.1, hip: -1.95, kn: 0, an: 1.2 },
   mv_sissone: { sh: -2.4, ab: 1.0, hipL: -0.9, hipR: 0.55, an: 1.2, spine: -0.15, neck: -0.2 },
   mv_ring:    { spine: -0.45, neck: -0.5, sh: -2.9, ab: 0.4, hipL: -1.2, knL: 0, hipR: 0.6, knR: 1.9, an: 1.2 },
-  mv_needle:  { neck: -0.4, spine: 0.45, sh: -0.9, ab: 0.2, hipL: -2.2, hipR: 2.2 - 3.75, kn: 0, anL: 0, anR: 0.7, lean: 1.5 },
-  mv_yscale:  { neck: -0.2, spine: -0.15, sh: -2.6, ab: 1.6, hipL: 0.05, hipR: -1.75, anL: 0, anR: 1.0, lean: 0.25 },
+  mv_needle:  { neck: -0.4, spine: -0.18, sh: -2.25, ab: 0.2, hipL: -2.42, hipR: 0.6, kn: 0, anL: 0, anR: 1.1, lean: 2.42 },
+  mv_yscale:  { neck: -0.2, spine: -0.15, sh: -2.6, ab: 1.6, hipL: -0.1, habR: 1.5, anL: 0, anR: 1.0, lean: 0.1 },
   mv_aerial:  { spine: 0.3, neck: 0.15, sh: -1.3, ab: 1.2, el: -0.4, hip: -0.5, hab: 0.95, kn: 0.05, an: 1.2 },
   mv_vsit:    { spine: 0.45, neck: 0.2, sh: -0.9, hip: -2.2, an: 1.2 },
 };
@@ -129,10 +129,10 @@ export const MOVES = [
   S('pbDiamidov', 'pbars', { make: 'pbTurn', base: 'pbHandstand', turn: 1, hold: 1, name: 'Diamidov', fig: 'Swing forward to handstand with 1/1 turn on one arm', v: 'C', g: 1, min: 'junior', lib: 'diamidov', named: 'Sergei Diamidov (URS)', how: 'Swing up to handstand, let go with one hand and spin all the way round on the other arm.' }),
   S('pbHealy', 'pbars', { make: 'pbTurn', base: 'pbHandstand', turn: 1, healy: true, turnT: 1.0, name: 'Healy', fig: 'From handstand swing forward with 1/1 turn on one arm to support', v: 'D', g: 1, min: 'senior', lib: 'healy', named: 'Tim Healy (USA)', how: 'From handstand, swing down forward while spinning all the way round on one arm.' }),
   S('pbDoubleBack', 'pbars', { make: 'pbSalto', base: 'pbBackSalto', saltos: 2, shape: 'tuck', vy: 4.6, more: 0.7, name: 'Double back dismount', fig: 'Double salto backward tucked dismount', v: 'B', g: 4, dis: true, min: 'u14', lib: 'disTuck', how: 'Swing forward high and do two tucked back flips off the side.' }),
-  S('pbDoublePike', 'pbars', { make: 'pbSalto', base: 'pbBackSalto', saltos: 2, shape: 'pike', vy: 5.0, more: 0.7, name: 'Double pike dismount', fig: 'Double salto backward piked dismount', v: 'C', g: 4, dis: true, min: 'junior', lib: 'disPike', how: 'Swing forward high and do two piked back flips off the side.' }),
+  S('pbDoublePike', 'pbars', { make: 'pbSalto', base: 'pbBackSalto', saltos: 2, shape: 'pike', vy: 5.0, more: 1.35, name: 'Double pike dismount', fig: 'Double salto backward piked dismount', v: 'C', g: 4, dis: true, min: 'junior', lib: 'disPike', how: 'Swing forward high and do two piked back flips off the side.' }),
   S('pbFrontUprise1', 'pbars', { needs: 'apparatus', base: 'pbFrontUprise', name: 'Front uprise', fig: 'Front uprise to support', v: 'A', g: 2, min: 'u12', lib: 'frontUprise', how: 'Drop to your upper arms, swing forward and push back up into support.' }),
   S('pbBackUprise1', 'pbars', { needs: 'apparatus', base: 'pbBackUprise', name: 'Back uprise', fig: 'Back uprise to support', v: 'A', g: 2, min: 'u12', lib: 'backUprise', how: 'Drop to your upper arms, swing back and push up into support.' }),
-  S('pbBackPike', 'pbars', { base: 'pbBackSalto', shape: 'pike', name: 'Back pike dismount', fig: 'Salto backward piked dismount', v: 'A', g: 4, dis: true, min: 'u12', lib: 'pbPikeDis', how: 'Swing forward and flip backward off the bars in a pike.' }),
+  S('pbBackPike', 'pbars', { make: 'pbSalto', base: 'pbBackSalto', saltos: 1, shape: 'pike', amp: 1.5, vy: 3.4, more: 1.1, name: 'Back pike dismount', fig: 'Salto backward piked dismount', v: 'A', g: 4, dis: true, min: 'u12', lib: 'pbPikeDis', how: 'Swing forward and flip backward off the bars in a pike.' }),
   S('pbBackLayout', 'pbars', { base: 'pbBackSalto', shape: 'layout', name: 'Back layout dismount', fig: 'Salto backward stretched dismount', v: 'A', g: 4, dis: true, min: 'u14', lib: 'pbLayoutDis', how: 'Swing forward and do a straight back flip off the bars.' }),
   S('pbHandstandLong', 'pbars', { base: 'pbHandstand', hold: 3, name: 'Handstand (3 s)', fig: 'Swing to handstand (3 s)', v: 'A', g: 1, min: 'sw2', lib: 'swingHs', how: 'Swing up to a handstand on the bars and hold it still.' }),
 
@@ -423,7 +423,7 @@ export const MAKERS = {
   floorSit: K => function* floorSit(def, o) {
     const { as, st, setPose, wait, ground, finish, quality, recover, upright, math: { smooth } } = K, dt = K.dt;
     const th0 = upright(st.theta), sp = def.sit === 'split';
-    const low = sp ? { spine: -0.1, neck: -0.2, sh: -2.6, ab: 0.9, el: -0.15, hipL: -1.55, knL: 0, anL: 1.2, hipR: 1.25, knR: 0, anR: 1.2 }
+    const low = sp ? { spine: -0.6, neck: -0.25, sh: -2.6, ab: 0.9, el: -0.15, hipL: -2.4, knL: 0, anL: 1.2, hipR: 0.6, knR: 0, anR: 1.2 }
       : { spine: 0.15, neck: 0, sh: -1.6, ab: 1.3, el: -0.1, hip: -1.45, hab: 1.35, kn: 0, an: 1.2 };
     st.phase = 'set'; ground(1.8); as.lean = 0; setPose(sp ? 'lunge' : { sh: -1.6, ab: 1.2, kn: 0.2, an: -0.15 }, { blend: 0.3 }); yield* wait(sp ? 0.35 : 0.25);
     st.phase = 'lower'; st.allowBody = true; as.strength = 2.2; as.com = sp ? 1.0 : 0; as.lift = sp ? 1.0 : 0; as.liftY = 0.85;
@@ -432,6 +432,7 @@ export const MAKERS = {
     const x0 = K.toLane(K.com().p)[0];
     for (; t < 1.3; t += dt) {
       as.liftY = 0.85 - (sp ? 0.62 : 0.55) * smooth(t / 1.2); as.thetaRef = th0;
+      if (sp) as.lean = 0.93 * smooth(t / 0.8);
       if (!sp) { const c = K.com(), lp = K.toLane(c.p), lv = K.toLane(c.v, true); K.nudge({ vx: (x0 - lp[0]) * 4, vy: lv[1], vz: lv[2], w: K.spin(c).w }, 0.15); } // keep the straddle centred
       yield;
     }
@@ -439,7 +440,7 @@ export const MAKERS = {
     for (t = 0; t < hold; t += dt) yield;
     st.phase = 'rise'; setPose(sp ? 'lunge' : { sh: -1.6, ab: 1.2, hab: 0.5, kn: 0.25, an: -0.2 }, { gain: 1.0, blend: 0.9 });
     const y0 = as.liftY;
-    for (t = 0; t < 1.1; t += dt) { as.liftY = y0 + (0.95 - y0) * smooth(t / 1.0); yield; }
+    for (t = 0; t < 1.1; t += dt) { if (sp) as.lean = 0.93 * (1 - smooth(t / 0.7)); as.liftY = y0 + (0.95 - y0) * smooth(t / 1.0); yield; }
     st.allowBody = false; as.lift = 0; as.com = 1.6;
     finish(def, quality({ shape: def.sit, hold }, Math.abs(st.tilt) + Math.abs(st.theta - th0) * 0.5));
     yield* recover('stand', 0.4);
@@ -480,14 +481,14 @@ export const MAKERS = {
       st.phase = 'set'; ground(1.8); as.lean = 0; setPose({ neck: -0.3, sh: -3.0, ab: 0.15, spine: -0.2, hip: 0.1, kn: 0.1, an: -0.1 }, { blend: 0.3 }); yield* wait(0.3);
       st.phase = 'bend'; as.strength = 2.4; as.lift = 0.9; as.liftY = 0.95; st.allowBody = false;
       as.com = 1.6; as.on = 'feet';
-      setPose({ neck: -0.8, sh: -3.1, ab: 0.2, spine: -0.95, hip: 0.6, kn: 0.75, an: -0.45, lean: -0.2 }, { gain: 1.1, blend: 0.9 });
+      setPose({ neck: -0.8, sh: -3.1, ab: 0.2, spine: -0.95, hip: 0.6, kn: def.bridge ? 1.4 : 0.75, an: -0.45, lean: -0.2 }, { gain: 1.1, blend: 0.9 });
       for (; t < 1.9 && !(touch.hands && t > 0.6); t += dt) { const k = smooth(t / 1.5); as.thetaRef = th0 - d * 1.75 * k; as.liftY = 0.95 - 0.25 * k; yield; }
       as.com = 0;
     }
     emit('hands', {});
-    if (!fw && def.bridge) { // hold the bridge, pushing the shoulders over the hands
+    if (!fw && def.bridge) { // rock back onto both feet so the hands and feet share the bridge hold
       st.phase = 'hold'; as.on = 'feet'; as.com = 0; as.lift = 0.9; as.liftY = 0.82; const c0 = as.thetaRef;
-      for (t = 0; t < def.bridge; t += dt) { as.thetaRef = c0 - d * 0.15 * smooth(t / 0.6); yield; }
+      for (t = 0; t < def.bridge; t += dt) { as.thetaRef = c0 + d * 0.15 * smooth(t / 0.6); yield; }
     }
     st.phase = 'over'; as.on = 'hands'; as.com = 1.6; as.lift = 1.1; as.liftY = 1.0; as.strength = 2.6;
     setPose(split, { gain: 1.6, blend: 0.45, stiff: ARMS });

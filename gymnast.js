@@ -1103,14 +1103,21 @@ export function createGymnast(R, world, opts = {}) {
   function* scaleSkill(def, o) {
     const hold = o.hold ?? def.hold ?? 2, lean = POSES[def.pose].lean;
     st.phase = 'set'; ground(1.8); as.on = 'footL'; as.lean = 0; setPose('salute', { blend: 0.32 }); yield* wait(0.32);
-    st.phase = 'lower'; as.strength = 2.4; setPose(def.pose, { gain: 1.2, blend: 0.8 });
+    // The needle folds much farther than a scale. Counter-rotate the support
+    // hip with the lean so the planted foot stays underneath throughout.
+    const needle = def.pose === 'mv_needle';
+    function leanTo(angle) {
+      as.lean = angle;
+      if (needle) cmd.pose.hipL = -angle;
+    }
+    st.phase = 'lower'; as.strength = 2.4; setPose(def.pose, { gain: 1.2, blend: needle ? 0.375 : 0.8 });
     let t = 0, dev = 0;
-    for (; t < 1.0; t += dt) { as.lean = lean * smooth(t / 0.85); yield; }
+    for (; t < 1.0; t += dt) { leanTo(lean * smooth(t / 0.85)); yield; }
     st.phase = 'hold';
     const bal = yield* balanceHold(hold, o, w => { as.lean = lean + 0.2 * w; dev = Math.max(dev, Math.abs(st.tilt) + Math.abs(st.theta - as.thetaRef - as.leanNow)); });
-    st.phase = 'rise'; setPose('salute', { gain: 1.2, blend: bal.lost || cut ? 0.35 : 0.7 });
+    st.phase = 'rise'; setPose('salute', { gain: 1.2, blend: bal.lost || cut ? 0.35 : needle ? 0.375 : 0.7 });
     const l0 = as.lean, Tr = bal.lost || cut ? 0.45 : 0.85;
-    for (t = 0; t < Tr; t += dt) { as.lean = l0 * (1 - smooth(t / (Tr * 0.85))); yield; }
+    for (t = 0; t < Tr; t += dt) { leanTo(l0 * (1 - smooth(t / (Tr * 0.85)))); yield; }
     as.lean = null; ground(1.6);
     finish(def, holdResult({ shape: def.pose, hold }, bal, dev));
     yield* recover('stand', 0.35);
@@ -1774,7 +1781,13 @@ export function createGymnast(R, world, opts = {}) {
   function* vaultSkill(def, o, ctx) {
     const v = st.vault; if (!v) throw new Error('no vault set: call gym.useVault(vault) first');
     const ro = !!def.roundoff;
-    if (ro) { yield* wheelSkill({ id: 'roundoff', round: true }, { inner: true }, ctx); legsCollide(true); } // Yurchenko entry: round-off onto the board, now facing back down the runway
+    if (ro) {
+      // Yurchenko runs end in a hurdle. The board punch comes after the
+      // round-off (wheel, block and snap down), before we sample power.
+      emit('cue', { what: 'punch', in: 0.8 });
+      yield* wheelSkill({ id: 'roundoff', round: true }, { inner: true }, ctx);
+      legsCollide(true);
+    }
     const d = ro ? -face() : face(), th0 = upright(st.theta), shape = o.shape || def.shape || 'layout'; // d: the way he travels (toward the table)
     const speed = Math.max(3.5, Math.abs(toLane(com().v)[2]));
     const num = x => clamp(typeof x === 'function' ? x() : x ?? 1, 0, 1), pw = num(o.power); // board timing 0..1

@@ -79,6 +79,8 @@ The helper compares committed HTML, CSS and JavaScript at HEAD with the original
 
 ### Tests
 
+Run `python tests/all_moves.py` with Playwright and Chromium to play every Trick Book skill in Easy Training. It advances the physics clock, presses on the beat and releases at the first green cue. Pass an apparatus or move ID to narrow the run. To refresh the 3D demos after physics changes, capture a full passing run with `python tests/all_moves.py --poses /tmp/flip-poses` in a fresh output directory, then run `python tools/preview_clips.py /tmp/flip-poses` and refresh the offline cache.
+
 Run `node tests/scoring.mjs`, `node tests/training.mjs` and `node tests/journey.mjs` for scoring, timing, training bonuses, progression and icon checks. With Python Playwright and Chromium installed, run `python tests/progress.py` to check saved progress, coaching and phone layouts. Start `python -m http.server 8765` from this folder, then run `python tests/play.py` in another terminal to play all six routines and finish a Free Play session. The automated inputs test completion and browser errors. They do not measure touch latency or player skill.
 
 Run `python tests/controls.py` to check the action wheel and `node tests/signatures.mjs` to check pins and saved moves. Run `node tests/rush.mjs` to check Flow, multipliers and named combinations. With the local server running, `python tests/fliprush.py` checks idle play, a seeded three-minute run, apparatus recycling, friend codes, retries and Time Attack. It uses a fixed frame clock and skips rendering for simulation speed.

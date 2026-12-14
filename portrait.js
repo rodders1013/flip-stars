@@ -163,6 +163,18 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
     if (R.r.domElement.parentNode !== el) el.appendChild(R.r.domElement);
     if (R.el !== el) { R.el = el; R.clock = 0; R.yaw = o.yaw ?? 0.3; R.target = null; }
     R.kit = withGear(kit); R.opts = o;
+    if (o.anim === 'skill' && o.skill.id) {
+      import('./preview-clips.js').then(({ default: clips }) => {
+        if (R.opts !== o) return;
+        o.skill.clip = decodeClip(clips[o.skill.id]);
+        R.clock = 0;
+      }).catch(() => {
+        if (R.opts === o && R.el === el) {
+          stopLive();
+          el.textContent = 'Preview unavailable. Try again.';
+        }
+      });
+    }
     dress(R.S, R.kit, o.look || 'arena');
     R.last = 0;
     if (o.restart) R.clock = 0;
@@ -185,8 +197,17 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
     if (!R.drag) { R.yaw += R.spinV; R.spinV *= 0.92; if (o.anim === 'turn' && Math.abs(R.spinV) < 0.001) R.yaw += 0.004; }
     S.root.rotation.set(0, 0, 0); S.root.position.set(0, 0, 0);
     let base = 'victory';
-    if (o.anim === 'skill') { animSkill(S, o.skill || {}, t); }
+    if (S.activeProp) S.activeProp.visible = false;
+    if (S.rings) S.rings.visible = false;
+    if (o.anim === 'skill' && !o.skill.id) {
+      animSkill(S, o.skill, t);
+      S.blob.visible = true;
+      S.blob.position.set(S.root.position.x, 0.002, 0);
+      fixedFrame(S, w / h, R.yaw + (o.skill.__shape?.hold ? 1.0 : 0));
+    }
+    else if (o.anim === 'skill' && o.skill.clip) replay(S, o.skill, t, w / h, R.yaw);
     else {
+      S.blob.visible = true; S.blob.position.set(0, 0.002, 0);
       // idle: breathe, sway, and every few seconds a wave or a flex
       base = o.pose || (o.anim === 'turn' ? 'proud' : 'victory');
       S.stub.set(base); frame(S, 'full', w / h, R.yaw, o.pad || 1.06);   // frame on the still pose so gestures don't move the camera
@@ -207,9 +228,6 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
       S.root.position.y = -footLift(S);
     }
     S.view.update();
-    S.blob.position.set(S.root.position.x, 0.002, 0);
-    // framing: fixed box for the skill demo (so the flip moves in frame), body box otherwise
-    if (o.anim === 'skill') fixedFrame(S, w / h, R.yaw + (o.skill?.__shape?.hold ? 1.0 : 0));
     R.r.render(S.scene, S.cam);
   }
   function fixedFrame(S, aspect, yaw) {
@@ -218,7 +236,7 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
     S.cam.lookAt(0, 1.32, 0); S.cam.updateProjectionMatrix();
   }
 
-  // ---------- skill demo: a keyframed version of the move, shape picked from its name ----------
+  // Bonus moves outside the Trick Book library still use a keyframed demonstration.
   function skillShape(sk) {
     const n = (sk.name || '').toLowerCase();
     if (/cross|maltese|planche|l-sit|lever|press|handstand|scale|v-sit|support|hold/.test(n) && !/salto|flip|dismount|back|front/.test(n.replace(/back uprise|press to/, ''))) {
@@ -288,6 +306,112 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
   }
   const TAU = Math.PI * 2;
 
+  // One record per keyframe. See tools/preview_clips.py for the capture format.
+  function decodeClip(encoded) {
+    const bytes = new DataView(Uint8Array.from(atob(encoded), c => c.charCodeAt(0)).buffer);
+    const frames = [];
+    const bounds = new THREE.Box3();
+    let time = 0;
+    for (let i = 0; i < bytes.byteLength; i += 27) {
+      time += bytes.getUint8(i) / 30;
+      const position = new THREE.Vector3(...[1, 3, 5].map(k => bytes.getInt16(i + k, true) / 1000));
+      const rotation = new THREE.Quaternion(...[7, 8, 9, 10].map(k => bytes.getInt8(i + k))).normalize();
+      const pose = JN.map((_, j) => bytes.getInt8(i + 11 + j));
+      const rest = poseFK(Object.fromEntries(JN.map((key, j) => [key, pose[j] * Math.PI / 128])));
+      for (const name of NAMES) {
+        v.fromArray(rest[name].p);
+        v.y -= rest.pelvis.p[1];
+        bounds.expandByPoint(v.applyQuaternion(rotation).add(position));
+      }
+      frames.push({ time, position, rotation, pose });
+    }
+    frames.center = bounds.getCenter(new THREE.Vector3());
+    return frames;
+  }
+
+  function equipment(S, app) {
+    S.props ||= {};
+    if (S.props[app]) return S.props[app];
+    const group = new THREE.Group();
+    S.scene.add(group);
+    const wood = new THREE.MeshStandardMaterial({ color: 0xebae64 });
+    const blue = new THREE.MeshStandardMaterial({ color: 0x2452a5 });
+    const metal = new THREE.MeshStandardMaterial({ color: 0x344666 });
+    function add(geometry, material, x, y, z, parent = group) {
+      const m = new THREE.Mesh(geometry, material);
+      m.position.set(x, y, z); parent.add(m);
+      return m;
+    }
+    const rod = (r, h) => new THREE.CylinderGeometry(r, r, h, 16);
+    const sides = [-1, 1];
+    if (app === 'highbar') add(rod(0.02, 2.4), metal, 0, 2.5, 0).rotation.z = Math.PI / 2;
+    if (app === 'pbars') for (const s of sides) add(rod(0.025, 3.5), wood, s * 0.25, 1.8, 0).rotation.x = Math.PI / 2;
+    if (app === 'rings') for (const s of sides) {
+      const ring = new THREE.Group();
+      group.add(ring);
+      add(new THREE.TorusGeometry(0.09, 0.014, 8, 24), wood, 0, 0.09, 0, ring).rotation.y = Math.PI / 2;
+      add(rod(0.012, 3), metal, 0, 1.68, 0, ring);
+    }
+    if (app === 'vault' || app === 'pommel') {
+      const vault = app === 'vault';
+      add(new THREE.BoxGeometry(...(vault ? [0.95, 0.25, 1.1] : [1.6, 0.3, 0.35])), wood, 0, vault ? 1.225 : 1, 0);
+      add(rod(0.18, 1.1), blue, 0, 0.55, 0);
+      if (vault) {
+        add(new THREE.BoxGeometry(0.6, 0.12, 1.2), blue, 0, 0.06, -2.5);
+        add(new THREE.BoxGeometry(3, 0.3, 6), blue, 0, 0.15, 3.6);
+      } else for (const s of sides) {
+        add(rod(0.02, 0.24), metal, s * 0.29, 1.29, 0).rotation.x = Math.PI / 2;
+        for (const end of sides) add(rod(0.02, 0.15), metal, s * 0.29, 1.22, end * 0.1);
+      }
+    }
+    if (app === 'mushroom') add(rod(0.3, 0.3), wood, 0, 0.15, 0);
+    return S.props[app] = group;
+  }
+
+  const pelvis = new THREE.Vector3(), focus = new THREE.Vector3();
+  function replay(S, sk, t, aspect, yaw) {
+    const frames = sk.clip, duration = frames.at(-1).time;
+    const time = Math.max(0, Math.min(duration, (t * 0.86) % (duration + 0.75) - 0.2));
+    const i = Math.max(1, frames.findIndex(f => f.time >= time));
+    const a = frames[i - 1], b = frames[i], u = (time - a.time) / (b.time - a.time);
+    const pose = {};
+    JN.forEach((key, j) => {
+      const delta = ((b.pose[j] - a.pose[j] + 384) % 256) - 128;
+      pose[key] = (a.pose[j] + u * delta) * Math.PI / 128;
+    });
+    S.stub.set(pose);
+    S.view.setFace?.(time === duration ? 'grin' : 'focus');
+    pelvis.lerpVectors(a.position, b.position, u);
+    S.root.quaternion.slerpQuaternions(a.rotation, b.rotation, u);
+    // Follow a travelling move while keeping its takeoff and landing visible.
+    focus.subVectors(pelvis, frames.center);
+    const vertical = focus.y;
+    focus.y = 0;
+    focus.clampLength(0, 0.48);
+    focus.y = Math.max(-0.42, Math.min(0.42, vertical));
+    focus.subVectors(pelvis, focus);
+    S.root.position.set(0, -S.stub.parts.pelvis.center[1], 0).applyQuaternion(S.root.quaternion).add(pelvis).sub(focus);
+    S.blob.position.copy(pelvis).sub(focus);
+    S.blob.position.y = (sk.app === 'vault' && pelvis.z > 0.6 ? 0.305 : 0) - focus.y;
+    S.blob.visible = pelvis.y < 1.55;
+    const props = equipment(S, sk.id.startsWith('mr') ? 'mushroom' : sk.app);
+    S.activeProp = props;
+    props.visible = true; props.position.copy(focus).negate();
+    if (sk.app === 'rings') {
+      // Follow each wrist through the support and cross, then release on dismount.
+      S.root.updateMatrixWorld(true);
+      props.children.forEach((ring, j) => {
+        const hand = S.stub.parts[j ? 'farmR' : 'farmL'].s;
+        ring.position.set(0, -0.15, 0).applyQuaternion(hand.q).add(hand.t).applyMatrix4(S.root.matrixWorld).add(focus);
+        if (Math.abs(ring.position.y - 2.7) > 0.16) ring.position.set(j ? -0.25 : 0.25, 2.69, 0);
+      });
+    }
+    const angle = yaw + (sk.app === 'rings' || sk.app === 'pommel' ? 0.85 : 0.15);
+    const d = Math.max(3.36, 3.45 / aspect) / (2 * Math.tan(S.cam.fov * Math.PI / 360));
+    S.cam.aspect = aspect;
+    S.cam.position.set(d * Math.cos(angle), d * 0.08, d * Math.sin(angle));
+    S.cam.lookAt(0, 0, 0); S.cam.updateProjectionMatrix();
+  }
   function spin() { if (L) L.spinV = 0, L.target = (L.target ?? L.yaw) + Math.PI, L.turnFrom = L.yaw, L.turnT = 0; }
   return { picture, live, stopLive, spin, POSE };
 }

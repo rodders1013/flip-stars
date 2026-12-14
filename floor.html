@@ -1800,7 +1800,7 @@ let SIZE_LEVEL = null;
 function appLevel() {
   // A selected trick can require a different rig. Keep the saved size intact.
   if(!careerRun && APP==='pommel'){
-    if(TRICK?.id==='mrFlairs3')return 'sw2';
+    if(TRICK?.id==='mrFlairs3'||TRICK?.id==='mrCircles')return 'sw2';
     if(TRICK?.id?.startsWith('ph'))return 'senior';
   }
   const l = APP_LEVEL || SIZE_LEVEL || LEVEL_FOR[rules.id] || 'senior';
@@ -1996,10 +1996,36 @@ function fadeCut(cb) {
 
 /* live-play: in the air the blue button glows green while letting go now would land him (Fun and Crazy; Real has no glow) */
 let liveGlowCss = false;
+// Straight backs and layout vaults can miss the tuck window entirely.
+// Cue release at the apex and allow about a quarter-second of descent.
+const straightBacks = new Set(['whip', 'backLayout', 'backHalf', 'backFull', 'back1_5', 'backDoubleFull']);
+function openAtApex() {
+  return G.pass2?.layoutVault || straightBacks.has(G.pass2?.salto);
+}
+function releaseProgress(pe) {
+  const pass = G.pass2;
+  // Layouts leave the bar almost open. Time the cue after bar clearance
+  // instead of waiting for a tuck prediction they may never reach.
+  if (pe != null && pass?.app2 && pass.tookOff) {
+    const air = G.time - pass.toT;
+    if (pass.layoutDismount) return air;
+    // Allow the gymnast to show the selected shape before opening.
+    return Math.min(pe, -1.15 + (air - 0.14) * 8);
+  }
+  return pe != null && openAtApex() ? -GY.com().v[1] : pe;
+}
 function releaseWindow() {
+  if (openAtApex()) return [0, 2.5];
+  // Half-turn front tucks need time to open before facing the table.
+  if (G.pass2?.salto === 'vaultFrontTuckHalf' || G.pass2?.salto === 'vaultRocheHalf') return [-1.75, -0.3];
+  if (G.pass2?.layoutDismount) return [0.4, 0.65];
+  if (G.pass2?.salto === 'pbBackPike' || G.pass2?.salto === 'pbDoublePike') return [-0.96, -0.3];
+  // Keep the second forward tuck long enough to finish the rotation.
+  if (G.pass2?.salto === 'doubleFront') return [-0.85, -0.18];
   return G.pass2?.roVault ? [-1.9, -0.7] : [-1.15, -0.3];
 }
 function canOpen(pe) {
+  pe = releaseProgress(pe);
   const [start,end] = releaseWindow();
   return pe != null && pe > start && pe < end;
 }
@@ -2074,7 +2100,7 @@ function onGymEvent(ev) {
     if (ev.what === 'hurdle') setBeat(ev.in + 0.03, q => { P.hq = q; P.pow = Math.min(1, 0.45 * P.speedK + 0.55 * q); });
     else if (ev.what === 'punch') { P.pow = Math.min(1, 0.6 * P.speedK + 0.4); saltoRing(ev.in + 0.03); }
   } else if (ev.type === 'takeoff') {
-    if (P && P.inSalto && !P.tookOff) { P.tookOff = true; prompt('LET GO', modeKey === 'realistic' ? 'Hold to tuck · release to land' : G.free ? '<b>Let go</b> to open out' : 'Let go on green', 'main'); }
+    if (P && P.inSalto && !P.tookOff) { P.tookOff = true; prompt('LET GO', modeKey === 'realistic' ? 'Hold to spin · release to land' : G.free ? '<b>Let go</b> to open out' : 'Let go on green', 'main'); }
   } else if (ev.type === 'touchdown') {
     sfx(ev.impact > 6 ? 'landing.wobble' : 'landing.stick');
     if (P && P.inSalto) P.landZ = GY.com().p[2];
@@ -2100,7 +2126,7 @@ function onGymEvent(ev) {
 // the ring for the salto's punch: press on the ring and keep holding to stay in shape
 function saltoRing(inSec) {
   const P = G.pass2;
-  prompt('PUNCH', 'Tap when the ring closes, <b>keep holding</b> to tuck', 'main');
+  prompt('PUNCH', 'Tap when the ring closes, <b>keep holding</b> to spin', 'main');
   setBeat(inSec, q => { P.sq = q; /* live-play */ if (liveTakeoffFail(q, 'No punch!')) { P.noPunch = true; return; } if (q < 0.3 && modeKey !== 'crazy') { P.weakPunch = true; P.pow = Math.min(P.pow, 0.35); } });
 }
 
@@ -2543,7 +2569,13 @@ function apReady(choice) {
     const kick = () => modeKey === 'realistic' ? P.kickQ : Math.max(0.2, P.kickQ); /* live-play: was 0.45 */
     const wob = modeKey === 'realistic' ? 1 : modeKey === 'crazy' ? 0.8 : 1; /* live-play: Fun 0.6 -> 1, finger down still balances */
     const holdIn = holdInput;
-    const playerIn = () => ({ live: true, open: !input.main, shape: input.main ? undefined : 'layout' }); /* live-play */
+    P.layoutDismount = GY.SKILLS[choice.dis]?.shape === 'layout';
+    const playerIn = () => {
+      // An immediate stretch can clip the high bar and register the bar
+      // as a landing. Buffer an early release through the takeoff pose.
+      const open = !input.main && P.tookOff && G.time - P.toT >= 0.12;
+      return { live: true, open, shape: open ? 'layout' : undefined };
+    };
     const dOpts = {};
     Object.defineProperty(dOpts, 'input', { get: () => playerIn }); /* live-play: no auto-open in Fun */
     const moves = choice.moves.map(m => m.id === 'mrCircles' ? { ...m, id: AP.circles } : m).map(m => APP_HOLDS.has(m.id) ? { id: m.id, opts: { hold: 2, wobble: wob, input: holdIn, ...m.opts } } : { id: m.id, opts: { kick, ...m.opts } });
@@ -2569,7 +2601,7 @@ function app2Event(ev) {
   const P = G.pass2;
   if (ev.type === 'skillStart') {
     P.cur = ev.id; P.elKicks = 0; P.elCues = 0; /* live-play: kicks counted per element */
-    if (ev.id === P.salto) { cancelPendingKick(P); P.inSalto = true; P.holding = false; prompt('HOLD', '<b>Hold</b> to tuck · <b>Release</b> to land', 'main'); }
+    if (ev.id === P.salto) { cancelPendingKick(P); P.inSalto = true; P.holding = false; prompt('HOLD', '<b>Hold</b> to spin · <b>Release</b> to land', 'main'); }
   } else if (ev.type === 'cue') {
     if ((ev.what === 'kick' || ev.what === 'circle') && ev.in < 2 && !P.inSalto && !P.holding) { P.kicks++; P.elCues = (P.elCues || 0) + 1; setBeat(ev.in, q => { P.kickQ = q; if (q >= 0.3) P.elKicks = (P.elKicks || 0) + 1; if (q < 0.3) P.kickMiss++; /* live-play: kicks nobody taps let the swing die and he comes off */ P.missRun = q <= 0 ? (P.missRun || 0) + 1 : q < 0.3 ? (P.missRun || 0) + 0.5 : 0; if (modeKey !== 'crazy' && P.missRun >= (modeKey === 'realistic' ? 2 : 3) && !GY.st.ragdoll) { P.missRun = 0; GY.clearQueue(); GY.fall('no swing'); flash(APP === 'pommel' ? 'Lost the rhythm!' : 'No kicks: lost the swing!', 'bad'); } if (modeKey === 'crazy' && q >= 1) G.hype = Math.min(3, G.hype + 0.05); }); }
     if (ev.what === 'hold') { cancelPendingKick(P); P.holding = true; P.holdT = 0; prompt('HOLD', (P.cur === 'pbHandstand' ? 'Handstand · ' : P.cur === 'pbLsit' ? 'L-sit · ' : '') + holdHint(), 'hold'); }
@@ -2726,6 +2758,7 @@ function v2VaultReady(choice) {
     // has left the table (physics 01:12: pe moves only while tucked, let go ~0.6-0.8 s after the table lands it)
     const roVault = vaultRec(choice.move).family !== 'hs', needBlocks = /Yurchenko/i.test(choice.move) ? 2 : 1;
     let blocks = 0, lastPh = '', offTable = false;
+    P.layoutVault = GY.SKILLS[P.salto].shape === 'layout';
     P.roVault = roVault;   // its let-go window sits earlier (pe about -2.4 to -0.5): the glow and the bot use -1.9 to -0.7
     // physics only asks for input in flight, so the contacts are counted every frame from passTick
     const tick0 = G.passTick; G.passTick = () => { tick0(); const ph = GY.st.phase; if (ph !== lastPh) { if (ph === 'block') blocks++; if (ph === 'air' && lastPh === 'block' && blocks >= needBlocks) offTable = true; lastPh = ph; } };
@@ -2753,7 +2786,7 @@ function vaultEvent(ev) {
   } else if (ev.type === 'cue') {
     /* live-play: the table cue arrives while the board ring is still open; it used to replace it, so the board tap was never graded. Now the table ring waits its turn. */
     const tableRing = () => {
-      prompt('TABLE', 'Tap, then <b>hold</b> to tuck', 'main');
+      prompt('TABLE', P.layoutVault ? 'Tap, then <b>hold</b> straight' : 'Tap, then <b>hold</b> to spin', 'main');
       setBeat(Math.max(0.05, P.tableAt - G.time), q => {
         P.tableGraded = true;
         P.tq = q;
@@ -2761,10 +2794,10 @@ function vaultEvent(ev) {
         else if (P.tookOff) prompt('LET GO', '<b>Let go</b> to land', 'main');
       });
     };
-    // The raised board meets a handspring entry before the generic floor
-    // hurdle estimate. Close the ring before vaultSkill samples board power.
-    if (ev.what === 'punch') { prompt('BOARD', 'Tap as your feet hit the board', 'main'); setBeat(P.roVault ? ev.in : Math.max(0.15, ev.in - 0.1), q => { P.boardGraded = true; P.bq = q; if (liveTakeoffFail(q, 'No board!', true)) P.noBoard = true; else if (P.tableAt && !P.tableSet) { P.tableSet = true; tableRing(); } }); }
-    else if (ev.what === 'hands' && P.inSalto) { P.tableAt = G.time + ev.in; if (!beat || beat.done) { P.tableSet = true; tableRing(); } }
+    // Close each ring before vaultSkill samples contact. Round-off entries
+    // put the hands on the table sooner than the centre-of-mass estimate.
+    if (ev.what === 'punch') { prompt('BOARD', 'Tap as your feet hit the board', 'main'); setBeat(Math.max(0.15, ev.in - 0.1), q => { P.boardGraded = true; P.bq = q; if (liveTakeoffFail(q, 'No board!', true)) P.noBoard = true; else if (P.tableAt && !P.tableSet) { P.tableSet = true; tableRing(); } }); }
+    else if (ev.what === 'hands' && P.inSalto) { P.tableAt = G.time + ev.in - (P.roVault ? 0.09 : 0); if (!beat || beat.done) { P.tableSet = true; tableRing(); } }
   } else if (ev.type === 'hands') {
     if (P.inSalto && !P.blocked) { P.blocked = true; sfx('vault.hands'); }
   } else if (ev.type === 'takeoff') {
@@ -2912,7 +2945,7 @@ function practiceStep(id){
     return;
   }
   if(APP==='pommel'){
-    if(id==='mrCircles')return {kind:'fapp',label:'Circles',choice:APP_ROUTINES.pommel[0]};
+    if(id==='mrCircles')return {kind:'fapp',label:'Double leg circle',choice:{on:'mush',label:'Double leg circle',moves:[{id,opts:{n:1}}],dis:null,els:{[id]:'circle'}}};
     if(id==='phCircles5')return {kind:'fapp',label:'5 circles',choice:{label:'5 circles',moves:[{id}],dis:null,els:{[id]:'circle'}}};
     const move=pommelCards().find(o=>o.id===id);
     if(move)return {kind:'fapp',label:move.label,choice:{on:move.on,label:move.label,moves:[{id}],dis:null,els:{[id]:move.lib}}};
@@ -3253,11 +3286,11 @@ const eventPad = window.eventPad = (() => {
     if(!P?.live)return '';
     if(APP==='pommel')return 'Tap as each ring closes';
     if(APP==='vault'){
-      if(P.tookOff || P.tableGraded)return P.tookOff?'Release to land':'Hold to tuck';
-      return P.boardGraded?'Hold Table to tuck':'Tap Board on the ring';
+      if(P.tookOff || P.tableGraded)return P.tookOff?'Release to land':P.layoutVault?'Hold straight':'Hold to spin';
+      return P.boardGraded?'Tap and hold Table':'Tap Board on the ring';
     }
     if(P.holding)return 'Hold centre · Slide to balance';
-    if(P.salto)return P.tookOff?'Release to land':'Hold to tuck';
+    if(P.salto)return P.tookOff?'Release to land':'Hold to spin';
     if(swinging())return LB.rel?.release?'Fly off now!':LB.rel?.sweet?'Kick now!':'Kick low · Arrows change moves';
     if(beat&&!beat.done)return 'Kick as the ring closes';
     return GY.busy?(canQueue(P)?'Pick your next move':''):'Pick a move · Use arrows for more';
@@ -3689,9 +3722,9 @@ function liveTick() {
   if (!GY || !G) return;
   const pe = GY.st.livePe, held = liveHeld();
   if (pe != null) {
-    if (!LT.air) { LT.side=0; LT.air = true; LT.ever = held; LT.was = held; LT.openPe = held ? null : pe; LT.said = 0; LT.swing = LB && G.pass2 === LB.P ? GY.kit && null : null; }
+    if (!LT.air) { LT.side=0; LT.air = true; LT.ever = held; LT.was = held; LT.openPe = held ? null : releaseProgress(pe); LT.said = 0; LT.swing = LB && G.pass2 === LB.P ? GY.kit && null : null; }
     if (held) { LT.ever = true; if (!LT.was) LT.openPe = null; }
-    if (!held && LT.was) LT.openPe = pe;
+    if (!held && LT.was) LT.openPe = releaseProgress(pe);
     LT.was = held;
     if (modeKey !== 'realistic' && held && canOpen(pe) && !LT.said) { LT.said = 1; if (typeof gzFlash === 'function' && GZ.on) gzFlash(window.icon('tap',28), 'Let go!'); }
   } else if (LT.air) { LT.air = false; LT.last = { ever: LT.ever, stillHeld: held, openPe: LT.openPe }; LT.lastT = G.time; }
@@ -5445,11 +5478,11 @@ function flightCue() {
   }
   const [start,end] = releaseWindow();
   const held = liveHeld(), released = !held && LT.ever;
-  const value = released && LT.openPe != null ? LT.openPe : pe;
+  const value = released && LT.openPe != null ? LT.openPe : releaseProgress(pe);
   const early = value <= start, late = value >= end;
   const ready = !early && !late;
   const word = released ? (early ? 'Early' : late ? 'Late' : 'On time!') :
-    !held || early ? 'Hold to tuck' : 'Let go!';
+    !held || early ? (GY.SKILLS[pass?.salto]?.shape === 'layout' ? 'Hold straight' : 'Hold to spin') : 'Let go!';
   const action = released ? '' : !held || early ? 'HOLD' : 'LET GO';
   if ($('mainTxt').textContent !== action) $('mainTxt').textContent = action;
   if (landingGuide.firstElementChild.textContent !== word) landingGuide.firstElementChild.textContent = word;

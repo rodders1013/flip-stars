@@ -141,9 +141,19 @@
     return '';
   }
   const norm = s => s.toLowerCase().replace(/\([^)]*\)/g,'').replace(/[-, ]+/g,' ').trim();
+  // The judges group some distinct lessons under the same scoring name.
+  // Match both fields so a downgraded landing still earns its actual shape.
+  const judgedNames = {
+    whip:'back layout', backFullTuck:'back full', barani:'front half',
+    frontHalfLayout:'front half', rudi:'front 1½', doubleDouble:'double double tuck',
+    doubleFront:'double front tuck', doubleFrontHalf:'double front tuck 1/2 twist',
+    pbDoubleBack:'double back tuck dismount', rgDoubleBack:'double back tuck dismount',
+    pbHandstandLong:'swing to handstand', vaultPike:'handspring'
+  };
   function moveName(app,move) {
     const label=String(move.name||'').trim();
     const n=norm(label);
+    if(judgedNames[move.id]===n && ids[app][move.id])return ids[app][move.id];
     if(/Swing$/.test(move.id) && ids[app][move.id])return ids[app][move.id];
     if (!n || ['drop off','no score','salute','finish','swing','swings'].includes(n)) return '';
     const byName=paths[app].flat().find(s=>norm(s)===n);
@@ -191,8 +201,14 @@
 
   let view, tab, event='floor', selected, opener, inPlay=false, watching=false, scroll=0;
   const skillId=(app=event,name=selected)=>Object.keys(ids[app]).find(id=>ids[app][id]===name);
-  function tryMove(app,label){
+  function guideId(app,label){
     const id=skillId(app,moveName(app,{name:label}));
+    if(id)return id;
+    if(app==='vault'&&label==='Tsukahara')return 'vaultTsuk';
+    if(app==='vault'&&label==='Yurchenko')return 'vaultYurchenkoTuck';
+  }
+  function tryMove(app,label){
+    const id=guideId(app,label);
     if(id)shell().practise(app,id,false);
     else window.Hub.train(app);
   }
@@ -240,7 +256,7 @@
     watching=true;
     root().innerHTML='<div class="ms-watch"><div class="demo"></div><button data-action="slow" aria-pressed="false">Slow motion</button><button data-action="spin">Turn around</button></div>';
     const demo=view.querySelector('.demo');
-    if(window.GP)GP.live(demo,shell().S,{look:'arena',anim:'skill',skill:{name:selected,app:event},restart:true});
+    if(window.GP)GP.live(demo,shell().S,{look:'arena',anim:'skill',skill:{id:skillId(),name:selected,app:event},restart:true});
     else demo.innerHTML=shell().gym(shell().S,'arena');
     footer();
   }
@@ -405,5 +421,5 @@
       id,title,level:levels[level],tier:labels[rank(get(app,title))]
     })));
   }
-  window.Mastery={levels,open,close,record,rush,tryMove,lessons};
+  window.Mastery={levels,open,close,record,rush,tryMove,guideId,lessons};
 })();

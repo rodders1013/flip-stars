@@ -143,7 +143,7 @@
     if(p?.tookOff)return open?'Release now!':held?'Hold until the bar turns green':'Open out for the landing';
     if(app==='pommel')return 'Follow the rhythm · One tap per ring';
     if(app==='vault')return p.boardGraded?'Press again at the table':'Hold for speed · Tap at the board';
-    if(p?.inSalto)return 'Hold to tuck';
+    if(p?.inSalto)return 'Hold to spin';
     if(g.phase==='run')return 'Hold for speed · Tap each ring';
     if(g.phase==='hold')return 'Keep holding through the lift';
     if(p?.choice?.dis)return 'Tap on the swing · Hold to dismount';

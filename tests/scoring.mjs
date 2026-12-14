@@ -10,7 +10,8 @@ const fn = name => {
 };
 const env = {modeKey:'arcade',mode:{eHalf:true},updateScore(){},setPower(){},prompt(){},nextStep(){},runDelay(){}};
 const addDed=html.match(/^const addDed = .*$/m)[0];
-vm.runInNewContext([addDed,...['eScore','endPass2','scoreVault','vaultReason','cleanCall','canOpen','releaseWindow'].map(fn)].join('\n'),env);
+const straightBacks=html.match(/^const straightBacks = .*$/m)[0];
+vm.runInNewContext([addDed,straightBacks,...['eScore','endPass2','scoreVault','vaultReason','cleanCall','canOpen','releaseWindow','releaseProgress','openAtApex'].map(fn)].join('\n'),env);
 for (let seed=1;seed<500;seed++) {
   assert.equal(env.eScore([],false,seed).e,10);
   assert.equal(env.eScore([{v:0.1}],true,seed).e,9.95);
@@ -42,6 +43,22 @@ assert.equal(env.vaultReason(),'Run stopped');
 assert.equal(env.canOpen(-1.6),false);
 env.G.pass2={roVault:true};
 assert.equal(env.canOpen(-1.6),true);
+for (const salto of ['vaultFrontTuckHalf','vaultRocheHalf']) {
+  env.G.pass2={salto};
+  assert.equal(env.canOpen(-1.7),true);
+}
+let vy = 1;
+env.GY={com:()=>({v:[0,vy,0]})};
+for (const pass of [{layoutVault:true}, {salto:'backLayout'}]) {
+  env.G.pass2=pass;
+  vy=1;
+  assert.equal(env.canOpen(-.6),false);
+  vy=-1;
+  assert.equal(env.canOpen(null),false);
+  assert.equal(env.canOpen(0.1),true);
+  vy=-3;
+  assert.equal(env.canOpen(0.1),false);
+}
 console.log('Passed: clean routines, missed beats, spam, credit, invalid vault and release timing');
 
 // The engine emits both result and fall for the same missed grip, in either order.
@@ -108,7 +125,7 @@ console.log('Passed fall, hold transition, pause, restart and input isolation ch
 const vault = {G:{time:0},rules:{setworks:true},VAULT_LIB:[{move:'vaultHandspring'}],
   modeKey:'arcade',DT:1/120,input:{main:true},AP:{v:{boardZ:-2}},beat:null,
   vaultRec:()=>({family:'hs'}),prompt(label){vault.action=label},sfx(){},setPower(){},
-  GY:{st:{phase:'run'},perform(run,m){vault.opts=m.opts}},
+  GY:{SKILLS:{vaultHandspring:{shape:'layout'}},st:{phase:'run'},perform(run,m){vault.opts=m.opts}},
   setBeat(delay,cb){vault.beat={delay,cb}},liveTakeoffFail:q=>q<.3};
 vm.runInNewContext(['v2VaultReady','vaultEvent'].map(fn).join('\n'),vault);
 vault.v2VaultReady(vault.VAULT_LIB[0]);

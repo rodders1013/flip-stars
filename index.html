@@ -983,7 +983,7 @@ function drawSkills(){
 function openSkill([n,d,how,v]){
   $('#skName').textContent=n;
   $('#demo').classList.remove('slow');
-  if(window.GP){$('#demo').innerHTML='';GP.live($('#demo'),S,{look:look(),anim:'skill',skill:{name:n,app:skApp},restart:true})}else $('#demo').innerHTML=gym(S,look());
+  if(window.GP){$('#demo').innerHTML='';GP.live($('#demo'),S,{look:look(),anim:'skill',skill:{id:Mastery.guideId(skApp,n),name:n,app:skApp},restart:true})}else $('#demo').innerHTML=gym(S,look());
   $('#skDesc').textContent=how+(v?` Judges' value: ${v}.`:'');
 
   sheet('skill');
