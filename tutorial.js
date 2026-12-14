@@ -4,25 +4,20 @@ const SH = window.__shell;
 if (!SH) return;
 const { $, store } = SH;
 const done = store.get('tut', {});
-const young = age => !age || age === 'sw2' || /^l[1-6]$/.test(age);
-const key = (app, age) => app + (young(age) ? '-y' : '-o');
-
 /* step kinds: tap (any tap), beat (tap when the ring is gold), hold (hold, let go in the green), drag (keep the dot in the middle), pick (choose a card) */
-const S_SALUTE = { k: 'tap', t: 'Say hello!', s: 'Tap blue to salute the judges.' };
+const S_SALUTE = { k: 'tap', t: 'Say hello!', s: 'Tap to salute the judges.' };
 const S_BEAT = (what) => ({ k: 'beat', t: 'Tap when the ring closes', s: `Tap on green to ${what}.` });
 const S_BAL = { k: 'drag', t: 'Stay steady', s: 'Hold and slide left or right. Keep the dot in the middle.' };
 const S_PICK = (what, cards) => ({ k: 'pick', t: 'Pick your move', s: `Pick your ${what}. More stars, more points!`, cards });
 const S_LAND = { k: 'hold', t: 'Stick the landing', s: 'Hold to tuck. Let go on OPEN.' };
 const FLIPS = [['Back tuck', 1], ['Back pike', 2], ['Full twist', 3]], VAULTS = [['Handspring', 1], ['Handspring full', 2], ['Front tuck', 3]], ROUTINES = [['Easy routine', 1], ['Medium routine', 2], ['Hard routine', 3]];
+// Routines use one guide per apparatus. Career handles its own progression.
 const STEPS = {
-  'floor-y': [S_SALUTE, S_BEAT('punch into each move'), S_BAL],
-  'floor-o': [S_PICK('next flip', FLIPS), { ...S_BEAT('punch off the floor'), s: 'Hold to run. Tap on green to spring off the floor.' }, S_LAND, S_BAL],
-  'vault-y': [{ ...S_BEAT('hit the board, then the table'), s: 'Hold to sprint. Tap on green at the board, then again at the table.' }],
-  'vault-o': [S_PICK('vault', VAULTS), { ...S_BEAT('hit the board, then the table'), s: 'Hold to sprint. Tap on green at the board, then again at the table.' }, S_LAND],
-  'pommel-y': [S_PICK('routine', ROUTINES), { ...S_BEAT('kick'), s: 'Tap to start. Tap on green each circle to keep spinning.' }],
+  floor: [S_SALUTE, S_PICK('next flip', FLIPS), { ...S_BEAT('punch'), s: 'Hold to run. Tap on green to spring off the floor.' }, S_LAND, S_BAL],
+  vault: [S_PICK('vault', VAULTS), { ...S_BEAT('jump'), s: 'Hold to sprint. Tap on green at the board, then again at the table.' }, S_LAND],
+  pommel: [S_PICK('routine', ROUTINES), { ...S_BEAT('kick'), s: 'Tap to start. Tap on green each circle to keep spinning.' }],
 };
-STEPS['pommel-o'] = STEPS['pommel-y'];
-for (const a of ['rings', 'pbars', 'highbar']) STEPS[a + '-y'] = STEPS[a + '-o'] = [S_PICK('routine', ROUTINES), { ...S_BEAT('kick'), s: 'Tap to jump up. Tap on green to kick each swing.' }, S_BAL, S_LAND];
+for (const a of ['rings', 'pbars', 'highbar']) STEPS[a] = [S_PICK('routine', ROUTINES), { ...S_BEAT('kick'), s: 'Tap to jump up. Tap on green to kick each swing.' }, S_BAL, S_LAND];
 
 /* controls thread: Free Play tricks lessons (swipe/circle, tuck/pike/layout, balloons, Crazy button, left-handed). A few seconds each. */
 const TRICKS = [
@@ -32,7 +27,7 @@ const TRICKS = [
   { k: 'crazy', t: 'The Crazy button', s: 'In Crazy mode, clean moves fill the meter. When it glows, tap it for a crazy trick!' },
   { k: 'lefty', t: 'Left-handed?', s: 'Move the action buttons to the left. Switch sides in Controls.' },
 ];
-STEPS['tricks-y'] = STEPS['tricks-o'] = TRICKS;
+STEPS.tricks = TRICKS;
 const FIG = {
   layout: '<circle cx="50" cy="18" r="8"/><path d="M50 28V62M50 62L47 94M50 62L53 94M50 34L28 8M50 34L72 8"/>',
   pike: '<circle cx="26" cy="44" r="9"/><path d="M34 50L58 66M58 66L84 30M58 66L90 36M40 54L76 34"/>',
@@ -194,19 +189,18 @@ const WIDGET = {
 
 function close(finished) {
   cleanup?.(); cleanup = null; css.hidden = true;
-  done[key(appK, curAge)] = true; store.set('tut', done);
+  done[appK] = true; store.set('tut', done);
   const cb = onEnd; onEnd = null;
   if (cb) cb(finished);
 }
-let curAge = '';
 $('#tutNext').onclick = () => { if (i < steps.length - 1) { i++; render(); } else close(true); };
 $('#tutSkip').onclick = () => close(false);
 
-/* public: show(app, age, then) */
+// Either previous guide counts for returning players.
 const TUT = window.__tut = {
-  need: (app, age) => !done[key(app, age)],
-  show(app, age, then) {
-    appK = app; curAge = age; steps = STEPS[key(app, age)] || STEPS['floor-y']; i = 0; onEnd = then || null;
+  need: app => !(done[app] || done[app + '-y'] || done[app + '-o']),
+  show(app, then) {
+    appK = Object.hasOwn(STEPS, app) ? app : 'floor'; steps = STEPS[appK]; i = 0; onEnd = then || null;
     css.hidden = false; render(); $('#tutNext').focus();
   },
 };
@@ -221,9 +215,8 @@ if (grp) {
   sh.addEventListener('click', e => { if (e.target === sh) sh.classList.remove('on'); });
   sh.querySelector('#tutFirst').onclick = () => sh.classList.remove('on');
   sh.querySelector('[data-close]').onclick = () => sh.classList.remove('on');
-  sh.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { sh.classList.remove('on'); TUT.show(x.dataset.a, levelAge(), null); });
+  sh.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { sh.classList.remove('on'); TUT.show(x.dataset.a); });
   b.onclick = () => sh.classList.add('on');
   const lt = document.getElementById('learnTile'); if (lt) lt.onclick = () => sh.classList.add('on');
 }
-function levelAge() { return SH.S.level; }
 })();

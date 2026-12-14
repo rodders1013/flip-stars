@@ -2,7 +2,7 @@
 #home.on{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(10px,2.6vh,32px);max-width:1500px;margin:auto;padding-inline:max(3vw,env(safe-area-inset-left),env(safe-area-inset-right),13px)}
 #app:has(#home.on){background:radial-gradient(ellipse at 30% 14%,#398dff 0%,transparent 63%),linear-gradient(147deg,#1250d7,#123597 58%,#081b5f);isolation:isolate}
 #app:has(#home.on):before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(123deg,transparent 0 8vw,#ffffff06 8vw 11vw)}
-.hubBar,.dock,.hubAction,.questAction,#wallet,#gymTag,#modes,#modes button,#diffHome,#pickDiff,#tourCount,#evtGear,.gameTile,.questCard h3,.questCard button,#difficulties button,#earned div,#earned button,.cupMarks,.days,.cupMarks span{display:flex;align-items:center;gap:10px}
+.hubBar,.dock,.hubAction,.questAction,#wallet,#gymTag,#modes,#diffHome,#pickDiff,#tourCount,#evtGear,.gameTile,.questCard h3,.questCard button,#difficulties button,#earned div,#earned button,.cupMarks,.days,.cupMarks span{display:flex;align-items:center;gap:10px}
 .hubBar{width:100%;gap:clamp(6px,1.1vw,18px);padding:6px 8px 6px 6px;border-radius:60px;background:#081c60cd;box-shadow:0 2px 0 #679aff77,inset 0 1px 0 #fff2}
 .hubBar #faceBtn,.cog{width:clamp(44px,7.8vh,72px);height:clamp(44px,7.8vh,72px);border-radius:50%;overflow:hidden;flex:none;background:linear-gradient(#b2efff,#4a87ec);border:3px solid #fff}
 #faceBtn img,#faceBtn svg{width:100%;height:100%;object-fit:cover}
@@ -43,7 +43,7 @@
 #pick .app .eventStars svg{height:14px;width:14px;aspect-ratio:auto}
 #pick .eventStars,#tourList b{display:flex;gap:1px;align-items:center}
 #modes{justify-content:center;flex-wrap:wrap}
-#modes button{min-height:43px;padding:7px 15px;background:#11286c99;font-weight:600;border-radius:23px;gap:6px}
+#floorPlan[hidden]{display:none!important}
 #pickDiff,#tourCount{background:#0b236e;gap:6px}
 #pick[data-route=crazy] #pickDiff,#pick[data-route=lab] #pickDiff,#playKind[hidden],#pick[data-route=party] #tourCount,#pick[data-route=lab] #tourCount,#tourCount[hidden]{display:none!important}
 #pick .bar{width:min(100%,1100px);margin-inline:auto;justify-content:center}

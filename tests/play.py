@@ -12,7 +12,8 @@ base = os.environ.get('GAME_URL', 'http://127.0.0.1:8765')
 out = Path(os.environ.get('OUT', '/tmp/fliptest'))
 out.mkdir(parents=True, exist_ok=True)
 choices = {
-    'floor': None, 'pommel': 'Circles and flairs', 'rings': 'Muscle-up, L-sit',
+    'floor': ('Back tuck', 'Front tuck', 'Back pike', 'Double back'),
+    'pommel': 'Circles, 3 flairs', 'rings': 'Muscle-up, L-sit',
     'vault': 'Tsukahara tucked', 'pbars': 'L-sit, handstand', 'highbar': 'Kip and flyaway',
 }
 
@@ -24,7 +25,8 @@ controls = """() => {
         document.querySelector('#hint').innerText,
         ring.style.opacity==='1' ? parseFloat(ring.style.transform.slice(6)) : null,
         !document.querySelector('#wob').hidden,
-        document.querySelector('#flash.show')?.textContent
+        document.querySelector('#flash.show')?.textContent,
+        !document.querySelector('#pick').hidden
     ];
 }"""
 
@@ -42,6 +44,8 @@ def play(app):
         p.click('[data-hub=routines]')
     p.click(f'#apps [data-a="{app}"]')
     assert p.locator('#playKind').is_hidden()
+    if app == 'floor':
+        assert p.locator('[data-plan="open"]').get_attribute('aria-pressed') == 'true'
     p.evaluate('window.lastRoutine = null')
     p.click('#goBtn')
     p.wait_for_selector('#play.ready')
@@ -49,22 +53,34 @@ def play(app):
     pad = frame.locator('#main').bounding_box()
     x, y = pad['x'] + pad['width']/2, pad['y'] + pad['height']/2
     p.mouse.click(x, y, delay=35)
-    if choices[app]:
-        frame.locator('button[data-i]:visible').filter(has_text=choices[app]).first.click(timeout=15000)
+    # Open Floor offers a choice on every pass. Other events use one routine card.
+    picks = list(choices[app]) if app == 'floor' else [choices[app]]
+    cards = frame.locator('#pick button[data-i]:visible')
 
     down, shots, last, last_snap = False, 0, None, 0
     for i in range(650):
         if p.url.endswith('#results'):
             break
-        action, hint, scale, wobble, feedback = frame.evaluate(controls)
+        action, hint, scale, wobble, feedback, picking = frame.evaluate(controls)
+        if picking:
+            assert picks, 'Unexpected move picker'
+            if down:
+                p.mouse.up()
+                down = False
+            title = picks.pop(0)
+            cards.filter(has_text=title).first.click(timeout=15000)
+            print('Selected', title)
+            continue
         if last != (action, hint, feedback):
             last = (action, hint, feedback)
             print(i, *last)
-        if down and not wobble and action not in ('FASTER', 'HOLD', 'TABLE', 'LET GO'):
+        # Keep running until the timing ring appears, then press again for the punch.
+        if down and not wobble and (action not in ('FASTER', 'HOLD', 'PUNCH', 'TABLE', 'LET GO')
+                                    or (scale and action in ('FASTER', 'PUNCH', 'TABLE'))):
             p.mouse.up()
             down = False
         if action == 'LET GO' and down:
-            if app == 'vault':
+            if app in ('vault', 'floor'):
                 try:
                     frame.wait_for_function(
                         "()=>document.querySelector('#timingCue:not([hidden])')?.textContent==='OPEN'",
@@ -80,7 +96,7 @@ def play(app):
             p.mouse.down()
             down = True
         elif not down and scale and scale < 1.38:
-            if action == 'TABLE':
+            if action in ('PUNCH', 'TABLE'):
                 p.mouse.move(x, y)
                 p.mouse.down()
                 down = True
@@ -97,6 +113,7 @@ def play(app):
         p.mouse.up()
     p.wait_for_selector('#results.on', timeout=6500)
     result = p.evaluate('window.lastRoutine')
+    assert not picks, ('Missing routine choices', picks)
     expected = 'hbar' if app == 'highbar' else app
     assert result and result['apparatus'] == expected and not result.get('free'), result
     assert math.isfinite(result['final']) and result['final'] >= 0, result

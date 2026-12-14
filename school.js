@@ -59,6 +59,9 @@
     done.add(key(event,plan.kind,plan.id));
     shell().store.set('lessons',[...done]);
   }
+  function unfinished(event,move){
+    return move.tier==='Start' && !done.has(key(event,'skill',move.id));
+  }
   function nextLesson(launch=false){
     // Start with the guided midair link, then mix floor combos with
     // apparatus drills. Visit each apparatus before moving up a skill level.
@@ -77,12 +80,15 @@
         return launch ? technique(event) : tile('data-drill="'+event+'"',icon('technique',48),title,'Up next · '+shell().APP[event].n,'sc-first');
     }
     const skills=events.map(event=>Mastery.lessons(event));
-    for(let i=0;i<Math.max(...skills.map(group=>group.length));i++){
-      for(const [j,event] of events.entries()){
-        const move=skills[j][i];
-        if(move && move.tier==='Start' && !done.has(key(event,'skill',move.id)))
-          return launch ? skill(event,move.id,move.title) : tile('data-skill="'+move.id+'" data-event="'+event+'"',icon('training',48),move.title,
-            'Up next · '+shell().APP[event].n,'sc-first');
+    for(const level of Mastery.levels){
+      const rows=skills.map(moves=>moves.filter(move=>move.level===level));
+      for(let i=0;i<Math.max(...rows.map(row=>row.length));i++){
+        for(const [j,event] of events.entries()){
+          const move=rows[j][i];
+          if(move && unfinished(event,move))
+            return launch ? skill(event,move.id,move.title) : tile('data-skill="'+move.id+'" data-event="'+event+'"',icon('training',48),move.title,
+              'Up next · '+shell().APP[event].n+' · '+level,'sc-first');
+        }
       }
     }
     if(launch)return shell().show('school',false);
@@ -93,16 +99,29 @@
     const first=tile('data-hub="first" id="quickFlip"',icon('spin',48),'First flip',
       replay?'Play the tutorial again.':'Land your first back flip.',replay?'':'sc-first');
     return (replay?nextLesson():first)+
-      tile('data-school="skill"',icon('training'),'Skill School','Learn one move at a time.')+
+      tile('data-school="skill"',icon('training'),'Skill School','Pick any move, from Beginner to Elite.')+
       tile('data-school="combo"',icon('endless'),'Combo Training','Link moves on Floor.')+
       tile('data-school="technique"',icon('technique'),'Technique drills','Master timing and control.')+
       tile('data-hub="skills"',icon('skills'),'Trick Book','Watch tricks and track medals.')+(replay?first:'');
   }
   function skills(){
     const tabs=Object.keys(drills).map(event=>`<button data-apparatus="${event}" aria-pressed="${app===event}">${shell().appSvg(event)}${shell().APP[event].n}</button>`).join('');
-    const moves=window.Mastery.lessons(app).map(({id,title,tier})=>
-      `<button class="sc-move" data-skill="${id}">${icon('play',21)}<b>${title}</b>${tier==='Start'?'':`<span aria-label="${tier}" title="${tier}">${icon(tier==='Diamond'?'diamond':'medal',20)}${tier}</span>`}</button>`).join('');
-    return `<div class="sc-tabs" role="group" aria-label="Apparatus">${tabs}</div><div class="sc-moves">${moves}</div>`;
+    const moves=Mastery.lessons(app);
+    const suggested=moves.find(move=>unfinished(app,move));
+    const links=Mastery.levels.map(level=>`<button data-jump="${level}">${level}</button>`).join('');
+    const groups=Mastery.levels.map(level=>{
+      const row=moves.filter(move=>move.level===level);
+      const total=row.filter(move=>!unfinished(app,move)).length;
+      const cards=row.map(move=>{
+        const {id,title,tier}=move;
+        const badge=tier!=='Start'?icon(tier==='Diamond'?'diamond':'medal',20)+tier:
+          move===suggested?'Up next':unfinished(app,move)?'':icon('check',20)+'Done';
+        return `<button class="sc-move" data-skill="${id}">${icon('play',21)}<b>${title}</b><span>${badge}</span></button>`;
+      }).join('');
+      return `<section><h3 tabindex="-1" id="sc-${level}">${level}<small>${total} / ${row.length}</small></h3><div class="sc-moves">${cards}</div></section>`;
+    }).join('');
+    return `<div class="sc-tabs" role="group" aria-label="Apparatus">${tabs}</div>
+      <nav class="sc-links" aria-label="Jump to skills">${links}</nav>${groups}`;
   }
   function combos(){
     return lines.map(([id,title,moves],i)=>tile(`data-combo="${i}"`,`<b>${i+1}</b>`,title,
@@ -123,6 +142,11 @@
     if(!button)return;
     const d=button.dataset;
     if(d.school)render(d.school);
+    if(d.jump){
+      const section=document.getElementById('sc-'+d.jump);
+      section.focus({preventScroll:true});
+      section.scrollIntoView({block:'start'});
+    }
     if(d.apparatus){
       app=d.apparatus;
       render('skill');

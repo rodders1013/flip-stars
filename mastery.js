@@ -43,26 +43,78 @@
       'double back':'Double back tuck flyaway', 'double back dismount':'Double back tuck flyaway'
     }
   };
-  // The same IDs launch the physics moves in Free Play and score Flip Rush tricks.
-  const ids = {
-    floor:{
-      jump:'Straight jump',starJump:'Star jump',forwardRoll:'Forward roll', handstand:'Handstand', cartwheel:'Cartwheel', roundoff:'Round-off',
-      backHandspring:'Back flick', backFull:'Full twist', backDoubleFull:'Double twist', backLayout:'Back layout',
-      backTuck:'Back tuck', backPike:'Back pike', doublePike:'Double pike', doubleBack:'Double back', tripleBack:'Triple back',
-      frontTuck:'Front tuck',frontPike:'Front pike',frontLayout:'Front layout',frontFull:'Front full',frontDoubleFull:'Front double full',
-      doubleFront:'Double front',frontHandspring:'Front handspring',tuckJump:'Tuck jump',straddleJump:'Straddle jump',
-      splitJump:'Split leap',pikeJump:'Pike jump',wolfJump:'Wolf jump',sissone:'Sissone',ringJump:'Ring jump',
-      tuckJumpFull:'Tuck jump full turn',jumpDoubleTurn:'Double turn jump'
-    },
-    pommel:{mrCircles:'Double leg circle',phCircles:'Double leg circle',phCircles5:'Double leg circle',phScissors2:'Scissors',phScissors:'Scissors',phScissors4:'Scissors',mrFlairs3:'Flair',phFlairs3:'Flair',phFlairs5:'Flair'},
-    pbars:{pbSwing:'Parallel bar swing',pbLsit:'L-sit',pbDismount:'Dismount',pbHandstand:'Swing to handstand',pbBackSalto:'Back salto dismount',pbBackPike:'Back pike dismount',pbBackLayout:'Back layout dismount'},
-    rings:{rgCross:'Iron cross',rgSwing:'Big swing',rgSupport:'Kip to support',rgPikeInverted:'Pike inverted hang',rgFlyaway:'Flyaway tuck',rgFlyawayLayout:'Flyaway layout',rgFlyawayPike:'Flyaway pike',rgLsit:'L-sit',rgInverted:'Inverted hang',rgDoubleBack:'Double back dismount'},
-    vault:{vaultHandspring:'Handspring',vaultHalf:'Handspring half turn',vaultFull:'Handspring full',vaultTsuk:'Tsukahara tucked',vaultTsukPike:'Tsukahara piked',vaultYurchenkoTuck:'Yurchenko tucked',vaultYurchenkoPike:'Yurchenko piked',vaultFrontTuck:'Front tuck vault',vaultFrontLayout:'Layout vault',vaultFrontTuckFull:'Tuck full vault',vaultRoche:'Double front vault'},
-    highbar:{hbSwing:'High bar swing',hbTkatchev:'Tkatchev',hbKipCast:'Kip to support',hbFlyaway:'Flyaway tuck',hbFlyawayLayout:'Flyaway layout',hbFlyawayPike:'Flyaway pike',hbFullTwist:'Full twisting flyaway',hbDoubleBack:'Double back tuck flyaway',hbGiant:'Giant swing'}
+  // Recommendations only. Medal paths above stay stable as the library grows.
+  const levels=['Beginner','Intermediate','Advanced','Elite'];
+  const library={
+    floor:[
+      {jump:'Straight jump',starJump:'Star jump',tuckJump:'Tuck jump',straddleJump:'Straddle jump',forwardRoll:'Forward roll',
+       backwardRoll:'Backward roll',cartwheel:'Cartwheel',headstand:'Headstand',scale:'Scale',arabesque:'Arabesque',
+       jumpHalfTurn:'Jump half turn'},
+      {handstand:'Handstand',roundoff:'Round-off',splitJump:'Split leap',frontSplits:'Front splits',straddleSplits:'Straddle splits',
+       frontWalkover:'Front walkover',backWalkover:'Back walkover',bridgeKickover:'Bridge kickover',jumpFullTurn:'Full turn jump',
+       pikeJump:'Pike jump',wolfJump:'Wolf jump',sissone:'Sissone',diveRoll:'Dive roll',frontHandspring:'Front handspring',
+       backHandspring:'Back flick',backTuck:'Back tuck',frontTuck:'Front tuck'},
+      {handstandLong:'Handstand hold',pressHandstand:'Press handstand',endoRoll:'Endo roll',handstandRoll:'Handstand forward roll',
+       pressRoll:'Press and roll',needleScale:'Needle scale',yScale:'Y scale',ringJump:'Ring jump',tuckJumpFull:'Tuck jump full turn',
+       jumpDoubleTurn:'Double turn jump',aerial:'Aerial cartwheel',whip:'Whip back',backPike:'Back pike',
+       frontPike:'Front pike',backLayout:'Back layout',frontLayout:'Front layout',backHalf:'Back half',
+       frontHalfLayout:'Front layout half',barani:'Barani',backFull:'Full twist',backFullTuck:'Back tuck full',
+       frontFull:'Front full',back1_5:'Back 1½',rudi:'Rudi',doubleBack:'Double back'},
+      {backDoubleFull:'Double twist',frontDoubleFull:'Front double full',back2_5:'Back 2½',tripleFull:'Triple full',
+       doublePike:'Double pike',doubleLayout:'Double layout',doubleFront:'Double front',doubleFrontPike:'Double front pike',
+       doubleFrontHalf:'Double front half-out',fullIn:'Full-in',fullInPike:'Full-in pike',doubleDouble:'Double-double',
+       tripleBack:'Triple back'},
+    ],
+    pommel:[
+      {mrCircles:'Double leg circle',phCircles5:'5 circles'},
+      {phScissors2:'Scissors',mrFlairs3:'Flair'},
+      {phScissors4:'4 scissors',phFlairs3:'3 flairs'},
+      {phFlairs5:'5 flairs'},
+    ],
+    rings:[
+      {rgSwing:'Big swing',rgPikeInverted:'Pike inverted hang'},
+      {rgSupport:'Kip to support',rgLsit:'L-sit',rgInverted:'Inverted hang',rgFlyaway:'Flyaway tuck'},
+      {rgRearLever:'Back lever',rgFrontLever:'Front lever',rgFlyawayPike:'Flyaway pike',rgFlyawayLayout:'Flyaway layout',
+       rgFlyawayHalf:'Half twist flyaway',rgFullTwist:'Full twist flyaway'},
+      {rgCross:'Iron cross',rgDoubleBack:'Double back dismount',rgDoublePike:'Double back pike',rgDoubleLayout:'Double layout',
+       rgFullIn:'Full-in',rgDoubleFull:'Double full flyaway'},
+    ],
+    vault:[
+      {vaultHandspring:'Handspring',vaultPike:'Piked handspring'},
+      {vaultHalf:'Handspring half turn',vaultFull:'Handspring full',vaultFrontTuck:'Front tuck vault',
+       vaultFrontPike:'Front pike vault',vaultYurchenkoTuck:'Yurchenko tucked'},
+      {vaultYurchenkoPike:'Yurchenko piked',vaultYurchenkoLayout:'Yurchenko layout',vaultFrontLayout:'Layout vault',
+       vaultFrontTuckHalf:'Handspring front tuck ½',vaultFrontTuckFull:'Tuck full vault',vaultTsuk:'Tsukahara tucked',
+       vaultTsukPike:'Tsukahara piked',vaultTsukLayout:'Tsukahara layout'},
+      {vaultFrontFull:'Handspring front full',vaultFrontLayoutHalf:'Handspring front layout ½',vaultYurchenkoFull:'Yurchenko full',
+       vaultYurchenko1_5:'Yurchenko 1½',vaultYurchenkoDouble:'Yurchenko double full',vaultTsukFull:'Tsukahara full',
+       vaultKasamatsu:'Kasamatsu',vaultRoche:'Double front vault',vaultRocheHalf:'Double front ½ tucked',
+       vaultDoubleFrontPike:'Handspring double front pike'},
+    ],
+    pbars:[
+      {pbSwing:'Parallel bar swing',pbLsit:'L-sit'},
+      {pbDismount:'Dismount',pbFrontUprise1:'Front uprise',pbBackUprise1:'Back uprise',pbHandstand:'Swing to handstand'},
+      {pbHandstandLong:'Handstand (3 s)',pbBackSalto:'Back salto dismount',pbBackPike:'Back pike dismount',
+       pbBackLayout:'Back layout dismount'},
+      {pbDoubleBack:'Double back dismount',pbDoublePike:'Double pike dismount',pbDiamidov:'Diamidov',
+       pbHealy:'Healy'},
+    ],
+    highbar:[
+      {hbSwing:'High bar swing',hbKipCast:'Kip to support'},
+      {hbGiant:'Giant swing',hbFlyaway:'Flyaway tuck',hbKip:'Kip, cast to handstand'},
+      {hbFlyawayPike:'Flyaway pike',hbFlyawayLayout:'Flyaway layout',hbFlyawayHalf:'Half twist flyaway',
+       hbFullTwist:'Full twisting flyaway',hbFull1_5:'1½ twist flyaway'},
+      {hbTkatchev:'Tkatchev',hbDoubleBack:'Double back tuck flyaway',hbDoubleFull:'Double full flyaway',
+       hbDoublePike:'Double back pike',hbDoubleLayout:'Double layout',hbFullIn:'Full-in',hbFullInLayout:'Full-in layout',
+       hbDoubleDouble:'Double-double layout'},
+    ],
   };
+  const ids=Object.fromEntries(Object.entries(library).map(([app,rows])=>[app,Object.assign({},...rows)]));
+  // Equivalent IDs reported by the horse and Flip Rush.
+  Object.assign(ids.pommel,{phCircles:ids.pommel.mrCircles,phScissors:ids.pommel.phScissors2});
   const rushOnly={
     pommel:{mrPass:'Pommel pass',phPass:'Flank off'},
-    pbars:{pbRunOff:'Run off'},vault:{vaultPike:'Piked handspring'},
+    pbars:{pbRunOff:'Run off'},
     floor:{boing:'Big bounce',trampFront:'Super front flip',trampPike:'Super pike',trampLayout:'Super layout',
       trampFull:'Super twister',trampDoubleFull:'Super double twist',trampDoubleF:'Super double front',
       trampTriple:'Triple front',trampBack:'Super back flip',trampDouble:'Super double back'}
@@ -92,6 +144,7 @@
   function moveName(app,move) {
     const label=String(move.name||'').trim();
     const n=norm(label);
+    if(/Swing$/.test(move.id) && ids[app][move.id])return ids[app][move.id];
     if (!n || ['drop off','no score','salute','finish','swing','swings'].includes(n)) return '';
     const byName=paths[app].flat().find(s=>norm(s)===n);
     if (byName) return byName;
@@ -295,7 +348,8 @@
       const tree=paths[event], all=tree.flat();
       const won=all.filter(n=>rank(get(event,n))).length;
       const padMoves=event==='floor'&&sig()?sig().ids.map(id=>ids.floor[id]).filter(n=>n&&!all.includes(n)):[];
-      const extra=Object.entries({...book(),...pending}).filter(([k])=>k.startsWith(event+'|')).map(([,v])=>v.name).filter(n=>!all.includes(n)&&!padMoves.includes(n));
+      const earned=Object.entries({...book(),...pending}).filter(([k])=>k.startsWith(event+'|')).map(([,v])=>v.name);
+      const extra=[...new Set([...Object.values(ids[event]),...earned])].filter(n=>!all.includes(n)&&!padMoves.includes(n));
       const next=all.find(n=>!rank(get(event,n)));
       selected ||= next || all.find(n=>rank(get(event,n))<4) || all[0];
       const branch=(row,sideways=false)=>`<div class="ms-branch ${sideways?'ms-path':''}">${row.map(n=>node(n,next)).join('')}</div>`;
@@ -347,9 +401,9 @@
     root().scrollTop=y;
   });
   function lessons(app){
-    const moves=paths[app].flat();
-    if(app==='floor')moves.unshift('Straight jump','Star jump','Split leap','Front tuck');
-    return moves.map(title=>({id:skillId(app,title),title,tier:labels[rank(get(app,title))]}));
+    return library[app].flatMap((row,level)=>Object.entries(row).map(([id,title])=>({
+      id,title,level:levels[level],tier:labels[rank(get(app,title))]
+    })));
   }
-  window.Mastery={open,close,record,rush,tryMove,lessons};
+  window.Mastery={levels,open,close,record,rush,tryMove,lessons};
 })();

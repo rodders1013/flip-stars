@@ -90,11 +90,6 @@ h1,h2,h3{margin:0;font-weight:700;line-height:1.05}
 .name .nclr{flex:none;width:60px;height:60px;border-radius:50%;background:#fff;color:var(--ink);font-size:30px;font-weight:700;box-shadow:0 5px 0 #b9c6e8}
 @media(orientation:portrait){.mk{flex-direction:column}.mk .prev{flex:none;height:34vh}}
 
-/* age */
-.ladder{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
-.rung{min-height:76px;border-radius:22px;background:var(--glass);font-weight:700;font-size:22px;display:flex;flex-direction:column;justify-content:center;align-items:center;border:4px solid transparent}
-.rung small{font-size:14px;font-weight:500;opacity:.8}
-.rung.sel{background:#fff;color:var(--ink);border-color:var(--sun)}
 .info{background:var(--glass);border-radius:22px;padding:14px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .info b{color:var(--sun)}
 
@@ -328,7 +323,9 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 <section class="scr" id="pick" aria-label="Pick apparatus">
   <div class="top"><button class="back" aria-label="Back"></button><h2 id="pickTitle">Routines</h2><button id="pickDiff" data-hub="difficulty"></button><button id="tourCount" aria-label="All-around stars"></button><button id="pickControls" aria-label="Controls" data-controls data-icon="tap"><span>Controls</span></button></div>
   <div id="modes">
-    <button id="ageChip"></button>
+    <div id="floorPlan" class="playkind" role="group" aria-label="Floor routine" hidden>
+      <button data-plan="open">Choose moves</button><button data-plan="set">Set routine</button>
+    </div>
     <span id="playGuide"></span>
   </div>
   <div class="body"><div class="apps" id="apps"></div></div>
@@ -376,16 +373,6 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
   <div class="bar"><button class="go" data-back>Done</button></div>
 </section>
 
-<!-- AGE -->
-<section class="scr" id="age" aria-label="My level">
-  <div class="top"><button class="back" aria-label="Back"></button><h2>Pick your level</h2></div>
-  <div class="body" style="display:flex;flex-direction:column;gap:14px">
-    <div class="ladder" id="ladder"></div>
-    <div class="info" id="ageInfo"></div>
-  </div>
-  <div class="bar"><button class="go" data-back>Done</button></div>
-</section>
-
 <!-- SKILLS -->
 <section class="scr" id="skills" aria-label="Skills gallery">
   <div class="top"><button class="back" aria-label="Back"></button><h2>Skills</h2><span class="chip" id="skCount"></span></div>
@@ -427,7 +414,6 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
     <div class="grp"><h3>Grown-ups</h3>
       <button class="hold" id="hold"><i></i><span>Hold for 2 seconds</span></button>
       <div class="grown" id="grown">
-        <div class="row"><button class="btn" data-go="age">Rules and level</button></div>
         <div class="row"><button class="btn" id="resetBtn" style="background:var(--coral);color:#fff;box-shadow:0 5px 0 #b33">Reset scores and career</button></div>
       </div>
     </div>
@@ -439,7 +425,7 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 <!-- tweak sheet -->
 <div class="sheet" id="tweak"><div>
   <h3 id="twTitle">Pommel</h3>
-  <span class="lbl" id="twSub">Auto fits the equipment to your age.</span>
+  <span class="lbl" id="twSub">Choose your equipment.</span>
   <div class="pick3" id="twOpts"></div>
   <button class="go" id="twDone">Done</button>
 </div></div>
@@ -475,7 +461,9 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const store={get(k,d){try{const v=localStorage.getItem('gymui-'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('gymui-'+k,JSON.stringify(v))}catch(e){}}};
 
-const S=Object.assign({name:'Albert',skin:'#e0ac69',hair:'#3b2412',hs:'short',top:'#e63946',pants:'#ffffff',mode:'fun',app:'floor',level:'l2',look:'comic',auto:true,full:false},store.get('s',{}));
+const S=Object.assign({name:'Albert',skin:'#e0ac69',hair:'#3b2412',hs:'short',top:'#e63946',pants:'#ffffff',mode:'fun',app:'floor',look:'comic',auto:true,full:false},store.get('s',{}));
+// Older profiles used a shared level selector. Career keeps its own save.
+if('level' in S){delete S.level;store.set('s',S)}
 if(!['easy','normal','expert'].includes(S.difficulty))S.difficulty=S.mode==='real'?'expert':'easy';
 const baseMode=()=>S.difficulty==='expert'?'real':'fun';
 S.mode=baseMode();
@@ -520,12 +508,6 @@ const APP={
 };
 const appSvg=(k,c='')=>`<svg viewBox="0 0 120 80" class="${c}" aria-hidden="true">${APP[k].svg}</svg>`;
 const star=on=>`<svg data-earned="${on}" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21.1l1.5-7L2 9.3l7-.8z" fill="${on?'#ffd23f':'#d5ddf0'}" stroke="${on?'#d99a00':'#b9c6e8'}" stroke-width="1.5"/></svg>`;
-/* ---------- levels ---------- */
-const LEVELS=[
- {k:'l1',n:'Level 1',a:'Under 9'},{k:'l2',n:'Level 2',a:'Under 10'},{k:'l3',n:'Level 3',a:'Under 11'},{k:'l4',n:'Level 4',a:'Under 12'},{k:'l5',n:'Level 5',a:'Under 13'},{k:'l6',n:'Level 6',a:'Under 14'},
- {k:'u12',n:'Under 12',a:'Junior'},{k:'u14',n:'Under 14',a:'Junior'},{k:'u16',n:'Under 16',a:'Junior'},{k:'u18',n:'Under 18',a:'Junior'},{k:'sen',n:'Senior',a:'Like the Olympics'}];
-const lv=()=>LEVELS.find(l=>l.k===S.level)||LEVELS[1];
-
 /* ---------- navigation ---------- */
 let hist=[];
 const DRAW={}; /* extra screens register draw functions here */
@@ -536,7 +518,7 @@ function show(id,push=true){
   if(push&&cur)hist.push(cur.id);
   $$('.scr').forEach(s=>s.classList.toggle('on',s.id===id));
   if(location.hash.slice(1)!==id)history.replaceState(null,'','#'+id);
-  ({home:drawHome,pick:drawPick,play:drawPlay,results:drawRes,'my-gymnast':drawMk,age:drawAge,skills:drawSkills,trophies:drawTr,options:drawOpts}[id]||DRAW[id]||(()=>{}))();
+  ({home:drawHome,pick:drawPick,play:drawPlay,results:drawRes,'my-gymnast':drawMk,skills:drawSkills,trophies:drawTr,options:drawOpts}[id]||DRAW[id]||(()=>{}))();
 }
 const back=()=>{if($('#school.on') && window.School?.back())return;show(hist.pop()||'home',false)};
 const backSvg=`<svg viewBox="0 0 30 30"><path d="M18 6l-9 9 9 9" stroke="#0d1b3d" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
@@ -564,16 +546,19 @@ function drawHome(){
   else{$('#homeGym').innerHTML=gym(S,'arena');
   $('#faceBtn').innerHTML=gym(S,'arena').replace('viewBox="0 0 100 160"','viewBox="30 14 40 40"');}
   $('#meName').textContent=S.name;
-  $('#ageChip').textContent=lv().n;
   window.Hub?.refresh();
 }
 $('#playBtn').onclick=()=>show('school');
 $('#faceBtn').onclick=()=>show('my-gymnast');
-$('#ageChip').onclick=()=>show('age');
 
 /* ---------- pick ---------- */
 const APPID={floor:'floor',pommel:'pommel',rings:'rings',vault:'vault',pbars:'pbars',highbar:'hbar'};
 if(!Object.prototype.hasOwnProperty.call(APP,S.app))S.app='floor';
+let setRoutine=false;
+$('#floorPlan').onclick=e=>{
+  const plan=e.target.closest('[data-plan]')?.dataset.plan;
+  if(plan){setRoutine=plan==='set';drawPick()}
+};
 function drawPick(){
   if(route==='weekly')route='routines';
   if(route==='routines')S.play='routine';
@@ -585,58 +570,70 @@ function drawPick(){
   $('#pickTitle').textContent={party:'Friends',lab:'Playground',crazy:'Crazy'}[route]||'Routines';
   $('#pick').dataset.route=route;
   $('#pickDiff').textContent=S.difficulty;
-  $('#ageChip').textContent=lv().n;
   $('#apps').innerHTML=Object.keys(APP).map(k=>`<button class="app${S.app===k?' sel':''}" data-a="${k}">${appSvg(k)}<b>${APP[k].n}</b>${S.play==='free'?'':`<span class="eventStars" aria-label="${card()[k]||0} stars">${icon('star',14).repeat(card()[k]||0)}${icon('empty',14).repeat(3-(card()[k]||0))}</span>`}</button>`).join('');
   $$('#apps .app').forEach(b=>b.onclick=()=>{S.app=b.dataset.a;save();drawPick()});
   $('#pickSum').textContent=APP[S.app].n;
+  const floorChoice=route==='routines' && S.app==='floor';
+  $('#floorPlan').hidden=!floorChoice;
+  for(const b of $$('#floorPlan button')){
+    const selected=(b.dataset.plan==='set')===setRoutine;
+    b.classList.toggle('sel',selected);
+    b.setAttribute('aria-pressed',String(selected));
+  }
+  $('#playGuide').hidden=floorChoice;
   $('#playGuide').textContent=S.play==='free'?'Choose your own moves':'Follow the cues for a score';
   $('#playKind').hidden=route==='routines';
   $$('#playKind button').forEach(b=>{b.classList.toggle('sel',(S.play||'routine')===b.dataset.p);b.onclick=()=>{S.play=b.dataset.p;save();drawPick()}});
   $('#pickSum').textContent+=(S.play==='free'?' · Free play':'');
   {const sb=$('#sizeBtn');
    sb.style.display=S.app==='floor'?'none':'';sb.onclick=()=>openTweak(S.app);
-   sb.innerHTML=`<svg viewBox="0 0 24 24"><path d="M4 20V8M10 20V4M16 20v-9M22 20H2" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><span>Size: ${tw[S.app]==null?'Auto':['Small','Medium','Full'][tw[S.app]]}</span>`;sb.setAttribute('aria-label','Apparatus size')}
+   sb.innerHTML=`<svg viewBox="0 0 24 24"><path d="M4 20V8M10 20V4M16 20v-9M22 20H2" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><span>${sizes(S.app)[sizeIndex(S.app)]}</span>`;sb.setAttribute('aria-label','Apparatus size')}
 }
 $('#goBtn').onclick=()=>route==='party'?window.__party.openSetup():startGame();
 
 /* tweak equipment */
-const TW={floor:['Small','Medium','Full size'],pommel:['Small','Medium','Full size'],rings:['Small','Medium','Full size'],vault:['Small','Medium','Full size'],pbars:['Small','Medium','Full size'],highbar:['Small','Medium','Full size']}; /* maps to embed cfg.size small/medium/full */
-const TWK=['small','medium','full'];
+const TWK=['small','medium'];
 const tw=store.get('tw',{});
+// Medium and full both use the same horse. Show that choice just once.
+const sizes=app=>app==='pommel'?['Mushroom',null,'Horse']:['Small','Medium','Full size'];
+const sizeIndex=app=>sizes(app)[tw[app]]?tw[app]:2;
 function openTweak(k){
   $('#twTitle').textContent=APP[k].n;
-  const cur=tw[k]??-1;
-  $('#twOpts').innerHTML=`<button class="opt${cur<0?' sel':''}" data-i="-1" style="grid-column:1/-1">Auto<small>${lv().n}</small></button>`+TW[k].map((n,i)=>`<button class="opt${cur===i?' sel':''}" data-i="${i}">${n}</button>`).join('');
-  $$('#twOpts .opt').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(i<0)delete tw[k];else tw[k]=i;store.set('tw',tw);openTweak(k);drawPick()});
+  $('#twSub').textContent=k==='pommel'?'Try circles on the mushroom or scissors on the horse.':'Full size is standard.';
+  const cur=sizeIndex(k);
+  $('#twOpts').style.gridTemplateColumns=k==='pommel'?'repeat(2,1fr)':'';
+  $('#twOpts').innerHTML=sizes(k).map((n,i)=>!n?'':`<button class="opt${cur===i?' sel':''}" data-i="${i}">${n}</button>`).join('');
+  $$('#twOpts .opt').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;if(i===2)delete tw[k];else tw[k]=i;store.set('tw',tw);openTweak(k);drawPick()});
   sheet('tweak');
 }
 $('#twDone').onclick=()=>sheet('tweak',false);
 
 /* ---------- play (real game in a frame) ---------- */
-const AGE_MAP={l1:'sw2',l2:'sw2',l3:'sw2',l4:'sw2',l5:'sw2',l6:'sw2',u12:'u12',u14:'u14',u16:'junior',u18:'junior',sen:'senior'};
 const MODE_MAP={fun:'arcade',real:'realistic',crazy:'crazy'};
 const hex=c=>parseInt(String(c).slice(1),16);
 let frame=null,ready=false,pending=false,lastRes=null,loadT=null;
 const E=()=>{try{return frame.contentWindow.__game.embed}catch(e){return null}};
 let nextTrick=null;
 let RUN=null; /* a career routine overrides app/mode/age (apparatus locked to the age group) */
-function cfg(){const c={mode:MODE_MAP[S.mode],age:AGE_MAP[S.level]||'sw2',look:S.auto?'auto':S.look,kit:{top:hex(S.top),shorts:hex(S.pants),skin:hex(S.skin),hair:hex(S.hair),hs:S.hs,design:S.design||'classic'},sound:S.snd!==false,apparatus:APPID[S.app]};
+function cfg(){const c={mode:MODE_MAP[S.mode],look:S.auto?'auto':S.look,kit:{top:hex(S.top),shorts:hex(S.pants),skin:hex(S.skin),hair:hex(S.hair),hs:S.hs,design:S.design||'classic'},sound:S.snd!==false,apparatus:APPID[S.app]};
   if(RUN)Object.assign(c,{apparatus:APPID[RUN.app],mode:RUN.mode,age:RUN.age,appLevel:RUN.appLevel,career:true,airProgress:RUN.airProgress,banner:RUN.banner,look:S.auto?'arena':S.look});
   /* Lab sandbox, Fun and Crazy only, never Real or Career */
   c.play=RUN?(RUN.play||'routine'):(S.play||'routine'); /* practice runs can be free play */
-  if(!RUN&&tw[S.app]!=null)c.size=TWK[tw[S.app]]; /* apparatus size (Career always uses its own) */
+  if(!RUN && ['routines','crazy','party','lab'].includes(route)){
+    if(S.app!=='floor' && sizeIndex(S.app)!==2)c.size=TWK[sizeIndex(S.app)];
+    if(route==='routines' && S.app==='floor' && setRoutine)c.setRoutine=true;
+  }
 
   {const pp=!RUN&&window.__party?.cur();if(pp)c.kit.top=hex(pp.col)} /* party, each player's own colour */
   c.difficulty=RUN?.difficulty||S.difficulty;
   if(!RUN && route==='training' && lesson){
     Object.assign(c,{training:lesson,first:lesson.kind==='first',play:'free',mode:'arcade',difficulty:'easy'});
-    delete c.size;
   }
   if(!RUN && route==='free'){
     Object.assign(c,{freestyle:true,play:'free',mode:S.freeReal?'realistic':'arcade',difficulty:S.freeReal?'expert':'normal'});
   }
   c.competition=!!(RUN&&!RUN.practice)||route==='weekly'||!!window.__party?.on();
-  if(route==='weekly'){delete c.size;c.banner='Weekly cup';}
+  if(route==='weekly')c.banner='Weekly cup';
   labRun=!RUN&&route==='lab';if(labRun)c.sandbox=window.__lab.values();
   return c}
 let labRun=false, attempt=null, replayOptions=null;
@@ -773,7 +770,25 @@ function resStarsN(r){
   return neat>=9?3:neat>=7?2:1;
 }
 const medals=store.get('allAround',{});
-const cardKey=(mode=scoreMode())=>S.level+'-'+mode;
+// Merge each former age card by best event. Never add stars together
+// or award a second bag for a completed tour.
+const cardKey=(mode=scoreMode())=>'open-'+mode;
+function mergeScorecards(){
+  let changed=false;
+  for(const [key,previous] of Object.entries(medals)){
+    const match=/^(?:l[1-6]|u12|u14|u16|u18|sen)-(arcade|normal|realistic|crazy)$/.exec(key);
+    if(!match)continue;
+    const target=cardKey(match[1]), best=medals[target]??={};
+    for(const app of Object.keys(APP)){
+      const stars=previous?.[app];
+      if(Number.isInteger(stars) && stars<=3 && stars>(best[app]||0))best[app]=stars;
+    }
+    delete medals[key];
+    changed=true;
+  }
+  if(changed)store.set('allAround',medals);
+}
+mergeScorecards();
 const card=(mode)=>medals[cardKey(mode)]||{};
 function starCount(mode){
   return Object.keys(APP).reduce((sum,k)=>sum+(card(mode)[k]||0),0);
@@ -945,23 +960,13 @@ function drawMk(){
 }
 $('#dice').onclick=()=>{for(const t of ['Kit','Pants','Skin','Hair','Style']){const m=MK[t];S[m.k]=m.v[Math.floor(Math.random()*m.v.length)]}save();drawMk()};
 
-/* ---------- age ---------- */
-function drawAge(){
-  $('#ladder').innerHTML=LEVELS.map(l=>`<button class="rung${S.level===l.k?' sel':''}" data-l="${l.k}">${l.n}<small>${l.a}</small></button>`).join('');
-  $$('#ladder .rung').forEach(b=>b.onclick=()=>{S.level=b.dataset.l;save();drawAge()});
-  const k=S.level,lvl=lv().n;
-  const txt=k==='l2'?'Play the Level 2 floor routine with Setworks scoring.':/^l[1-6]$/.test(k)?`Play the Level 2 floor routine while we build ${lvl}.`:k==='sen'?'Build your own routine under senior rules.':`Your own routine, judged with ${lvl} rules.`;
-  $('#ageInfo').innerHTML=`${appSvg('floor')}<span style="flex:1;min-width:200px"><b>${lvl}</b>: ${txt}</span>`;
-  $('#ageInfo svg').style.cssText='width:96px;height:64px;flex:none';
-}
-
 /* ---------- skills ---------- */
 // pommel, rings, P-bars, high bar: skill library (letters are working values)
 const LIB={"pommel":[["Scissor forward","A","Swing forward and switch legs over the horse.","",false],["Scissor backward","A","Swing back and switch legs over the horse.","",false],["Scissor to handstand","C","Swing a scissor up to handstand.","",false],["Double leg circle","A","Circle with legs together. Lift one hand at a time.","",false],["Flair (Thomas flair)","B","Circles with the legs straddled wide and high.","Kurt Thomas (USA)",false],["Spindle (1/1 in 1–2 circles)","C","Circles while turning a full 360° on one pommel.","",false],["Russian wendeswing 360°","C","Legs swing round while the body turns a full circle on the hands.","",false],["Russian wendeswing 720°","D","Two full turns in Russian wendeswings.","",false],["Flair to handstand","C","A flair that lifts into a handstand and lowers back to circles.","",false],["Magyar travel","D","Circles that travel forward along the whole horse in three steps.","Zoltán Magyar (HUN)",false],["Sivado travel","D","Circles that travel backward along the whole horse.","János Sivado (HUN)",false],["Tong Fei","D","A travel with a turn from one end of the horse to the other.","Tong Fei (CHN)",false],["Roth","E","A travel that turns while moving along the horse.","Ulrich Roth (GER)",false],["Kehre out dismount","A","Turn out over the end of the horse to land beside it.","",true],["Russian 360° dismount","B","Turn a full circle and land beside the horse.","",true],["Flair to handstand, 1/1 turn dismount","D","Rise to handstand, turn, and step down to land.","",true]],"rings":[["Kip to support","A","Swing the legs up to the rings and snap up into support.","",false],["Back uprise to handstand","B","Swing backward and press up through the bottom into a handstand.","",false],["Felge to handstand","B","Swing round backward from support to a handstand.","",false],["L-sit (2 s)","A","Hold your legs out straight to make an L.","",false],["Press to handstand, straight arms","B","Slowly press up to a handstand with straight arms.","",false],["Iron cross (2 s)","B","Arms straight out to the sides, body hanging straight, held still.","",false],["Inverted cross (2 s)","C","An iron cross upside down.","",false],["Planche (2 s)","D","Body straight and level above the rings, arms straight.","",false],["Maltese (2 s)","E","A planche with the arms spread wide, body level with the rings.","",false],["Back uprise to planche","D","Swing up from hang and stop dead in a planche.","",false],["Azarian (felge to cross)","D","Swing round backward and stop in an iron cross.","Albert Azarian (URS)",false],["Honma to cross","D","Swing forward and stop in an iron cross.","Hiroshi Honma (JPN)",false],["Double back tuck dismount","B","Swing, let go, two back flips tucked, land.","",true],["Double back pike dismount","C","Two back flips piked.","",true],["Double layout dismount","D","Two back flips stretched.","",true],["Full-in tuck dismount","D","A double back tucked with a full twist on the first flip.","",true]],"pbars":[["Stutz to handstand","B","Swing forward and turn half round into a handstand.","",false],["Diamidov","C","A full pirouette on one arm in handstand.","Sergei Diamidov (URS)",false],["Healy","D","A full turn on one arm while swinging forward from handstand.","Tim Healy (USA)",false],["Press to handstand","A","Lift slowly into a handstand on the bars.","",false],["Moy to support","B","Swing under the bars from upper-arm hang and rise to support.","",false],["Tippelt","C","A swing through the bars into a back salto onto the upper arms.","Sven Tippelt (GER)",false],["Morisue","E","Double front salto from upper-arm hang back to upper arms.","Shinji Morisue (JPN)",false],["Peach basket to handstand","B","Swing down under the bars and back up to handstand.","",false],["Bhavsar","D","An underswing with a salto back to handstand.","Raj Bhavsar (USA)",false],["Belle","E","Underswing with a back salto back into support.","Dimitri Belle (FRA)",false],["Double back tuck dismount","B","Swing up off the end, two back flips tucked, land.","",true],["Double back pike dismount","C","Two back flips piked off the bars.","",true],["Double front pike dismount","D","Two front flips piked off the end of the bars.","",true]],"hbar":[["Pirouette (1/2 turn in handstand)","A","At the top of a giant, turn the body round and change grip.","",false],["Giant with 1/1 turn","B","A full turn on top of the bar during a giant swing.","",false],["Tkatchev straddle","C","Let go, fly backward over the bar with legs straddled, catch.","Alexander Tkatchev (URS)",false],["Tkatchev piked","D","A Tkatchev with legs together, piked.","Alexander Tkatchev (URS)",false],["Kovacs","D","Let go, double back flip over the bar, catch.","Péter Kovács (HUN)",false],["Kolman","F","A Kovacs with a full twist.","Alojz Kolman (TCH)",false],["Cassina","G","A stretched Kovacs with a full twist.","Igor Cassina (ITA)",false],["Stalder to handstand","B","Circle backward round the bar with legs straddled, back to handstand.","Josef Stalder (SUI)",false],["Endo to handstand","B","Circle forward round the bar with legs straddled, back to handstand.","Yukio Endo (JPN)",false],["Adler to handstand","C","Swing through with legs under the hands and rise to handstand.","",false],["Double layout flyaway","C","Let go at the bottom of the swing, two stretched back flips, land.","",true],["Full-in layout flyaway","D","A double layout with a full twist on the first flip.","",true],["Double-double layout","E","Two stretched back flips with two full twists.","",true],["Double back tuck flyaway","B","Two tucked back flips from the bottom of the swing.","",true]]};
 const L2S=l=>Math.max(1,Math.min(5,'ABCDEFGHIJ'.indexOf(l)+1));
 const fromLib=a=>LIB[a].map(([n,v,h,nm])=>[n,L2S(v),h+(nm?' Named after '+nm+'.':''),v]);
 const SK={
- floor:[['Forward roll',1,'Tuck up small and roll forward, then stand up without hands.'],['Cartwheel',1,'Hand, hand, foot, foot, sideways in a straight line.'],['Handstand',1,'Kick up, stack hips over shoulders, squeeze and hold.'],['Round-off',2,'Like a cartwheel, but feet snap together and land facing back.'],['Back flick',3,'Jump backwards onto your hands and snap your feet over. Also called a back handspring.'],['Back tuck',3,'Jump up, pull knees to chest, flip backwards and land.'],['Front tuck',3,'Punch off both feet, tuck tight and flip forwards.'],['Back layout',4,'A back flip with the body kept long and straight.'],['Full twist',4,'A straight back flip with one full turn in the air.'],['Double back',5,'Two back flips in one jump. Senior level.']],
+ floor:[['Forward roll',1,'Tuck up small and roll forward, then stand up without hands.'],['Cartwheel',1,'Hand, hand, foot, foot, sideways in a straight line.'],['Handstand',1,'Kick up, stack hips over shoulders, squeeze and hold.'],['Round-off',2,'Like a cartwheel, but feet snap together and land facing back.'],['Back flick',3,'Jump backwards onto your hands and snap your feet over. Also called a back handspring.'],['Back tuck',3,'Jump up, pull knees to chest, flip backwards and land.'],['Front tuck',3,'Punch off both feet, tuck tight and flip forwards.'],['Back layout',4,'A back flip with the body kept long and straight.'],['Full twist',4,'A straight back flip with one full turn in the air.'],['Double back',5,'Two back flips in one jump.']],
  vault:[['Straight jump',1,'Run, hit the board and jump up tall onto the mats.'],['Handspring',2,'Run, both hands on the table, flip over and land on your feet.'],['Tsukahara',4,'A round-off onto the table, then a back flip off.'],['Yurchenko',4,'Round-off onto the board, back handspring onto the table, then flip off.'],['Kasamatsu',5,'A Tsukahara with a twist, named after Shigeru Kasamatsu.']],
  pommel:fromLib('pommel'),rings:fromLib('rings'),pbars:fromLib('pbars'),highbar:fromLib('hbar')};
 const DIFF=['','Easy','Easy','Medium','Hard','Super hard'],DCOL=['','#d6f7ea','#d6f7ea','#fff1bf','#ffd9cc','#f3d6ff'];
@@ -992,7 +997,7 @@ let trT='realistic';
 function drawTr(){
   $$('#trTabs .tab').forEach(b=>{b.classList.toggle('sel',b.dataset.t===trT);b.onclick=()=>{trT=b.dataset.t;drawTr()}});
   $('#pbs').innerHTML=Object.keys(APP).map(k=>{const v=BEST[k]?.[trT];return `<div class="pb">${appSvg(k,'a')}<div><span class="lbl">${APP[k].n} best</span><b>${v?v.toFixed(3):'Not yet'}</b></div></div>`}).join('');
-  $('#trNote').textContent=starCount(trT)===18?'All-around champ! All 18 stars are yours.':'All-around · '+starCount(trT)+' / 18 stars at this level';
+  $('#trNote').textContent=starCount(trT)===18?'All-around champ! All 18 stars are yours.':'All-around · '+starCount(trT)+' / 18 stars';
 }
 
 /* ---------- options ---------- */
@@ -1024,7 +1029,7 @@ Object.assign(window.__shell,{E,
 });
 Object.assign(window.__shell,{resStarsN,isLab:()=>labRun});
 /* boot */
-const valid=['home','arcade','school','events','pick','my-gymnast','age','skills','trophies','career','options'];
+const valid=['home','arcade','school','events','pick','my-gymnast','skills','trophies','career','options'];
 const start=valid.includes(location.hash.slice(1))?location.hash.slice(1):'home';
 show(start,false);
 if(start!=='home')hist=['home'];

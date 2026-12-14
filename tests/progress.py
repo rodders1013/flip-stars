@@ -20,6 +20,17 @@ with sync_playwright() as w:
     # test exercises the actual renderer separately.
     p.route("**/floor.html*", lambda route: route.fulfill(content_type="text/html", body="""<body><script>window.__game={embed:{start(c){parent.lastConfig=c},pause(){}}};parent.postMessage({type:"gym:ready"},"*");</script></body>"""))
     p.goto(url,wait_until='domcontentloaded')
+    # A former Level 1 player keeps the best result per event, not a sum
+    # of stars from overlapping cards. The old selector no longer affects play.
+    p.evaluate('''()=>{
+        localStorage.setItem('gymui-s',JSON.stringify({level:'l1',name:'Jo'}));
+        localStorage.setItem('gymui-allAround',JSON.stringify({
+          'l1-normal':{rings:2,floor:1},'sen-normal':{rings:1,floor:3},'u14-normal':{vault:3}
+        }));
+    }''')
+    p.reload(wait_until='domcontentloaded')
+    assert p.evaluate("starCount('normal')===8 && starCount()===0 && __shell.S.name==='Jo' && !('level' in __shell.S)")
+    assert p.locator('#ageChip,#age,[data-go=age]').count()==0
     p.evaluate('__shell.ensureFrame()')
     p.wait_for_function('!!__shell.E()')
     # The shell must keep lab physics, lessons and record attempts isolated.
@@ -30,6 +41,7 @@ with sync_playwright() as w:
     p.click('#labSheet [data-p="1"]')
     p.click('#labDone')
     p.click('#goBtn')
+    assert p.evaluate("!('age' in lastConfig) && !lastConfig.career")
     assert p.evaluate('lastConfig.sandbox.gravity<1 && !lastConfig.freestyle')
     def quit_game():
         p.evaluate('pauseGame()')
@@ -67,6 +79,23 @@ with sync_playwright() as w:
     p.click('.arcadeAction')
     p.click('[data-hub=routines]')
     assert p.locator('#playKind').is_hidden()
+    p.click('#apps [data-a=floor]')
+    p.click('[data-plan=set]')
+    p.click('#goBtn')
+    assert p.evaluate("lastConfig.setRoutine && !lastConfig.career")
+    quit_game()
+    p.click('[data-plan=open]')
+    p.click('#goBtn')
+    assert p.evaluate("!lastConfig.setRoutine && !('age' in lastConfig) && !lastConfig.appLevel")
+    quit_game()
+    p.click('#apps [data-a=pommel]')
+    p.click('#sizeBtn')
+    assert p.locator('#twOpts .sel').inner_text()=='Horse'
+    p.click('#twOpts [data-i="0"]')
+    p.click('#twDone')
+    p.click('#goBtn')
+    assert p.evaluate("lastConfig.size==='small' && !('age' in lastConfig)")
+    quit_game()
     def result(app,score,**kw):
         r=dict(apparatus=app,modeKey='arcade',final=score,d=.5,e=score-.5,**kw)
         p.evaluate("""m => {
@@ -105,7 +134,7 @@ with sync_playwright() as w:
     assert p.locator('#tourNext').inner_text()=='Wear Champion'
     p.click('#tourNext')
     p.reload(wait_until='domcontentloaded')
-    assert p.evaluate("__shell.S.design==='champion' && starCount()===18")
+    assert p.evaluate("__shell.S.design==='champion' && starCount()===18 && starCount('normal')===8")
     p.click('.arcadeAction')
     p.click('[data-hub=routines]')
     p.click('#pickDiff');p.click('[data-diff=expert]')
@@ -121,7 +150,13 @@ with sync_playwright() as w:
     # Resume a meet across a reload and verify that one win grants one bag.
     p.click('#resHome')
     p.click('#careerGo')
+    p.click('#crUnlocks')
+    assert 'Under 10' in p.locator('#nwBody').inner_text()
+    p.click('#nwGo')
     p.click('#crStart')
+    p.click('#cpGo')
+    p.wait_for_selector("#play.ready")
+    assert p.evaluate("lastConfig.career && lastConfig.age==='sw2' && lastConfig.appLevel==='u8' && !lastConfig.size")
     p.evaluate("Career.onResult({final:20})")
     p.reload(wait_until='domcontentloaded')
     p.click('#careerGo')

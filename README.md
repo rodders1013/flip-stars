@@ -12,9 +12,11 @@ This repository contains a static release with changes applied after generation.
 
 ## Journey edition
 
-Start in **Training** with First flip. Follow the hand on the action wheel, then try Skill School, Combo Training or Technique drills. Open the Trick Book to watch a move and check your medals.
+Start in **Training** with First flip. Follow the hand on the action wheel, then try Skill School, Combo Training or Technique drills. Skill School groups moves into Beginner, Intermediate, Advanced and Elite. Pick any move or follow the next lesson at the top. Open the Trick Book to watch a move and check your medals.
 
 In **Arcade**, tap any of the six apparatus to start Free Play. Pick Routines for a judged score and stars. You’ll also find Flip Rush, Time Attack, Crazy, Course Builder, Friends and Lab here.
+
+Outside Career, your age never limits your moves. Free Play and Training start on standard equipment. In Routines, choose your own floor passes or follow a set routine. Tap the equipment button to change size or try the mushroom. Moves that need a specific apparatus use it automatically.
 
 Your best score and longest combo appear under each event. Tap the goal before your first scored move to change it or play without one. Earn a stamp for each new goal you clear per event each day. Three stamps earn a Training Bag. Discover your first secret combo on each event for a Silver Bag.
 
@@ -50,6 +52,8 @@ A 5-move combo unlocks Quiff. Reach 15 for Crest. Equip them in Gymnast under St
 
 ## Career
 
+Age groups belong to Career. Start at Under 8, learn set routines and work towards senior competition. Tap the next unlock on the map to preview new moves, equipment or meets. Each graduation shows your next goals. Practising advanced moves elsewhere builds mastery without skipping qualifications.
+
 Compete in 25 meets across ten stages. The first club meet has three events. Later meets bring tougher routines, stronger rivals and closer scores. Finish in the top four to qualify, then complete each season final to move up. The Champions League Final and Legends Final both require gold.
 
 On Easy and Normal, early meets give you more time in the air. This help fades as you progress through the 25 meets. Career practice and rematches use the pace of the selected meet. Every event in that meet has the same level of help, even if you retry or resume later.
@@ -58,7 +62,7 @@ A meet keeps its difficulty, equipment and rival scores when you leave and resum
 
 ## All-around challenge
 
-In Arcade → Routines, tap the star counter on the event picker to see your best stars and jump into your weakest event. Earn three stars on each of the six apparatus in one mode and level to unlock the Champion kit. Your best run stays on your device. Free Play and Lab runs do not change the card.
+In Arcade → Routines, tap the star counter on the event picker to see your best stars and jump into your weakest event. Earn three stars on each of the six apparatus on one difficulty to unlock the Champion kit. Returning players keep their best stars per event and difficulty across all former age groups. Your best run stays on your device. Free Play and Lab runs do not change the card.
 
 The smaller ring beside your gymnast follows the same timing as the blue button. Tap on NOW. When you see OPEN, let go. The score breakdown shows the judges’ marks and missed moves.
 

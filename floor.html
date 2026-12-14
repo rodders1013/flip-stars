@@ -79,10 +79,10 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #menu h1{margin:0;font-size:40px;font-weight:800;line-height:1}
 #menu .sub{color:var(--dim);font-size:17px;margin:2px 0 14px}
 .lbl{font-size:14px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:.6px;margin:10px 0 6px}
-#ages,#apps{display:flex;flex-wrap:wrap;gap:8px}
-#apps{margin-top:4px}#apps button{border:0;border-radius:14px;background:#ffffff1c;padding:8px 20px;font-size:22px;font-weight:800;min-height:52px}
+#apps{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+#apps button{border:0;border-radius:14px;background:#ffffff1c;padding:8px 20px;font-size:22px;font-weight:800;min-height:52px}
 #apps button[aria-pressed=true]{background:var(--acc);color:#1b1400}
-#pick{position:fixed;inset:auto 0 calc(env(safe-area-inset-bottom) + 190px);display:flex;flex-wrap:wrap;gap:14px;justify-content:center;z-index:3;padding:0 12px}
+#pick{position:fixed;inset:auto 0 calc(env(safe-area-inset-bottom) + 190px);z-index:3}
 #pick[hidden]{display:none}
 #tray{position:fixed;left:0;right:0;bottom:calc(max(env(safe-area-inset-bottom),var(--sab,0px)) + 170px);display:flex;gap:10px;overflow-x:auto;padding:6px 14px;z-index:3;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 #tray[hidden]{display:none}
@@ -91,11 +91,9 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media(max-width:480px){#tray:has(.book) button{padding:7px 10px;font-size:15px;min-height:44px}#tray:has(.book){gap:5px;padding-inline:6px}}
 #tray button.pass{background:#ffd23f}#tray button.hold{background:#9be7ff}#tray button.dis{background:#ff9fb2}#tray button.end{background:#2b3358;color:#fff}
 
-#pick button{border:0;border-radius:18px;padding:14px 20px;font-size:24px;font-weight:800;min-height:84px;min-width:min(200px,28vw);box-shadow:0 6px 0 #0006;background:var(--ink);color:#0a1230}
-#pick button small{display:block;font-size:15px;font-weight:600;opacity:.75}
-#ages button{border:0;border-radius:12px;background:#ffffff1c;padding:8px 14px;font-size:19px;font-weight:700;min-height:46px}
-#ages button[aria-pressed=true]{background:var(--ink);color:#0a1230}
-#ageNote{color:var(--dim);font-size:16px;margin-top:6px}
+#pick button{border:0;border-radius:18px;padding:8px;line-height:1.15;font-size:20px;overflow-wrap:anywhere;font-weight:800;min-height:84px;box-shadow:0 6px 0 #0006;background:var(--ink);color:#0a1230}
+#pick button small{display:block;margin-top:3px;font-size:15px;font-weight:600;opacity:.75}
+#eventNote{color:var(--dim);font-size:16px;margin-top:6px}
 #modes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:6px}
 .modecard{border:0;border-radius:18px;padding:16px 10px 12px;text-align:center;font-weight:800;font-size:28px;line-height:1.05;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:0 6px 0 #0006}
 .modecard:active{transform:translateY(3px);box-shadow:0 3px 0 #0006}
@@ -161,7 +159,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   #hype{top:calc(max(env(safe-area-inset-top),var(--sat)) + 96px)}#hype:not([hidden])+#clock{top:calc(max(env(safe-area-inset-top),var(--sat)) + 126px)}
   #call{min-height:0;margin-top:4px}
   #pick{bottom:calc(max(env(safe-area-inset-bottom),var(--sab)) + 160px)}
-  #pick button{min-width:min(160px,42vw);padding:10px 12px;font-size:20px;min-height:70px}
+  #pick button{min-height:70px}
   #clock,#fig{display:none}
   #steps span.now~span~span{display:none}
   #skill{font-size:30px}
@@ -174,13 +172,23 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   #steps span{flex:none;white-space:nowrap}
   #steps span.done{display:none}
   #pick{bottom:auto;top:calc(max(env(safe-area-inset-top),var(--sat)) + 84px);left:calc(max(env(safe-area-inset-left),var(--sal)) + 10px);right:calc(max(env(safe-area-inset-right),var(--sar)) + 150px)}
-  #pick button{min-height:58px;padding:6px 12px;font-size:19px;min-width:min(170px,26vw)}#pick{gap:10px}
+  #pick button{min-height:58px;font-size:19px}
   #skill{font-size:26px}#fig{font-size:15px}#land{font-size:18px}
   #clock,#fig{display:none}
   #steps span.now~span~span{display:none}
   #tray{bottom:auto;top:calc(max(env(safe-area-inset-top),var(--sat)) + 84px);right:calc(max(env(safe-area-inset-right),var(--sar)) + 150px)}
   #tray button{font-size:16px;min-height:46px;padding:6px 12px}
   #mid{font-size:14px}
+}
+/* Full move lists stay reachable on short phones and in landscape. */
+#pick:not([hidden]){
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,42vw),1fr));
+  max-width:1040px;margin:auto;max-height:calc(100vh - 290px);max-height:calc(100dvh - 290px - var(--sat) - var(--sab));
+  gap:10px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
+  padding:12px;background:#081a52df;border-radius:18px
+}
+@media(max-height:520px){
+  #pick:not([hidden]){max-height:calc(100vh - 102px);max-height:calc(100dvh - 102px - var(--sat) - var(--sab))}
 }
 </style>
 <style>
@@ -229,9 +237,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
     <h1 id="menuTitle">Floor</h1>
     <div class="sub">Pick an event, then tap a mode.</div>
     <div id="apps"></div>
-    <div class="lbl">Age group</div>
-    <div id="ages"></div>
-    <div id="ageNote"></div>
+    <div id="eventNote"></div>
     <div class="lbl">Mode</div>
     <div id="modes">
       <button class="modecard m-arcade" data-m="arcade"><span class="ic"><span data-pictogram="arcade"></span></span>Easy<small>Gentler landings</small><em id="best-arcade"></em></button>
@@ -692,6 +698,8 @@ const RULESETS = {
   crazy: { id: 'crazy', short: 'Crazy', label: 'Crazy rules', amended: false, shortTable: 'fig', multiReq: false, uncapped: true, floor: 'full',
     note: 'Code-style D with letters past J, then multiplied by Hype.' },
 };
+const SET_RULES = { ...RULESETS.sw2, id:'set', label:'Set routine', short:'Set' };
+const OPEN_RULES = { ...RULESETS.senior, label:'Open', short:'Open' };
 const AGE_ORDER = ['sw2', 'u12', 'u14', 'junior', 'senior'];
 
 const SHORT = {
@@ -1786,10 +1794,15 @@ const VAULT_START = -14;      // where the run starts (line u, metres; table cen
 const LEVEL_FOR = { sw2: 'sw2', u12: 'u12', u14: 'u14', junior: 'junior', senior: 'senior', crazy: 'senior' };
 // Career can ask for a specific apparatus level (embed cfg.appLevel: 'u8', 'sw1', 'sw2', 'sw3', 'u12', 'u14', 'junior', 'senior').
 let APP_LEVEL = null;
-// player's "Apparatus size" setting outside Career (embed cfg.size: 'small' | 'medium' | 'full'); null = follow the age group
+// player's "Apparatus size" setting outside Career (embed cfg.size: 'small' | 'medium' | 'full'); null = competition size
 const SIZE_LEVELS = { small: 'sw2', medium: 'u12', full: 'senior' };
 let SIZE_LEVEL = null;
 function appLevel() {
+  // A selected trick can require a different rig. Keep the saved size intact.
+  if(!careerRun && APP==='pommel'){
+    if(TRICK?.id==='mrFlairs3')return 'sw2';
+    if(TRICK?.id?.startsWith('ph'))return 'senior';
+  }
   const l = APP_LEVEL || SIZE_LEVEL || LEVEL_FOR[rules.id] || 'senior';
   // the physics vault always has a table: levels that vault onto a safety mat use the Level 2 vault until physics supports that
   if (APP === 'vault' && APPAR.levelById(l)?.apparatus?.vault?.noTable) return 'sw2';
@@ -2135,15 +2148,16 @@ function stFinish2(s) {
 }
 
 // ---------- pass: pick, run, rings, hold / let go ----------
+function eligible(move) {
+  return !careerRun || rules.uncapped || !move.min || AGE_ORDER.indexOf(rules.id) >= AGE_ORDER.indexOf(move.min);
+}
 function passChoices(s) {
   const lib = [...PASS_LIB[s.back ? 'back' : 'front'], ...(movesExtra('floorPasses')?.[s.back ? 'back' : 'front'] || [])];
-  const ai = AGE_ORDER.indexOf(rules.id);
-  const allowed = lib.filter(p => rules.uncapped || !p.min || ai >= AGE_ORDER.indexOf(p.min));
+  const allowed = lib.filter(eligible);
   const usedNames = new Set(G.elements.filter(e => e.credited).map(e => e.name));
   const nameOf = p => recogniseSalto(rules, saltoRec(p.salto)).name;
-  const fresh = allowed.filter(p => !usedNames.has(nameOf(p)) || p.tag);
-  const pool = fresh.length ? fresh : allowed;
-  const pick = [...new Set([pool[0], pool[Math.max(0, pool.length - 2)], pool[pool.length - 1]])];
+  // Keep every eligible pass available. Previously used passes sort last.
+  const pick = allowed.sort((a,b)=>Number(usedNames.has(nameOf(a)))-Number(usedNames.has(nameOf(b))));
   return pick.map(p => ({ ...p, rec: recogniseSalto(rules, saltoRec(p.salto)), used: usedNames.has(nameOf(p)) }));
 }
 function saltoRec(id, shape, r) {
@@ -2160,7 +2174,7 @@ function stPass2(s) {
     prompt('', `<b>${s.tip}</b>: pick your salto`);
     const p = $('pick');
     p.innerHTML = opts.map((o, i) => `<button data-i="${i}">${o.label}<small>${o.rec.letter || ''}${o.rec.letter ? ' · ' : ''}${o.sub || (o.moves.length ? (s.back ? 'round-off, flick' : 'handspring') : 'from a run')}${o.used ? ' · done before' : ''}</small></button>`).join('');
-    p.hidden = false;
+    p.hidden = false; p.scrollTop = 0;
     for (const b of p.querySelectorAll('button')) b.onclick = () => { sfx('ui.select'); p.hidden = true; readyRun2(s, opts[+b.dataset.i]); };
   };
   if (G.i <= 1) go(); else fadeCut(go);
@@ -2499,21 +2513,28 @@ function apPlace() {
 function apRoutine() { return [{ kind: 'salute2', label: 'Salute' }, { kind: 'app2', label: 'Routine' }, { kind: 'finish2', label: 'Finish' }]; }
 const apLib = () => Object.fromEntries([...SKILLS[APP], ...(movesExtra('skills')?.[APP] || [])].map(s => [s.id, s]));
 function stApp2() {
-  const ai = AGE_ORDER.indexOf(rules.id), lib = apLib();
-  const all = [...APP_ROUTINES[APP], ...(movesExtra(APP) || [])].filter(r => (rules.uncapped || !r.min || ai >= AGE_ORDER.indexOf(r.min)) && (!r.on || r.on === (AP && AP.mush ? 'mush' : 'horse')));
-  // up to 4 cards: the 2 hardest element combos (levers, kips, Tkatchev...) and the 2 hardest of the rest, easiest first
+  const lib = apLib();
+  const all = [...APP_ROUTINES[APP], ...(movesExtra(APP) || [])].filter(r => eligible(r) && (!careerRun || !r.on || r.on === (AP && AP.mush ? 'mush' : 'horse')));
   const val = o => Object.values(o.els).reduce((t, id) => t + (lib[id]?.v ? letterVal(lib[id].v) : 0), 0);
-  const top = l => l.sort((x, y) => val(x) - val(y)).slice(-2);
-  const opts = [...top(all.filter(o => o.combo)), ...top(all.filter(o => !o.combo))].sort((x, y) => val(x) - val(y));
+  const opts = all.sort((x,y)=>val(x)-val(y));
   G.phase = 'choose';
   prompt('', `<b>${APPS[APP]}</b>: pick your routine`);
   const p = $('pick');
   const tag = o => { const ls = [...new Set(Object.values(o.els))].map(id => lib[id]?.v).filter(Boolean); return ls.length ? ls.join('+') + ' · ' : ''; };
   p.innerHTML = opts.map((o, i) => `<button data-i="${i}">${o.label}<small>${tag(o)}${o.sub}</small></button>`).join('');
-  p.hidden = false;
+  p.hidden = false; p.scrollTop = 0;
   for (const b of p.querySelectorAll('button')) b.onclick = () => { sfx('ui.select'); p.hidden = true; apReady(opts[+b.dataset.i]); };
 }
+// Switch the physical rig and its rendered model together before the mount.
+function fitPommel(on){
+  if(careerRun || APP!=='pommel' || !on || on===(AP.mush?'mush':'horse'))return;
+  SIZE_LEVEL=on==='mush'?'sw2':'senior';
+  buildEnv(rules);
+  newRun2();
+  apPlace();
+}
 function apReady(choice) {
+  fitPommel(choice.on);
   G.phase = 'ready';
   prompt('TAP', `<b>${choice.label}</b><br>Tap to ${APP === 'pommel' ? 'start' : 'jump to the ' + (APP === 'hbar' ? 'bar' : APP === 'rings' ? 'rings' : 'bars')}`);
   G.onPress = () => {
@@ -2585,9 +2606,11 @@ function apResult(id, r) {
   let s = elId && lib[elId];
   if (isDis && r.downgraded) s = disDowngraded(r, s);
   if (isDis) P.judged = true;
-  const name = s ? s.name : GY.SKILLS[id]?.name || id;
+  // Pommel series share a judging code but count separately for season goals.
+  const name = /^ph(Flairs|Circles|Scissors)\d+$/.test(id) ? GY.SKILLS[id].name : s?.name || GY.SKILLS[id]?.name || id;
   if (isDis && r.downgraded && !fell) flash('SAFER DISMOUNT', 'bad');
-  let noKick=false;
+  const swingDrill = Training.drill===id && /Swing$/.test(id);
+  let noKick=swingDrill && !(P.elKicks>0);
   if (s) {
     /* live-play: a swing element he never kicked (rings came and went, no good tap) was not his: no value, 0.5 off */
     noKick = !isDis && !APP_HOLDS.has(id) && modeKey !== 'crazy' && (P.elCues || 0) > 0 && !(P.elKicks > 0);
@@ -2605,7 +2628,7 @@ function apResult(id, r) {
   else if (r.ded && !APP_HOLDS.has(id)) addDed(`${name}: form (${r.landing || 'faults'})`, r.ded);
 
   if (modeKey === 'crazy' && (s || isDis)) { if (fell) G.hype = 1; else { G.hype = Math.min(3, G.hype + 0.2); G.wow += 0.3 + (s ? letterVal(s.v) : 0) + (r.circles || 0) * 0.1; } }
-  if (s || isDis || fell || (G.free && !/Swing$/.test(id) && !/Mount$/.test(id))) {
+  if (s || isDis || fell || swingDrill || (G.free && !/Swing$/.test(id) && !/Mount$/.test(id))) {
     showCall({ name, fig: GY.SKILLS[id]?.fig || '', letter: s ? s.v : '' }, isDis ? { landing: fell ? 'Fall' : cap1(r.landing || 'landed'), ded: fell ? 1 : r.ded || 0, kind: fell ? 'fall' : 'ok' } : null, fell ? 'Fall' : noKick ? 'Missed' : r.lost ? 'Lost balance' : APP_HOLDS.has(id) ? 'Held!' : 'Nice!');
     sfx(fell ? 'crowd.ooh' : 'crowd.applause');
   }
@@ -2670,27 +2693,13 @@ function vaultRec(move) {
   return recogniseVault(rules, 'hs', Math.max(0, (d.saltos || 1) - 1), d.shape || 'layout', Math.round((d.twists || 0) * 2));
 }
 function stVault2() {
-  // Fun/Crazy outside Career: every vault can be picked at any age (Chris 19:20, wanted a Tsukahara at U10). Real and Career stay age-correct.
-  const open = !APP_LEVEL && modeKey !== 'realistic';
-  if (rules.setworks && !open) return v2VaultReady(VAULT_LIB[0]);
-  const ai = AGE_ORDER.indexOf(rules.id), ok = o => rules.uncapped || !o.min || ai >= AGE_ORDER.indexOf(o.min);
-  const all = [...VAULT_LIB, ...(movesExtra('vault') || [])];
-  // up to 2 from each vault family (handsprings, Tsukaharas...) so a new family doesn't push the others off the card:
-  // the hardest ones allowed at this age, topped up (Fun/Crazy only) with the easiest ones from older ages
-  const fams = {};
-  for (const o of all) { const r = vaultRec(o.move); (fams[r.family] = fams[r.family] || []).push([r.value, o]); }
-  const opts = Object.values(fams).flatMap(l => {
-    l.sort((x, y) => x[0] - y[0]);
-    const mine = l.filter(x => ok(x[1])).slice(-2);
-    return open ? [...mine, ...l.filter(x => !ok(x[1]))].slice(0, 2) : mine;
-  }).sort((x, y) => x[0] - y[0]).map(x => x[1]);
-  // Setworks: the set vault (handspring into a dive roll) is always the first card
-  if (rules.setworks && !opts.includes(VAULT_LIB[0])) { const i = opts.findIndex(o => vaultRec(o.move).family === 'hs'); opts.splice(i < 0 ? 0 : i, i < 0 ? 0 : 1); opts.unshift(VAULT_LIB[0]); }
+  if (rules.setworks) return v2VaultReady(VAULT_LIB[0]);
+  const opts = vaultCards().sort((a,b) => vaultRec(a.move).value - vaultRec(b.move).value);
   G.phase = 'choose';
   prompt('', '<b>Vault</b>: pick your vault');
   const p = $('pick');
   p.innerHTML = opts.map((o, i) => `<button data-i="${i}">${o.label}<small>${vaultRec(o.move).value.toFixed(1)} · ${o.sub}</small></button>`).join('');
-  p.hidden = false;
+  p.hidden = false; p.scrollTop = 0;
   for (const b of p.querySelectorAll('button')) b.onclick = () => { sfx('ui.select'); p.hidden = true; v2VaultReady(opts[+b.dataset.i]); };
 }
 function v2VaultReady(choice) {
@@ -2847,13 +2856,13 @@ const FREE_FLOOR = [
 ];
 // on the bar: e = element (queued while he swings), d = dismount (hold, let go to land)
 const FREE_BARS = {
-  hbar: [{ label: 'Swing', id: 'hbSwing', opts: { swings: 2 } }, { label: 'Giant', id: 'hbGiant', opts: { n: 1 } },
-    { label: 'Flyaway tuck', id: 'hbFlyaway', d: true }, { label: 'Flyaway layout', id: 'hbFlyawayLayout', d: true },
-    { label: 'Full twist off', id: 'hbFullTwist', d: true }, { label: 'Double back off', id: 'hbDoubleBack', d: true }],
+  hbar: [{ label: 'Swing', id: 'hbSwing', opts: { swings: 2 } }, { label: 'Giant', id: 'hbGiant', min: 'u12', opts: { n: 1 } },
+    { label: 'Flyaway tuck', id: 'hbFlyaway', d: true }, { label: 'Flyaway layout', id: 'hbFlyawayLayout', min: 'u12', d: true },
+    { label: 'Full twist off', id: 'hbFullTwist', min: 'u14', d: true }, { label: 'Double back off', id: 'hbDoubleBack', min: 'u14', d: true }],
   pbars: [{ label: 'Swing', id: 'pbSwing', opts: { swings: 2 } }, { label: 'L-sit', id: 'pbLsit', hold: true }, { label: 'Handstand', id: 'pbHandstand', hold: true },
-    { label: 'Jump off', id: 'pbDismount', d: true }, { label: 'Back salto off', id: 'pbBackSalto', d: true }],
+    { label: 'Jump off', id: 'pbDismount', d: true }, { label: 'Back salto off', id: 'pbBackSalto', min: 'u12', d: true }],
   rings: [{ label: 'Swing', id: 'rgSwing', opts: { swings: 2 } }, { label: 'Pike inverted', id: 'rgPikeInverted', hold: true }, { label: 'Inverted hang', id: 'rgInverted', hold: true },
-    { label: 'Flyaway tuck', id: 'rgFlyaway', d: true }, { label: 'Flyaway layout', id: 'rgFlyawayLayout', d: true }],
+    { label: 'Flyaway tuck', id: 'rgFlyaway', d: true }, { label: 'Flyaway layout', id: 'rgFlyawayLayout', min: 'u12', d: true }],
 };
 // skills.js ids credited for each physics move in free play (same mapping as the routine cards)
 const FREE_ELS = {
@@ -2863,6 +2872,10 @@ const FREE_ELS = {
   pommel: { mrCircles: 'circle', phCircles: 'circle' },
 };
 
+const vaultCards = () => [...VAULT_LIB, ...(movesExtra('vault') || [])].filter(eligible);
+const barCards = () => [...FREE_BARS[APP], ...(movesExtra('free')[APP] || [])].filter(eligible);
+const circleCounts = () => eligible({min:'u12'})?[5,10,20]:[5,10];
+const pommelCards = () => (movesAdapt().freePommel || []).filter(f=>eligible(f) && (!careerRun || f.on===(AP.mush?'mush':'horse')));
 // Pick a specific Free Play move using the same cards, physics and judging as the tray.
 let freestyleEnabled = false;
 let BOOK=false, TRICK=null;
@@ -2874,7 +2887,6 @@ function practise(id,loop){
   if(!bookSession())return;
   const {fp,landed}=G;
   TRICK={id,loop};
-  if(id==='phScissors2')APP_LEVEL='senior';
   gzStop();blStop();
   newRun();
   // A change of trick keeps the scorecard, but starts a fresh timing log.
@@ -2883,32 +2895,36 @@ function practise(id,loop){
   Freestyle.attach(fp);
   updateScore();
 }
+const floorCards = () => [...FREE_FLOOR,...(movesExtra('free').floor || [])];
+function floorStep(card){
+  if(card.kind==='pass')return {kind:'pass2',label:card.label,back:card.back,go:1,tip:card.label,choice:card};
+  if(card.kind==='hold')return {...card,kind:'hold2'};
+  return {kind:'move2',id:card.id,label:card.label};
+}
 function practiceStep(id){
-  if(APP==='floor'&&id==='jump')return {kind:'move2',id,label:'Straight jump'};
   if(APP==='floor'){
-    const o=[...FREE_FLOOR,...(movesExtra('free').floor||[])].find(c=>(c.id||c.move||c.salto)===id);
-    if(!o)return;
-    if(o.kind==='pass')return {kind:'pass2',label:o.label,back:o.back,go:1,tip:o.label,choice:o};
-    if(o.kind==='hold')return {...o,kind:'hold2'};
-    return {kind:'move2',id,label:o.label};
+    const card=floorCards().find(c=>(c.id||c.move||c.salto)===id);
+    return card && floorStep(card);
   }
   if(APP==='vault'){
-    const choice=[...VAULT_LIB,...(movesExtra('vault')||[])].find(o=>o.move===id);
+    const choice=vaultCards().find(o=>o.move===id);
     if(choice)return {kind:'fvault',label:choice.label,choice};
     return;
   }
   if(APP==='pommel'){
     if(id==='mrCircles')return {kind:'fapp',label:'Circles',choice:APP_ROUTINES.pommel[0]};
-    if(id==='mrFlairs3'&&!AP.mush)id='phFlairs3';
-    const move=movesAdapt().freePommel.find(o=>o.id===id);
-    if(move)return {kind:'fapp',label:move.label,choice:{label:move.label,moves:[{id}],dis:null,els:{[id]:move.lib}}};
+    if(id==='phCircles5')return {kind:'fapp',label:'5 circles',choice:{label:'5 circles',moves:[{id}],dis:null,els:{[id]:'circle'}}};
+    const move=pommelCards().find(o=>o.id===id);
+    if(move)return {kind:'fapp',label:move.label,choice:{on:move.on,label:move.label,moves:[{id}],dis:null,els:{[id]:move.lib}}};
     return;
   }
-  const o=[...FREE_BARS[APP],...(movesExtra('free')[APP]||[])].find(c=>c.id===id);
+  const o=barCards().find(c=>c.id===id);
   if(!o)return;
   const preset=o.d&&APP_ROUTINES[APP].find(c=>c.dis===id && c.moves.length===1);
   const swing=APP==='hbar'?{id:'hbGiant',opts:{n:2}}:{id:APP==='pbars'?'pbSwing':'rgSwing',opts:{swings:4}};
-  const moves=o.d?[swing]:id==='hbTkatchev'?[swing,{id}]:[{id,opts:o.opts}];
+  // Two half-swings can finish before the first kick cue on parallel bars.
+  const opts=id==='pbSwing'?{swings:4}:o.opts;
+  const moves=o.d?[swing]:id==='hbTkatchev'?[swing,{id}]:[{id,opts}];
   return {kind:'fapp',label:o.label,choice:preset||{label:o.label,moves,dis:o.d?id:null,els:FREE_ELS[APP]}};
 }
 
@@ -3051,17 +3067,16 @@ const eventPad = window.eventPad = (() => {
     G.padNext=then;
     G.padCards={};
     if(APP==='vault'){
-      for(const choice of [...VAULT_LIB,...(movesExtra('vault')||[])]){
+      for(const choice of vaultCards()){
         const name=short[choice.move]||choice.label.replace('Tsukahara ','Tsuk ').replace('Yurchenko ','Yur ').replace('tucked','tuck');
         G.padCards[choice.move]={label:choice.label,name,go:()=>then({kind:'fvault',label:choice.label,choice})};
       }
     }else if(APP==='pommel'){
-      for(const n of [5,10,20]){
+      for(const n of circleCounts()){
         const label=n+' circles';
         G.padCards[n]={label,go:()=>then({kind:'fapp',label,choice:{label,moves:[{id:'mrCircles',opts:{n}}],dis:null,els:FREE_ELS.pommel}})};
       }
-      for(const f of movesAdapt().freePommel||[]){
-        if(f.on!==(AP.mush?'mush':'horse'))continue;
+      for(const f of pommelCards()){
         G.padCards[f.id]={label:f.label,name:f.id==='mrFlairs3'?'3 flairs':f.label,go:()=>then(practiceStep(f.id))};
       }
     }
@@ -3076,7 +3091,7 @@ const eventPad = window.eventPad = (() => {
   }
   function bars(P){
     P.padCards={};
-    for(const o of [...FREE_BARS[APP],...(movesExtra('free')?.[APP]||[])]){
+    for(const o of barCards()){
       P.padCards[o.id]={label:o.label,cls:o.d?'dis':o.hold?'hold':'',go:()=>skill(o)};
     }
     if(APP!=='pbars'){
@@ -3274,12 +3289,12 @@ function stFree() {
   if (APP === 'floor') return freeStart();
   if (APP === 'vault') {
     prompt('', 'Pick your <b>next vault</b>');
-    trayShow([...VAULT_LIB, ...(movesExtra('vault') || [])].map(o => ({ label: o.label, go: () => then({ kind: 'fvault', label: o.label, choice: o }) })));
+    trayShow(vaultCards().map(o => ({ label: o.label, go: () => then({ kind: 'fvault', label: o.label, choice: o }) })));
   } else if (APP === 'pommel') {
     prompt('', 'Pick how many <b>circles</b>');
-    const flairs = (movesAdapt().freePommel || []).filter(f => f.on === (AP && AP.mush ? 'mush' : 'horse'));
-    trayShow([...[5, 10, 20].map(n => ({ label: `${n} circles`, go: () => then({ kind: 'fapp', label: `${n} circles`, choice: { label: `${n} circles`, moves: [{ id: 'mrCircles', opts: { n } }], dis: null, els: FREE_ELS.pommel } }) })),
-      ...flairs.map(f => ({ label: f.label, go: () => then({ kind: 'fapp', label: f.label, choice: { label: f.label, moves: [{ id: f.id }], dis: null, els: { ...FREE_ELS.pommel, [f.id]: f.lib } } }) }))]);
+    const flairs = pommelCards();
+    trayShow([...circleCounts().map(n => ({ label: `${n} circles`, go: () => then({ kind: 'fapp', label: `${n} circles`, choice: { label: `${n} circles`, moves: [{ id: 'mrCircles', opts: { n } }], dis: null, els: FREE_ELS.pommel } }) })),
+      ...flairs.map(f => ({ label: f.label, go: () => then({ kind: 'fapp', label: f.label, choice: { on:f.on,label: f.label, moves: [{ id: f.id }], dis: null, els: { ...FREE_ELS.pommel, [f.id]: f.lib } } }) }))]);
   } else {
     prompt('', 'Jump on, then pick <b>any move</b>');
     trayShow([{ label: 'Jump on', cls: 'pass', go: () => then({ kind: 'fapp', label: 'On the ' + APPS[APP], choice: { label: APPS[APP], moves: [], dis: null, els: FREE_ELS[APP], free: true } }) }]);
@@ -3341,7 +3356,7 @@ function stFApp(s) {
 }
 function freeBarTray() {
   const P = G.pass2, wob = modeKey === 'realistic' ? 1 : modeKey === 'crazy' ? 0.8 : 0.6;
-  trayShow([...FREE_BARS[APP], ...(movesExtra('free')?.[APP] || [])].map(o => ({ label: o.label, cls: o.d ? 'dis' : o.hold ? 'hold' : '', go: () => {
+  trayShow(barCards().map(o => ({ label: o.label, cls: o.d ? 'dis' : o.hold ? 'hold' : '', go: () => {
     if (!P.live || P.salto) return;
     if (o.d) {
       trayHide();
@@ -3494,7 +3509,7 @@ function movesAdapt() {
     else if (m.app !== 'pommel') {
       (A.freeEls[m.app] = A.freeEls[m.app] || {})[m.id] = m.lib;
       const hold = !m.dis && APP_HOLDS.has(m.base); if (hold) APP_HOLDS.add(m.id);
-      (A.free[m.app] = A.free[m.app] || []).push({ label: m.name, id: m.id, d: !!m.dis, hold });
+      (A.free[m.app] = A.free[m.app] || []).push({ label: m.name, id: m.id, min:m.min, d: !!m.dis, hold });
       if (m.dis && swingFor[m.app]) (A[m.app] = A[m.app] || []).push({ label: m.name, sub: m.fig, moves: swingFor[m.app], dis: m.id, els: { [m.id]: m.lib }, min: m.min });
     }
   }
@@ -3515,7 +3530,7 @@ function movesAdapt() {
   for (const [label, sub, n, id, on, first] of FL) if (GY.SKILLS[id] && !MV[id]?.wip) {
     const circ = { id: 'mrCircles', opts: { n } };
     (A.pommel = A.pommel || []).push({ label, sub, moves: first ? [{ id }, circ] : [circ, { id }], dis: null, els: { mrCircles: 'circle', phCircles: 'circle', [id]: MV[id]?.lib || 'flair' }, min: MV[id]?.min, combo: true, on });
-    (A.freePommel = A.freePommel || []).push({ label: MV[id]?.name || id, id, on, lib: MV[id]?.lib || 'flair' });
+    (A.freePommel = A.freePommel || []).push({ label: MV[id]?.name || id, id, on, min:MV[id]?.min, lib: MV[id]?.lib || 'flair' });
   }
   // floor passes from the library's tested series (moves.js FLOOR_COMBOS): lead-ins + a final salto, judged like any pass
   // (saltos inside the series are credited too, see floor2.js); series that don't end in a salto (leaps, walkovers) are left out
@@ -4289,11 +4304,9 @@ function blSVG(tier) {
   const c = BL_COL[tier][0];
   return `<svg viewBox="0 0 100 100"><defs><radialGradient id="blg${tier}" cx="38%" cy="32%" r="72%"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="${c}" stop-opacity=".08"/><stop offset=".86" stop-color="${c}" stop-opacity=".28"/><stop offset="1" stop-color="${c}" stop-opacity=".7"/></radialGradient></defs><circle cx="50" cy="50" r="46" fill="url(#blg${tier})" stroke="${c}" stroke-opacity=".9" stroke-width="2.5"/><ellipse cx="33" cy="27" rx="13" ry="7" fill="#fff" opacity=".75" transform="rotate(-32 33 27)"/><circle cx="70" cy="72" r="3.5" fill="#fff" opacity=".5"/>${tier === 2 ? '<path data-gold="1" fill="#fff" stroke="#ce7600" d="M50 14l3 6 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z"/>' : ''}</svg>`;
 }
-// the tricks this age and mode can have: juniors in Real mode do not get doubles yet; everything goes in Fun and Crazy
 function blPool() {
-  const S = GY && GY.SKILLS; if (!S) return [];
-  const young = /u8|u10/.test(String(typeof ageId !== 'undefined' ? ageId : '')) && modeKey === 'realistic';
-  return BL_TRICKS.filter(t => t[1].every(id => S[id]) && !(young && t[2] === 2));
+  const skills = GY?.SKILLS;
+  return skills ? BL_TRICKS.filter(t => t[1].every(id => skills[id])) : [];
 }
 // pick n different tricks: gold turns up more the longer he keeps going, and tricks just seen rarely come straight back
 function blPick(n) {
@@ -4492,11 +4505,23 @@ function applyFloorStyle() {
     GZ.tip=0;gzTip();
   }
   if(Training.active){trayHide();return;}
-  trayShow([{label:'Controls',cls:'blTog',go:()=>{
+  const controls={label:'Controls',cls:'blTog',go:()=>{
     resumeAfterOptions=!paused;
     pauseRun();GamePadUI.open();
-  }}]);
-  if(currentStyle==='buttons'&&!Training.active)window.Signatures?.mount?.();
+  }};
+  // In Free Play the Trick Book supplies the full collection. Other open
+  // sessions (including Lab) need the same moves without a profile.
+  const more=()=>trayShow([{label:'Back',go:compact}, ...floorCards().map(o=>({
+    label:o.label,go:()=>{
+      if(GY.busy || GY.st.ragdoll)return flash('Finish this move first');
+      gzStop();blStop();trayHide();placeAt(1);
+      G.steps.splice(G.i+1,0,floorStep(o),{kind:'free',label:'Free play'});
+      nextStep();
+    }
+  }))]);
+  function compact(){trayShow(!BOOK && !careerRun?[{label:'More',go:more},controls]:[controls])}
+  compact();
+  if(currentStyle==='buttons')window.Signatures?.mount?.();
 }
 function freeStart() {
   freeGestures();
@@ -5106,7 +5131,7 @@ const store = {
   set(k, v) { try { localStorage.setItem('floor-' + k, JSON.stringify(v)); } catch {} },
 };
 let soundOn = store.get('sound', true);
-let ageId = store.get('age', 'sw2');
+let ageId = 'senior', careerRun = false, setRoutine = false;
 let APP = store.get('app', 'floor');           // which apparatus
 const BARS_APPS = new Set(['hbar', 'pbars', 'rings', 'pommel']);
 const APPS = { floor: 'Floor', pommel: 'Pommel', rings: 'Rings', vault: 'Vault', pbars: 'Parallel bars', hbar: 'High bar' };  // playable so far
@@ -5340,7 +5365,7 @@ let trailPts = [];
 
 // ================= game state =================
 const DT = 1 / 120;
-let sim = null, rules = RULESETS[ageId], mode = MODES[modeKey];
+let sim = null, rules = OPEN_RULES, mode = MODES[modeKey];
 // HUD / sheet line: age rules and the menu's mode name (Fun / Real / Crazy), each once
 // Career Under 8 plays Level 2 rules on U8 kit: name the career age, not U10 (QA 02:17)
 const modeTag = () => rules.id === 'crazy' ? 'Crazy' : (APP_LEVEL === 'u8' && rules.setworks ? 'U8 · Setworks Level 1' : rules.label) + ' · ' + mode.name;
@@ -5409,7 +5434,7 @@ const landingGuide = $('landingGuide');
 function flightCue() {
   const pass = G.pass2;
   const floorFlight=G.free && floorButtons() && LT.air && LT.ever;
-  if (!G.v2 || !GY || modeKey === 'realistic' || (!floorFlight && (!pass?.tookOff || pass.roll)) ||
+  if (!G.v2 || !GY || modeKey === 'realistic' || (!floorFlight && (!pass?.live || !pass.tookOff || pass.roll)) ||
       GY.st.ragdoll || !LT.air || (beat && !beat.done)) return;
   const pe = GY.st.livePe;
   if (!Number.isFinite(pe) || pe === 0) return;
@@ -5507,10 +5532,10 @@ function finishLesson(){
   trayHide();
   freeEnd();
 }
-let careerAir, airProgress;
+let airProgress;
 function newRun(retry=false) {
   if(!EMBED)modeKey=store.get('mode','arcade');
-  const spring=AirTime.start({mode:modeKey,training:Training.active,lab:!!SANDBOX,career:careerAir,progress:airProgress});
+  const spring=AirTime.start({mode:modeKey,training:Training.active,lab:!!SANDBOX,career:careerRun,progress:airProgress});
   // Reuse the loaded arena and body on Retry. Replace the move queue and timers,
   // but keep judged work and the repeat counter on this session's scorecard.
   const prior=retry?G:null;
@@ -5537,7 +5562,7 @@ function newRun(retry=false) {
   }else{
     selection = playerSetup(modeKey, EMBED && (runDifficulty || readPlayer('s').difficulty) === 'normal', competition, readPlayer('journey'));
     mode = selection.settings;
-    rules = modeKey === 'crazy' ? RULESETS.crazy : RULESETS[ageId];
+    rules = modeKey === 'crazy' ? RULESETS.crazy : careerRun ? RULESETS[ageId] : setRoutine ? SET_RULES : OPEN_RULES;
     look = lookFor();
     setLine(rules);
     if (sim) { sim.free(); sim = null; }
@@ -5794,15 +5819,12 @@ function renderMenu() {
     b.onclick = () => { APP = id; store.set('app', id); sfx('ui.tap'); renderMenu(); };
     ap.appendChild(b);
   }
-  const ag = $('ages'); ag.innerHTML = '';
-  for (const id of AGE_ORDER) {
-    const b = document.createElement('button'); b.textContent = RULESETS[id].short === 'U10' ? 'U10 · Setworks 2' : RULESETS[id].label;
-    b.setAttribute('aria-pressed', id === ageId);
-    b.onclick = () => { ageId = id; store.set('age', id); sfx('ui.tap'); renderMenu(); };
-    ag.appendChild(b);
-  }
-  $('ageNote').textContent = APP === 'hbar' ? 'Jump to the bar, swing or do giants, then pick a dismount.' : APP === 'pommel' ? 'Circles: tap on each circle. Younger ages use the mushroom.' : APP === 'rings' ? 'Jump to the rings, swing, hold inverted hangs, then fly away.' : APP === 'pbars' ? 'Jump to support, swing, hold an L-sit and a handstand, then dismount.' : APP === 'vault' ? (RULESETS[ageId].setworks ? 'Handspring vault into a dive roll: 1.15 m table, 60 cm landing mat.' : 'Pick handspring or round-off entry, then add saltos and twists.')
-    : RULESETS[ageId].setworks ? 'Setworks Level 2 floor: arabesque, handspring, dive roll, rolls, back flicks.' : 'Your own routine: four tumbling passes you pick, a scale and a press handstand.';
+  $('eventNote').textContent = {
+    hbar:'Swing, kick and choose your dismount.', pommel:'Tap on each circle.',
+    rings:'Swing, hold steady and fly away.', pbars:'Balance, swing and dismount.',
+    vault:'Choose a vault. Tap at the board and the table.',
+    floor:'Pick four passes and balance through two holds.'
+  }[APP];
   $('menuTitle').textContent = APPS[APP];
   $('lookBtn').textContent = 'Look: ' + { auto: 'Auto', arena: 'Arena', comic: 'Comic', neon: 'Neon' }[lookPick];
   $('sndBtn').textContent = soundOn ? 'Sound on' : 'Sound off';
@@ -6083,7 +6105,7 @@ if (EMBED) {
   $('menu').hidden = true;
 } else {
   if (!EMBED) modeKey = store.get('mode', 'arcade');
-  rules = RULESETS[ageId]; look = lookFor(); setLine(rules);
+  rules = OPEN_RULES; look = lookFor(); setLine(rules);
   sim = createSim(RAPIER, 'arcade');
   makeGymnast(sim.list); buildEnv(rules);
   G = { steps: [], i: 0, time: 0, elements: [], deds: [], neutral: [], parts: [], hype: 1, wow: 0 };
@@ -6098,12 +6120,13 @@ requestAnimationFrame(frame);
 const embed = {
   start(cfg = {}) {
     competition = !!cfg.competition;
-    careerAir=!!cfg.career;airProgress=cfg.airProgress;
+    careerRun=!!cfg.career;airProgress=cfg.airProgress;
     runDifficulty = cfg.difficulty;
     if (cfg.apparatus && APPS[cfg.apparatus]) { APP = cfg.apparatus; store.set('app', APP); }
     if (cfg.mode && MODES[cfg.mode]) { modeKey = cfg.mode; store.set('mode', modeKey); }
-    if (cfg.age && RULESETS[cfg.age]) { ageId = cfg.age; store.set('age', ageId); }
+    ageId = careerRun && AGE_ORDER.includes(cfg.age) ? cfg.age : 'senior';
     if (cfg.play) FREE = cfg.play === 'free';
+    setRoutine = !careerRun && !competition && !FREE && APP==='floor' && !!cfg.setRoutine;
     FIRST_FLIP = !!cfg.first && FREE; /* menus thread: first ever play */
     SANDBOX = cfg.sandbox && typeof cfg.sandbox === 'object' && cfg.mode !== 'realistic' && modeKey !== 'realistic' ? cfg.sandbox : null;
     Training.start(EMBED&&FREE&&!cfg.career&&!competition&&!SANDBOX?cfg.training:null,APP,retryLesson,finishLesson);
@@ -6111,9 +6134,8 @@ const embed = {
     freestyleEnabled = !!cfg.freestyle && BOOK && !cfg.training && !cfg.first;
     TRICK=Training.drill?{id:Training.drill,loop:true}:BOOK?cfg.trick||null:null;
     if (cfg.freeInput) GamePadUI.set({mode:cfg.freeInput});
-    APP_LEVEL = cfg.appLevel && APPAR.LEVELS.some(l => l.id === cfg.appLevel) ? cfg.appLevel : null;   // career apparatus level
-    if(/^ph(Scissors|Flairs)/.test(TRICK?.id)) APP_LEVEL='senior';
-    SIZE_LEVEL = !APP_LEVEL && SIZE_LEVELS[cfg.size] || null;   // Apparatus size setting (Small/Medium/Full); Career's appLevel wins
+    APP_LEVEL = careerRun && cfg.appLevel && APPAR.LEVELS.some(l => l.id === cfg.appLevel) ? cfg.appLevel : null;   // career apparatus level
+    SIZE_LEVEL = !careerRun && SIZE_LEVELS[cfg.size] || null;   // Apparatus size setting (Small/Medium/Full); Career's appLevel wins
     BANNER = typeof cfg.banner === 'string' ? cfg.banner.slice(0, 60) : '';             // career event line
     if (cfg.look) { lookPick = cfg.look; store.set('look', lookPick); }
     if (cfg.kit) { Object.assign(KIT, cfg.kit); store.set('kit', KIT); }

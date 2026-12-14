@@ -5,36 +5,36 @@ if (!SH) return;
 const { $, $$, S, store, show, sheet, toast, esc, star, appSvg, APP } = SH;
 
 /* ---------- the career ladder ---------- */
-// lvl = shell level key, age = game rules id, kit = apparatus.js LEVELS id (apparatus locked to the age group)
+// Only Career uses the rules and apparatus keys. Some seasons share a rulebook.
 const CLUB3 = ['floor', 'vault', 'rings'];
 const ALL6 = ['floor', 'pommel', 'rings', 'vault', 'pbars', 'highbar'];   // Olympic order
 const SEASONS = [
-  { n: 'Under 8', lvl: 'l1', age: 'sw2', kit: 'u8', short: 'U8',
-    news: ['Your first season!', 'Set routines start at 10.', 'Start on low rings and bars.'],
+  { n: 'Under 8', age: 'sw2', kit: 'u8', short: 'U8',
+    unlock: 'Set routines', guide: 'Learn on the floor strip and low parallel bars.',
     comps: [['Club competition', 'club', CLUB3], ['South West Level 1', 'region', ALL6], ['Level 1 Final', 'final', ALL6]] },
-  { n: 'Under 10', lvl: 'l2', age: 'sw2', kit: 'sw2', short: 'U10',
-    news: ['Level 2 set routines.', 'The rings and bars just got higher!', 'Try circles on the mushroom.'],
+  { n: 'Under 10', age: 'sw2', kit: 'sw2', short: 'U10',
+    unlock: 'Higher parallel bars', guide: 'The bars rise to 1.70 m. Practise flairs on the mushroom.',
     comps: [['Club competition', 'club', CLUB3], ['South West Setworks', 'region', ALL6], ['National Setworks Final', 'final', ALL6]] },
-  { n: 'Under 12', lvl: 'u12', age: 'u12', kit: 'u12', short: 'U12',
-    news: ['Now you choose the moves!', 'Harder skills score more.', 'Try the full pommel horse.'],
+  { n: 'Under 12', age: 'u12', kit: 'u12', short: 'U12',
+    unlock: 'Full pommel horse', guide: 'Choose your passes on a full floor. Try a handspring full on the 1.20 m vault.',
     comps: [['South West Championships', 'region', ALL6], ['English Championships', 'nat', ALL6], ['British Championships', 'nat', ALL6]] },
-  { n: 'Under 14', lvl: 'u14', age: 'u14', kit: 'u14', short: 'U14',
-    news: ['Under 14 rules.', 'Vault table goes up to 1.25 m.', 'Bigger skills, bigger scores.'],
+  { n: 'Under 14', age: 'u14', kit: 'u14', short: 'U14',
+    unlock: 'Double back on floor', guide: 'Try a twisting flyaway on high bar. Vault rises to 1.25 m.',
     comps: [['South West Championships', 'region', ALL6], ['British Championships', 'nat', ALL6], ['Junior International', 'intl', ALL6]] },
-  { n: 'Under 16', lvl: 'u16', age: 'junior', kit: 'junior', short: 'U16',
-    news: ['Time for junior rules!', 'Full-size equipment!', 'Show off a mix of skills.'],
+  { n: 'Under 16', age: 'junior', kit: 'junior', short: 'U16',
+    unlock: 'Double full on floor', guide: 'Take on junior routines and the 1.35 m vault.',
     comps: [['English Championships', 'nat', ALL6], ['British Championships', 'nat', ALL6], ['Junior European Championships', 'intl', ALL6]] },
-  { n: 'Under 18', lvl: 'u18', age: 'junior', kit: 'junior', short: 'U18',
-    news: ['Last junior year.', 'Face the world’s best juniors.', 'Win to reach seniors!'],
+  { n: 'Under 18', age: 'junior', kit: 'junior', short: 'U18',
+    unlock: 'Junior World Championships', guide: 'Keep junior rules and face the top international field.',
     comps: [['British Championships', 'nat', ALL6], ['Junior European Championships', 'intl', ALL6], ['Junior World Championships', 'world', ALL6]] },
-  { n: 'Senior', lvl: 'sen', age: 'senior', kit: 'senior', short: 'SEN',
-    news: ['Welcome to seniors!', 'Tougher rivals. Bigger skills.', 'The vault is now 1.35 m.'],
+  { n: 'Senior', age: 'senior', kit: 'senior', short: 'SEN',
+    unlock: 'Triple full on floor', guide: 'Use senior scoring and try the Healy on parallel bars.',
     comps: [['British Championships', 'nat', ALL6], ['European Championships', 'intl', ALL6], ['World Championships', 'world', ALL6]] },
-  { n: 'Champions League', lvl: 'sen', age: 'senior', kit: 'senior', short: 'CL',
-    news: ['You made the Champions League!', 'Qualify, then go for gold.', 'The whole world is watching.'],
+  { n: 'Champions League', age: 'senior', kit: 'senior', short: 'CL',
+    unlock: 'Champions League Final', guide: 'Qualify through the World Cup. Win gold in the final.',
     comps: [['British Championships', 'nat', ALL6], ['World Cup', 'world', ALL6], ['Champions League Final', 'olympic', ALL6]] },
-  { n: 'All-time Legend', lvl:'sen', age:'senior', kit:'senior', short:'PRO',
-    news: ['You won the league!', 'Face seven champions.', 'Win the title, then defend it.'],
+  { n: 'All-time Legend', age:'senior', kit:'senior', short:'PRO',
+    unlock: 'Legends Final', guide: 'Beat seven champions for the title. Then defend it.',
     comps: [['Legends Final', 'league', ALL6]] },
 ];
 const NCOMP = SEASONS.reduce((a, s) => a + s.comps.length, 0);
@@ -66,8 +66,20 @@ const EURO = WORLD.filter(w => !['JPN', 'CHN', 'BRA', 'USA', 'KOR', 'CAN', 'AUS'
 
 
 /* ---------- state ---------- */
-const blank = () => ({ v: 1, mode: S.mode === 'real' ? 'real' : 'fun', season: 0, comp: 0, tries: 0, run: null, medals: { g: 0, s: 0, b: 0 }, log: [], won: false, landed: {}, stars: {}, crazy: 0 });
+const blank = () => ({ v: 2, mode: S.mode === 'real' ? 'real' : 'fun', season: 0, comp: 0, tries: 0, run: null, medals: { g: 0, s: 0, b: 0 }, log: [], won: false, landed: {}, stars: {}, crazy: 0 });
 let C = store.get('career', null);
+// Previously, U12 asked for a Tsukahara, which first opens at U14.
+// Credit that goal for players who already reached it. Never award a
+// fictitious landing or count a pre-season record towards a future goal.
+if(C && (C.v ?? 1) < 2){
+  const reached = C.backTo?.season ?? C.season;
+  for(const key of Object.keys(C.landed || {})){
+    if(reached>=2 && /^(vault\|)?tsukahara/i.test(key))C.legacyU12Vault=true;
+    C.landed[key]={through:reached};
+  }
+  C.v=2;
+  store.set('career',C);
+}
 window.Journey?.creditHistory(C?.log||[]);
 const meetKey=(m=C)=>m.season+'-'+m.comp;
 const repeatGold=()=>!!(C?.run && Journey.state.meetClaims[meetKey()]?.gold);
@@ -247,7 +259,10 @@ function drawCareer() {
   const preview = selected !== stage.id;
   const lockedStage = selected > stage.id;
   const nextMeet = meets[preview ? view.start : n];
-  const cap = STAGES[stage.id]?.name;
+  const group = SEASONS[nextMeet.season];
+  const reached = C?.backTo?.season ?? C?.season ?? 0;
+  const unlockIndex = lockedStage ? nextMeet.season : nextMeet.season+1;
+  const upcoming = unlockIndex > reached ? SEASONS[unlockIndex] : null;
   const targetText = lockedStage ? 'Finish Stage '+(view.id-1)+' to unlock' :
     preview ? (C?.run ? 'Finish this meet to replay' : 'Choose a rematch') : C?.backTo ? 'Rematch · Go for gold' :
     done ? 'All-time Legend' : nextMeet.tier === 'olympic' || nextMeet.tier === 'league' ? 'Win gold' :
@@ -279,17 +294,18 @@ function drawCareer() {
   }).join('');
   const prevScroll = $('#crRoute')?.scrollTop;
   $('#crBody').innerHTML = `<nav id="crRoute" aria-label="Career stages">${route}</nav>
-    <section class="cr-panel"><div class="cr-banner"><div><small>Stage ${view.id}</small><h3>${esc(view.name)}</h3></div>${ico('trophy',58)}</div>
+    <section class="cr-panel"><div class="cr-banner"><div><small>Stage ${view.id}${view.name===group.n?'':' · '+esc(group.n)}</small><h3>${esc(view.name)}</h3></div>${ico('trophy',58)}</div>
+    ${upcoming ? `<button class="cr-unlocks" id="crUnlocks">${ico('lock',21)}<span><small>Unlock at ${esc(upcoming.n)}</small><b>${esc(upcoming.unlock)}</b></span>${ico('next',20)}</button>` : ''}
     <div class="cr-rival">${portrait(view)}<div><b>Rival · ${esc(rival)}</b><span>Best at ${APP[view.skill].n} · ${esc(recordVs(rival))}</span></div></div>
     ${prize?`<button id="crLoot" class="cr-loot">${Gear.art(prize.id)}<span>${esc(prize.name)}<small>${cleared()>=view.id?'Unlocked':'Clear Stage '+view.id+' to unlock'}</small></span>${ico('next')}</button>`:''}
     <div class="cr-meets">${panel}</div>
     <div class="cr-preview">
       <div class="cr-eventstrip">${nextMeet.apps.map(a=>`<span>${appSvg(a)}<small>${esc(APP[a].n)}</small></span>`).join('')}</div>
       <b>${targetText}</b>
-      ${preview || !cap ? '' : `<small>Up next · ${esc(cap)}</small>`}
     </div>
     ${C?.backTo && !preview ? '<button class="btn" id="crStopReplay">Leave rematch</button>':''}
     ${medalRow()}</section>`;
+  if(upcoming)$('#crUnlocks').onclick=()=>news(unlockIndex,true);
   if(prize)$('#crLoot').onclick=()=>Gear.preview(prize.id);
   $$('#crRoute [data-stage]').forEach(btn => btn.onclick = () => {
     selected = +btn.dataset.stage;
@@ -342,12 +358,16 @@ $('#crStart').onclick = () => {
 };
 
 /* season start news */
-function news() {
-  const sd = season();
-  $('#nwTitle').textContent = C.season === 7 ? 'Champions League!' : 'Level up!';
-  $('.cr-cake').innerHTML = ico('medal',46);
-  $('#nwBody').innerHTML = `<div class="cr-newage"><span class="chip">${esc(sd.n)}</span></div><ul>${sd.news.map(t => `<li>${esc(t)}</li>`).join('')}</ul><div class="cr-newsk"><b>New skills to learn:</b> ${GOALS[C.season].skills.map(k => esc(k.n)).join(' and ')}</div>`;
+function news(si,preview=false) {
+  const sd = SEASONS[si];
+  $('#nwTitle').textContent = preview ? 'Coming up' : si > 6 ? 'League unlocked!' : 'You graduated!';
+  $('.cr-cake').innerHTML = ico(preview?'lock':'medal',46);
+  $('#nwBody').innerHTML = `<div class="cr-newage"><span class="chip">${esc(sd.n)}</span></div>
+    <h4>${esc(sd.unlock)}</h4><p>${esc(sd.guide)}</p>
+    <div class="cr-newsk"><b>Season goals</b>${GOALS[si].skills.map(k=>`<div>${appSvg(k.app)}${esc(k.n)}</div>`).join('')}</div>`;
+  $('#nwGo').textContent = preview ? 'Back to map' : 'Let’s go!';
   sheet('crNews');
+  $('#nwGo').focus({preventScroll:true});
 }
 $('#nwGo').onclick = () => { sheet('crNews', false); };
 
@@ -445,7 +465,7 @@ function finishComp() {
   else if (lastOfSeason) { msg = C.season + 1 < SEASONS.length ? `Season complete! Next up · ${SEASONS[C.season + 1].n}` : ''; C.season++; C.comp = 0; C.tries = 0; C.run = null; next = 'season'; }
   else { msg = `Through to the ${sd.comps[C.comp + 1][0]}!`; C.comp++; C.tries = 0; C.run = null; next = 'comp'; }
   const unlocked = !replay && stageAt(current()).id !== stage.id;
-  if (unlocked && !olympic) msg = stageAt(current()).name + ' unlocked!';
+  if (unlocked && !olympic && next !== 'season') msg = stageAt(current()).name + ' unlocked!';
   save();
   const {gold,rival:firstBeat}=Journey.win(stage.id,p===1?tierReward:null,key,beatRival);
   const prize=window.Gear?.grantStages(cleared());
@@ -462,10 +482,11 @@ function finishComp() {
   $('#pdBar').innerHTML = C.won || replay || unlocked ? `<button class="btn" id="pdHome">Home</button><button class="go" id="pdNext">Career map</button>`
     : next ? `<button class="btn" id="pdHome">Home</button><button class="go" id="pdNext">Next</button>`
     : `<button class="btn" id="pdHome">Home</button><button class="go" id="pdNext">Try again</button>`;
+  if(next==='season')$('#pdNext').textContent = season().n;
   $('#pdHome').onclick = () => { SH.setHist([]); show('home', false); };
   $('#pdNext').onclick = () => {
+    if (next === 'season') { SH.setHist(['home']); show('career', false); news(C.season); return; }
     if (C.won || replay || unlocked) { SH.setHist(['home']); show('career', false); return; }
-    if (next === 'season') { SH.setHist(['home']); show('career', false); news(); return; }
     startComp(); drawComp(); SH.setHist(['home', 'career']); show('comp', false);
   };
   SH.setHist(['home', 'career']); show('podium', false);
@@ -479,9 +500,9 @@ $('#yesReset')?.addEventListener('click', () => { C = null; selected = null; try
    Flip Rush reads the Build page's best combo. Crazy uses the best Crazy score in any apparatus. */
 const SKILL = (n, app, re) => ({ n, app, re });
 const GOALS = [
-  { skills: [SKILL('Kip to support', 'highbar', /kip to (front )?support/i), SKILL('Muscle-up to support', 'rings', /muscle-up/i)], bonus: ['endless', 3, 50] },
+  { skills: [SKILL('Kip to support', 'highbar', /kip to (front )?support/i), SKILL('Muscle-up to support', 'rings', /muscle-up|^kip to support$/i)], bonus: ['endless', 3, 50] },
   { skills: [SKILL('L-sit on rings', 'rings', /l-sit/i), SKILL('Flairs on the mushroom', 'pommel', /flair/i)], bonus: ['crazy', CRAZY_T[0]] },
-  { skills: [SKILL('Tsukahara', 'vault', /tsukahara/i), SKILL('Scissors', 'pommel', /scissor/i)], bonus: ['endless', 5, 150] },
+  { skills: [SKILL('Handspring full', 'vault', /^handspring (?:with )?(?:1\/1|full)(?: twist)?$/i), SKILL('Scissors', 'pommel', /scissor/i)], bonus: ['endless', 5, 150] },
   { skills: [SKILL('Back lever', 'rings', /back lever/i), SKILL('3 flairs on the horse', 'pommel', /(3|5) flairs/i)], bonus: ['crazy', CRAZY_T[1]] },
   { skills: [SKILL('Kip, cast to handstand', 'highbar', /kip, cast/i), SKILL('Tsukahara piked', 'vault', /tsukahara (piked|layout|full)/i)], bonus: ['endless', 7, 300] },
   { skills: [SKILL('Tkatchev', 'highbar', /tkatchev/i), SKILL('Front lever', 'rings', /front lever/i)], bonus: ['crazy', CRAZY_T[2]] },
@@ -491,16 +512,23 @@ const GOALS = [
 ];
 const savedBest = key => { try { return +localStorage.getItem(key) || 0; } catch (e) { return 0; } };
 const crazyBest = () => { let b = (C && C.crazy) || 0; const B = store.get('best', {}); for (const a in B) b = Math.max(b, +B[a]?.crazy || 0); return b; };
-// Legacy saves used bare move names. New records distinguish shared moves like L-sits.
-const landedOk = ({app,re}) => Object.keys(C.landed || {}).some(k => {
+// Preserve previously earned goals. New clean landings count only for seasons
+// already reached, so practising an advanced move can't finish future goals.
+const landedOk = (si,{app,re}) => Object.keys(C.landed || {}).some(k => {
+  if (C.landed[k].through < si) return false;
   const i = k.indexOf('|');
-  return i < 0 ? re.test(k) : k.slice(0,i) === app && re.test(k.slice(i+1));
+  // Bare legacy kips were high-bar goals. Rings share that judging label.
+  if(i<0)return !(app==='rings' && k==='kip to support') && re.test(k);
+  return k.slice(0,i) === app && re.test(k.slice(i+1));
 });
 function goals(si = C.season) {
   const g = GOALS[si], sd = SEASONS[si];
   const med = C.log.some(l => l.s === si && l.p <= 3);
   const list = [{ k: 'medal', n: `Win a medal in ${sd.n}`, done: med }];
-  for (const sk of g.skills) list.push({ k: 'skill', n: `Land ${sk.n}`, app: sk.app, done: landedOk(sk), sk });
+  for (const sk of g.skills) {
+    const legacy = si===2 && sk.app==='vault' && C.legacyU12Vault;
+    list.push({ k:'skill', n:legacy?'Land Tsukahara':`Land ${sk.n}`, app:sk.app, done:legacy || landedOk(si,sk), sk });
+  }
   const [kind, v, legacy] = g.bonus;
   if (kind === 'endless') {
     const b = savedBest('fs-rush-combo');
@@ -555,10 +583,12 @@ addEventListener('message', ev => {
     const name = String(m.name).toLowerCase();
     const app = m.apparatus === 'hbar' ? 'highbar' : m.apparatus;
     const k = app + '|' + name;
-    if (!(C.landed ||= {})[k]) {
-      C.landed[k] = 1; save();
-      const g = goals().find(x => x.k === 'skill' && x.app === app && x.sk.re.test(name));
-      if (g) toast(`Goal done: ${g.sk.n}!`);
+    const through = C.backTo?.season ?? C.season;
+    const prior = (C.landed ||= {})[k];
+    if (!prior || prior.through < through) {
+      const g = goals().find(x => !x.done && x.k === 'skill' && x.app === app && x.sk.re.test(name));
+      C.landed[k] = {through}; save();
+      if (g) toast(`Goal done · ${g.sk.n}!`);
     }
   } else if (m.type === 'gym:result' && m.modeKey === 'crazy') {
     const v = +m.final || 0; if (v > (C.crazy || 0)) { C.crazy = v; save(); }

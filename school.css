@@ -51,3 +51,9 @@
   #school [data-controls]{width:46px;min-height:46px;padding:0;gap:0;font-size:0}
   #school [data-controls] svg{width:26px;height:26px}
 }
+
+.sc-links{display:flex;gap:4px;flex-wrap:wrap}
+.sc-links button{flex:1 0 auto;background:#0c276b;color:white;border:1px solid #ffffff70;min-height:42px;border-radius:14px;font-size:clamp(13px,3vw,16px);padding:5px 4px}
+.sc-skill h3{display:flex;align-items:center;justify-content:space-between;font-size:21px;margin:4px 0 8px;color:white;scroll-margin-top:8px}
+.sc-skill h3 small{font-size:15px}
+.sc-move span:empty{display:none}
