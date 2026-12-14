@@ -1,0 +1,56 @@
+#clubShop{width:min(94vw,810px);max-height:94dvh;margin:auto;padding:14px;background:linear-gradient(155deg,#236ceb,#10247a);color:white;border:2px solid #76bbff;border-radius:24px;overscroll-behavior:contain;box-shadow:0 16px 50px #03134f99;overflow:auto}
+#clubShop::backdrop{background:#041344ce}
+#clubShop :is(header,nav,button,strong,b,.clubPrizes>div,.clubPodium span){display:flex;align-items:center;gap:6px}
+#clubShop header{justify-content:space-between}
+#clubShop h2,#clubShop h3{margin:0;color:white;font-size:clamp(20px,4vw,26px)}
+#clubShop header strong,.clubArt b{background:#0d225b;padding:6px 12px;border-radius:30px;color:#ffe583;font-weight:650}
+#clubShop button{justify-content:center;min-height:41px;box-shadow:0 3px 0 #8fbaed;color:#102562;background:white;padding:6px 10px;border-radius:14px;font-size:16px;font-weight:600;line-height:1.1}
+#clubShop header button{width:42px;border-radius:50%}
+#clubShop nav{margin:10px 0 14px}
+#clubShop nav button{background:#112966;color:#eaf7ff;box-shadow:none;flex:1;font-size:clamp(12px,3.7vw,16px);padding:5px}
+#clubShop nav .chosen,#clubShop .clubGo,#clubShop .clubList [aria-pressed=true]{background:#ffd441;box-shadow:0 3px 0 #e89615;color:#11275c}
+#clubShop main{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:14px}
+.clubFocus{text-align:center}
+.clubArt{position:relative;aspect-ratio:5/4;max-height:32dvh;border-radius:16px;overflow:hidden;margin:0 auto 10px;isolation:isolate}
+.clubArt b{position:absolute;bottom:6px;right:6px;font-size:13px}
+#clubShop p{margin:5px auto 10px;color:#e7f7ff;line-height:1.22;font-size:16px}
+#clubShop .clubGo,#clubShop .clubSave{margin:7px 0 4px;width:100%}
+#clubShop .clubSave{background:#8bfaec;box-shadow:0 3px 0 #26baa8}
+.clubList,.clubLessons,.clubSwatches,.clubPrizes{display:grid;gap:9px;padding-bottom:4px}
+#clubShop .clubList button{justify-content:start;min-height:50px}
+.clubList span{flex:1;text-align:left}
+.clubList b{font-size:14px}
+.clubSwatches{grid-template-columns:repeat(4,1fr);gap:4px}
+#clubShop .clubSwatches button{flex-direction:column;font-size:12px;padding:6px 0}
+.clubSwatches i{background:linear-gradient(135deg,var(--a) 55%,var(--b) 55%);border-radius:50%;width:24px;height:24px}
+.clubSwatches [aria-pressed=true]{outline:3px solid #ffd03d}
+.clubPrizes{margin:auto;max-width:510px;text-align:center}
+.clubPrizes>div{background:#0d2a78;border-radius:14px;padding:10px 14px}
+.clubPrizes span{flex:1;text-align:left}
+.clubPrizes b{color:#ffdb53}
+.clubPodium span{justify-content:center;font-size:14px}
+.clubPodium i{width:16px;height:16px;border:2px solid #fff5;border-radius:50%;background:#fed434}
+.clubPodium span:nth-child(2) i{background:#d4e9ff}
+.clubPodium span:nth-child(3) i{background:#ff9055}
+.clubCrests{flex-wrap:wrap}
+@media(max-width:550px){
+ #clubShop{padding:10px}
+ #clubShop main{grid-template-columns:1fr;gap:10px}
+ #clubShop .clubArt{max-height:24dvh}
+ #clubShop .clubList button{min-height:43px}
+}
+@media(max-height:500px) and (min-width:551px){
+ #clubShop{padding:8px 12px}
+ #clubShop main{grid-template-columns:1.15fr 1fr}
+ #clubShop .clubArt{max-height:31dvh;margin-bottom:4px}
+ #clubShop header button,#clubShop nav button{min-height:34px}
+ #clubShop nav{margin:6px 0 10px}
+ #clubShop .clubList button{min-height:36px;padding:3px 8px}
+ #clubShop p{font-size:14px;margin:3px 0}
+ #clubShop h3{font-size:18px}
+}
+@media(max-height:350px) and (min-width:551px){
+ #clubShop .clubArt{max-height:27dvh}
+ #clubShop p{font-size:13px}
+ #clubShop :is(.clubGo,.clubSave){min-height:36px;margin-top:4px}
+}
