@@ -265,6 +265,7 @@
     if(action==='drill'||action==='try'){
       const play=inPlay, id=skillId(), loop=action==='drill';
       close(false);
+      if(loop && !play && window.School)return window.School.skill(event,id,selected);
       return play?shell().E().practise(id,loop):shell().practise(event,id,loop);
     }
     if(watching){window.GP?.stopLive();watching=false}
@@ -345,5 +346,10 @@
     render();
     root().scrollTop=y;
   });
-  window.Mastery={open,close,record,rush,tryMove};
+  function lessons(app){
+    const moves=paths[app].flat();
+    if(app==='floor')moves.unshift('Straight jump','Star jump','Split leap','Front tuck');
+    return moves.map(title=>({id:skillId(app,title),title,tier:labels[rank(get(app,title))]}));
+  }
+  window.Mastery={open,close,record,rush,tryMove,lessons};
 })();

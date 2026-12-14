@@ -1,6 +1,4 @@
 /* menus thread: pass the iPad (party) */
-#partyBtn{display:inline-flex;align-items:center;gap:8px;min-height:56px;padding:0 18px;border-radius:28px;background:#fff;color:var(--ink);font-weight:700;font-size:18px;box-shadow:0 5px 0 #b9c6e8}
-#partyBtn svg{width:26px;height:26px;color:#2f6bff}
 #partySheet .pbox{display:flex;flex-direction:column;gap:14px;max-width:520px;width:100%}
 #partySheet h3{font-size:28px;text-align:center}
 #partySheet .pn{display:flex;gap:12px;justify-content:center}

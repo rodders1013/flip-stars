@@ -40,7 +40,6 @@ function paint() {
   $('#labTricks').setAttribute('aria-pressed', SH.S.mode === 'crazy');
   for (const x of KNOBS) { const i = $('#lab-' + x.k); i.value = V[x.k]; $('#lv-' + x.k).textContent = '×' + (+V[x.k]).toFixed(V[x.k] < 1 ? 2 : 1); }
   sh.querySelectorAll('[data-p]').forEach(b => { const p = { ...NORMAL, ...PRESETS[+b.dataset.p][1] }; b.classList.toggle('sel', KNOBS.every(x => Math.abs(p[x.k] - V[x.k]) < 0.01)); });
-  const lb = $('#labBtn'); if (lb) { lb.classList.toggle('on', isOn()); lb.querySelector('span').textContent = isOn() ? 'Lab on' : 'Lab'; }
 }
 for (const x of KNOBS) $('#lab-' + x.k).addEventListener('input', e => { V[x.k] = +e.target.value; save(); paint(); });
 sh.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { V = { ...NORMAL, ...PRESETS[+b.dataset.p][1] }; save(); paint(); });
@@ -50,7 +49,6 @@ $('#labDone').onclick = close;
 $('#labMore').onclick = () => sh.classList.toggle('more'); /* phones: sliders folded away (QA #7) */
 
 window.__lab = {
-  ready: true, /* the game applies cfg.sandbox (floor.html 14:44) */
   open() { paint(); sh.classList.add('on'); },
   active: () => isOn(),
   values: () => ({ ...V }),

@@ -1,0 +1,37 @@
+#results.lessonResult #resTot{display:none}
+#results.lessonResult #resStars svg{width:72px;height:72px}
+#results.lessonResult #resDE span{max-width:270px;font-size:21px}
+#results.freeRecords #resSide{width:min(340px,100%)}
+.recordSheet{background:#102966;border-radius:23px;border:2px solid #6999ff;padding:10px;display:grid;gap:9px;line-height:1.15}
+.recordBest{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.recordBest div{padding:8px 5px;background:#f5f9ff;color:#123271;border-radius:15px;text-align:center;position:relative}
+.recordBest small,.recordLine small{font-size:14px;display:block}
+.recordBest b{font-size:24px;font-variant-numeric:tabular-nums}
+.recordBest strong{position:absolute;right:-3px;top:-8px;padding:3px 6px;background:#ffcf38;color:#122456;border-radius:10px;transform:rotate(7deg);font-size:12px}
+.recordLine{display:flex;align-items:center;gap:9px;padding:3px 4px;overflow-wrap:anywhere}
+.recordLine svg{flex:none}
+.recordLine small{color:#bbe9ff;margin-top:2px}
+#results.freeRecords #resTot{font-variant-numeric:tabular-nums;font-size:clamp(38px,8vw,76px)}
+@media(max-width:600px),(max-height:530px){
+ #results.freeRecords .res{gap:10px;padding-top:6px}
+ #results.freeRecords .big{padding:10px 16px}
+ #results.freeRecords #resStars{margin-block:1px}
+ #results.freeRecords #resStars svg{width:30px;height:30px}
+ #results.freeRecords #resSide{gap:7px!important}
+ #results.freeRecords #resSide .btn{min-height:41px;font-size:16px}
+ #results.freeRecords #earned{gap:3px;margin-top:6px}
+ .recordSheet{padding:7px;border-radius:18px;gap:5px}
+ .recordBest b{font-size:20px}
+ .recordBest div{padding-block:5px}
+ .recordLine{font-size:15px;gap:6px;padding-block:1px}
+ .recordBest small,.recordLine small{font-size:13px}
+ .recordBest strong{font-size:11px;top:-6px;right:-5px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #results.freeRecords #resTot{font-size:36px}
+ #results.freeRecords .big{max-width:46%;padding:8px 10px}
+ #results.freeRecords #resSide{max-width:50%!important}
+ #results.freeRecords #resDE span{font-size:13px}
+ #results.freeRecords #resSide .btn{min-height:35px}
+ #results.freeRecords #resStars{display:none}
+}

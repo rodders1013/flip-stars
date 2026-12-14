@@ -1,7 +1,4 @@
 /* menus thread: Lab (sandbox) panel */
-#labBtn{min-height:48px;padding:0 16px;border-radius:24px;background:rgba(255,255,255,.16);font-weight:600;display:inline-flex;align-items:center;gap:8px}
-#labBtn svg{width:24px;height:24px}
-#labBtn.on{background:#38d39f;color:#0d1b3d}
 #labSheet .lab{gap:12px}
 .labPre{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .labPre .opt{min-height:52px;font-size:16px;padding:8px 4px}

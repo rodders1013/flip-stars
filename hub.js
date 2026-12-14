@@ -6,18 +6,26 @@
   const fill=(id,k,v)=>$(id).innerHTML=icon(k,24)+v;
   const routes={career:()=>Career.openMap(),arcade:()=>show('arcade'),events:()=>show('events'),
     gear:()=>Gear.open(),bags:()=>Gear.open('bags'),gym:()=>Gym.open(),stats:()=>Mastery.open('stats'),
-    skills:()=>Mastery.open(),builder:()=>location.href='build.html',endless:()=>location.href='build.html#endless',
-    first:()=>{sh.setRoute('training');S.app='floor';S.play='free';saveS();sh.firstFlip()},
+    skills:()=>Mastery.open(),builder:()=>location.href='build.html#builder',timed:()=>location.href='build.html#timed',endless:()=>location.href='build.html#endless',
+    first:()=>lesson('floor',{kind:'first',id:'first',title:'First flip'}),
+    routines:()=>pick('routines'),
     trophies:()=>show('trophies'),difficulty,lab:()=>{pick('lab');__lab.open()},party:()=>pick('party'),
     crazy:()=>pick('crazy'),cup:()=>start(J.calendar().app,'routine','weekly'),
-    bonus:()=>start(J.calendar().featured,'routine'),next:()=>start(nextEvent(),S.play||'routine',sh.route()==='crazy'?'crazy':'training')};
+    bonus:()=>start(J.calendar().featured,'routine'),next:()=>start(nextEvent(),S.play||'routine',sh.route())};
   const cap=s=>s[0].toUpperCase()+s.slice(1);
   function nextEvent(){const keys=Object.keys(APP);return keys[(keys.indexOf(S.app)+1)%keys.length]}
   function pick(route){
-    sh.setRoute(route);saveS();
+    sh.setRoute(route);
+    S.play=route==='routines'?'routine':'free';
+    saveS();
     if($('#pick.on'))sh.drawPick();else show('pick');
   }
-  function start(app,kind,route='training'){
+  function lesson(app,plan){
+    sh.setRoute('training');
+    S.app=app==='hbar'?'highbar':app;S.play='free';saveS();
+    sh.startLesson(plan);
+  }
+  function start(app,kind,route=kind==='free'?'free':'routines'){
     sh.setRoute(route);
     S.app=app==='hbar'?'highbar':app;S.play=kind;saveS();sh.startGame();
   }
@@ -34,17 +42,34 @@
     const b=e.target.closest('[data-diff]');if(!b)return;
     S.difficulty=b.dataset.diff;S.mode=S.difficulty==='expert'?'real':'fun';saveS();
     sheet('difficulty',false);refresh();
+    if($('#options.on'))$('#diffHome').textContent='Career & routines · '+cap(S.difficulty);
     if($('#pick.on'))sh.drawPick();
     if($('#career.on'))sh.draw.career?.();
   };
-  const list=[
-    ['crazy','Crazy','Wild tricks and power-ups'],
-    ['endless','Flip Rush','Keep your combo alive'],
-    ['party','Friends','Take turns on one device'],
-    ['lab','Lab','Try low gravity'],
-    ['builder','Builder','Create and race a course']
+  const games=[
+    ['routines','Routines','Follow the cues. Earn stars.','medal'],
+    ['endless','Flip Rush','Keep your combo alive','endless'],
+    ['timed','Time Attack','Race the clock','time'],
+    ['crazy','Crazy','Wild tricks and power-ups','crazy'],
+    ['builder','Course Builder','Build and race a course','build'],
+    ['party','Friends','Take turns on one device','friends']
   ];
-  $('#games').innerHTML=list.map(([k,n,t],i)=>`<button class="gameTile" data-hub="${k}">${button(['crazy','endless','friends','lab','build'][i],n,t,60)}${icon('next',24)}</button>`).join('');
+  function arcade(){
+    const choices=Object.entries(APP).map(([app,{n}])=>{
+      const best=window.Records?.best(app);
+      return `<button data-free="${app}">${sh.appSvg(app)}<b>${n}</b>${best?.score?`<small>${best.score.toLocaleString()} · ×${best.combo}</small>`:''}</button>`;
+    }).join('');
+    $('#games').innerHTML=`<section class="freeDeck" aria-label="Free Play">
+      <div>${icon('play',32)}<h3>Free Play</h3><button data-controls>${icon('tap',23)}Controls</button></div>
+      <p>${S.freeReal?'Realistic physics · ':''}Pick an event. Make your own combos.</p>
+      <div class="freeChoices">${choices}</div></section>`+
+      games.map(([key,name,tip,art])=>`<button class="gameTile" data-hub="${key}">${button(art,name,tip,50)}${icon('next',22)}</button>`).join('');
+    $('#games [data-controls]').onclick=()=>GamePadUI.open();
+  }
+  $('#games').onclick=e=>{
+    const app=e.target.closest('[data-free]')?.dataset.free;
+    if(app)start(app,'free');
+  };
   $('#home .arcadeAction').innerHTML=button('arcade','Arcade');
   $('#playBtn').innerHTML=button('training','Training');
   $$('button[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon,el.closest('.dock')?32:25)));
@@ -67,7 +92,7 @@
     $('#xpText').textContent='Lv '+bar.level+' · '+(bar.level===50?'Max level':bar.into+' / '+bar.need+' XP');
     $('.xpTrack i').style.width=bar.percent+'%';
     fill('#wallet','coin',d.coins.toLocaleString());
-    $('#diffHome').textContent=cap(S.difficulty);
+
     $('#gymScene').innerHTML=Gym.scene(bar.level);
     fill('#gymTag','gym','Lv '+bar.level);
     $('#bagTag').innerHTML=icon('bag',38)+'<span>'+(d.bags.length?d.bags.length+' ready':d.runs%3+' / 3')+'</span>';
@@ -99,7 +124,8 @@
   }
   function result(m){
     $('#earned')?.remove();$('#resNext')?.remove();
-    if(m && !m.lab && !m.sandbox && !['weekly','lab'].includes(sh.route())){
+    $('#resChange').textContent=m?.training?'Training':sh.route()==='free'?'Arcade':'Events';
+    if(m && !m.training && !m.lab && !m.sandbox && !['weekly','lab'].includes(sh.route())){
       const n=document.createElement('button');n.id='resNext';n.dataset.hub='next';n.className='btn';
       n.innerHTML='Next · '+APP[nextEvent()].n+icon('next',20);$('#resSide').append(n);
     }
@@ -112,17 +138,23 @@
       <small>${r.level>r.prev?'Level up! ':''}Lv ${b.level} · ${b.level===50?'Max level':b.into+' / '+b.need+' XP'}</small>
       <i class="xpTrack"><i style="width:${b.percent}%"></i></i>
       <small>${esc(goal)}</small>
-      <button data-hub="bags">${icon('bag',24)}${bag?'Open bags · '+bag:(3-d.runs%3===1?'1 routine':(3-d.runs%3)+' routines')+' to next bag'}</button>`;
+      <button data-hub="bags">${icon('bag',24)}${bag?'Open bags · '+bag:m.freestyle?'My bags':(3-d.runs%3===1?'1 routine':(3-d.runs%3)+' routines')+' to next bag'}</button>`;
     $('#results .big').append(earned);
 
   }
   document.addEventListener('close',e=>{
     if(!e.target.querySelector?.('.gbBack'))return;
-    if($('#events.on'))challenges();
+    if($('#arcade.on'))arcade();
+  if($('#school.on'))School.draw();
+  if($('#events.on'))challenges();
     if($('#results.on #earned'))$('#earned button').innerHTML=icon('bag',24)+(d.bags.length?'Open bags · '+d.bags.length:'My bags');
   },true);
   sh.draw.events=challenges;
-  window.Hub={refresh,pick,result,difficulty,train:a=>start(a,'free'),gallery:()=>show('skills'),customize:()=>show('my-gymnast')};
+  sh.draw.arcade=arcade;
+  sh.draw.school=()=>School.draw();
+  window.Hub={lesson,refresh,pick,result,difficulty,train:a=>start(a,'free'),gallery:()=>show('skills'),customize:()=>show('my-gymnast')};
+  if($('#arcade.on'))arcade();
+  if($('#school.on'))School.draw();
   if($('#events.on'))challenges();
   if($('#pick.on'))sh.drawPick();
   refresh();

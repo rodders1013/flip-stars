@@ -16,7 +16,7 @@ const SEASONS = [
     news: ['Level 2 set routines.', 'The rings and bars just got higher!', 'Try circles on the mushroom.'],
     comps: [['Club competition', 'club', CLUB3], ['South West Setworks', 'region', ALL6], ['National Setworks Final', 'final', ALL6]] },
   { n: 'Under 12', lvl: 'u12', age: 'u12', kit: 'u12', short: 'U12',
-    news: ['Now you choose the moves!', 'Harder skills score more.', 'New: the real pommel horse.'],
+    news: ['Now you choose the moves!', 'Harder skills score more.', 'Try the full pommel horse.'],
     comps: [['South West Championships', 'region', ALL6], ['English Championships', 'nat', ALL6], ['British Championships', 'nat', ALL6]] },
   { n: 'Under 14', lvl: 'u14', age: 'u14', kit: 'u14', short: 'U14',
     news: ['Under 14 rules.', 'Vault table goes up to 1.25 m.', 'Bigger skills, bigger scores.'],
@@ -28,13 +28,13 @@ const SEASONS = [
     news: ['Last junior year.', 'Face the world’s best juniors.', 'Win to reach seniors!'],
     comps: [['British Championships', 'nat', ALL6], ['Junior European Championships', 'intl', ALL6], ['Junior World Championships', 'world', ALL6]] },
   { n: 'Senior', lvl: 'sen', age: 'senior', kit: 'senior', short: 'SEN',
-    news: ['Welcome to seniors!', 'Full FIG rules, like the Olympics.', 'Vault 1.35 m. No more help.'],
+    news: ['Welcome to seniors!', 'Tougher rivals. Bigger skills.', 'The vault is now 1.35 m.'],
     comps: [['British Championships', 'nat', ALL6], ['European Championships', 'intl', ALL6], ['World Championships', 'world', ALL6]] },
   { n: 'Champions League', lvl: 'sen', age: 'senior', kit: 'senior', short: 'CL',
     news: ['You made the Champions League!', 'Qualify, then go for gold.', 'The whole world is watching.'],
     comps: [['British Championships', 'nat', ALL6], ['World Cup', 'world', ALL6], ['Champions League Final', 'olympic', ALL6]] },
   { n: 'All-time Legend', lvl:'sen', age:'senior', kit:'senior', short:'PRO',
-    news: ['You won the league!', 'Beat seven champions.', 'Win the title, then defend it.'],
+    news: ['You won the league!', 'Face seven champions.', 'Win the title, then defend it.'],
     comps: [['Legends Final', 'league', ALL6]] },
 ];
 const NCOMP = SEASONS.reduce((a, s) => a + s.comps.length, 0);
@@ -80,7 +80,12 @@ const gmode = () => (C.mode === 'real' ? 'realistic' : 'arcade');
 /* seeded random, so a competition's field is the same if you leave and come back */
 function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
-function makeField() {
+// Scale rival scores, never the player's timing windows or the judges' deductions.
+// Keep the meet's difficulty even when the player changes Options between events.
+const meetDifficulty = () => C?.run
+  ? C.run.difficulty || (C.mode === 'real' ? 'expert' : 'easy')
+  : S.difficulty || (S.mode === 'real' ? 'expert' : 'normal');
+function makeField(difficulty) {
   const sd = season(), [, tier, apps] = compDef();
   const stage = stageAt(compNo());
   const RIVAL = stage.rival;
@@ -92,28 +97,38 @@ function makeField() {
   else if (tier === 'nat' || tier === 'final') { const p = UK.filter(n => n !== RIVAL), t = UKX.slice(); names = Array.from({ length: FIELD - 1 }, () => [pick(p), pick(t)]); }
   else { const p = (tier === 'intl' ? EURO : WORLD).filter(w=>w[0]!==RIVAL); names = Array.from({ length: FIELD - 1 }, () => pick(p)); }
   names.splice(Math.floor(r() * 3), 0, [RIVAL, tier === 'club' ? 'Club' : tier === 'region' || tier === 'nat' || tier === 'final' ? 'Your club' : WORLD.find(w=>w[0]===RIVAL)?.[1] || 'GBR']);
-  // strength: the winner reaches lead x par; the field spreads below; kinder after each failed try
-  const k = compNo() / (NCOMP - 1);
-  const lead = Math.max(0.3, 0.55 + 0.4 * k + (S.difficulty === 'easy' ? -0.09 : 0) - 0.05 * Math.min(C.tries, 4));   // winner's share of the way from no-skill to par
+  // Start with a forgiving top-four cut. Rivals bunch closer together as
+  // the player climbs. A failed meet gives a little help on the next try.
+  const progress = compNo() / (NCOMP - 1);
+  const retry = 0.05 * Math.min(C.tries, 4);
+  const lead = Math.max(0.30, 0.49 + 0.46 * progress - (difficulty === 'easy' ? 0.09 : 0) - retry);
+  const spread = 0.09 - 0.04 * progress;
   return names.map(([n, from], i) => {
-    const str = lead * (1 - 0.09 * i - 0.02 * r());
+    const strength = lead * (1 - spread * i);
     const scores = {};
-    for (const a of apps) { const p = par(gmode(), sd.age, a), lo = low(gmode(), sd.age, a); scores[a] = Math.max(0, Math.round((lo + (p - lo) * Math.min(1, str * (1 + (r() - 0.5) * 0.1 + (n === RIVAL && a === stage.skill ? 0.08 : 0)))) * 1000) / 1000); }
+    for (const a of apps) {
+      const p = par(gmode(), sd.age, a), lo = low(gmode(), sd.age, a);
+      const speciality = n === RIVAL && a === stage.skill ? 0.06 : 0;
+      const form = Math.min(1, strength * (1 + (r() - 0.5) * 0.03 + speciality));
+      scores[a] = Math.round((lo + (p - lo) * form) * 1000) / 1000;
+    }
     return { n, from, rival: n === RIVAL, scores };
   });
 }
 
 function startComp() {
-  C.mode = careerMode(); S.mode = C.mode;
+  const difficulty = meetDifficulty();
+  C.mode = difficulty === 'expert' ? 'real' : 'fun';
+  S.mode = C.mode;
   const [, , apps] = compDef();
-  C.run = { difficulty:S.difficulty, apps: apps.slice(), i: 0, mine: {}, field: makeField(), last: null };
+  C.run = { difficulty, apps: apps.slice(), i: 0, mine: {}, field: makeField(difficulty), last: null };
   save();
 }
 
 /* standings over the apparatus done so far */
 function table(run, all) {
   const done = all ? run.apps : run.apps.filter(a => run.mine[a] != null);
-  const sum = (sc) => done.reduce((t, a) => t + (sc[a] || 0), 0);
+  const sum = sc => Math.round(done.reduce((t, a) => t + (sc[a] || 0), 0) * 1000) / 1000;
   const rows = run.field.map(f => ({ n: f.n, from: f.from, rival: f.rival, t: sum(f.scores) }));
   rows.push({ n: S.name || 'You', from: 'You', me: true, t: sum(run.mine) });
   rows.sort((a, b) => b.t - a.t || (a.me ? -1 : b.me ? 1 : 0));
@@ -131,12 +146,12 @@ const medal = (p, sz = 64) => { const m = MEDAL[p]; if (!m) return ''; return `<
 /* ---------- screens ---------- */
 const scr = (id, label, inner) => { if ($('#' + id)) return; const s = document.createElement('section'); s.className = 'scr'; s.id = id; s.setAttribute('aria-label', label); s.innerHTML = inner; $('#app').append(s); };
 const backBtn = '<button class="back" aria-label="Back"><svg viewBox="0 0 30 30"><path d="M18 6l-9 9 9 9" stroke="#0d1b3d" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
-$('#career').innerHTML = `<div class="top">${backBtn}<h2>Career</h2><button class="chip cr-mchip" id="crMChip" aria-label="Change difficulty"></button><span class="chip cr-age" id="crAge"></span></div>
+$('#career').innerHTML = `<div class="top">${backBtn}<h2>Career</h2><span class="chip cr-mchip" id="crMChip"></span><span class="chip cr-age" id="crAge"></span></div>
   <div class="body cr-body" id="crBody"></div>
-  <div class="bar"><span class="chip" id="crNext"></span><button class="btn cr-gbtn" id="crGoalsBtn"></button><button class="go" id="crStart">GO!</button></div>`;
+  <div class="bar"><span class="chip" id="crNext"></span><button class="btn cr-gbtn" id="crGoalsBtn"></button><button class="go" id="crStart">Go!</button></div>`;
 scr('comp', 'Competition', `<div class="top">${backBtn}<h2 id="cpTitle">Competition</h2><span class="chip cr-place" id="cpPlace"></span></div>
   <div class="body cr-body"><div class="cp-apps" id="cpApps"></div><div class="cp-last" id="cpLast"></div></div>
-  <div class="bar"><button class="btn" id="cpTable">Scores</button><button class="go" id="cpGo">GO!</button></div>`);
+  <div class="bar"><button class="btn" id="cpTable">Scores</button><button class="go" id="cpGo">Go!</button></div>`);
 scr('podium', 'Competition result', `<div class="top"><h2 id="pdTitle">Finished!</h2></div>
   <div class="body cr-body pd-body" id="pdBody"></div>
   <div class="bar" id="pdBar"></div>`);
@@ -177,12 +192,19 @@ function cleared(){
   if(saved.won)return STAGES.length;
   return stageAt(meets.findIndex(m=>m.season===saved.season && m.comp===saved.comp)).id-1;
 }
-// Offer the smallest displayable score that beats the whole field.
+// Give one target on the final apparatus. A qualifier only needs fourth place.
 function target(run){
   if(run.i!==run.apps.length-1)return '';
-  const rows=table(run,true), lead=rows.find(r=>!r.me).t-rows.find(r=>r.me).t;
+  const rows=table(run,true), rivals=rows.filter(r=>!r.me);
+  const mine=rows.find(r=>r.me).t;
+  const qualifying=!C.backTo && C.comp<season().comps.length-1;
+  const cutoff=rivals[QUAL-1].t;
+  const needPlace=qualifying && mine<cutoff;
+  const gap=(needPlace ? cutoff : rivals[0].t)-mine;
+  if(gap<=0)return 'Finish for gold';
   const units=season().age==='sw2'?100:1000;
-  return lead<0?'Finish for gold':fmt((Math.floor(lead*units+1e-7)+1)/units)+' for gold';
+  // The player places first on a tie. Round up to the next displayed unit.
+  return fmt(Math.ceil(gap*units-1e-7)/units)+(needPlace?' to qualify':' for gold');
 }
 function goal(){
   const stage=stageAt(current()),run=C?.run;
@@ -191,10 +213,9 @@ function goal(){
     return next? APP[next].n+' · '+(target(run)||'Event '+(run.i+1)+' of '+run.apps.length) : 'See your results';
   }
   if(C?.won)return 'Defend your title';
-  if(['olympic','league'].includes(meets[current()].tier))return 'Win gold against '+stage.rival;
-  return 'Stage '+stage.id+' · '+(meets[current()].comp===2?'Finish the meet':'Finish top 4');
+  if(['olympic','league'].includes(meets[current()].tier))return 'Win gold to take the title';
+  return 'Stage '+stage.id+' · '+(meets[current()].comp===2?'Finish the meet':'Finish in the top four');
 }
-const careerMode = () => S.difficulty ? (S.difficulty === 'expert' ? 'real' : 'fun') : (S.mode === 'real' ? 'real' : 'fun');
 const ico = (name,size=22) => window.icon?.(name,size) || '';
 let selected = null;
 
@@ -224,11 +245,14 @@ function drawCareer() {
   const lockedStage = selected > stage.id;
   const nextMeet = meets[preview ? view.start : n];
   const cap = STAGES[stage.id]?.name;
-  const targetText = lockedStage ? 'Finish Stage '+(view.id-1)+' to unlock' : preview ? 'Choose a rematch' :
+  const targetText = lockedStage ? 'Finish Stage '+(view.id-1)+' to unlock' :
+    preview ? (C?.run ? 'Finish this meet to replay' : 'Choose a rematch') : C?.backTo ? 'Rematch · Go for gold' :
     done ? 'All-time Legend' : nextMeet.tier === 'olympic' || nextMeet.tier === 'league' ? 'Win gold' :
     nextMeet.comp === SEASONS[nextMeet.season].comps.length-1 ? 'Finish the season' : 'Place in the top four';
   $('#crAge').textContent = cleared() + ' / ' + STAGES.length;
-  $('#crMChip').innerHTML = C?.run ? ico('lock',17)+(C.mode === 'real' ? 'Expert' : (C.run.difficulty==='easy'?'Easy':'Normal')) : ({expert:'Expert',easy:'Easy',normal:'Normal'}[S.difficulty] || (careerMode()==='real'?'Expert':'Normal')) + ico('next',17);
+  const level = {easy:'Easy',normal:'Normal',expert:'Expert'}[meetDifficulty()];
+  $('#crMChip').innerHTML = (C?.run ? ico('lock',17) : '') + level;
+  $('#crMChip').setAttribute('aria-label', C?.run ? level + ' · Locked for this meet' : level + ' · Change in Options');
   $('#crNext').textContent = C?.run ? C.run.i + ' / ' + C.run.apps.length + ' events' : done ? 'Champion' : seasonName(n);
   $('#crStart').textContent = preview ? 'My stage' : C?.run ? 'Resume' : done ? 'Defend title' : !C ? 'Start' : C.tries ? 'Try again' : 'Compete';
   $('#crGoalsBtn').hidden = !C;
@@ -308,10 +332,6 @@ function medalRow() {
   if (!m.g && !m.s && !m.b) return '';
   return `<div class="cr-medals">${[[1, m.g], [2, m.s], [3, m.b]].map(([p, n]) => `<span>${medal(p, 34)}<b>${n}</b></span>`).join('')}</div>`;
 }
-$('#crMChip').onclick = () => {
-  if (C?.run) { toast('Finish this meet to change difficulty.'); return; }
-  window.Hub.difficulty();
-};
 $('#crGoalsBtn').onclick = () => openGoals();
 $('#crStart').onclick = () => {
   if (selected !== stageAt(current()).id) { selected = null; drawCareer(); return; }
@@ -345,23 +365,23 @@ function drawComp() {
     const pp = par(gmode(), season().age, l.a), n = Math.max(0, Math.min(5, Math.round(5 * l.v / pp - 0.4)));
     $('#cpLast').innerHTML = `<div class="cp-pop"><span class="lbl">${APP[l.a].n}</span><b>${fmt(l.v)}</b>${l.reward ? `<span class="cr-prize">+${l.reward.xp} XP · +${l.reward.coins} coins</span>` : ''}<div class="stars">${[1, 2, 3, 4, 5].map(i => star(i <= n)).join('')}</div></div>`;
   } else {
-    const rule = ['olympic','league'].includes(compDef()[1]) ? 'Win gold to take the title!' : C.comp === season().comps.length-1 ? 'Finish to reach the next season.' : 'Top four go through!';
-    $('#cpLast').innerHTML = `<div class="cp-pop cp-hint"><b>${rule}</b><span>${repeatGold()?'Replay · Half XP and coins':'All '+run.apps.length+' scores count.'}</span></div>`;
+    const rule = C.backTo ? 'Go for a new best!' : ['olympic','league'].includes(compDef()[1]) ? 'Win gold to take the title!' : C.comp === season().comps.length-1 ? 'Finish to move up!' : 'Top four qualify!';
+    $('#cpLast').innerHTML = `<div class="cp-pop cp-hint"><b>${rule}</b><span>${repeatGold()?'Rematch · Half XP and coins':'All '+run.apps.length+' scores count.'}</span></div>`;
   }
   if (opponent) {
     const next = run.apps[run.i];
     const diff = rows[place(rows)-1].t - rows.find(r=>r.rival).t;
-    const gap = Math.abs(diff)<.0005 ? 'Level' : 'You’re '+fmt(Math.abs(diff))+(diff>0?' ahead':' behind');
+    const gap = Math.abs(diff)<.0005 ? 'Tied' : 'You’re '+fmt(Math.abs(diff))+(diff>0?' ahead':' behind');
     $('#cpLast .cp-pop').insertAdjacentHTML('beforeend',`<div class="cr-duel">${portrait(stageAt(current()))}<b>${esc(opponent.n)}</b> · ${started?gap:esc(recordVs(opponent.n))}${next?`<small>${APP[next].n} · ${target(run)||'Beat '+fmt(opponent.scores[next])}</small>`:''}</div>`);
   }
-  $('#cpGo').innerHTML = run.i < run.apps.length ? `GO! <small>${APP[run.apps[run.i]].n}</small>` : 'RESULTS';
+  $('#cpGo').innerHTML = run.i < run.apps.length ? `Go! <small>${APP[run.apps[run.i]].n}</small>` : 'Results';
 }
 $('#cpGo').onclick = () => {
   const run = C?.run; if (!run) return;
   if (run.i >= run.apps.length) { finishComp(); return; }
   S.mode = C.mode;
   const a = run.apps[run.i], sd = season();
-  SH.setRun({ app: a, difficulty:run.difficulty || (C.mode==='real'?'expert':'easy'), mode: gmode(), age: sd.age, appLevel: sd.kit, career: true, banner: `${compDef()[0]} · ${run.i + 1} of ${run.apps.length}` });
+  SH.setRun({ app: a, difficulty:meetDifficulty(), mode: gmode(), age: sd.age, appLevel: sd.kit, career: true, banner: `${compDef()[0]} · ${run.i + 1} of ${run.apps.length}` });
   SH.startGame();
 };
 $('#cpTable').onclick = () => { showTable(table(C.run), compDef()[0]); };
@@ -418,8 +438,8 @@ function finishComp() {
   }
   else if (olympic && p === 1) { msg = 'League gold! Legends Final unlocked.'; C.season++; C.comp = 0; C.tries = 0; C.run = null; next = 'season'; }
   else if (olympic) { msg = p <= 3 ? `A ${MEDAL[p][2].toLowerCase()} medal! Go again for gold?` : 'So close! Go for gold again.'; C.tries++; C.run = null; }
-  else if (!through) { msg = `You needed top ${QUAL} to go through. Have another go!`; C.tries++; C.run = null; }
-  else if (lastOfSeason) { msg = C.season + 1 < SEASONS.length ? `Season done! Next: ${SEASONS[C.season + 1].n}.` : ''; C.season++; C.comp = 0; C.tries = 0; C.run = null; next = 'season'; }
+  else if (!through) { msg = `Aim for the top ${QUAL}. Try again!`; C.tries++; C.run = null; }
+  else if (lastOfSeason) { msg = C.season + 1 < SEASONS.length ? `Season complete! Next up · ${SEASONS[C.season + 1].n}` : ''; C.season++; C.comp = 0; C.tries = 0; C.run = null; next = 'season'; }
   else { msg = `Through to the ${sd.comps[C.comp + 1][0]}!`; C.comp++; C.tries = 0; C.run = null; next = 'comp'; }
   const unlocked = !replay && stageAt(current()).id !== stage.id;
   if (unlocked && !olympic) msg = stageAt(current()).name + ' unlocked!';
@@ -437,8 +457,8 @@ function finishComp() {
     $('#pdPrize').onclick=()=>Gear.preview(prize.id);
   }
   $('#pdBar').innerHTML = C.won || replay || unlocked ? `<button class="btn" id="pdHome">Home</button><button class="go" id="pdNext">Career map</button>`
-    : next ? `<button class="btn" id="pdHome">Home</button><button class="go" id="pdNext">NEXT</button>`
-    : `<button class="btn" id="pdHome">Home</button><button class="go" id="pdNext">TRY AGAIN</button>`;
+    : next ? `<button class="btn" id="pdHome">Home</button><button class="go" id="pdNext">Next</button>`
+    : `<button class="btn" id="pdHome">Home</button><button class="go" id="pdNext">Try again</button>`;
   $('#pdHome').onclick = () => { SH.setHist([]); show('home', false); };
   $('#pdNext').onclick = () => {
     if (C.won || replay || unlocked) { SH.setHist(['home']); show('career', false); return; }
@@ -482,9 +502,9 @@ function goals(si = C.season) {
   if (kind === 'endless') {
     const b = savedBest('fs-rush-combo');
     const earned = C.stars?.[si] || Journey.state.legacyDistance >= legacy;
-    list.push({ k:'endless', n:`Hit a ×${v} combo in Flip Rush`, done:!!earned || b>=v, prog:`Best combo ×${b}` });
+    list.push({ k:'endless', n:`Link ${v} tricks in Flip Rush`, done:!!earned || b>=v, prog:`Best combo · ${b}` });
   }
-  else { const b = crazyBest(); list.push({ k: 'crazy', n: `Score ${v} in Crazy mode`, done: b >= v, prog: b ? `Best ${b.toFixed(1)}` : '' }); }
+  else { const b = crazyBest(); list.push({ k: 'crazy', n: `Score ${v} in Crazy`, done: b >= v, prog: b ? `Best ${b.toFixed(1)}` : '' }); }
   return list;
 }
 const goalCount = (si) => goals(si).filter(g => g.done).length;
@@ -507,7 +527,7 @@ function openGoals() {
   const si = C.season, list = goals(si);
   $('#glTitle').textContent = `${SEASONS[si].n} goals`;
   $('#glRows').innerHTML = list.map((g, i) => `<div class="cr-goal${g.done ? ' done' : ''}"><span class="gi">${g.k === 'skill' ? appSvg(g.app) : ICON[g.k]()}</span>
-    <span class="gt"><b>${esc(g.n)}</b>${g.prog && !g.done ? `<small>${esc(g.prog)}</small>` : g.k === 'skill' && !g.done ? `<small>${APP[g.app].n} · in a competition or practice</small>` : ''}</span>
+    <span class="gt"><b>${esc(g.n)}</b>${g.prog && !g.done ? `<small>${esc(g.prog)}</small>` : g.k === 'skill' && !g.done ? `<small>${APP[g.app].n} · Meet or practice</small>` : ''}</span>
     ${g.done ? '<span class="gd" aria-label="Done">Done</span>' : g.k === 'medal' ? '' : `<button class="btn gtry" data-i="${i}">${g.k === 'endless' ? 'Play' : 'Try'}</button>`}</div>`).join('')
     + `<p class="lbl cr-goalnote">${C.stars?.[si] ? 'Season star earned!' : 'Complete all 4 for a season star'}</p>`;
   $$('#glRows .gtry').forEach(b => b.onclick = () => tryGoal(list[+b.dataset.i]));
@@ -520,7 +540,7 @@ function tryGoal(g) {
   const sd = season();
   practice = true;
   if (g.k === 'crazy') SH.setRun({ app: 'floor', mode: 'crazy', age: sd.age, appLevel: sd.kit, play: 'routine', practice: true, banner: 'Crazy challenge' });
-  else SH.setRun({ app: g.app, mode: careerMode()==='real'?'realistic':'arcade', age: sd.age, appLevel: sd.kit, play: 'free', practice: true, banner: `Practice: ${g.sk.n}` });
+  else SH.setRun({ app: g.app, mode: meetDifficulty()==='expert'?'realistic':'arcade', difficulty:meetDifficulty(), age: sd.age, appLevel: sd.kit, play: 'free', practice: true, banner: `Practice · ${g.sk.n}` });
   SH.startGame();
 }
 function endPractice() { practice = false; SH.setRun(null); SH.setHist(['home']); show('career', false); setTimeout(() => { checkStars(); drawCareer(); }, 50); }
@@ -546,8 +566,8 @@ SH.draw.career = () => { selected = null; drawCareer(); };
 SH.draw.comp = drawComp;
 // test hook: rival scores per apparatus for any competition (career thread input test)
 function fieldFor(si, ci, mode) {
-  const keep = C; C = { ...blank(), season: si, comp: ci, mode: mode === 'realistic' || mode === 'real' ? 'real' : 'fun' };
-  try { return { apps: compDef()[2], age: season().age, kit: season().kit, name: compDef()[0], field: makeField() }; } finally { C = keep; }
+  const keep = C; C = { ...blank(), season: si, comp: ci, mode: mode === 'realistic' || mode === 'real' || mode === 'expert' ? 'real' : 'fun' };
+  try { return { apps: compDef()[2], age: season().age, kit: season().kit, name: compDef()[0], field: makeField(C.mode==='real'?'expert':mode==='easy'?'easy':'normal') }; } finally { C = keep; }
 }
 window.Career = { STAGES, cleared, goal, repeatGold, openMap: () => { selected=null; show('career'); }, _par: par, _low: low, fieldFor, onResult, onQuit, active: () => !!(C && C.run), get state() { return C; }, SEASONS, setPar: (m, a, app, v) => { ((PAR_APP[m] ||= {})[a] ||= {})[app] = v; } };
 migrateChampion();

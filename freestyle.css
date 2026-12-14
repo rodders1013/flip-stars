@@ -1,0 +1,16 @@
+#score:has(#arcadeGoal:not([hidden])){position:relative}
+#arcadeGoal:not([hidden]){
+  position:absolute;right:0;top:calc(100% + 3px);z-index:2;pointer-events:auto;
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  min-height:30px;border:1px solid #8dcfff80;border-radius:14px;padding:2px 4px 2px 11px;
+  background:#081947ed;color:#fff;font-size:15px;font-weight:700;white-space:nowrap;
+  box-shadow:0 2px 6px #0002;
+}
+#arcadeGoal b{padding:1px 8px;background:#2966d4;border-radius:10px;font-variant-numeric:tabular-nums}
+#arcadeGoal.won b{background:#59f8b5;color:#052659}
+#arcadeGoal:active{filter:brightness(1.25)}
+@media(orientation:portrait){
+  #arcadeGoal:not([hidden]){font-size:14px;min-height:27px;top:100%}
+}
+#arcadeGoal svg{display:block}
+#arcadeGoal:disabled{pointer-events:none}

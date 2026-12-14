@@ -26,11 +26,11 @@ for (const a of ['rings', 'pbars', 'highbar']) STEPS[a + '-y'] = STEPS[a + '-o']
 
 /* controls thread: Free Play tricks lessons (swipe/circle, tuck/pike/layout, balloons, Crazy button, left-handed). A few seconds each. */
 const TRICKS = [
-  { k: 'swipe', t: 'Swipe and draw', s: 'In Free Play, swipe up to jump. Draw a circle to flip. Two circles = a double!' },
+  { k: 'swipe', t: 'Swipe and draw', s: 'With Swipes on, swipe up to jump. Draw a circle to flip.' },
   { k: 'air', t: 'Shapes in the air', s: 'Hold to tuck. Slide up to pike. Let go for a layout.' },
-  { k: 'balloon', t: 'Pop a balloon', s: 'Tap a balloon to do its trick. Go for gold!' },
+  { k: 'balloon', t: 'Pop a balloon', s: 'With Balloons on, tap a trick. Go for gold!' },
   { k: 'crazy', t: 'The Crazy button', s: 'In Crazy mode, clean moves fill the meter. When it glows, tap it for a crazy trick!' },
-  { k: 'lefty', t: 'Left-handed?', s: 'Move the button to the left. Change it anytime in Options.' },
+  { k: 'lefty', t: 'Left-handed?', s: 'Move the action buttons to the left. Switch sides in Controls.' },
 ];
 STEPS['tricks-y'] = STEPS['tricks-o'] = TRICKS;
 const FIG = {
@@ -176,7 +176,7 @@ const WIDGET = {
     const draw = () => { $('#tleft').setAttribute('aria-checked', on()); $('#tphone').classList.toggle('lefty', on()); };
     draw();
     $('#tleft').onclick = () => { SH.S.lefty = !on(); try { SH.saveS(); } catch {} draw(); const o = document.getElementById('tgLefty'); if (o) o.setAttribute('aria-checked', on());
-      win(on() ? 'Big button on the left now.' : 'Big button back on the right.'); };
+      win(on() ? 'Actions on the left.' : 'Actions on the right.'); };
   },
   /* end controls thread */
 };
@@ -205,7 +205,7 @@ const grp = document.querySelector('#options .grp:has(#tgFull)') || document.que
 if (grp) {
   const b = document.createElement('button'); b.className = 'btn'; b.id = 'howBtn'; b.textContent = 'How to play'; grp.append(b);
   const sh = document.createElement('div'); sh.className = 'sheet'; sh.id = 'howSheet';
-  sh.innerHTML = `<div><h3>How to play</h3><button id="tutFirst" class="opt" data-hub="first">${window.icon("play",28)}First flip · Play the lesson</button><span class="lbl">More ways to practise</span><div class="howApps"><button class="opt howTricks" data-a="tricks"><span class="tstar">${window.icon('star',32)}</span>Free Play tricks</button>${Object.keys(SH.APP).map(k => `<button class="opt" data-a="${k}">${SH.appSvg(k)}${SH.APP[k].n}</button>`).join('')}</div><button class="btn" data-close>Close</button></div>`;
+  sh.innerHTML = `<div><h3>How to play</h3><button id="tutFirst" class="opt" data-hub="first">${window.icon("play",28)}Play First flip</button><span class="lbl">More ways to practise</span><div class="howApps"><button class="opt howTricks" data-a="tricks"><span class="tstar">${window.icon('star',32)}</span>Swipes, Balloons &amp; more</button>${Object.keys(SH.APP).map(k => `<button class="opt" data-a="${k}">${SH.appSvg(k)}${SH.APP[k].n}</button>`).join('')}</div><button class="btn" data-close>Close</button></div>`;
   document.body.append(sh);
   sh.addEventListener('click', e => { if (e.target === sh) sh.classList.remove('on'); });
   sh.querySelector('#tutFirst').onclick = () => sh.classList.remove('on');

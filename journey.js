@@ -8,7 +8,7 @@
   };
   const defaults = () => ({
     xp:0,coins:0,runs:0,stats:{strength:0,power:0,swing:0,technique:0,control:0,flexibility:0},
-    bags:[],items:[],equipped:{},wins:{},meetClaims:{},mastery:{},tours:{},weeks:{},seasons:{},daily:{}
+    bags:[],items:[],equipped:{},freestyle:{},wins:{},meetClaims:{},mastery:{},tours:{},weeks:{},seasons:{},daily:{}
   });
   // Rush and the main menu can be open together. Read the latest snapshot before
   // awarding progress, keeping the state object used by the menu and gear locker.
@@ -124,6 +124,11 @@
     if(!m || m.invalid || m.practiceOnly || m.reward || m.lab || m.sandbox || options.party)return;
     const app=m.apparatus==='hbar'?'highbar':m.apparatus;
     if(!names.includes(app))return;
+    if(m.training){
+      m.lessonMastery=window.Mastery?.record(m,false)||'';
+      save();
+      return;
+    }
     const {day,w,collection,quarter,featured,app:cup}=calendar();
     const prev=level(), bagsBefore=state.bags.length;
     const stars=m.free?0:window.__shell.resStarsN(m);
@@ -136,13 +141,18 @@
       return;
     }
     if(!m.free && m.final!=null && !(m.final>0))return;
+    const freestyle=m.freestyle && !options.competition ? window.Records?.award(m,app,day,landed) : undefined;
+    if(m.freestyle && !freestyle)return;
     const repeat=options.competition && !options.weekly && window.Career?.repeatGold?.();
     const boost=app===featured && (!m.free || moves>=3);
     const merit=m.free?Math.min(3,Math.floor((m.bestCombo||1)/2)):stars;
-    const pay=m.free?trickPay(moves,m.points,{clean,unique:m.differentMoves}):
+    const pay=m.free?trickPay(moves,m.points,{clean,unique:m.differentMoves,
+      personalBest:freestyle?.newScore || freestyle?.newCombo,
+      challenges:freestyle ? Number(freestyle.credited)+freestyle.discoveries.length : 0}):
       {xp:25+merit*10+Math.min(10,clean*2),coins:10+merit*7+(m.mine?10:0)};
     if(repeat){pay.xp=Math.floor(pay.xp/2);pay.coins=Math.floor(pay.coins/2);}
     const reward=m.reward={xp:pay.xp+(boost?15:0),coins:pay.coins,stats:{},bags:[],mastery:'',prev,boost};
+    if(freestyle)reward.freestyle=freestyle;
     state.xp+=reward.xp;state.coins+=reward.coins;
     if(!m.free || moves>=3)pairs[app].forEach((k,i)=>{
       const v=Math.min(500-state.stats[k],i?1:2+Number(merit>=2));

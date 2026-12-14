@@ -12,11 +12,19 @@ This repository contains a static release with changes applied after generation.
 
 ## Journey edition
 
-Start a Career, train on any apparatus or jump into Arcade. Training includes a guided First flip, free play and scored routines. Arcade has Crazy, Flip Rush, Friends, Lab and Builder. Change difficulty on the home screen. An active meet keeps the difficulty you started with.
+Start in **Training** with First flip. Follow the hand on the action wheel, then try Skill School, Combo Training or Technique drills. Open the Trick Book to watch a move and check your medals.
+
+In **Arcade**, tap any of the six apparatus to start Free Play. Pick Routines for a judged score and stars. You’ll also find Flip Rush, Time Attack, Crazy, Course Builder, Friends and Lab here.
+
+Your best score and longest combo appear under each event. Tap the goal before your first scored move to change it or play without one. Earn a stamp for each new goal you clear per event each day. Three stamps earn a Training Bag. Discover your first secret combo on each event for a Silver Bag.
+
+Use Slow to practise at half speed and Retry to reset a lesson. Training counts towards move mastery. Arcade records, coins and XP come from play outside lessons.
+
+Free Play starts with Normal physics. Switch on **Realistic Free Play** in Options for Expert physics. The Career and routines difficulty setting is separate.
 
 Earn coins and XP, choose gear from bags and upgrade your gym through level 50. Earn a training bag every three scored routines. Challenges rotate on your local calendar. Weekly cups use the three best attempts and the attendance bonus needs any three days in the week. Progress lives in browser storage on each device and site. Clearing site data clears the save.
 
-Practice on Easy or Normal to use your training bonuses. Competitions, Expert and Crazy keep training boosts off. Your competition level and your athlete level are independent. Open Gymnast to check abilities or Training to see skill paths.
+Practise on Easy or Normal to use your training bonuses. Competitions, Expert and Crazy keep boosts off. Open Gymnast to check abilities. Your athlete level and Career stage advance separately.
 
 ## Controls
 
@@ -36,13 +44,15 @@ Repeating a move pays less. A third use in the last eight breaks the combo. Chan
 
 A 5-move combo unlocks Quiff. Reach 15 for Crest. Equip them in Gymnast under Style. Flip Rush codes start with R- and challenge friends to beat your best combo on the same course. Original codes still open Time Attack, which tracks distance. Both modes retain their own score records.
 
-## Trick Book and Career
+## Career
 
-Open the Trick Book during Free Play to watch, practise and retry a skill. Successful moves build mastery across game modes. Career spans 25 meets over ten stages with rivals, title badges and kit rewards. National colours are available in Gear with earned coins.
+Compete in 25 meets across ten stages. The first club meet has three events. Later meets bring tougher routines, stronger rivals and closer scores. Finish in the top four to qualify, then complete each season final to move up. The Champions League Final and Legends Final both require gold.
+
+A meet keeps its difficulty, equipment and rival scores when you leave and resume. After a missed qualification or title, rival scores ease a little on each of the next four tries. Your own scores still follow the same judging rules. Replay an earlier meet from the Career map to chase gold. A repeat after gold pays half the usual base XP and coins.
 
 ## All-around challenge
 
-Tap the star counter on the event picker to see your best stars and jump into your weakest event. Earn three stars on each of the six apparatus in one mode and level to unlock the Champion kit. Your best run stays on your device. Free Play and Lab runs do not change the card.
+In Arcade → Routines, tap the star counter on the event picker to see your best stars and jump into your weakest event. Earn three stars on each of the six apparatus in one mode and level to unlock the Champion kit. Your best run stays on your device. Free Play and Lab runs do not change the card.
 
 The smaller ring beside your gymnast follows the same timing as the blue button. Tap on NOW. On Easy, release on OPEN. The score breakdown shows the judges’ marks and missed moves.
 

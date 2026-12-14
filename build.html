@@ -1071,7 +1071,7 @@ function changeRush(setting) {
   rushHUD();
 }
 RushUI.init({settings:changeRush,reset:resetInput});
-function startEndless(seed) { E.friend=0; E.timed = false; beginEndless(seed); }
+function startEndless(seed,timed=false) { E.friend=0; E.timed = timed; beginEndless(seed); }
 $('rsBack').onclick = () => $('runSheet').classList.remove('on');
 $('rsGo').onclick = () => { if (!playRunCode($('rsIn').value)) $('rsMsg').textContent = 'Check the code and try again.'; };
 $('rsIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('rsGo').onclick(); });
@@ -1079,6 +1079,10 @@ $('dSame').onclick = () => beginEndless(E.seed);
 $('dShare').onclick = () => openRunSheet(true);
 function beginEndless(seed) {
   clearTimeout(E.resultTimer);
+  if (arcadeRun) {
+    const route = E.timed ? '#timed' : '#endless';
+    if (location.hash !== route) history.replaceState(null,'',route);
+  }
   document.title = E.timed ? 'Flip Stars · Time Attack' : 'Flip Stars · Flip Rush';
   stations.reset();
   backT=0; lastPh=''; CONT=null; P.pendingGo=false; P.after=null; P.zLand=null;
@@ -1766,13 +1770,28 @@ function enterPlay() {
   cam.z = cam.tz = 3; say('Go!');
 }
 $('bPlay').onclick = enterPlay;
-// Endless is its own game mode (build.html#endless from the home screen): its buttons go home, not to Build
-const ENDLESS_ONLY = location.hash === '#endless' || /^#e-/.test(location.hash);
-const goHome = () => { if (IN_GAME) location.href = 'index.html'; else enterBuild(); };
-if (ENDLESS_ONLY) { $('pEdit').innerHTML = window.icon('home'); $('pEdit').setAttribute('aria-label', 'Home'); $('dEdit').innerHTML = window.icon('home')+' Home'; }
-$('pEdit').onclick = () => ENDLESS_ONLY ? goHome() : enterBuild(); $('dEdit').onclick = () => ENDLESS_ONLY ? goHome() : enterBuild();
-$('pAgain').onclick = enterPlay; $('dAgain').onclick = enterPlay;
-$('bBack').onclick = () => { if (IN_GAME) location.href = 'index.html'; else if (history.length > 1) history.back(); else location.href = 'index.html'; };
+// Keep the course editor one step behind its playtest. Shared codes and
+// untagged direct links retain the original Home destination.
+const arcadeRun = location.hash === '#endless' || location.hash === '#timed';
+const fromArcade = arcadeRun || location.hash === '#builder';
+const runOnly = arcadeRun || /^#e-/.test(location.hash);
+function leaveGame() {
+  if (IN_GAME) location.href = fromArcade ? 'index.html#arcade' : 'index.html';
+  else if (runOnly) enterBuild();
+  else if (history.length > 1) history.back();
+  else location.href = 'index.html';
+}
+if (fromArcade) $('bBack').setAttribute('aria-label','Back to Arcade');
+if (runOnly) {
+  const destination = fromArcade ? 'Arcade' : 'Home';
+  const icon = window.icon(fromArcade ? 'back' : 'home');
+  $('pEdit').innerHTML = icon;
+  $('pEdit').setAttribute('aria-label',fromArcade ? 'Back to Arcade' : destination);
+  $('dEdit').innerHTML = icon + ' ' + destination;
+}
+$('pEdit').onclick = $('dEdit').onclick = runOnly ? leaveGame : enterBuild;
+$('pAgain').onclick = $('dAgain').onclick = enterPlay;
+$('bBack').onclick = leaveGame;
 $('bArena').onclick = () => {
   $('arenaGrid').replaceChildren(...ARENAS.map(A => { const b = document.createElement('button'); b.setAttribute('aria-pressed', A.id === course.arena); b.innerHTML = `<span class="em">${window.icon(A.icon,40)}</span>${A.name}`; b.onclick = () => { course.arena = A.id; save(); setArena(A.id); $('arenaSheet').classList.remove('on'); }; return b; }));
   $('arenaSheet').classList.add('on');
@@ -1857,7 +1876,7 @@ function frame(now) {
 }
 
 drawTools(); drawSlots();
-if (location.hash === '#endless') { $('load').textContent = ''; setTimeout(() => startEndless(), 0); }
+if (arcadeRun) { $('load').textContent = ''; setTimeout(() => startEndless(undefined,location.hash === '#timed'), 0); }
 else if (/^#e-[0-9A-Za-z-]+$/.test(location.hash)) { $('load').textContent = ''; setTimeout(() => { if (!playRunCode(location.hash.slice(3))) startEndless(); }, 0); }
 else if (/^#c-[0-9A-Za-z]+$/.test(location.hash)) setTimeout(() => openShare(location.hash.slice(3)), 300);
 setArena(course.arena); buildWorld(); resetBuildCam();

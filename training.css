@@ -1,0 +1,29 @@
+#lessonBar[hidden]{display:none}
+#lessonBar{display:contents}
+body:is([data-lesson="skill"],[data-lesson="technique"],[data-lesson="combo"],[data-lesson="first"]) #top{
+ display:flex;align-items:center;gap:6px;flex-wrap:nowrap;pointer-events:none;position:relative;z-index:10;
+}
+body[data-lesson]:not([data-lesson=""]) :is(#left,#sa,#sb,#call,#clock){display:none}
+body[data-lesson]:not([data-lesson=""]) #score{order:3;padding:0}
+body[data-lesson]:not([data-lesson=""]) #score #st{min-width:56px}
+body[data-lesson]:not([data-lesson=""]) #top button:where(:not([hidden])){pointer-events:auto;background:#0c225aec;border:1px solid #fffa;border-radius:14px;height:48px;min-width:48px;display:grid;place-items:center;align-content:center;font-weight:800;line-height:1.05}
+body[data-lesson]:not([data-lesson=""]) #lessonBar button{font-size:14px}
+body[data-lesson]:not([data-lesson=""]) #lessonSlow[aria-pressed="true"]{background:#ffd949;color:#121e47}
+#lessonRetry svg{width:19px;height:21px}
+#lessonInfo{flex:1;min-height:48px;display:flex;justify-content:center;flex-direction:column;align-items:center;border-radius:16px;padding:5px 8px;background:#0c225aee;text-align:center;line-height:1.13;font-size:clamp(15px,2.2vw,20px);font-weight:600}
+#lessonInfo b{font-size:.91em;color:#ffdf5b}
+#lessonBar.nailed #lessonInfo{background:#004b41ed;color:#a3ffcf}
+body:is([data-lesson="technique"],[data-lesson="skill"],[data-lesson="combo"]) #tray{display:none!important}
+body[data-lesson="first"] #lessonFinish,body[data-lesson="first"] #tray button:not(#coachSkip):not(.end){display:none!important}
+body[data-lesson="combo"] .padTip{visibility:hidden}
+@media(max-width:660px){
+ body[data-lesson]:not([data-lesson=""]) #top{flex-wrap:wrap;justify-content:space-between;gap:4px}
+ body[data-lesson]:not([data-lesson=""]) #top button:not([hidden]){min-width:42px;height:42px;width:42px}
+ #lessonInfo{order:4;flex:1 1 100%;min-height:42px;padding-block:4px}
+}
+@media(max-height:520px){
+ body[data-lesson]:not([data-lesson=""]) #top{flex-wrap:nowrap;gap:3px}
+ body[data-lesson]:not([data-lesson=""]) #top button:not([hidden]){min-width:42px;height:42px;width:42px}
+ #lessonInfo{order:0;flex:1;font-size:15px;min-height:42px}
+ body[data-lesson="first"] #tray{top:calc(max(env(safe-area-inset-top),var(--sat,0px)) + 64px)!important}
+}

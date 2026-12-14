@@ -35,9 +35,13 @@ def shot(app, n):
 
 def play(app):
     print('start', app, time.strftime('%T'))
-    p.click('#resChange' if p.url.endswith('#results') else '#playBtn')
+    if p.url.endswith('#results'):
+        p.click('#resChange')
+    else:
+        p.click('.arcadeAction')
+        p.click('[data-hub=routines]')
     p.click(f'#apps [data-a="{app}"]')
-    p.click('#playKind [data-p=routine]')
+    assert p.locator('#playKind').is_hidden()
     p.evaluate('window.lastRoutine = null')
     p.click('#goBtn')
     p.wait_for_selector('#play.ready')
@@ -103,17 +107,21 @@ def play(app):
 
 def free_play():
     p.goto(base, wait_until='domcontentloaded')
-    p.click('#playBtn')
-    p.click('#quickFlip')
+    p.click('.arcadeAction')
+    p.evaluate('window.lastLanding=null')
+    p.click('[data-free=floor]')
     p.wait_for_selector('#play.ready')
     frame = p.frame_locator('#frameBox iframe')
     frame.locator('#gymPad [data-pad="0"]').click()
-    frame.locator('#gymPad .padTip').filter(has_text='2/').wait_for(timeout=30000)
+    p.wait_for_function("window.lastLanding?.success",timeout=45000)
     frame.locator('button[data-i="end"]').click(timeout=30000)
     p.wait_for_selector('#results.on', timeout=15000)
     result = p.evaluate('window.lastRoutine')
     assert result['free'] and result['points'] > 0, result
     assert p.locator('#earned').is_visible()
+    assert result['freestyle']['score'] == result['points']
+    p.click('#resChange')
+    assert p.locator('#arcade.on [data-free=floor] small').is_visible()
     print('RESULT Free play', result['points'], 'points')
 
 
@@ -124,6 +132,7 @@ with sync_playwright() as w:
     p.set_default_timeout(75000)
     p.on('pageerror', lambda e: errors.append(str(e)))
     p.add_init_script("""if (window === top) addEventListener('message', e => {
+        if (e.data?.type === 'gym:landed') window.lastLanding = e.data;
         if (e.data?.type === 'gym:result') window.lastRoutine = e.data;
     });""")
     p.goto(base, wait_until='domcontentloaded')

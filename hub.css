@@ -45,7 +45,7 @@
 #modes{justify-content:center;flex-wrap:wrap}
 #modes button{min-height:43px;padding:7px 15px;background:#11286c99;font-weight:600;border-radius:23px;gap:6px}
 #pickDiff,#tourCount{background:#0b236e;gap:6px}
-#pick[data-route=crazy] #pickDiff,#pick[data-route=lab] #pickDiff,#pick:not([data-route=lab]) #labBtn,#partyBtn,#pick:not([data-route=training]) #modes button:not(#ageChip),#pick[data-route=party] #tourCount,#pick[data-route=lab] #tourCount,#tourCount[hidden]{display:none!important}
+#pick[data-route=crazy] #pickDiff,#pick[data-route=lab] #pickDiff,#playKind[hidden],#pick[data-route=party] #tourCount,#pick[data-route=lab] #tourCount,#tourCount[hidden]{display:none!important}
 #pick .bar{width:min(100%,1100px);margin-inline:auto;justify-content:center}
 #pick #goBtn{margin-left:auto}
 #difficulties{display:grid;gap:10px}#difficulties button{padding:12px;border:3px solid transparent;border-radius:18px;background:#edf3ff;text-align:left;font-size:22px;font-weight:700}
@@ -53,7 +53,7 @@
 #difficulty .btn{background:#ffdb58;align-self:center}
 #arcade .top,#events .top{width:min(100%,1080px);margin-inline:auto}
 .arcadeGrid,#eventFeed{display:grid;gap:18px;grid-template-columns:repeat(2,1fr);width:min(100%,1080px);margin-inline:auto;align-content:safe center;padding:6px 3px 12px}
-.gameTile{min-height:112px;text-align:left;padding-inline:18px}.gameTile:first-child{grid-column:1/-1;background:linear-gradient(140deg,#ffc6f8,#ff9dcf);--edge:#ce4e94}
+.gameTile{min-height:112px;text-align:left;padding-inline:18px}
 .questCard{background:#fff;color:var(--ink);border-radius:24px;box-shadow:0 5px #a1b6eb;padding:17px;font-weight:500}
 .questCard h3{font-size:24px}.questCard p{margin:7px 0 10px;font-size:16px}
 .questCard button{background:#eaf2ff;color:#122f75;min-height:45px;font-size:16px;text-align:left;width:100%;padding:7px 12px;border-radius:16px;margin-top:6px;font-weight:600}
@@ -144,3 +144,54 @@
  #apps .app{border-radius:18px}
  #pick .app.sel:after{transform:scale(.7)}
 }
+
+/* Arcade opens directly on the six Free Play start buttons. */
+#games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-content:safe center;padding:5px 6px 16px}
+.freeDeck{grid-column:1/-1;border-radius:27px;padding:15px 20px 21px;color:#11265c;background:linear-gradient(130deg,#fff292,#ffbc2d);box-shadow:inset 0 3px #fff7bd,0 6px #db7b0a,0 12px 16px #06165d55}
+.freeDeck>div:first-child,.freeDeck [data-controls]{display:flex;align-items:center;gap:8px}
+.freeDeck h3{font-size:clamp(24px,3vw,35px);line-height:1}
+.freeDeck [data-controls]{margin-left:auto;background:#fff9;border-radius:22px;padding:8px 13px;font-size:16px;font-weight:700}
+.freeDeck p{font-size:clamp(15px,1.7vw,20px);margin:3px 0 12px;font-weight:600}
+.freeChoices{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.freeChoices button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:18px;background:linear-gradient(#eff9ff,#fff);color:#11265c;font-size:clamp(16px,1.9vw,24px);box-shadow:0 4px #dd9031;padding:6px 0;line-height:1.1}
+.freeChoices button:active{transform:translateY(3px);box-shadow:0 1px #dd9031}
+.freeChoices svg{height:clamp(40px,8vh,82px);max-width:94%}
+.freeChoices small{font-size:clamp(12px,1.3vw,16px);color:#2855aa;font-weight:700}
+#games .gameTile{min-height:clamp(78px,10vh,110px);font-size:clamp(20px,2vw,26px)}
+#games [data-hub=crazy]{background:linear-gradient(145deg,#ffcdf7,#ff98ca);--edge:#cf5092}
+#options #diffHome{color:#12336b;background:#e5efff;width:100%;margin:6px auto;text-transform:none}
+@media(max-width:700px){
+ #games{gap:12px 10px;padding-inline:2px}
+ .freeDeck{padding:10px 11px 16px;border-radius:21px}
+ .freeDeck [data-controls]{font-size:14px;gap:4px;padding:8px}
+ .freeChoices{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+ .freeChoices svg{height:clamp(35px,6vh,55px)}
+ #games .gameTile{padding:8px 4px;gap:4px;font-size:17px;min-height:72px;text-align:center;flex-direction:column}
+ #games .gameTile svg:first-child{height:34px;width:36px}
+ #games .gameTile span{flex:0 1 auto}
+ #games .gameTile small,#games .gameTile svg:last-child{display:none}
+}
+@media(orientation:landscape) and (max-height:530px){
+ #games{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+ .freeDeck{padding:7px 12px 13px}
+ .freeDeck p{margin:0 0 6px}
+ .freeChoices{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .freeChoices svg{height:36px}
+ #games .gameTile{flex-direction:row;min-height:58px;padding:5px 9px;font-size:17px}
+ #games .gameTile small,#games .gameTile svg:last-child{display:none}
+ #games .gameTile svg:first-child{width:32px;height:34px}
+}
+
+#arcade [data-hub=lab]{display:flex;align-items:center;gap:7px;min-height:45px;background:#112769;padding:6px 16px;font-weight:700}
+#pick[data-route=routines] #goBtn{flex:1;max-width:420px;margin:0}
+@media(max-width:700px) and (min-height:690px){
+ #games .gameTile small{display:block;font-size:13px;line-height:1.1;margin-top:4px}
+}
+#arcade .top h2{min-width:0}
+@media(max-width:360px){
+ #arcade .top{gap:7px}
+ #arcade [data-hub=lab]{padding:5px 11px;font-size:16px}
+ #games .gameTile{min-height:60px;font-size:15px;gap:2px}
+ #games .gameTile svg:first-child{height:29px}
+}
+#playGuide{font-size:clamp(14px,2.1vw,20px);font-weight:600}

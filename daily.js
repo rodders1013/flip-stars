@@ -39,7 +39,7 @@
     if (k === 'stars') return { k, app, need: L.stars, txt: `Get ${L.stars} stars on ${NAMES[app]}`, play: 'routine' };
     if (k === 'any') return { k, app, need: 1, txt: `Finish a routine on ${NAMES[app]}`, play: 'routine' };
     if (k === 'land') { const nm = L.land[(h >>> 8) % L.land.length]; return { k, app: 'floor', name: nm, need: 3, txt: `Score 3 clean ${plural(nm.toLowerCase())}`, play: 'free' }; }
-    return { k: 'combo', app: 'floor', need: L.combo, txt: `Get a ×${L.combo} combo in Free play`, play: 'free' };
+    return { k: 'combo', app: 'floor', need: L.combo, txt: `Get a ×${L.combo} combo in Free Play`, play: 'free' };
   }
   function cur() {
     const n = today(); let D = st('daily', {}) || {};

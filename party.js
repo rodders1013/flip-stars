@@ -9,14 +9,6 @@
   const st = (k, d) => SH().store.get(k, d);
   const esc = s => SH().esc(s);
 
-  /* ---------- the pick-screen button ---------- */
-  function addBtn() {
-    const lab = document.getElementById('labBtn'); if (!lab || document.getElementById('partyBtn')) return;
-    const b = document.createElement('button'); b.id = 'partyBtn'; b.setAttribute('aria-label', 'Play with friends: take turns');
-    b.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.2" fill="currentColor"/><circle cx="16.5" cy="9" r="2.6" fill="currentColor"/><path d="M2.5 20c0-3.5 2.5-6 5.5-6s5.5 2.5 5.5 6zM13 20c.3-2.6 1.6-4.8 3.5-4.8 2.3 0 4 2.1 4 4.8z" fill="currentColor"/></svg><span>Friends</span>';
-    b.onclick = openSetup; lab.insertAdjacentElement('beforebegin', b);
-  }
-
   /* ---------- setup sheet: how many players + names ---------- */
   let n = 2, names = null;
   function openSetup() {
@@ -93,6 +85,6 @@
 
   SH() && (SH().draw.party = drawParty);
   window.__party = { on: () => P.on, cur: () => P.on && P.turn < P.players.length ? P.players[P.turn] : null, onResult, onQuit, stop, openSetup, P };
-  const boot = () => { if (!SH() || !document.getElementById('play')) return setTimeout(boot, 50); section(); SH().draw.party = drawParty; addBtn(); };
+  const boot = () => { if (!SH() || !document.getElementById('play')) return setTimeout(boot, 50); section(); SH().draw.party = drawParty; };
   boot();
 })();

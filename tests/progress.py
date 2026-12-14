@@ -18,10 +18,37 @@ with sync_playwright() as w:
     p.on('console',lambda m:errors.append(m.text) if 'Shader Error' in m.text else None)
     # Use the production result handler with a stand-in game frame. The six-event
     # test exercises the actual renderer separately.
-    p.route("**/floor.html*", lambda route: route.fulfill(content_type="text/html", body="""<body><script>window.__game={embed:{start(){},pause(){}}};parent.postMessage({type:"gym:ready"},"*");</script></body>"""))
+    p.route("**/floor.html*", lambda route: route.fulfill(content_type="text/html", body="""<body><script>window.__game={embed:{start(c){parent.lastConfig=c},pause(){}}};parent.postMessage({type:"gym:ready"},"*");</script></body>"""))
     p.goto(url,wait_until='domcontentloaded')
     p.evaluate('__shell.ensureFrame()')
     p.wait_for_function('!!__shell.E()')
+    # The shell must keep lab physics, lessons and record attempts isolated.
+    p.click('.arcadeAction')
+    assert p.locator('#arcade [data-free]').count()==6
+    assert p.locator('[data-hub=lab]').count()==1
+    p.click('#arcade [data-hub=lab]')
+    p.click('#labSheet [data-p="1"]')
+    p.click('#labDone')
+    p.click('#goBtn')
+    assert p.evaluate('lastConfig.sandbox.gravity<1 && !lastConfig.freestyle')
+    def quit_game():
+        p.evaluate('pauseGame()')
+        p.click('#quit')
+    quit_game()
+    p.click('#pick .back')
+    p.click('[data-free=rings]')
+    assert p.evaluate('lastConfig.freestyle && lastConfig.apparatus==="rings" && lastConfig.difficulty==="normal" && !lastConfig.sandbox')
+    quit_game()
+    p.click('#arcade .back')
+    p.click('#playBtn')
+    p.click('[data-school=combo]')
+    p.click('[data-combo="0"]')
+    assert p.evaluate('lastConfig.training.kind==="combo" && lastConfig.difficulty==="easy" && !lastConfig.freestyle')
+    quit_game()
+    p.click('#school .back')
+    p.click('.arcadeAction')
+    p.click('[data-hub=routines]')
+    assert p.locator('#playKind').is_hidden()
     def result(app,score,**kw):
         r=dict(apparatus=app,modeKey='arcade',final=score,d=.5,e=score-.5,**kw)
         p.evaluate("""m => {
@@ -61,7 +88,8 @@ with sync_playwright() as w:
     p.click('#tourNext')
     p.reload(wait_until='domcontentloaded')
     assert p.evaluate("__shell.S.design==='champion' && starCount()===18")
-    p.click('#playBtn')
+    p.click('.arcadeAction')
+    p.click('[data-hub=routines]')
     p.click('#pickDiff');p.click('[data-diff=expert]')
     assert p.evaluate('starCount()')==0
     p.click('#pickDiff');p.click('[data-diff=easy]')

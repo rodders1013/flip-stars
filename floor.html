@@ -6,6 +6,7 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<link href="freestyle.css" rel="stylesheet">
 <link href="fonts/fonts.css" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--ink:#f4f6ff;--dim:#b4bde0;--acc:#ffcf3a;--red:#ff4d5e;--blue:#2f6bff;--green:#35d07f;--panel:#0c1436e6}
@@ -198,7 +199,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #landingGuide.ready i{outline:2px solid #081a52}
 #landingGuide.miss{color:#ffd23f}
 @media(prefers-reduced-motion:reduce){#landingGuide i{display:none}#landingGuide{padding-block:8px}}
-</style><link rel="stylesheet" href="controls.css"><link rel="stylesheet" href="coach.css"></head>
+</style><link rel="stylesheet" href="controls.css"><link rel="stylesheet" href="coach.css"><link rel="stylesheet" href="training.css"></head>
 <body>
 <div id="load"><div><h2>Floor</h2><p id="lmsg">Loading the physics engine (about 2 MB)…</p><div id="bar"><i></i></div></div></div>
 <div id="hud">
@@ -244,7 +245,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 <div id="sheet" class="ovl" hidden><div class="card"><div id="sheetBody"></div><div id="sheetBtns"><button id="again">Go again</button><button id="toMenu">Menu</button></div></div></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script src="gymsound.js"></script>
-<script src="perf.js"></script><script src="icons.js"></script><script src="controls.js"></script><script src="coach.js"></script><script src="signatures.js"></script><script type="module">
+<script src="freestyle.js"></script><script src="perf.js"></script><script src="icons.js"></script><script src="controls.js"></script><script src="training.js"></script><script src="coach.js"></script><script src="signatures.js"></script><script type="module">
 import * as GYM2 from './gymnast.js';
 import { createGymnastView } from './gymnast-view.js';
 import { installApparatus } from './apparatus.js';
@@ -2854,6 +2855,7 @@ const FREE_ELS = {
 };
 
 // Pick a specific Free Play move using the same cards, physics and judging as the tray.
+let freestyleEnabled = false;
 let BOOK=false, TRICK=null;
 function bookSession(){
   if(!BOOK || !G?.free || G.phase==='end' || G.phase==='after' || G.phase==='prep')return null;
@@ -2869,9 +2871,11 @@ function practise(id,loop){
   // A change of trick keeps the scorecard, but starts a fresh timing log.
   fp.qi=0;fp.extra=0;
   G.fp=fp;G.landed=landed;
+  Freestyle.attach(fp);
   updateScore();
 }
 function practiceStep(id){
+  if(APP==='floor'&&id==='jump')return {kind:'move2',id,label:'Straight jump'};
   if(APP==='floor'){
     const o=[...FREE_FLOOR,...(movesExtra('free').floor||[])].find(c=>(c.id||c.move||c.salto)===id);
     if(!o)return;
@@ -2900,12 +2904,14 @@ function practiceStep(id){
 }
 
 function freePlaySteps() {
+  if(Training.kind==='combo')return [{kind:'free',label:'Combo'}];
   if(TRICK){
     const step=practiceStep(TRICK.id);
     if(step)return [step,{kind:'free',label:'Free play'}];
     TRICK=null;
   }
   if (FIRST_FLIP && APP === 'floor') { FIRST_FLIP = false; return [{ kind: 'free', label: 'First flip', first: true }]; }
+  if (freestyleEnabled) return [{ kind: 'free', label: 'Free Play' }];
   return [{ kind: 'salute2', label: 'Salute' }, { kind: 'free', label: 'Free play' }];
 }
 
@@ -3016,7 +3022,7 @@ const eventPad = window.eventPad = (() => {
       }
       for(const f of movesAdapt().freePommel||[]){
         if(f.on!==(AP.mush?'mush':'horse'))continue;
-        G.padCards[f.id]={label:f.label,go:()=>then(practiceStep(f.id))};
+        G.padCards[f.id]={label:f.label,name:f.id==='mrFlairs3'?'3 flairs':f.label,go:()=>then(practiceStep(f.id))};
       }
     }
     choices(Object.values(G.padCards));
@@ -3174,6 +3180,11 @@ function stFree() {
   G.phase = 'choose';
   G.clock = false;
   const then = st => { trayHide(); G.steps.splice(G.i + 1, 0, st, { kind: 'free', label: 'Free play' }); nextStep(); };
+  if(Training.drill){
+    G.retry=true;
+    prompt('','');
+    return;
+  }
   if(TRICK?.loop){
     G.retry=true;
     prompt('', '<b>'+G.steps[0].label+'</b> · Go again?');
@@ -3338,6 +3349,7 @@ function freePoints(rec, r, landingTxt) {
 }
 function freeHud() {
   const F = G.fp;
+  Freestyle.update(F);
   $('sa').innerHTML = `<small>Combo</small>×${Math.max(1, Math.min(5, F.combo))}`;
   $('sb').innerHTML = `<small>Moves</small>${F.scoredMoves || 0}`;
   $('st').innerHTML = `<small>Points</small>${F.points}`;
@@ -3356,7 +3368,7 @@ function showFreeResults() {
   paused = true;
   const F = G.fp, key = 'freeBest:' + APP;
   const previous = +store.get(key, 0) || 0;
-  const isBest = !SANDBOX && F.points > previous;
+  const isBest = (!EMBED || !!F.arcade) && !SANDBOX && F.points > previous;
   const best = isBest ? F.points : previous;
   if (isBest) store.set(key, best);
   let h = `${isBest ? '<div class="pb">New best!</div>' : ''}<h2>Free play</h2><div class="sub">${APPS[APP]} · ${mode.name}</div>`;
@@ -3366,7 +3378,7 @@ function showFreeResults() {
   $('st').innerHTML = '<small>Final</small>'+F.points;
   $('sheetBody').innerHTML = h;
   if (!EMBED) { $('sheet').hidden = false; sfx('score.reveal'); }
-  post({ type: 'gym:result', apparatus: APP, free: true, points: F.points, final: F.points, scoredMoves: F.scoredMoves || 0, differentMoves: F.different?.size || 0, bestCombo: Math.min(5, F.best), best: isBest, label: 'Free play', modeKey, deds: [] });
+  post({ type: 'gym:result', apparatus: APP, free: true, ...(F.arcade ? {freestyle: Freestyle.result()} : {}), points: F.points, final: F.points, scoredMoves: F.scoredMoves || 0, differentMoves: F.different?.size || 0, bestCombo: Math.min(5, F.best), best: isBest, label: 'Free play', modeKey, deds: [] });
 }
 
 // ---------- the moves thread's library (physics/moves.js): turned into pass cards, vaults, bar cards, skills and free-play chips ----------
@@ -3797,8 +3809,10 @@ addEventListener('pointerup', gzUp); addEventListener('pointercancel', gzUp);
 // ---------- game side: events, scoring, the floor edge ----------
 // One waiting move, separate from the active flight. The physics runner
 // chooses the rebound or standing entry when it receives the feet again.
+// Combo prompts name wheel actions. Use the wheel only for this lesson.
+function floorStyle(){return Training.kind==='combo'?'buttons':GamePadUI.prefs().mode}
 function floorButtons() {
-  return GZ.on && !BL.on && window.GamePadUI?.prefs().mode === 'buttons';
+  return GZ.on && !BL.on && floorStyle() === 'buttons';
 }
 const floorControls = (() => {
   const moves = {
@@ -4014,6 +4028,7 @@ function gzEvent(ev) {
     sfx('landing.fall'); GZ.pending = null;
   }
 }
+let gzFrame;
 function gzTick() {
   if (!GZ.on) return;
   if (!G || G.phase !== 'freeLive') return gzStop();
@@ -4032,9 +4047,10 @@ function gzTick() {
     // only once he has moved off the corner he was put on (that corner is itself near the end: re-placing there looped the fade, Chris 18:41)
     if (GZ.edgeT > 0.6 && Math.abs(u) > line.len - 1.2 && Math.abs(u - GZ.homeU) > 0.6) { GZ.edgeT = -99; fadeCut(() => { placeAt(-Math.sign(u)); GZ.edgeT = 0; GZ.homeU = fo + fs * GY.com().p[2]; }); }
   } else if (GZ.edgeT > 0) GZ.edgeT = 0;
-  requestAnimationFrame(gzTick);
+  gzFrame=requestAnimationFrame(gzTick);
 }
 function gzStop() {
+  cancelAnimationFrame(gzFrame);
   PadCoach.reset();
   floorControls.reset();
   window.Signatures?.reset?.();
@@ -4050,13 +4066,13 @@ function freeGestures() {
   gzUI();
   G.phase = 'freeLive';
   GZ.tip = 0;
-  if (window.GamePadUI?.prefs().mode === 'buttons') prompt('', ''); else gzTip();
+  if (floorStyle() === 'buttons') prompt('', ''); else gzTip();
   trayShow([]); // just the End button
   // results go through showCall (points, combo, HUD) via our own event handler; t0 Infinity keeps the step open
   G.mv = { gz: true, id: 'jump', live: true, done: false, t0: Infinity };
   Object.assign(GZ, { on: true, cur: null, pending: null, edgeT: 0, homeU: fo + fs * GY.com().p[2] });
   document.body.classList.add('gzOn');
-  requestAnimationFrame(gzTick);
+  gzFrame=requestAnimationFrame(gzTick);
 }
 // route physics events to us while gestures are live (free.js's mvEvent handles tray moves as before)
 { const mv0 = mvEvent; mvEvent = ev => (G && G.mv && G.mv.gz) ? gzEvent(ev) : mv0(ev); }
@@ -4323,7 +4339,7 @@ addEventListener('pointerup', e => { if (BL.on && GZ.ptr && e.pointerId === GZ.p
 // All three styles share the same scoring session and physics.
 let currentStyle, resumeAfterOptions=false;
 function applyFloorStyle() {
-  currentStyle=GamePadUI.prefs().mode;
+  currentStyle=floorStyle();
   GZ.held=GZ.padHeld=GZ.pike=false;
   GZ.ptr=GZ.padId=null;
   floorPad.reset();
@@ -4342,7 +4358,7 @@ function applyFloorStyle() {
     resumeAfterOptions=!paused;
     pauseRun();GamePadUI.open();
   }}]);
-  if(currentStyle==='buttons')window.Signatures?.mount?.();
+  if(currentStyle==='buttons'&&!Training.active)window.Signatures?.mount?.();
 }
 function freeStart() {
   freeGestures();
@@ -4350,7 +4366,7 @@ function freeStart() {
   if(G.steps[G.i]?.first)PadCoach.start();
 }
 addEventListener('padprefs',()=>{
-  if(GZ.on && G?.phase==='freeLive' && currentStyle!==GamePadUI.prefs().mode)applyFloorStyle();
+  if(GZ.on && G?.phase==='freeLive' && currentStyle!==floorStyle())applyFloorStyle();
 });
 
 // ================= instant replay (polish thread) =================
@@ -4925,6 +4941,10 @@ const $ = id => document.getElementById(id);
 // Embed contract: the game shell (menus) loads this page in an iframe at #embed.
 const EMBED = /embed/.test(location.hash);
 const post = (m) => {
+  if(globalThis.Training?.active){
+    if(m?.type==='gym:landed')Training.land(m);
+    if(m?.type==='gym:result')m.training=Training.result();
+  }
   if (m && (m.type === 'gym:result' || m.type === 'gym:landed') && sandboxOn()) m.sandbox = true;
   if (m?.type === 'gym:result') {
     m.difficulty = selection?.difficulty;
@@ -5283,7 +5303,7 @@ function drawCue() {
   timingCue.hidden = true;
   landingGuide.hidden = true;
   if (paused || REPLAY.playing || !G) return;
-  if (G.free && !eventPad.active() && !floorButtons()) return;
+  if (G.free && !Training.active && !eventPad.active() && !floorButtons()) return;
   const flight = flightCue();
   if (!flight && (!beat || beat.done || ringEl.style.opacity !== '1')) return;
   if (CAM.box.isEmpty()) return;
@@ -5333,7 +5353,33 @@ function advanceDelays() {
     task.callback();
   }
 }
-function newRun() {
+function retryLesson(){
+  if(paused||!Training.active||G.phase==='end')return;
+  GamePadUI.reset();
+  newRun(true);
+}
+function finishLesson(){
+  if(paused||!Training.active||G.phase==='end')return;
+  resetInput();
+  G.delays=[];
+  if(GZ.on){gzStop();blStop();}
+  G.mv=G.hold2=null;
+  if(G.pass2)G.pass2.live=false;
+  beat=null;
+  trayHide();
+  freeEnd();
+}
+function newRun(retry=false) {
+  // Reuse the loaded arena and body on Retry. Replace the move queue and timers,
+  // but keep judged work and the repeat counter on this session's scorecard.
+  const prior=retry?G:null;
+  if(Training.active){
+    Training.attempt();
+    FIRST_FLIP=Training.kind==='first';
+    TRICK=Training.drill?{id:Training.drill,loop:true}:null;
+    prompt('','');
+    setPower(-1);
+  }
   if(GZ.on){gzStop();blStop();}
   resetInput();
   $('pick').hidden = true;
@@ -5344,22 +5390,27 @@ function newRun() {
   $('call').classList.add('gone'); $('skill').textContent = $('fig').textContent = $('land').textContent = '';
   ringEl.style.opacity = 0; ringEl.classList.remove('hot');
   REPLAY.clear(); /* polish thread */
-  if (!EMBED) modeKey = store.get('mode', 'arcade');
-  selection = playerSetup(modeKey, EMBED && (runDifficulty || readPlayer('s').difficulty) === 'normal', competition, readPlayer('journey'));
-  mode = selection.settings;
-  rules = modeKey === 'crazy' ? RULESETS.crazy : RULESETS[ageId];
-  look = lookFor();
-  setLine(rules);
-  if (sim) { sim.free(); sim = null; }
-  G = null;
-  for (const part of parts3) {
-    rig.remove(part.group);
-    for (const {mesh} of part.meshes) { mesh.geometry.dispose(); mesh.material.dispose(); }
+  if(retry){
+    placeAt(1);
+    GY.st.livePe=null;
+  }else{
+    if (!EMBED) modeKey = store.get('mode', 'arcade');
+    selection = playerSetup(modeKey, EMBED && (runDifficulty || readPlayer('s').difficulty) === 'normal', competition, readPlayer('journey'));
+    mode = selection.settings;
+    rules = modeKey === 'crazy' ? RULESETS.crazy : RULESETS[ageId];
+    look = lookFor();
+    setLine(rules);
+    if (sim) { sim.free(); sim = null; }
+    G = null;
+    for (const part of parts3) {
+      rig.remove(part.group);
+      for (const {mesh} of part.meshes) { mesh.geometry.dispose(); mesh.material.dispose(); }
+    }
+    parts3 = [];
+    buildEnv(rules);
+    yOff = 0;
+    newRun2();
   }
-  parts3 = [];
-  buildEnv(rules);
-  yOff = 0;
-  newRun2();
   trayHide();
   const steps = FREE ? freePlaySteps() : BARS_APPS.has(APP) ? apRoutine() : APP === 'vault' ? v2VaultRoutine() : rules.setworks ? swRoutine2() : v2Routine();
   G = {
@@ -5367,6 +5418,12 @@ function newRun() {
     hype: 1, wow: 0, streak: 0, phase: '', wait: 0, seed: (Math.random() * 1e6) | 0, maxH: 0, v2: true,
     free: FREE, fp: { points: 0, combo: 0, best: 0, log: [] },
   };
+  if(prior){
+    G.landed=prior.landed;
+    G.fp={...prior.fp,qi:0,extra:0,chain:[],combo:0};
+  }
+  Freestyle.start(freestyleEnabled ? G.fp : null, APP,
+    readPlayer('journey').freestyle?.[APP === 'hbar' ? 'highbar' : APP]);
   $('steps').hidden = FREE;
   if (rules.setworks && APP === 'floor') G.parts = steps.flatMap(s => s.parts || (s.part ? [s.part] : [])).map(p => ({ ...p, got: false }));
   // start at the first corner, facing along the line
@@ -5425,6 +5482,7 @@ function landedPost(rec, verdict) {
   if (!G || !rec?.name) return;
   const move = { id:G.lastResId || '', name:rec.name, ...verdict };
   (G.landed ||= []).push(move);
+  if (G.fp.arcade) Freestyle.land(move);
   post({ type:'gym:landed', apparatus:APP, ...move });
   if (!move.repeat && typeof CRAZY !== 'undefined') CRAZY.landed(rec, move.clean, move.fall);
 }
@@ -5851,9 +5909,10 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (!G || document.hidden || !innerWidth || !innerHeight) return;
   if (!paused) {
-    acc += dt * (SBR.timeScale || 1); let n = 0;
+    acc += dt * (SBR.timeScale || 1) * (G?.phase==='end'?1:Training.scale); let n = 0;
     while (!paused && acc >= DT && n < 16) { tick(); acc -= DT; n++; }
     if (n === 16) acc = 0;
+    if(Training.active)Training.draw(G,GY.st,beat,canOpen(GY.st.livePe),liveHeld());
   }
   REPLAY.update(dt); /* polish thread: instant replay */
   if (!(window.__perfG ||= FSPerf(renderer, { sun, idle: () => paused && !REPLAY.playing })).tick(dt)) return; /* polish thread: frame rate + battery */
@@ -5890,11 +5949,13 @@ const embed = {
     if (cfg.play) FREE = cfg.play === 'free';
     FIRST_FLIP = !!cfg.first && FREE; /* menus thread: first ever play */
     SANDBOX = cfg.sandbox && typeof cfg.sandbox === 'object' && cfg.mode !== 'realistic' && modeKey !== 'realistic' ? cfg.sandbox : null;
-    BOOK=EMBED && FREE && !cfg.career && !competition && !SANDBOX;
-    TRICK=BOOK?cfg.trick||null:null;
+    Training.start(EMBED&&FREE&&!cfg.career&&!competition&&!SANDBOX?cfg.training:null,APP,retryLesson,finishLesson);
+    BOOK=EMBED && FREE && !cfg.career && !competition && !SANDBOX && !Training.active;
+    freestyleEnabled = !!cfg.freestyle && BOOK && !cfg.training && !cfg.first;
+    TRICK=Training.drill?{id:Training.drill,loop:true}:BOOK?cfg.trick||null:null;
     if (cfg.freeInput) GamePadUI.set({mode:cfg.freeInput});
     APP_LEVEL = cfg.appLevel && APPAR.LEVELS.some(l => l.id === cfg.appLevel) ? cfg.appLevel : null;   // career apparatus level
-    if(TRICK?.id==='phScissors2') APP_LEVEL='senior';
+    if(/^ph(Scissors|Flairs)/.test(TRICK?.id)) APP_LEVEL='senior';
     SIZE_LEVEL = !APP_LEVEL && SIZE_LEVELS[cfg.size] || null;   // Apparatus size setting (Small/Medium/Full); Career's appLevel wins
     BANNER = typeof cfg.banner === 'string' ? cfg.banner.slice(0, 60) : '';             // career event line
     if (cfg.look) { lookPick = cfg.look; store.set('look', lookPick); }
