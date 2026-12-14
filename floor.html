@@ -1931,6 +1931,14 @@ function newRun2() {
 // Real: hold blue and slide; nothing pressed means nobody is balancing him. Slide works on the button or anywhere on the screen.
 // extra routines / passes / vaults / skills from the moves thread's physics/moves.js (MOVES_ROUTINES[key]), if present
 const movesExtra = k => movesAdapt()[k] || null;   // built in free.js from the moves thread's MOVES catalogue
+// The wheel reaches full steering a third of its width from centre.
+function steadyHold(steer, easy) {
+  const dead = easy ? .36 : .21;
+  const travel = Math.min(1, (Math.abs(steer) - dead) / (1 - dead));
+  // Ease into a correction, keeping full travel available for recovery.
+  const balance = travel <= 0 ? 0 : Math.sign(steer) * travel * (.5 + .5 * travel);
+  return { balance, steady: easy ? 1 : .65 };
+}
 function holdInput() {
   if(eventPad.active()){
     // Give beginners a moment to move from the skill sector to the centre.
@@ -1942,6 +1950,7 @@ function holdInput() {
   if (modeKey === 'realistic') return { balance: input.main ? dragX : 0.7 * (GY.st.wobble || 0) }; /* live-play */
   /* live-play: Fun balances for him only while his finger is down; no finger = the wobble grows and he loses it */
   if (!input.main) { const w = GY.st.wobble || 0; return { balance: 1.5 * w + 0.35 * (Math.sign(w) || 1) }; } /* nobody balancing: the lean runs away (same sign as the wobble) */
+  if (!competition && modeKey === 'arcade') return steadyHold(dragX, selection.difficulty === 'easy');
   if (selection.difficulty === 'normal') return { balance: Math.abs(dragX) > 0.08 ? dragX : -0.72 * (GY.st.wobble || 0) };
   return Math.abs(dragX) > 0.08 ? { balance: dragX } : {};
 }
@@ -4064,6 +4073,7 @@ const floorControls = (() => {
         }
         const direction=GamePadUI.direction();
         const steer=direction==='left' ? -.65 : direction==='right' ? .65 : GamePadUI.balance();
+        if (!competition && modeKey === 'arcade') return steadyHold(steer, selection.difficulty === 'easy');
         return Math.abs(steer)>.08 || modeKey==='realistic'?{balance:steer}:{};
       };
     }

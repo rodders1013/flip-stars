@@ -1079,10 +1079,13 @@ export function createGymnast(R, world, opts = {}) {
     let w = 0, vw = 0, peak = 0, t = 0; const ph = st.t * 1.7;
     emit('cue', { what: 'hold', in: 0, hold });
     for (; t < hold; t += dt) {
-      const u0 = o.input ? o.input().balance : undefined, player = u0 !== undefined;
+      const { balance: u0, steady = 0 } = o.input?.() ?? {}, player = u0 !== undefined;
       const hard = (o.wobble ?? (player ? 1 : 0.45)) * (mode.balanceLoad ?? 1) / mode.tol;
       const n = 0.6 * Math.sin(3.1 * t + ph) + 0.4 * Math.sin(7.3 * t + 2.3 * ph);
-      const u = player ? clamp(u0, -1, 1) : clamp(-3 * w - 1.2 * vw, -1, 1);
+      // Keep some damping through small corrections. A full slide takes over.
+      const auto = clamp(-3 * w - 1.2 * vw, -1, 1);
+      const assist = player ? steady * (1 - Math.abs(u0)) : 1;
+      const u = player ? clamp(u0 + assist * auto, -1, 1) : auto;
       vw += (2.2 * w + 1.5 * hard * n + 5 * u - 1.0 * vw) * dt; w += vw * dt;
       peak = Math.max(peak, Math.abs(w)); st.wobble = clamp(w, -1, 1); apply(st.wobble);
       if (Math.abs(w) > 1 || cut) break;
