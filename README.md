@@ -125,3 +125,5 @@ The game checks for a new release on load, when returning to the tab, on reconne
 In Options, hold the Grown-ups button for two seconds to save a backup file or load a trusted backup. Current exports include control preferences, the course editor and ghosts. A restore replaces game data and keeps one local undo point. Legacy exports merge because older versions omitted some keys. A local recovery point cannot survive clearing site data. Keep a downloaded copy when changing devices.
 
 Run `python tools/release_check.py` before pushing. It verifies the offline manifest without rewriting the game, then runs the Node suites. With the local server running on 8765 and Chromium and Python Playwright installed, use `python tools/release_check.py --browser` for integration tests. After a release, `python tools/verify_pages.py HEAD` compares the deployed files with the exact Git commit while other development continues.
+
+For the playthrough checklist, motion references and blind review method, see [Playtesting a release](docs/playtest.md).

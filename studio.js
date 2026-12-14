@@ -90,10 +90,10 @@
     if (skills.length<2) {
       const line=skills.length?[skills[0],skills[0]==='roundoff'?'jump':'roundoff']:['jump','roundoff'];
       draw('Routine Studio',
-        '<article class="studioIntro"><div class="studioView"></div><div><small>FLOOR · '+skills.length+' / 2</small><h3>Land two moves</h3>'+
+        '<article class="studioIntro"><div class="studioView"></div><div><small>FLOOR · '+skills.length+' / 2</small><h3>'+(skills.length?'One more move':'Land two moves')+'</h3>'+
         '<p>Build a routine from your own tricks. Beat your best or challenge a friend.</p>'+
         '<b>'+linked(line)+'</b></div></article>',
-        button('unlock','play','Learn both','studioGold'),'close');
+        button('unlock','play',skills.length?'Link these moves':'Learn both','studioGold'),'close');
       draft={name:'First line',line};
       preview(line.at(-1));
       return;
