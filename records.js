@@ -48,6 +48,17 @@
     return {newScore,newCombo,discoveries,silver,completed,credited,stamps:state.freestyleStamps || 0};
   }
 
+  const slot=app=>'gymui-shadow-'+eventKey(app);
+  function shadow(app,mode){
+    try{
+      const record=JSON.parse(localStorage.getItem(slot(app)));
+      if(record?.score===best(app).score && record.mode===mode && typeof record.clip==='string')return record.clip;
+    }catch{}
+  }
+  function remember(m){
+    if(!m.reward?.freestyle || !m.shadow || m.shadow.length>48000 || best(m.apparatus).score!==m.points)return;
+    try{localStorage.setItem(slot(m.apparatus),JSON.stringify({score:m.points,mode:m.modeKey,clip:m.shadow}))}catch{}
+  }
   function result(m) {
     const { $, esc, star } = window.__shell;
     const { icon } = window;
@@ -75,6 +86,13 @@
       html += line('diamond',title,esc(secrets.join(' · '))+(info?.silver?' · Silver Bag earned!':''));
     } else html += line('gift','Find a secret','Link different moves for a Silver Bag.');
     $('#resSide').innerHTML = html + '</div>';
+    if(!m.daily && !m.world && !matchMedia('(prefers-reduced-motion: reduce)').matches && shadow(m.apparatus,m.modeKey)){
+      const race=document.createElement('button');
+      race.className='btn';race.id='raceBest';
+      race.innerHTML=icon('play',23)+'Race my best · '+score.toLocaleString();
+      race.onclick=()=>Hub.start(eventKey(m.apparatus),'free','race');
+      $('#resSide .recordBest').after(race);
+    }
   }
   function lesson(m) {
     const { $, esc } = window.__shell;
@@ -94,8 +112,11 @@
   if (typeof document !== 'undefined') document.getElementById('yesReset')?.addEventListener('click',()=>{
     const J=window.Journey;
     J.sync();
-    for (const rec of Object.values(J.state.freestyle)) rec.score = rec.combo = 0;
+    for (const [app,rec] of Object.entries(J.state.freestyle)){
+      rec.score=rec.combo=0;
+      try{localStorage.removeItem(slot(app))}catch{}
+    }
     J.save();
   });
-  window.Records = {best, award, result, lesson};
+  window.Records = {shadow,remember,best, award, result, lesson};
 })();

@@ -228,11 +228,18 @@
     const club=window.Club?.suggest(),cup=window.Worlds?.suggest(),sets=window.Sets?.suggest();
     const career=Career.state && action('career','Continue career',Career.goal(),()=>Career.openMap());
     const primary=last.mode==='build'?club:last.mode==='rush'?race:last.mode==='training'?(n>=75 && cup || skill):last.mode==='career'?career:play;
-    const alternatives=[unlock,cup,club,sets,skill,race,career,play].filter(Boolean);
-    const featured=alternatives[day%alternatives.length];
-    const first=last.mode==='rush'||last.mode==='training'||last.mode==='career'||day===last.day||log.length<5||day%2===0;
-    return [...new Set([window.Rivals?.suggest(),Legacy.suggest(),d.club?.target&&club,
-      last.mode==='training' && unlock,first && primary,featured,primary,...alternatives].filter(Boolean))];
+    // Keep an active meet or pin stable. Otherwise alternate a familiar challenge
+    // with a fresh destination. A completed festival leg must not own Home all month.
+    const rival=window.Rivals?.suggest(),hall=Legacy.suggest();
+    const tasks=[...new Set([rival,unlock,hall,cup,club,sets,skill,race,career,play].filter(Boolean))];
+    const main=last.mode==='training' && unlock ? unlock : primary;
+    const others=tasks.filter(x=>x!==main);
+    const side=others[Math.floor(day/2)%others.length];
+    const freshClaim=last.day===day && log.length<5;
+    const featured=day%2===0 || freshClaim || !log.length ? main : side;
+    const priority=rival && last.mode==='career' && last.day===day ? rival :
+      d.club?.target && club && day%3===0 ? club : featured;
+    return [...new Set([priority,main,...tasks].filter(Boolean))];
   }
   let offset=0,identity='';
   function home(){

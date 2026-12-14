@@ -5282,6 +5282,7 @@ const post = (m) => {
       m.practiceOnly = !G.qs.some(q => q >= .5) || G.spamN > Math.max(10, 4 * G.qs.length);
     }
   }
+  if(m?.type==='gym:result' && m.freestyle && StudioRun.capturing)m.shadow=StudioRun.soloClip();
   if (m && m.type === 'gym:result' && !m.landed) m.landed = G && G.landed ? G.landed.slice() : [];
   // points actually lost per deduction (after Fun's halving), plus neutral deductions, for the shell's stars and tips
   if (m && m.type === 'gym:result' && !m.dedsV) m.dedsV = m.free || !G ? [] : [...G.deds.map(d => ({ label: d.label, v: +(d.v * (mode.eHalf ? 0.5 : 1)).toFixed(3) })), ...(m.neutral || G.neutral).map(n => ({ label: n.label, v: n.v, neutral: true }))]; if (EMBED) try { parent.postMessage(m, '*'); } catch {} };
@@ -6343,6 +6344,13 @@ function playGuide(now){
   }
   clear();
 }
+function startShadow(e){
+  if(!G || paused || REPLAY.playing || !StudioRun.capturing)return;
+  if(e.target.closest?.('#menuBtn,#arcadeGoal'))return;
+  StudioRun.soloInput(G.time);
+}
+addEventListener('pointerdown',startShadow,true);
+addEventListener('keydown',startShadow,true);
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -6357,7 +6365,8 @@ function frame(now) {
   REPLAY.update(dt); /* polish thread: instant replay */
   if (!(window.__perfG ||= FSPerf(renderer, { sun, idle: () => paused && !REPLAY.playing })).tick(dt)) return; /* polish thread: frame rate + battery */
   render(dt);
-  if(StudioRun.active)StudioRun.render(G.time,rig,GY,THREE,scene,partGeo,camera);
+  if(StudioRun.active || StudioRun.capturing)
+    StudioRun.render(G.time,rig,GY,THREE,scene,partGeo,camera,REPLAY.playing);
   drawCue();
   renderer.render(scene, camera);
   REPLAY.after(); /* polish thread: judges' marks + video frames */
@@ -6396,6 +6405,7 @@ const embed = {
     BOOK=EMBED && FREE && !cfg.career && !competition && !SANDBOX && !Training.active;
     freestyleEnabled = !!cfg.freestyle && BOOK && !cfg.training && !cfg.first;
     cupGoal=cfg.cupGoal||null;
+    StudioRun.soloStart(freestyleEnabled && !cupGoal && !cfg.daily && !cfg.world && !reducedMotion.matches,cfg.shadow);
     dailyGoal=cfg.daily||null;
     TRICK=Training.drill?{id:Training.drill,loop:true}:BOOK?cfg.trick||null:null;
     // These skills have no direct ground input. Launch their existing
@@ -6432,7 +6442,7 @@ const embed = {
     else finishFreeSession();
   },
   resume() { if (G && G.steps && G.steps.length) { paused = false; last = performance.now(); try { if (soundOn) SND.ambience(true); } catch {} } },
-  lessonPrize:xp=>Training.showXP(xp),
+  lessonPrize:Training.showXP,
   lessonMoves:()=>Training.active ? G?.landed?.slice() : null,
   tricks:bookSession, practise,
   restart(kit) { if (kit) Object.assign(KIT, kit); $('sheet').hidden = true; newRun(); },

@@ -169,6 +169,20 @@
     if(log.length>16)log.splice(0,log.length-16);
   }
   const lessons=new WeakSet();
+  function recordMedals(m,competition){
+    const venues=window.Venues;
+    const before=venues?.medals(state);
+    const summary=window.Mastery?.record(m,competition)||'';
+    if(venues){
+      const total=venues.medals(state);
+      const newVenue=venues.list.filter(v=>v.need>before && v.need<=total).at(-1);
+      if(newVenue){
+        m.newVenue=newVenue.name;
+        return newVenue.name+' unlocked!';
+      }
+    }
+    return summary;
+  }
   function record(m,options={}){
     sync();
     if(!m || m.invalid || m.practiceOnly || m.reward || m.lab || m.sandbox || options.party)return;
@@ -181,7 +195,7 @@
       lessons.add(m);
       const prev=level();
       m.lessonXP=0;
-      m.lessonMastery=window.Mastery?.record(m,false)||'';
+      m.lessonMastery=recordMedals(m,false);
       if(m.training.complete){
         creditDream(app,counted.length,good,m.training);
         state.xp+=m.lessonXP;
@@ -245,7 +259,7 @@
     if(options.tour && !state.tours[options.tour]){
       state.tours[options.tour]=true;bag('champion');
     }
-    reward.mastery=window.Mastery?.record(m,!!options.competition)||'';
+    reward.mastery=recordMedals(m,!!options.competition);
     remember(app,options.weekly?'cup':options.competition?'career':m.free?'free':'routine',m);
     window.Worlds?.record(m,options);
     window.Rivals?.record(m,options);

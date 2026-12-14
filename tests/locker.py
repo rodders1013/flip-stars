@@ -22,9 +22,12 @@ with sync_playwright() as pw:
         return p
 
     a = player()
-    # Every day has one landing, one combo and one scored routine goal.
+    # Use a combo day to isolate validation of the three original goal types.
     a.evaluate("""()=>{
-      const goals=__daily.cur().list.map(x=>x.c);
+      const day=__daily.cur();
+      day.list.find(x=>!['land','any','stars'].includes(x.c.k)).c={k:'combo',app:'floor',need:3,play:'free'};
+      __shell.store.set('daily',day);
+      const goals=day.list.map(x=>x.c);
       const other=goals.find(c=>c.k==='stars'||c.k==='any');
       const routine={apparatus:other.app,stars:3,final:10};
       const combo={apparatus:'floor',points:400,free:true,bestCombo:5};

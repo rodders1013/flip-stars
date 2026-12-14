@@ -16,7 +16,7 @@ Follow the big card on Home. First flip earns a Training Bag. Open it, link a ju
 
 All six events are open from day one. Crazy opens after First flip or medals on two different skills. Time Attack opens after you score in Flip Rush or finish two lessons. You can try either early.
 
-Earn medals on different moves to change the view from your gym.
+Earn medals on different moves to open venues. Select one on Home, then tap the selected venue to enter its cup. Beat the local rival to collect the kit.
 
 | Different skills with medals | Venue |
 | --- | --- |
@@ -24,6 +24,12 @@ Earn medals on different moves to change the view from your gym.
 | 12 | Aurora Peak |
 | 30 | Orbit Arena |
 | 75 | Victory City |
+| 110 | Grand Arena |
+| 148 | Hall of Legends |
+
+Use the arrows on Home to change your goal. Try a rival in Career and return for a rematch. Open Hall of Legends in Trophies or Challenges to see club fame, weekly title defences, monthly shields and all-around crowns. Earning a crown keeps your medals and gear.
+
+Build your club with coins and try its practice challenges. In My gear, open Sets to track missing pieces. Wear gear for scored landings to earn new finishes at 6, 24 and 60 landings. You can also spend coins or trade spare bags for finishes.
 
 Pin a prize in Gymnast. See how it looks on your gymnast and follow the goal to earn it. You can switch targets and keep progress. Daily challenges can point you towards a new event for your prize or a skill close to its next medal.
 
@@ -37,7 +43,9 @@ Outside Career, your age never limits your moves. Free Play and Training start o
 
 Your best score and longest combo appear under each event. Tap the goal before your first scored move to change it or play without one. Earn a stamp for each new goal you clear per event each day. Three stamps earn a Training Bag. Discover your first secret combo on each event for a Silver Bag.
 
-Use Slow to practise at half speed and Retry to reset a lesson. Training counts towards move mastery. Arcade records, coins and XP come from play outside lessons.
+Use Slow to practise at half speed and Retry to reset a lesson. Training counts towards move mastery. Completing lessons can pay XP once per skill milestone. The first medal and first clean landing each pay 5 XP, Silver pays 10 and Gold pays 25. A clean competition performance on a Gold skill earns Diamond and your first Diamond unlocks a crystal trail. Lessons keep Arcade records and coins separate.
+
+After setting a Free Play best, tap **Race my best** to see your recorded gymnast alongside you. Your first input starts the race. The ghost is local to the apparatus and matching play settings. Reduced motion hides it.
 
 Free Play starts with Normal physics. Switch on **Realistic Free Play** in Options for Expert physics. The Career and routines difficulty setting is separate.
 

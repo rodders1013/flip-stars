@@ -195,3 +195,4 @@
  #games .gameTile svg:first-child{height:29px}
 }
 #playGuide{font-size:clamp(14px,2.1vw,20px);font-weight:600}
+#raceBest{margin:6px 0;width:100%;gap:8px;min-height:42px;background:#153276;color:white;border:2px solid #77f4e8;font-size:16px}

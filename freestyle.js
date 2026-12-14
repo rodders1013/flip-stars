@@ -70,7 +70,8 @@
     if (!current) return;
     if(daily){
       const combo=daily.k==='combo';
-      const progress=combo?fp.best:daily.prog;
+      const progress=combo?fp.best:daily.k==='score'?fp.points:daily.k==='variety'?fp.different?.size||0:
+        daily.k==='neat'?fp.log.filter(l=>l.pts && l.clean).length:daily.prog;
       const done=daily.done||progress>=daily.need;
       swap.hidden=true;
       label.textContent=combo?'Build a ×'+daily.need+' combo':daily.txt;

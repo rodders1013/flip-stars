@@ -30,3 +30,24 @@ assert.equal(j.calendar().collection.count,7);
 j.record({apparatus:'floor',final:8});
 assert.equal(load().calendar().collection.count,8);
 console.log('Passed first medal, clean, silver, gold, weekly attendance and seasonal carry-over');
+
+const days=new Map();
+Object.assign(window.__shell,{store:{get:(k,d)=>days.get(k)??d,set:(k,v)=>days.set(k,v)},toast(){}});
+window.Journey.state.freestyle={floor:{score:400}};
+vm.runInNewContext(readFileSync('daily.js','utf8'),{window,document:{querySelector:()=>null},
+  Date:class extends Date{constructor(...args){super(...(args.length?args:[date+'T12:00:00']))}}});
+const themes=new Set();
+for(let n=10;n<25;n++){
+  date='2027-01-'+n;
+  const D=window.__daily.cur();
+  const x=D.list.find(x=>['combo','score','neat','variety'].includes(x.c.k));
+  themes.add(x.lvl+'-'+(x.c.need===401?'best':x.c.k));
+  const r={apparatus:'floor',free:true,points:1500,bestCombo:5,scoredMoves:5,
+    landed:['Jump','Star','Roll','Tuck','Pike'].map(name=>({name,success:true,clean:true,scored:true}))};
+  window.__daily.process({...r,invalid:true});
+  assert.equal(x.done,false);
+  window.__daily.process(r);
+  assert.equal(window.__daily.cur().list.find(y=>y.lvl===x.lvl).done,true);
+}
+assert.equal(themes.size,15);
+console.log('Passed 15-day challenge rotation with invalid and scored results');

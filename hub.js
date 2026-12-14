@@ -26,7 +26,8 @@
     sh.startLesson(plan);
   }
   function start(app,kind,route=kind==='free'?'free':'routines',daily){
-    sh.setRoute(route,daily);
+    sh.setRoute(route==='race'?'free':route,daily);
+    sh.race=route==='race';
     S.app=app==='hbar'?'highbar':app;S.play=kind;saveS();sh.startGame();
   }
   const diff=[

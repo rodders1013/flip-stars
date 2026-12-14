@@ -5,10 +5,15 @@
   // These can be landed cleanly from rest, unlike many tumbling links.
   const combo = ['jump','backTuck','frontTuck','backLayout','backPike'];
   const names = new Map(combo.map(id=>[id,Signatures.command(id).name]));
-  const isDone = (goal,f)=>goal.done || goal.k==='combo' && f.best>=goal.need;
+  const isDone = (goal,f)=>goal.done || (goal.k==='combo'?f.best:goal.k==='score'?f.points:
+    goal.k==='variety'?f.different?.size:goal.k==='neat'?f.log.filter(l=>l.pts && l.clean).length:0)>=goal.need;
   function target(goal,f){
     if(!goal || isDone(goal,f))return;
     if(goal.k==='combo')return combo.find(id=>!f.chain?.includes(names.get(id)));
+    if(['neat','score','variety'].includes(goal.k)){
+      const fresh=combo.find(id=>!f.different?.has(names.get(id)));
+      return fresh || combo[f.log.length%combo.length];
+    }
     return ids.get(goal.name);
   }
   function instruction(id,gesture){

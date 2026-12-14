@@ -89,11 +89,25 @@
     if (!run?.done) return;
     return {steps:run.steps,score:score(),clip:run.performing?pack(run.track):''};
   }
-  function sample(ms,rig,gymnast) {
+  // A solo Free Play ghost shares the pose codec and meshes with Studio,
+  // but cannot enter the Studio scoring path. Start at the first player input.
+  let solo;
+  function soloStart(enabled,clip){
+    solo=enabled?{track:[],interval:90,move:true,at:0,performing:true,
+      ghost:clip && !matchMedia('(prefers-reduced-motion:reduce)').matches?unpack(clip):null}:null;
+    if(body)body.visible=false;
+  }
+  function soloInput(time){
+    if(solo && solo.start===undefined)solo.start=time;
+  }
+  function soloClip(){
+    return solo && solo.track.length>=stride*2 ? pack(solo.track) : '';
+  }
+  function sample(ms,rig,gymnast,run) {
     const {track}=run;
     const elapsed=track.length?ms-track[track.length-stride]:Infinity;
     if (elapsed<run.interval || !run.move && elapsed<500) return;
-    if (track.length>=maxFrames*stride) {
+    if (track.length>=(run===solo?180:maxFrames)*stride) {
       // Keep the whole line within the same storage limit, even during a
       // long pause. Decimate only when the recording fills up.
       for(let i=0;i<track.length;i+=stride*2)track.copyWithin(i/2,i,i+stride);
@@ -130,12 +144,17 @@
     });
     scene.add(body);
   }
-  function render(time,rig,gymnast,THREE,scene,geometry,camera) {
+  function render(time,rig,gymnast,THREE,scene,geometry,camera,replaying=false) {
+    if(replaying){if(body)body.visible=false;return;}
+    const recording=run||solo;
+    draw(recording,time,rig,gymnast,THREE,scene,geometry,camera);
+  }
+  function draw(run,time,rig,gymnast,THREE,scene,geometry,camera) {
     if (body) body.visible=false;
     if (!run?.performing) return;
     if (run.start===undefined || run.done) return;
     const ms=Math.round((time-run.start)*1000);
-    sample(ms,rig,gymnast);
+    sample(ms,rig,gymnast,run);
     const clip=run.ghost;
     if (!clip || ms>clip[clip.length-stride]) return;
     if (!body) build(THREE,scene,geometry);
@@ -157,6 +176,6 @@
     }
     body.visible=true;
   }
-  window.StudioRun={start,move,land,render,tip,result,score,get active(){return !!run},
+  window.StudioRun={soloStart,soloInput,soloClip,get capturing(){return !!solo},start,move,land,render,tip,result,score,get active(){return !!run},
     get performing(){return !!run?.performing}};
 })();

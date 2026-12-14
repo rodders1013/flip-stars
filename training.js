@@ -232,10 +232,10 @@
     get airLink(){return lesson?.id==='air-link'},
     get scale(){return slow?0.5:1},
     get drill(){return lesson && ['skill','technique'].includes(lesson.kind)?lesson.id:null},
-    showXP(xp){
+    showXP(xp,venue){
       const prize=el('lessonPrize');
       if(!prize.hidden)prize.lastChild.textContent='Open bag · +'+xp+' XP';
-      panel.querySelector('strong').lastChild.textContent='Landed! +'+xp+' XP';
+      panel.querySelector('strong').lastChild.textContent=(venue?venue+' unlocked!':'Landed!')+(xp?' +'+xp+' XP':'');
     },
     firstComplete(){if(lesson?.kind==='first')success()},
     start,draw,land,waitForFlip,

@@ -38,7 +38,8 @@
   function pick(n, li, previous) {
     const L = LVL[li], h = hash(n * 7 + li + 1), apps = Object.keys(NAMES);
     const kinds = L.stars ? ['stars', 'land', 'combo'] : ['any', 'land', 'combo'];
-    const k = kinds[((hash(n) >>> 0) + li) % 3];
+    const day=dayNum(n);
+    const k = kinds[(day + li) % 3];
     const pin=window.Journey?.dreamStatus?.();
     const app = apps.includes(pin?.nextEvent)?pin.nextEvent:apps[(h >>> 4) % apps.length]; // the three levels always get three different kinds
     if (k === 'stars') return { k, app, need: L.stars, txt: `Get ${L.stars} stars on ${NAMES[app]}`, play: 'routine' };
@@ -50,6 +51,22 @@
         key(m?.name)===key(name) && [1,2,7,8,9].includes(m?.clean)));
       const choices=close.length?close:L.land.filter(name=>name!==last);
       const nm=choices[(h >>> 8) % choices.length]; return { k, app: 'floor', name: nm, need: 3, txt: `Land 3 clean ${plural(nm.toLowerCase())}`, play: 'free' }; }
+    // Rotate the challenge independently of its difficulty. A full cycle takes 15 days.
+    const best=window.Journey?.state.freestyle?.floor;
+    const theme=day%5;
+    if(theme===1){
+      const need=li+2;
+      return {k:'variety',app:'floor',need,txt:'Land '+need+' different Floor moves',play:'free'};
+    }
+    if(theme===2){
+      const need=li+1;
+      return {k:'neat',app:'floor',need,txt:'Stick '+need+' Floor '+(need===1?'move':'moves'),play:'free'};
+    }
+    if(theme===3 || (theme===4 && best?.score)){
+      const chase=theme===4;
+      const need=chase?Math.min(2400,best.score+1):[200,500,900][li];
+      return {k:'score',app:'floor',need,txt:chase && need>best.score?'Beat your '+best.score+' on Floor':'Score '+need+' on Floor',play:'free'};
+    }
     return { k: 'combo', app: 'floor', need: L.combo, txt: `Get a ×${L.combo} combo in Free Play`, play: 'free' };
   }
   function cur() {
@@ -99,6 +116,10 @@
         if (x.done) continue; const c = x.c;
         if (c.k === 'stars' && app === c.app && !r.free) progress(D, x, SH().resStarsN(r));
         else if (c.k === 'combo' && r.free && Number.isInteger(r.bestCombo) && r.bestCombo <= Math.min(5, r.scoredMoves ?? 5)) progress(D, x, r.bestCombo);
+        else if (r.free && c.app===app && ['neat','score','variety'].includes(c.k)){
+          const hits=(r.landed||[]).filter(l=>l.success && !l.fall && l.scored);
+          if(hits.length)progress(D,x,c.k==='score'?r.points:c.k==='neat'?hits.filter(l=>l.clean).length:new Set(hits.map(l=>l.name)).size);
+        }
         else if (c.k === 'any' && app === c.app && !r.free) progress(D, x, 1);
       }
     },
