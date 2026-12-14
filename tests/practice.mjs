@@ -9,7 +9,7 @@ const part=(start,end)=>{
   assert.ok(a!==-1 && b>a,start);
   return html.slice(a,b);
 };
-const env={APP:'floor', G:{}, BL:{on:true}, flash(){}, updateScore(){}, post(){}, window:{
+const env={StudioRun:{performing:false},APP:'floor', G:{}, BL:{on:true}, flash(){}, updateScore(){}, post(){}, window:{
   Journey:{state:{mastery:{},bags:[]},save(){}}
 }};
 vm.runInNewContext([
