@@ -23,7 +23,7 @@ HOOK = """window.__game = {embed, test(app, id, capture) {
   embed.start({apparatus:app, mode:'arcade', difficulty:'easy', play:'free',
     training:{kind:'skill', id, title:id}, sound:false});
   const frames = [], click = () => { press('main',false); press('main',true); };
-  let seen = false;
+  let seen = false, maxFootSpan = 0;
   for (let i=0; i<30/DT && !paused && !G.retry; i++) {
     const cue = $('mainTxt').textContent;
     if (G.onPress || G.onTap) click();
@@ -34,6 +34,10 @@ HOOK = """window.__game = {embed, test(app, id, capture) {
     tick();
     seen ||= GY.st.skill === id;
     if (i%4) continue;
+    if ((id==='jumpDoubleTurn' || id==='splitJump') && GY.st.phase==='air') {
+      const a=GY.parts.footL.body.translation(), b=GY.parts.footR.body.translation();
+      maxFootSpan=Math.max(maxFootSpan,Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z));
+    }
     const parts = {};
     for (const [name,{body}] of Object.entries(GY.parts)) {
       const v=body.translation(), q=body.rotation();
@@ -46,6 +50,9 @@ HOOK = """window.__game = {embed, test(app, id, capture) {
     if (capture) frames.push({phase:GY.st.phase, skill:GY.st.skill, time:i*DT, parts});
   }
   paused=true;
+  // A credited landing can still hide a failed shape in the air.
+  if (id==='jumpDoubleTurn' && maxFootSpan>0.3) throw Error('Legs separated in the double turn');
+  if (id==='splitJump' && maxFootSpan<1.65) throw Error('Split leap never reached extension');
   const target=G.landed.find(x=>x.id===id);
   // Check the saved medal independently of earlier exercises and setup moves.
   Journey.state.mastery = {};

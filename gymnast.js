@@ -299,7 +299,14 @@ export function createGymnast(R, world, opts = {}) {
   // stiff: optional extra stiffness per joint family, e.g. { el: 4, sh: 2.5 } to lock the arms for support
   function setPose(pose, { gain = 1, blend = 0.18, stiff = null } = {}) {
     st.pose = typeof pose === 'string' ? pose : 'custom';
-    cmd.pose = expandPose(pose); cmd.gain = gain; cmd.w = 6 / Math.max(0.03, blend); cmd.track = false; rollAsym();
+    cmd.pose = expandPose(pose);
+    // Squeeze the legs together through a double turn. A fast spin otherwise
+    // pulls the ankles apart while the shoulders are already slowing down.
+    if (st.skill === 'jumpDoubleTurn' && st.phase === 'air' && pose === 'twist') {
+      cmd.pose.habL = cmd.pose.habR = -0.055;
+      stiff = { hab: 6, hip: 3, kn: 2 };
+    }
+    cmd.gain = gain; cmd.w = 6 / Math.max(0.03, blend); cmd.track = false; rollAsym();
     for (const J of joints) J.boostTo = stiff ? stiff[J.name.replace(/[LR]$/, '')] ?? 1 : 1;
   }
   const soft = opts.looseness ?? 1, asymK = opts.asymmetry ?? 1;

@@ -13,11 +13,11 @@
 export const MOVES_VERSION = '1.11.1';
 
 export const MOVE_POSES = {
-  mv_split:   { sh: -2.6, ab: 0.75, el: -0.15, hipL: -1.45, knL: 0, hipR: 0.62, knR: 0, an: 1.2, spine: -0.05 },
-  mv_wolf:    { spine: 0.35, neck: 0.15, sh: -1.6, ab: 0.2, hipL: -1.6, knL: 2.3, hipR: -1.5, knR: 0.02, an: 1.2 },
-  mv_pikeJump:{ spine: 0.55, neck: 0.2, sh: -1.35, ab: 0.1, hip: -1.95, kn: 0, an: 1.2 },
+  mv_split:   { sh: -2.6, ab: 0.75, el: -0.1, hipL: -2.46, knL: 0, hipR: 0.6, knR: 0, an: 1.2, spine: -0.4 },
+  mv_wolf:    { spine: 0.35, neck: 0.15, sh: -2.34, ab: 0.1, hipL: -1.99, knL: 2.34, hipR: -2.16, knR: 0.02, an: 1.2 },
+  mv_pikeJump:{ spine: 0.42, neck: 0.12, sh: -2.61, ab: 0.06, hip: -2.37, kn: 0, an: 1.2 },
   mv_sissone: { sh: -2.4, ab: 1.0, hipL: -0.9, hipR: 0.55, an: 1.2, spine: -0.15, neck: -0.2 },
-  mv_ring:    { spine: -0.45, neck: -0.5, sh: -2.9, ab: 0.4, hipL: -1.2, knL: 0, hipR: 0.6, knR: 1.9, an: 1.2 },
+  mv_ring:    { spine: -0.58, neck: -0.56, sh: -3.1, ab: 0.36, hipL: -2.36, knL: 0, hipR: 0.6, knR: 2.04, an: 1.2 },
   mv_needle:  { neck: -0.4, spine: -0.18, sh: -2.25, ab: 0.2, hipL: -2.42, hipR: 0.6, kn: 0, anL: 0, anR: 1.1, lean: 2.42 },
   mv_yscale:  { neck: -0.2, spine: -0.15, sh: -2.6, ab: 1.6, hipL: -0.1, habR: 1.5, anL: 0, anR: 1.0, lean: 0.1 },
   mv_aerial:  { spine: 0.3, neck: 0.15, sh: -1.3, ab: 1.2, el: -0.4, hip: -0.5, hab: 0.95, kn: 0.05, an: 1.2 },
