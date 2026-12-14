@@ -6355,7 +6355,7 @@ function liveGlow() {
   const pe = GY.st.livePe, m = $('main'); if (!m) return;
   if (!liveGlowCss) { liveGlowCss = true; const c = document.createElement('style'); c.textContent = 'body.letgo #gzPad{background:#2ecc71aa!important;border-color:#2ecc71!important}#main.letgo{background:#2ecc71!important;box-shadow:0 0 0 6px #2ecc7188,0 0 34px #2ecc71;transform:scale(1.08)}'; document.head.appendChild(c); }
   const held = typeof liveHeld === 'function' ? liveHeld() : input.main;
-  const on = pe != null && modeKey !== 'realistic' && held && pe > -1.15 && pe < -0.3;
+  const on = pe != null && modeKey !== 'realistic' && held && (G.pass2 && G.pass2.roVault ? pe > -1.9 && pe < -0.7 : pe > -1.15 && pe < -0.3);
   if (pe != null || !(typeof LB !== 'undefined' && LB && GY.st.phase === 'liveSwing')) { if (on !== m.classList.contains('letgo')) m.classList.toggle('letgo', on); document.body.classList.toggle('letgo', on); }
 }
 function tick2() {
@@ -6570,8 +6570,8 @@ const cap1 = t => t.charAt(0).toUpperCase() + t.slice(1);
 function endPass2() {
   const P = G.pass2; P.live = false; G.passTick = null; setPower(-1);
   /* live-play: elements of the chosen bars/rings/pommel routine he never got to (came off, no kicks) cost 1.0 each */
-  if (P.app2 && !G.free && !P.free && modeKey !== 'crazy' && (G.spamN || 0) > 2 * P.kicks + 3) addDed('Button bashing: routine not done', 9); /* live-play: random tapping is not a routine */
-  if (P.app2 && !G.free && !P.free && P.kicks >= 2 && P.kickMiss >= 0.75 * P.kicks && modeKey !== 'crazy') addDed(P.kickMiss >= P.kicks ? 'No kicks at all: routine not done' : 'Hardly any kicks: routine not done', 9); /* live-play: (nearly) every beat missed = no routine */
+  if (P.app2 && !G.free && !P.free && modeKey !== 'crazy' && (G.spamN || 0) > P.kicks + 2) addDed('Button bashing: routine not done', 9); /* live-play: random tapping is not a routine */
+  if (P.app2 && !G.free && !P.free && P.kicks >= 1 && P.kickMiss >= 0.75 * P.kicks && modeKey !== 'crazy') addDed(P.kickMiss >= P.kicks ? 'No kicks at all: routine not done' : 'Hardly any kicks: routine not done', 9); /* live-play: (nearly) every beat missed = no routine */
   if (P.app2 && P.choice && P.choice.els && !G.free) { const lib = apLib(), done = new Set(G.elements.map(e => e.id)); for (const [sid, eid] of Object.entries(P.choice.els)) if (sid !== P.salto && lib[eid] && !done.has(lib[eid].id)) addDed(`${lib[eid].name}: not performed`, 1.0); }
   if (P.vault2) { v2VaultEnd(); if (!P.judged) v2VaultResult({ landing: 'fall' }); }
   else if (!P.judged && P.salto !== null) (P.app2 ? (id, r) => apResult(P.salto, r) : judgeSalto2)({ id: P.salto, landing: 'fall', ded: 1 }, { landing: 'fall' });
@@ -6697,7 +6697,7 @@ function stSw2(s) {
       if (!GY.interrupt(run ? it : it)) GY.perform(it);
       if (run) { const nx = items[S.k++]; S.cur = nx.id; GY.perform(nx); } };
     S.ask = () => { if (S.armed || S.k >= items.length || S.done) return; S.armed = true; S.waitNext = true;
-      setBeat(0.3, q => { S.waitNext = false; if (q <= 0) { S.missed = (S.missed || 0) + 1; flash('Tap to keep going!', 'bad'); return; }
+      setBeat(0.3, q => { S.waitNext = false; if (q < 0.3) { /* live-play: way off counts as no tap */ S.missed = (S.missed || 0) + 1; flash('Tap to keep going!', 'bad'); return; }
         if (q < 0.3) S.miss++; S.pow = modeKey === 'realistic' ? q : Math.max(0.35, q); S.go(); });
       prompt('TAP', 'Tap when the ring closes for the next move', 'main'); };
     S.go();
@@ -6839,7 +6839,10 @@ function apReady(choice) {
     GY.perform(...(APP_MOUNT[APP] ? [APP_MOUNT[APP]] : []), ...moves, ...(choice.dis ? [{ id: choice.dis, opts: dOpts }] : []));
     if (!choice.dis) P.judged = true;
     prompt(APP === 'pommel' ? 'TAP' : 'KICK', APP === 'pommel' ? 'Tap when the ring closes on each circle' : 'Tap when the ring closes to <b>kick</b> each swing', 'main');
-    G.passTick = () => { if (P.holding) { P.holdT += DT; setWobble(GY.st.wobble || 0, Math.min(1, P.holdT / 2)); } };
+    G.passTick = () => { /* live-play: a dismount nobody holds is not committed: no press from its start to 0.35 s after letting go of the bar = crash */
+      if (P.inSalto && input.main) P.flyPress = true;
+      if (P.inSalto && P.tookOff && !P.flyPress && !P.noCommit && modeKey !== 'crazy' && G.time - (P.toT || G.time) > 0.35 && !GY.st.ragdoll) { P.noCommit = true; GY.fall('no commit'); flash('Hold blue for the dismount!', 'bad'); }
+      if (P.holding) { P.holdT += DT; setWobble(GY.st.wobble || 0, Math.min(1, P.holdT / 2)); } };
   };
 }
 function app2Event(ev) {
@@ -6851,7 +6854,7 @@ function app2Event(ev) {
     if ((ev.what === 'kick' || ev.what === 'circle') && ev.in < 2 && !P.inSalto && !P.holding) { P.kicks++; P.elCues = (P.elCues || 0) + 1; setBeat(ev.in, q => { P.kickQ = q; if (q >= 0.3) P.elKicks = (P.elKicks || 0) + 1; if (q < 0.3) P.kickMiss++; /* live-play: kicks nobody taps let the swing die and he comes off */ P.missRun = q <= 0 ? (P.missRun || 0) + 1 : q < 0.3 ? (P.missRun || 0) + 0.5 : 0; if (modeKey !== 'crazy' && P.missRun >= (modeKey === 'realistic' ? 2 : 3) && !GY.st.ragdoll) { P.missRun = 0; GY.clearQueue(); GY.fall('no swing'); flash(APP === 'pommel' ? 'Lost the rhythm!' : 'No kicks: lost the swing!', 'bad'); } if (modeKey === 'crazy' && q >= 1) G.hype = Math.min(3, G.hype + 0.05); }); }
     if (ev.what === 'hold') { P.holding = true; P.holdT = 0; prompt('HOLD', holdHint(), 'hold'); }
   } else if (ev.type === 'takeoff') {
-    if (P.inSalto && !P.tookOff) { P.tookOff = true; prompt('LET GO', 'Hold = stay tucked · <b>let go</b> to land', 'main'); }
+    if (P.inSalto && !P.tookOff) { P.tookOff = true; P.toT = G.time; /* live-play */ prompt('LET GO', 'Hold = stay tucked · <b>let go</b> to land', 'main'); }
   } else if (ev.type === 'touchdown') {
     sfx(ev.impact > 6 ? 'landing.wobble' : 'landing.stick');
   } else if (ev.type === 'result') {
@@ -7005,10 +7008,16 @@ function v2VaultReady(choice) {
     };
     const playerIn = () => ({ live: true, open: !input.main, shape: input.main ? undefined : 'layout' }); /* live-play: his thumb decides the landing */
     const vOpts = {};
-    const roVault = vaultRec(choice.move).family !== 'hs';
-    if (!roVault) Object.defineProperty(vOpts, 'input', { get: () => playerIn }); /* live-play: no auto-open in Fun */
-    // Round-off vaults (Tsukahara, Yurchenko): gymnast 0.26's live landing target reads ~-6 rad for them, so letting go never lands.
-    // Until physics fixes that, they keep the physics landing; run, board and table taps still decide them. (floor thread, wrap-up)
+    // Round-off vaults (Tsukahara, Yurchenko): stay closed through the board/table contacts; his let-go only counts once he
+    // has left the table (physics 01:12: pe moves only while tucked, let go ~0.6-0.8 s after the table lands it)
+    const roVault = vaultRec(choice.move).family !== 'hs', needBlocks = /Yurchenko/i.test(choice.move) ? 2 : 1;
+    let blocks = 0, lastPh = '', offTable = false;
+    P.roVault = roVault;   // its let-go window sits earlier (pe about -2.4 to -0.5): the glow and the bot use -1.9 to -0.7
+    // physics only asks for input in flight, so the contacts are counted every frame from passTick
+    const tick0 = G.passTick; G.passTick = () => { tick0(); const ph = GY.st.phase; if (ph !== lastPh) { if (ph === 'block') blocks++; if (ph === 'air' && lastPh === 'block' && blocks >= needBlocks) offTable = true; lastPh = ph; } };
+    const roIn = () => {
+      const op = offTable && !input.main; return { live: true, open: op, shape: op ? 'layout' : undefined }; };
+    Object.defineProperty(vOpts, 'input', { get: () => roVault ? roIn : playerIn }); /* live-play: no auto-open in Fun */
 
     const fair = q => modeKey === 'realistic' ? q : Math.max(0.3, q); /* live-play: was 0.45 */
     vOpts.power = () => fair(P.bq * 0.7 + P.speedK * 0.3); vOpts.block = () => fair(P.tq);

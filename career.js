@@ -52,7 +52,7 @@ const par = (mode, age, app) => PAR_APP[mode]?.[age]?.[app] ?? PAR[mode]?.[age] 
 /* What a player gets WITHOUT skill: the better of a lazy run (only start taps) and random mashing, from career-input.mjs.
    Rivals sit between this floor and par, so lazy or random play finishes last and only good timing wins. */
 // measured 2026-12-14 01:15 on the input-driven build (lazy and mash mostly 0-1; Setworks floor mash 5-7; vault lazy about 4 from U12 up)
-const LOW_APP = { arcade: { sw2: { floor: 6.9 } }, realistic: { sw2: { floor: 5.0 } } };
+const LOW_APP = { arcade: { sw2: { floor: 3.4 } }, realistic: { sw2: { floor: 3.2 } } };   // 01:24 build: Setworks floor mash 3.35 / 3.2
 const low = (mode, age, app) => Math.min(par(mode, age, app) * 0.9, LOW_APP[mode]?.[age]?.[app] ?? (app === 'vault' && age !== 'sw2' ? 4 : 1));
 
 const CRAZY_T = [12, 16, 20, 24];   // Crazy challenge scores (bot gets 23-28 on floor, 2026-12-13)
