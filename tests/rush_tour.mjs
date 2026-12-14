@@ -45,4 +45,12 @@ for(const world of RushTour.worlds){
   assert.ok(stars.every(s=>s.y>1&&s.z>0));
 }
 assert.equal(RushTour.saved().total,18);
+data.clear();
+const cleanSweep=new RushTour('gym');
+const bigRun=new FlipRush();
+for(const id of ['roundoff','backHandspring','backTuck'])bigRun.land(id,true);
+bigRun.land('trampFront',true,{station:'tramp'});
+cleanSweep.evaluate(bigRun);
+assert.deepEqual(cleanSweep.finish(5000).openedWorlds.map(w=>w.id),['beach','jungle']);
+assert.equal(RushTour.saved().total,3);
 console.log('Passed Tour generation, badge requirements, replay protection and all world unlocks.');

@@ -80,10 +80,15 @@
       button.disabled=!unlocked;
       button.type='button';
       button.dataset.world=id;
-      button.setAttribute('aria-label',a.name+' · '+(unlocked?'Start a new run':need+' badges to unlock'));
+      button.setAttribute('aria-label',a.name+' · '+(unlocked?'Start a new run':need+(need===1?' badge':' badges')+' to unlock'));
       button.innerHTML=`<span>${icon(a.icon,36)}</span><strong>${a.name}</strong>
-        <small>${unlocked?badges(data.badges[id]):icon('lock',17)+' '+need+' badges'}</small>`;
+        <small>${unlocked?badges(data.badges[id]):icon('lock',17)+' '+need+(need===1?' badge':' badges')}</small>`;
       if(unlocked)button.onclick=()=>choose(id);
+      if(unlocked&&data.records[id]){
+        const best=document.createElement('small');
+        best.textContent='Best '+data.records[id].toLocaleString();
+        button.append(best);
+      }
       grid.append(button);
     }
     put(ui.map.querySelector('p'),ui.panel.open ? 'Pick a world to restart. Finish first to save this run.' : 'Pick a world to start a new run.');
@@ -91,18 +96,23 @@
   }
   function result(tour,prize){
     const {id}=tour.world, a=arena(id);
-    const title=prize.opened?arena(prize.opened.id).name+' unlocked!':a.name;
+    const multiple=prize.openedWorlds.length>1;
+    const play=prize.opened&&!multiple;
+    const title=multiple?'2 worlds unlocked!':play?arena(prize.opened.id).name+' unlocked!':a.name;
     let note=tour.goal();
     if(!prize.ok)note='Storage full. Badges could not be saved.';
-    else if(prize.opened)note='Play your new world';
+    else if(multiple)note=prize.openedWorlds.map(w=>arena(w.id).name).join(' · ');
+    else if(play)note=prize.total+' of 18 badges';
+    else if(tour.guest)note='Earn '+tour.world.need+(tour.world.need===1?' badge':' badges')+' to unlock';
     else if(prize.total===18)note='Tour champion · 18 badges';
     else if(prize.mask===7&&prize.next)note='Visit another world for more badges';
     const card=byId('rushProgress');
+    card.classList.toggle('unlocked',!!prize.opened);
     card.innerHTML=`<div><strong>${title}</strong><span>${badges(prize.mask)}</span></div>
       <small>${note}</small><button type="button"></button>`;
     const go=card.querySelector('button');
-    go.innerHTML=prize.opened?icon(prize.opened.id,24)+' Play':icon('map',22)+' Worlds';
-    go.onclick=prize.opened?()=>choose(prize.opened.id):showWorlds;
+    go.innerHTML=play?icon(prize.opened.id,24)+' Play':icon('map',22)+' Worlds';
+    go.onclick=play?()=>choose(prize.opened.id):showWorlds;
   }
   function zone(tour,m,intro){
     const section=tour.section(m);
@@ -110,7 +120,8 @@
     const pic=show?'trophy':m<14?tour.world.id:section.icon;
     if(pic!==ui.pic){ ui.pic=pic;ui.zone.firstElementChild.innerHTML=icon(pic,26); }
     ui.zone.classList.toggle('highlight',show);
-    put(ui.zoneTitle,show?tour.highlight:intro&&mode==='buttons'?'Tumbling trio':section.title);
+    const area=m<14?arena(tour.world.id).name:section.title;
+    put(ui.zoneTitle,show?tour.highlight:intro&&mode==='buttons'?'Tumbling trio':area);
     put(ui.zoneInfo,show?'Showstopper':tour.goal());
   }
   function update(state) {

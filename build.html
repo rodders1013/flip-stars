@@ -988,7 +988,7 @@ function rushHUD() {
   RushUI.update({visible:true, mode:controlMode(), timed:!!E.timed, flow:E.run.flow, combo:TR.combo,
     mult:mult(), metres:Math.floor(E.timed ? E.earnedMetres : E.dist),tour:E.tour,
     trio:E.planned.includes('backTuck'),
-    guide:!!E.tour && E.dist<12 && !TR.tricks && !E.planned.length && !inFlight() && !P.station && !gym.st.ragdoll});
+    guide:E.tour?.intro && E.dist<12 && !TR.tricks && !E.planned.length && !inFlight() && !P.station && !gym.st.ragdoll});
 }
 function queuedMove() {
   if (!playing || P.done || gym.st.ragdoll) return '';
@@ -1054,7 +1054,7 @@ function padHint() {
   }
   if (E.timed && trickCtx()==='busy') return 'Get ready to land';
   if (E.timed) return E.run.active?'Keep the combo going':'Land tricks to earn metres';
-  if (E.tour && E.dist<12 && !TR.tricks && !E.planned.length)
+  if (E.tour?.intro && E.dist<12 && !TR.tricks && !E.planned.length)
     return GamePadUI.direction()==='up' ? 'Now tap Round-off' : 'Tap the up arrow';
   if (E.tour && E.planned.length && !inFlight()) return 'Moves linked';
   if (!E.tour && E.dist<5) return 'Add a direction for more moves';
@@ -1271,7 +1271,11 @@ function endEndless(banked=false) {
   const ghostBest = GH.save(mark);
   $('dStars').innerHTML = isBest ? window.icon('trophy',48) : window.icon('gymnast',48);
   $('dTitle').textContent = `${TR.score.toLocaleString()} points!`;
-  const summary = [isBest ? 'New best!' : 'Best '+fmt(TR.best), m+' m', P.got.size+' stars'];
+  // World records live on the map. Keep the card to one run and its rewards.
+  const summary=[];
+  if(isBest)summary.push('New best!');
+  else if(!E.tour)summary.push('Best '+fmt(TR.best));
+  summary.push(m+' m',P.got.size+(P.got.size===1?' star':' stars'));
   if (!E.timed) {
     summary.push('Best combo '+E.run.best);
     const unlocks = [[5,'Quiff'],[15,'Crest']];
@@ -1279,11 +1283,12 @@ function endEndless(banked=false) {
       if (E.startCombo < target && E.run.best >= target) summary.push(style+' unlocked!');
     }
     const next = unlocks.find(([n])=>n > Math.max(E.run.best,E.startCombo));
-    if (next && TR.tricks) summary.push(next[0]+' combo for '+next[1]+' hair');
+    if(next && TR.tricks && (!E.tour || E.tour.before===7))
+      summary.push('Link '+next[0]+' moves for '+next[1]+' hair');
   }
   if (E.friend) summary.push(mark > E.friend ? 'Friend beaten!' : 'Friend · '+raceMark(E.friend));
-  else if (ghostBest) summary.push('Ghost saved!');
-  if (!TR.tricks) summary.push('Tap Flip to get started');
+  else if (ghostBest && !E.tour) summary.push('Ghost saved!');
+  if (!TR.tricks && !E.tour) summary.push('Tap Flip to get started');
   $('dInfo').textContent = summary.join(' · ');
   gzFlash(window.icon(E.timed?'time':'endless',26), banked?'Run complete!':E.timed?'Time!':'Out of Flow', banked?'':'bad');
   rushHUD();
@@ -1293,6 +1298,7 @@ function endEndless(banked=false) {
     personalBest:isBest, challenges:E.run.challenges
   });
   if(E.tour)RushUI.result(E.tour,E.tour.finish(TR.score));
+  $('dSame').innerHTML=window.icon('gymnast',22)+(E.tour && (ghostBest || GH.data)?' Race ghost':' Same course');
   clearTimeout(E.resultTimer); E.resultTimer = setTimeout(() => $('doneSheet').classList.add('on'), banked ? 0 : 850);
 }
 
@@ -1372,7 +1378,7 @@ const GH = {
 function openRunSheet(show) {
   const on = !!show; $('rsTitle').textContent = on ? 'Race a friend' : "Friend's run code"; $('rsMsg').textContent = '';
   const mark = Math.min(1023,E.timed ? Math.floor(E.earnedMetres) : E.run.best);
-  $('rsInfo').textContent = on ? 'Can your friend beat your '+raceMark(mark)+'?' : 'Enter their code to race on their course.';
+  $('rsInfo').textContent = on ? 'Can your friend beat your '+(E.timed?raceMark(mark):mark+'-move combo')+'?' : 'Enter their code to race on their course.';
   $('rsCode').textContent = on ? (E.timed?'':E.tour?'R2-':'R-')+encodeRun(E.seed, mark) : ''; $('rsCode').hidden = !on; $('rsIn').hidden = on; $('rsGo').hidden = on; $('rsIn').value = '';
   $('rsBack').textContent = on ? 'OK' : 'Back'; $('runSheet').classList.add('on'); if (!on) setTimeout(() => $('rsIn').focus(), 50);
 }
@@ -2011,6 +2017,7 @@ function frame(now) {
   if (skillT > 0) { skillT -= dt; if (skillT <= 0) $('skill').textContent = ''; }
   $('trailL').setAttribute('points', ptr ? trail.map(p => p.join(',')).join(' ') : '');
   if (window.FSPerf && !(window.__perfB ||= FSPerf(renderer, { sun: arena.sun })).tick(dt)) return;
+  if(tour)maskStars(camera,starVis,P.got,gym);
   renderer.render(scene, camera);
 }
 
@@ -2029,6 +2036,7 @@ GamePadUI.mount({
   },
   hint:padHint, queued:queuedMove, slow:()=>P.speed<.75, action:padAction, reset:resetInput
 });
+const maskStars=createRushStarMask(THREE,$('gymPad'));
 requestAnimationFrame(frame);
 window.__cam = { camera, V: THREE.Vector3 }; window.__build = { TR, stations, padAction, doTrick, trickCtx, E, encodeCourse, decodeCourse, startEndless,  get gym() { return gym; }, get P() { return P; }, act, enterPlay, enterBuild, get course() { return course; }, nextStop, surf };
 </script>

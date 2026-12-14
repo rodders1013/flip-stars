@@ -4,7 +4,7 @@ from playwright.sync_api import sync_playwright
 
 with sync_playwright() as w:
     browser = w.chromium.launch(executable_path=shutil.which('chromium'), args=['--enable-unsafe-swiftshader'])
-    page = browser.new_page(viewport={'width': 760, 'height': 390})
+    page = browser.new_page(has_touch=True, viewport={'width': 760, 'height': 390})
     errors = []
     page.on('pageerror', lambda err: errors.append(str(err)))
     page.add_init_script("""const raf = requestAnimationFrame;
@@ -119,9 +119,15 @@ with sync_playwright() as w:
       const a=__build;
       a.startEndless(42,false,true);
       stepGame();
-      tapMove(1,'up');
-      for(let i=0;i<130 && a.TR.tricks<3;i++) stepGame();
     }''')
+    # Follow the same two visible prompts as a first-time player.
+    page.wait_for_selector('body[data-rush-guide=up]')
+    page.tap('#gymPad [data-dir=up]')
+    page.evaluate('stepGame()')
+    page.wait_for_selector('body[data-rush-guide=round]')
+    assert 'Round-off' in page.locator('#gymPad [data-pad="1"]').inner_text()
+    page.tap('#gymPad [data-pad="1"]')
+    page.evaluate('for(let i=0;i<130 && __build.TR.tricks<3;i++) stepGame()')
     assert page.evaluate("__build.E.tour.highlight==='Tumbling trio' && __build.TR.tricks===3")
     setting('finish')
     page.wait_for_selector('#doneSheet.on')

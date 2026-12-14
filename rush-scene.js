@@ -28,26 +28,6 @@ window.createRushVenue = function createRushVenue(THREE,parent,arena,seed) {
     mesh.rotation.y=-Math.PI/2;mesh.position.set(x,y,0);group.add(mesh);
     return mesh;
   }
-  const navy='#0f245a';
-  // A low trackside rail leaves the landscape visible in outdoor worlds.
-  const rail=canvas(1024,64);
-  rail.fillStyle=navy; rail.fillRect(0,0,1024,64);
-  rail.fillStyle=accents[0]; rail.fillRect(0,5,1024,52);
-  rail.fillStyle=accents[1]; rail.fillRect(0,3,1024,2);
-  rail.fillStyle=accents[2];rail.fillRect(0,57,1024,3);
-  for(let j=0;j<4;j++){
-    const x=j*256;
-    rail.font='italic 700 29px Fredoka,sans-serif';rail.textAlign='center';
-    rail.fillStyle=j%2?'#b8daf7':accents[2];
-    rail.fillText(j%2?'FLIP STARS':'FLIP RUSH',x+112,42);
-    for(let k=0;k<2;k++){
-      const u=x+211+k*16;
-      rail.beginPath();
-      for(const [a,b] of [[0,16],[10,16],[23,32],[9,48],[-1,48],[11,32]])rail.lineTo(u+a,b);
-      rail.fill();
-    }
-  }
-  strip(rail,60,.55,7.5,.275,5).material.color.set(0x41517f);
   const track=canvas(1024,128);
   const paint=track.createLinearGradient(0,0,0,128);
   paint.addColorStop(0,accents[0]);paint.addColorStop(.5,'#203d8b');paint.addColorStop(1,accents[0]);
@@ -70,7 +50,35 @@ window.createRushVenue = function createRushVenue(THREE,parent,arena,seed) {
   surface.dispose();
   lane.receiveShadow=true;
   let stand;
+  // Let players see the planet and the starfield beyond the station deck.
+  if(world==='space'){
+    for(const obj of arena.root.children){
+      if(obj.geometry?.type==='BoxGeometry'&&obj.position.x===7)obj.visible=false;
+      if(obj.geometry?.type==='BoxGeometry'&&obj.position.x===3.2){
+        obj.scale.y=.4;obj.position.y*=.4;
+        obj.material.emissiveIntensity=.12;
+      }
+    }
+  }
   if(world==='gym'){
+    const rail=canvas(1024,64);
+    rail.fillStyle='#0f245a'; rail.fillRect(0,0,1024,64);
+    rail.fillStyle=accents[0]; rail.fillRect(0,5,1024,52);
+    rail.fillStyle=accents[1]; rail.fillRect(0,3,1024,2);
+    rail.fillStyle=accents[2];rail.fillRect(0,57,1024,3);
+    for(let j=0;j<4;j++){
+      const x=j*256;
+      rail.font='italic 700 29px Fredoka,sans-serif';rail.textAlign='center';
+      rail.fillStyle=j%2?'#b8daf7':accents[2];
+      rail.fillText(j%2?'FLIP STARS':'FLIP RUSH',x+112,42);
+      for(let k=0;k<2;k++){
+        const u=x+211+k*16;
+        rail.beginPath();
+        for(const [a,b] of [[0,16],[10,16],[23,32],[9,48],[-1,48],[11,32]])rail.lineTo(u+a,b);
+        rail.fill();
+      }
+    }
+    strip(rail,60,.55,7.5,.275,5).material.color.set(0x303f6d);
     // Replace the editor's distant marker dots with four tiers of spectators.
     for(const o of arena.root.children) if(o.isInstancedMesh||o.geometry?.type==='PlaneGeometry'||o.geometry?.type==='SphereGeometry')o.visible=false;
     stand=new THREE.Group();root.add(stand);
@@ -145,5 +153,44 @@ window.createRushVenue = function createRushVenue(THREE,parent,arena,seed) {
       }
     }
     if(stand)stand.position.y=heat*(.1+.11*Math.sin(t*16));
+  };
+};
+
+// Keep the gold stars out of the thumb controls. Measure only when the pad
+// layout changes, then project the stars on rendered frames. Pickup positions
+// and scores are identical with the wheel, gestures or balloons.
+window.createRushStarMask = function createRushStarMask(THREE,pad){
+  const p=new THREE.Vector3(), nodes=pad.querySelectorAll('.padStick,.padMoves,.padQueue');
+  let zones=[];
+  const resize=()=>{
+    zones=Array.from(nodes,el=>el.getBoundingClientRect()).filter(r=>r.width>0);
+  };
+  const observer=new ResizeObserver(resize);
+  observer.observe(pad);
+  for(const node of nodes)observer.observe(node);
+  // Stars are collected in world space. Shrink one on screen when it
+  // would cover a planted hand, a foot, the head or the centre of a flip.
+  const points=['footL','footR','farmL','farmR','pelvis','head'].map(key=>({key,v:new THREE.Vector3()}));
+  return (camera,stars,got,gym)=>{
+    camera.updateMatrixWorld();
+    const w=innerWidth/2,h=innerHeight/2;
+    for(const {key,v} of points)v.copy(gym.parts[key].body.translation()).project(camera);
+    for(const m of stars){
+      if(got.has(m.userData.star))continue;
+      let scale=.7;
+      p.copy(m.position).project(camera);
+      if(Math.abs(p.x)<1.15&&Math.abs(p.y)<1.15){
+        const x=(1+p.x)*w,y=(1-p.y)*h;
+        for(const {v} of points){
+          const dx=(v.x-p.x)*w,dy=(v.y-p.y)*h;
+          scale=Math.min(scale,Math.max(0,(dx*dx+dy*dy-196)/1800));
+        }
+        for(const box of zones){
+          const gap=Math.max(box.left-x,x-box.right,box.top-y,y-box.bottom);
+          scale=Math.min(scale,Math.max(0,(gap-7)/42));
+        }
+      }
+      m.visible=scale>.02;m.scale.setScalar(scale);
+    }
   };
 };

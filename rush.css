@@ -213,3 +213,11 @@ body.rushTour #pts{
   color:#ffdd5e;background:#06102e;border:1px solid #8299d5;
   box-shadow:0 3px 8px #070e2466
 }
+.rushTour #rushProgress:not(.unlocked) button,.rushTour #rushProgress.unlocked + .row #dAgain{
+  background:#cceaff;color:#132767;box-shadow:0 3px 0 #75a3e7
+}
+#rushGrid small+small{font-size:13px;color:#244884}
+#rsCode{white-space:nowrap}
+@media(max-width:390px){
+  #rsCode,#rsIn{font-size:clamp(18px,6.5vw,25px)!important;letter-spacing:1px!important}
+}

@@ -42,7 +42,8 @@
       const data=saved();
       this.guest=data.total<this.world.need;
       this.before=data.badges[id];
-      this.goals=['Land 2 different moves',this.world.skill,'Get a '+this.world.combo+' combo'];
+      this.intro=!this.guest&&!data.total;
+      this.goals=['Land 2 different moves',this.world.skill,'Link '+this.world.combo+' clean moves'];
       this.completed=0;
       this.sections=[];
       this.starTime=0;
@@ -69,8 +70,9 @@
       if(record)data.records[id]=score;
       const ok=!(fresh||record)||write(data);
       const next=worlds.find(w=>w.need>data.total);
-      const opened=worlds.find(w=>w.need>unlocked&&w.need<=data.total);
-      return this.summary={fresh,mask:data.badges[id],record,best:data.records[id],next,opened,total:data.total,ok};
+      const openedWorlds=worlds.filter(w=>w.need>unlocked&&w.need<=data.total);
+      const opened=openedWorlds[0];
+      return this.summary={fresh,mask:data.badges[id],record,best:data.records[id],next,opened,openedWorlds,total:data.total,ok};
     }
     // Each 100 m stretch gives floor, trampoline, swing, vault and precision
     // space to breathe. Each world has a distinct order, then seeded variations.
