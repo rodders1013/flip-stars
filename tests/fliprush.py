@@ -113,6 +113,36 @@ with sync_playwright() as w:
     page.wait_for_selector('#doneSheet.on')
     page.evaluate('dShare.click()')
     assert len(page.locator('#rsCode').text_content()) == 9
+    page.click("#rsBack")
+    # Tour uses its own course version, ghost key and earned destinations.
+    page.evaluate('''() => {
+      const a=__build;
+      a.startEndless(42,false,true);
+      stepGame();
+      tapMove(1,'up');
+      for(let i=0;i<130 && a.TR.tricks<3;i++) stepGame();
+    }''')
+    assert page.evaluate("__build.E.tour.highlight==='Tumbling trio' && __build.TR.tricks===3")
+    setting('finish')
+    page.wait_for_selector('#doneSheet.on')
+    assert page.locator('#rushProgress').inner_text().find('Sunny Beach unlocked') >= 0
+    page.click('#dShare')
+    tour_code=page.locator('#rsCode').text_content()
+    assert tour_code.startswith('R2-') and len(tour_code)==12
+    page.click('#rsBack')
+    page.click('#rushProgress button')
+    assert page.evaluate("__build.course.arena==='beach' && __build.E.tour.world.id==='beach'")
+    page.click('#rushOptions')
+    page.click('#rushWorlds')
+    assert page.locator('#rushGrid button:disabled').count()==4
+    page.click('#rushMapBack')
+    page.click('[data-rush=code]')
+    page.fill('#rsIn',tour_code)
+    page.click('#rsGo')
+    assert page.evaluate("__build.E.tour.world.id==='gym' && __build.E.seed===42 && __build.E.friend===3")
+    assert page.evaluate("!!localStorage.getItem('fs-ghost-tour-42') && !!localStorage.getItem('fs-ghost-rush-42')")
+    page.evaluate('for(let i=0;i<900 && !__build.P.done;i++)stepGame()')
+    assert page.evaluate('__build.P.done && !__build.TR.score && RushTour.saved().total===1')
     # Switching to Realistic Free Play removes assistance, even on Easy.
     page.evaluate("localStorage.setItem('gymui-s',JSON.stringify({mode:'fun',difficulty:'easy',freeReal:true}))")
     page.reload()

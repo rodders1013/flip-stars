@@ -176,7 +176,7 @@ body.endless #race.on{display:block}
   <div class="row"><button class="btn" id="shClose">Close</button><button class="btn y" id="shLoad"><span data-pictogram="down"></span> Put it in course <span id="shN2">1</span></button></div></div></div>
 <div class="sheet" id="runSheet"><div class="card"><h2 id="rsTitle">Race a friend</h2><p id="rsInfo" style="margin:0;color:var(--dim);font-size:18px">Enter their code to race on their course.</p>
   <div id="rsCode" style="font:700 clamp(26px,6vw,40px)/1.3 ui-monospace,Menlo,monospace;letter-spacing:3px;margin:12px 0;user-select:text;-webkit-user-select:text"></div>
-  <input id="rsIn" maxlength="11" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" style="font:700 28px ui-monospace,Menlo,monospace;letter-spacing:3px;text-align:center;width:min(100%,320px);padding:10px;border-radius:14px;border:2px solid #fff4;background:#0006;color:#fff;margin:10px 0">
+  <input id="rsIn" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" style="font:700 28px ui-monospace,Menlo,monospace;letter-spacing:3px;text-align:center;width:min(100%,320px);padding:10px;border-radius:14px;border:2px solid #fff4;background:#0006;color:#fff;margin:10px 0">
   <p id="rsMsg" style="margin:0;color:#ffb0b0;font-size:17px;min-height:22px"></p>
   <div class="row"><button class="btn" id="rsBack">Back</button><button class="btn y" id="rsGo"><span data-pictogram="play"></span> Go!</button></div></div></div>
 <div class="sheet" id="newSheet"><div class="card"><h2>Start a new course?</h2><p style="font-size:19px;color:var(--dim);margin:0">This clears course <span id="newN">1</span>.</p>
@@ -184,7 +184,7 @@ body.endless #race.on{display:block}
 
 <script src="journey.js"></script><script src="icons.js"></script><script src="gymsound.js"></script><script src="buildsound.js"></script>
 <script src="celebrate.js"></script><script src="perf.js"></script>
-<script src="mastery.js"></script><script src="timed-credit.js"></script><script src="rush.js"></script>
+<script src="mastery.js"></script><script src="timed-credit.js"></script><script src="rush.js"></script><script src="rush-tour.js"></script>
 <script src="controls.js"></script>
 <script src="rush-ui.js"></script><script src="rush-stations.js"></script>
 <script type="module">
@@ -914,6 +914,7 @@ function recycleCourse(z) {
 function genSeg() {
   const r = E.rnd, c = E.genTo, d = Math.min(1, c / 700); // gentle: full difficulty only at 700 m, so a young gymnast gets a long run
   const put = p => { course.pieces.push(p); E.newP.push(p); }, star = (z, y) => { const st = { z, y }; course.stars.push(st); E.newS.push(st); };
+  if (E.tour) { E.genTo=E.tour.generate(c,r,put,star); return; }
   if (!E.timed) return genRush(put, star);
   if (c >= E.nextGate) { const g = { z: c + 0.5, bonus: Math.max(10, Math.round(16 - 6 * d)), hit: false }; E.gates.push(g); E.newG.push(g); E.nextGate = c + 26 + Math.floor(r() * 8); E.genTo = c + 2; return; }
   const th = THEME[course.arena] || {}; // each arena leans toward its own kind of course
@@ -982,7 +983,7 @@ function syncMode() {
 function rushHUD() {
   if (!course.endless || P.done) return RushUI.update({visible:false});
   RushUI.update({visible:true, mode:controlMode(), timed:!!E.timed, flow:E.run.flow, combo:TR.combo,
-    mult:mult(), metres:Math.floor(E.timed ? E.earnedMetres : E.dist)});
+    mult:mult(), metres:Math.floor(E.timed ? E.earnedMetres : E.dist),tour:E.tour});
 }
 function queuedMove() {
   if (!playing || P.done || gym.st.ragdoll) return '';
@@ -1043,8 +1044,10 @@ function padHint() {
   }
   if (E.timed && trickCtx()==='busy') return 'Get ready to land';
   if (E.timed) return E.run.active?'Keep the combo going':'Land tricks to earn metres';
-  if (E.dist<5) return 'Add a direction for more moves';
-  if (E.dist<10) return E.challenge.label;
+  if (E.tour && E.dist<12 && !TR.tricks && !E.planned.length) return 'Hold up, then tap Tumble';
+  if (E.tour && E.planned.length && !inFlight()) return 'Watch the next move';
+  if (!E.tour && E.dist<5) return 'Add a direction for more moves';
+  if (!E.tour && E.dist<10) return E.challenge.label;
   if (E.run.flow<30) return 'Mix moves for Flow';
   const ahead = course.pieces.find(p=>p.c > E.dist + 1);
   return ahead ? moveNames[ahead.t]+' · '+Math.ceil(ahead.c-E.dist)+' m' : E.challenge.label;
@@ -1149,14 +1152,19 @@ function changeRush(setting) {
   } else if (setting==='controls') return GamePadUI.open();
   rushHUD();
 }
-RushUI.init({settings:changeRush,reset:resetInput});
-function startEndless(seed,timed=false) { E.friend=0; E.timed = timed; beginEndless(seed); }
+RushUI.init({settings:changeRush,reset:resetInput,arenas:ARENAS,
+  chooseWorld(id){
+    if (!RushTour.select(id)) return;
+    E.friend=0; E.timed=false; beginEndless(undefined,true,id);
+  }
+});
+function startEndless(seed,timed=false,tour=seed===undefined) { E.friend=0; E.timed=timed; beginEndless(seed,tour); }
 $('rsBack').onclick = () => $('runSheet').classList.remove('on');
 $('rsGo').onclick = () => { if (!playRunCode($('rsIn').value)) $('rsMsg').textContent = 'Check the code and try again.'; };
 $('rsIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('rsGo').onclick(); });
 $('dSame').onclick = () => beginEndless(E.seed);
 $('dShare').onclick = () => openRunSheet(true);
-function beginEndless(seed) {
+function beginEndless(seed,tour=seed===undefined||!!E.tour,worldId) {
   clearTimeout(E.resultTimer);
   if (arcadeRun) {
     const route = E.timed ? '#timed' : '#endless';
@@ -1175,7 +1183,17 @@ function beginEndless(seed) {
   E.seed = typeof seed === 'number' ? seed & 0x1FFFFFF : (Math.random() * 0x2000000) | 0; E.rnd = mulberry(E.seed);
   if (typeof seed !== 'number') E.friend = 0;
   Object.assign(E, { genTo: 4, gates: [], nextGate: 24, time: 55, dist: 0, last: null, cullT: 0, mile: 0 });
-  const ar = ARENAS[E.seed % ARENAS.length].id; // the code makes the same course in the same place
+  if (tour && !E.timed && typeof seed!=='number') {
+    // Encode the selected venue in the seed, using its original arena index.
+    const world=worldId||RushTour.saved().current;
+    const index=ARENAS.findIndex(a=>a.id===world);
+    E.seed=(Math.floor(E.seed/ARENAS.length)*ARENAS.length)+Math.max(index,0);
+    if(E.seed>0x1FFFFFF)E.seed-=ARENAS.length;
+    E.rnd=mulberry(E.seed);
+  }
+  const ar = ARENAS[E.seed % ARENAS.length].id;
+  E.tour=tour && !E.timed ? new RushTour(ar) : null;
+  document.body.classList.toggle('rushTour',!!E.tour); // the code makes the same course in the same place
   course = { arena: ar, pieces: [], stars: [], endless: true };
   E.newP = []; E.newS = []; E.newG = []; while (E.genTo < 64) genSeg();
   playing = true; document.body.classList.add('playing', 'endless'); $('kit').classList.remove('on'); $('doneSheet').classList.remove('on');
@@ -1183,7 +1201,9 @@ function beginEndless(seed) {
   $('pTime').hidden = false; updTime();
   Object.assign(TR, { score: 0, combo: 0, wave: [], waveT: 0.8, ctx: '', tricks: 0, mpts: 0 }); P.armed = null; clearBalloons(); updScore(); updStreak(); EIN.reset();
   GH.start(); rushHUD();
-  lastMode=null; syncMode(); cam.z = cam.tz = 3; gzFlash(window.icon('endless',28), arenaById(ar).name + '!');
+  lastMode=null; syncMode(); cam.z = cam.tz = E.tour?1.7:3;
+  if(E.tour) $('gzFlash').className='';
+  else gzFlash(window.icon('endless',28), arenaById(ar).name + '!');
 }
 const updTime = () => { const seconds = String(Math.max(0, Math.ceil(E.time))), metres = Math.floor(E.earnedMetres) + ' m';
   if ($('timerSeconds').textContent !== seconds) $('timerSeconds').textContent = seconds;
@@ -1204,6 +1224,7 @@ function endlessTick(dt) {
   }
   if (E.timed) E.time -= dt;
   E.run.tick(dt,stations.active());
+  if(E.tour)E.tour.starTime=Math.max(0,E.tour.starTime-dt);
   for (const g of E.gates) if (!g.hit && z > g.z) { g.hit = true; if (!E.run.active) continue; E.run.checkpoints++; E.time += g.bonus; gzFlash(window.icon('time',26), `+${g.bonus} seconds!`); addPoints(500, 'Gate'); }
   if (z > E.genTo - 60) extendEndless(z);
   if ((E.cullT += dt) > 1) { E.cullT = 0; recycleCourse(z); }
@@ -1256,6 +1277,7 @@ function endEndless(banked=false) {
     unique:E.run.unique.size, clean:E.run.clean, checkpoints:E.run.checkpoints,
     personalBest:isBest, challenges:E.run.challenges
   });
+  if(E.tour)RushUI.result(E.tour,E.tour.finish(TR.score));
   clearTimeout(E.resultTimer); E.resultTimer = setTimeout(() => $('doneSheet').classList.add('on'), banked ? 0 : 850);
 }
 
@@ -1278,7 +1300,7 @@ function decodeRun(code) {
 const GH = {
   rec: [], t: 0, k: 0, data: null, n: 0, m: 0, view: null, fake: null, NP: 0,
   start() {
-    GH.key = E.timed ? E.seed : 'rush-'+E.seed;
+    GH.key = E.timed ? E.seed : (E.tour?'tour-':'rush-')+E.seed;
     GH.frames = gym.list.filter(p => p.body);
     GH.rec = []; GH.t = 0; GH.k = 0; GH.data = null; GH.drop();
     try { const g = JSON.parse(localStorage.getItem('fs-ghost-' + GH.key) || 'null'); if (g) { const b = atob(g.d), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); GH.data = new Int16Array(u.buffer); GH.m = g.m; } } catch { GH.data = null; }
@@ -1336,15 +1358,15 @@ function openRunSheet(show) {
   const on = !!show; $('rsTitle').textContent = on ? 'Race a friend' : "Friend's run code"; $('rsMsg').textContent = '';
   const mark = Math.min(1023,E.timed ? Math.floor(E.earnedMetres) : E.run.best);
   $('rsInfo').textContent = on ? 'Can your friend beat your '+raceMark(mark)+'?' : 'Enter their code to race on their course.';
-  $('rsCode').textContent = on ? (E.timed?'':'R-')+encodeRun(E.seed, mark) : ''; $('rsCode').hidden = !on; $('rsIn').hidden = on; $('rsGo').hidden = on; $('rsIn').value = '';
+  $('rsCode').textContent = on ? (E.timed?'':E.tour?'R2-':'R-')+encodeRun(E.seed, mark) : ''; $('rsCode').hidden = !on; $('rsIn').hidden = on; $('rsGo').hidden = on; $('rsIn').value = '';
   $('rsBack').textContent = on ? 'OK' : 'Back'; $('runSheet').classList.add('on'); if (!on) setTimeout(() => $('rsIn').focus(), 50);
 }
 function playRunCode(code) {
   code = code.trim();
-  const timed = !/^R-/i.test(code);
-  const r = decodeRun(code.replace(/^R-/i,'')); if (!r) return false;
+  const timed = !/^R2?-/i.test(code);
+  const r = decodeRun(code.replace(/^R2?-/i,'')); if (!r) return false;
   r.timed = timed;
-  E.friend = r.m; E.timed = r.timed; $('runSheet').classList.remove('on'); beginEndless(r.seed); return true;
+  E.friend = r.m; E.timed = r.timed; $('runSheet').classList.remove('on'); beginEndless(r.seed,/^R2-/i.test(code)); return true;
 }
 
 // ====================================================================================
@@ -1471,6 +1493,13 @@ function trickResult(r) {
   TR.tricks++;
   window.Mastery?.rush?.(id,clean && !r.interrupted);
   if (E.timed) return;
+  if(E.tour){
+    E.tour.evaluate(E.run);
+    if(clean && (earned.bonus>=1000 || (stuck && TR.combo>=3 && E.dist%100>=87))) {
+      E.tour.starTime=1.45;
+      E.tour.highlight=earned.bonus>=1000?earned.title:'Showstopper!';
+    }
+  }
   try {
     if (TR.combo > +(localStorage.getItem('fs-rush-combo')||0)) localStorage.setItem('fs-rush-combo',TR.combo);
     if (earned.bonus) {
@@ -1844,6 +1873,7 @@ function fitDist(width, height) {
 function resetBuildCam() { cam.z = cam.tz = Math.max(4, fitWidth() / 2 - 1.2); }
 const fitWidth = () => Math.min(14, Math.max(7, 14 * Math.min(1, camera.aspect / 1.2)));
 function enterBuild() {
+  document.body.classList.remove('rushTour'); E.tour=null;
   RushUI.update({visible:false}); const wasEndless = course.endless; course = store.slots[store.slot]; clearBalloons(); $('pTime').hidden = true; document.body.classList.remove('endless');
   if (wasEndless) setArena(course.arena);
   playing = false; document.body.classList.remove('playing'); $('doneSheet').classList.remove('on');
@@ -1947,7 +1977,7 @@ function frame(now) {
       const vis = 2 * cam.dist * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
       cam.ty += vis * (shortL ? 0.08 : port ? 0.06 : 0.05); if (port) cam.tz = c[2] + 0.8;
       if (rush()) {
-        cam.tz = c[2] + (port ? 1.35 : 2.1);
+        cam.tz = c[2] + (E.tour ? (port ? .4 : 1.1) : (port?1.35:2.1));
         cam.ty -= vis * (port ? .045 : .03);
       }
     } else cam.dist = fitDist(9, 4.8);

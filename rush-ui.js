@@ -33,11 +33,23 @@
         <p id="rushType"></p>
         <button data-rush="code" type="button">${icon('lock',22)} Enter code</button>
       </dialog>`);
+    byId('play').querySelector('.grow').innerHTML=`<div id="rushZone"><span></span><div><strong></strong><small></small></div></div>`;
+    byId('rushPanel').querySelector('[data-rush=code]').insertAdjacentHTML('beforebegin',
+      `<button type="button" id="rushWorlds">${icon('map',22)} Worlds</button>`);
+    byId('dInfo').insertAdjacentHTML('afterend','<div id="rushProgress"></div>');
+    document.body.insertAdjacentHTML('beforeend',`<dialog id="rushMap" aria-labelledby="rushMapTitle">
+      <header><button type="button" id="rushMapBack" aria-label="Back">${icon('back',26)}</button>
+        <h2 id="rushMapTitle">Flip Rush</h2><b></b></header>
+      <div id="rushGrid"></div><p></p></dialog>`);
     ui = {
-      panel:byId('rushPanel'), options:byId('rushOptions'),
+      panel:byId('rushPanel'), options:byId('rushOptions'), map:byId('rushMap'),
+      zone:byId('rushZone'), zoneTitle:byId('rushZone').querySelector('strong'),
+      zoneInfo:byId('rushZone').querySelector('small'),
       distance:byId('rushDistance'), mult:byId('rushCombo').lastElementChild,
       flow:byId('rushFlow').lastElementChild, streak:byId('rushFlow').querySelector('span')
     };
+    byId('rushMapBack').onclick=()=>ui.map.close();
+    byId('rushWorlds').onclick=showWorlds;
     ui.options.onclick = () => {
       actions.reset();
       ui.panel.showModal();
@@ -50,6 +62,57 @@
       if (choice === 'restart' || choice === 'exit') return;
       if (choice !== mode && choice !== (timed?'time':'flow')) actions.settings(choice);
     };
+  }
+  const arena=id=>actions.arenas.find(a=>a.id===id);
+  const badges=mask=>[1,2,4].map(b=>icon(mask&b?'medal':'empty',22)).join('');
+  function choose(id){
+    ui.map.close(); ui.panel.close();
+    actions.chooseWorld(id);
+  }
+  function showWorlds(){
+    const data=RushTour.saved();
+    put(ui.map.querySelector('header b'),data.total+' / 18');
+    const grid=byId('rushGrid');
+    grid.replaceChildren();
+    for(const {id,need} of RushTour.worlds){
+      const a=arena(id), unlocked=data.total>=need;
+      const button=document.createElement('button');
+      button.disabled=!unlocked;
+      button.type='button';
+      button.dataset.world=id;
+      button.setAttribute('aria-label',a.name+' · '+(unlocked?'Start a new run':need+' badges to unlock'));
+      button.innerHTML=`<span>${icon(a.icon,36)}</span><strong>${a.name}</strong>
+        <small>${unlocked?badges(data.badges[id]):icon('lock',17)+' '+need+' badges'}</small>`;
+      if(unlocked)button.onclick=()=>choose(id);
+      grid.append(button);
+    }
+    put(ui.map.querySelector('p'),ui.panel.open ? 'Pick a world to restart. Finish first to save this run.' : 'Pick a world to start a new run.');
+    ui.map.showModal();
+  }
+  function result(tour,prize){
+    const {id}=tour.world, a=arena(id);
+    const title=prize.opened?arena(prize.opened.id).name+' unlocked!':a.name;
+    let note=tour.goal();
+    if(!prize.ok)note='Storage full. Badges could not be saved.';
+    else if(prize.opened)note='Play your new world';
+    else if(prize.total===18)note='Tour champion · 18 badges';
+    else if(prize.mask===7&&prize.next)note='Visit another world for more badges';
+    const card=byId('rushProgress');
+    card.innerHTML=`<div><strong>${title}</strong><span>${badges(prize.mask)}</span></div>
+      <small>${note}</small><button type="button"></button>`;
+    const go=card.querySelector('button');
+    go.innerHTML=prize.opened?icon(prize.opened.id,24)+' Play':icon('map',22)+' Worlds';
+    go.onclick=prize.opened?()=>choose(prize.opened.id):showWorlds;
+  }
+  function zone(tour,m){
+    const section=tour.section(m);
+    const show=tour.starTime>0;
+    const pic=show?'trophy':m<14?tour.world.id:section.icon;
+    if(pic!==ui.pic){ ui.pic=pic;ui.zone.firstElementChild.innerHTML=icon(pic,26); }
+    ui.zone.classList.toggle('highlight',show);
+    const intro=m<12&&!tour.completed;
+    put(ui.zoneTitle,show?tour.highlight:intro&&mode==='buttons'?'Tumbling trio':section.title);
+    put(ui.zoneInfo,show?'Showstopper':tour.goal());
   }
   function update(state) {
     if (!ui) return;
@@ -76,6 +139,7 @@
       put(byId('rushType'), timed ? 'Land tricks to earn metres. Changing run type starts a new run.' :
         'Mix moves for Flow. Stick 5 in a row for 3,000 bonus points! Time Attack starts a new run.');
     }
+    if(state.tour)zone(state.tour,state.metres);
     put(ui.distance, Math.floor(Number(state.metres)||0)+' m');
     const flow = Math.round(clamp(state.flow/100)*100);
     if (!timed && ui.flow.getAttribute('aria-valuenow') !== String(flow)) {
@@ -89,5 +153,5 @@
     const heat = mult >= 8 ? 'hot' : mult >= 4 ? 'warm' : 'cool';
     if (document.body.dataset.rushHeat !== heat) document.body.dataset.rushHeat = heat;
   }
-  window.RushUI = { init, update, get open() { return !!ui?.panel.open; } };
+  window.RushUI = { init, update, result, get open() { return !!(ui?.panel.open || ui?.map.open); } };
 })();
