@@ -104,13 +104,12 @@
     go.innerHTML=prize.opened?icon(prize.opened.id,24)+' Play':icon('map',22)+' Worlds';
     go.onclick=prize.opened?()=>choose(prize.opened.id):showWorlds;
   }
-  function zone(tour,m){
+  function zone(tour,m,intro){
     const section=tour.section(m);
     const show=tour.starTime>0;
     const pic=show?'trophy':m<14?tour.world.id:section.icon;
     if(pic!==ui.pic){ ui.pic=pic;ui.zone.firstElementChild.innerHTML=icon(pic,26); }
     ui.zone.classList.toggle('highlight',show);
-    const intro=m<12&&!tour.completed;
     put(ui.zoneTitle,show?tour.highlight:intro&&mode==='buttons'?'Tumbling trio':section.title);
     put(ui.zoneInfo,show?'Showstopper':tour.goal());
   }
@@ -120,7 +119,7 @@
     if (visible !== active) {
       visible = active;
       document.body.classList.toggle('rushActive', visible);
-      if (!visible) ui.panel.close();
+      if (!visible){ui.panel.close();ui.guide='';delete document.body.dataset.rushGuide;}
     }
     if (!active) return;
     const control = state.mode || 'buttons', clock = !!state.timed;
@@ -139,7 +138,9 @@
       put(byId('rushType'), timed ? 'Land tricks to earn metres. Changing run type starts a new run.' :
         'Mix moves for Flow. Stick 5 in a row for 3,000 bonus points! Time Attack starts a new run.');
     }
-    if(state.tour)zone(state.tour,state.metres);
+    if(state.tour)zone(state.tour,state.metres,state.guide || state.trio);
+    const guide=state.guide && control==='buttons' ? GamePadUI.direction()==='up'?'round':'up' : '';
+    if(guide!==ui.guide){ui.guide=guide;document.body.dataset.rushGuide=guide;}
     put(ui.distance, Math.floor(Number(state.metres)||0)+' m');
     const flow = Math.round(clamp(state.flow/100)*100);
     if (!timed && ui.flow.getAttribute('aria-valuenow') !== String(flow)) {

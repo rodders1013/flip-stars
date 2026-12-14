@@ -118,13 +118,16 @@
   });
   // Layer the Rush arrangement on the current beat. A broken chain drops
   // the extra instruments out without restarting the song.
-  let energy = 0, checkpoint = 0, cheerAfter = 0;
+  let energy = 0, checkpoint = 0, cheerAfter = 0, spotlight = 0;
   function rushMusic(B) {
     const mult = B.E.run?.mult || 1;
     const level = mult >= 10 ? 5 : mult >= 8 ? 4 : mult >= 5 ? 3 : mult >= 3 ? 2 : mult >= 2 ? 1 : 0;
     const section = Math.floor(B.E.dist / 100);
-    if ((section > checkpoint || level > energy) && now() > cheerAfter) {
-      play('bs.rushCrowd', { level: section > checkpoint ? 4 : level });
+    const highlight = B.E.tour?.starTime || 0;
+    const showstopper = highlight > spotlight;
+    spotlight = highlight;
+    if ((showstopper || section > checkpoint || level > energy) && now() > cheerAfter) {
+      play('bs.rushCrowd', { level: section > checkpoint || showstopper ? 4 : level });
       cheerAfter = now() + 2.5;
     }
     energy = level;
@@ -216,7 +219,7 @@
     const body = document.body, playing = body.classList.contains('playing'), P = B.P, E = B.E;
     endless = body.classList.contains('endless');
     if (playing && (!wasPlaying || newGym)) { // includes a retry without leaving play
-      energy = checkpoint = cheerAfter = 0;
+      energy = checkpoint = cheerAfter = spotlight = 0;
       nStars = P.got.size; nGates = E ? E.gates.filter(x => x.hit).length : 0; lastTick = 99; starRun = 0; wasDone = false;
       bestAt = endless && E ? E.best : 0; bestRung = false;
       play('bs.go');
@@ -273,9 +276,9 @@
   function setupDom() {
     let lastPts = '', lastX = 1;
     watch('pts', el => {
-      if (!/\bgo\b/.test(el.className)) return;
+      if (!el.classList.contains('up')) return;
       const txt = el.textContent; if (txt === lastPts && el.__bsSeen === el.className) return; lastPts = txt; el.__bsSeen = el.className;
-      if (/Star \+2 s|Gate/.test(txt)) return; // star and gate have their own sounds
+      if (/ Star(?: \+2 s)?$| Gate$/.test(txt)) return; // star and gate have their own sounds
       const n = +(txt.match(/[\d,]+/) || ['0'])[0].replace(/,/g, '');
       play('bs.points', { n });
     }, { attributes: true, attributeFilter: ['class'] });

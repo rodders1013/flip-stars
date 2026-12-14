@@ -184,7 +184,7 @@ body.endless #race.on{display:block}
 
 <script src="journey.js"></script><script src="icons.js"></script><script src="gymsound.js"></script><script src="buildsound.js"></script>
 <script src="celebrate.js"></script><script src="perf.js"></script>
-<script src="mastery.js"></script><script src="timed-credit.js"></script><script src="rush.js"></script><script src="rush-tour.js"></script>
+<script src="mastery.js"></script><script src="timed-credit.js"></script><script src="rush.js"></script><script src="rush-tour.js"></script><script src="rush-scene.js"></script>
 <script src="controls.js"></script>
 <script src="rush-ui.js"></script><script src="rush-stations.js"></script>
 <script type="module">
@@ -294,7 +294,8 @@ function textTex(text, bg, fg) {
 }
 const add = (parent, g, m, x, y, z, sh = true) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = sh; o.receiveShadow = true; parent.add(o); return o; };
 
-function drawStar(s) { const gold = mat('gold', 0xffd23f, { emissive: 0xffa800, emissiveIntensity: 0.6, metalness: 0.3, roughness: 0.3 }); const m = add(courseG, geo.star, gold, 0, s.y, s.z); m.userData.star = s; starVis.push(m); }
+function drawStar(s) { const gold = mat('gold', 0xffd23f, { emissive: 0xffa800, emissiveIntensity: 0.6, metalness: 0.3, roughness: 0.3 }); const m = add(courseG, geo.star, gold, 0, s.y, s.z); if(course.endless && E.tour){ m.position.x=.42;m.scale.setScalar(.7); }
+  m.userData.star = s; starVis.push(m); }
 // endless mode: a time gate across the lane (+ seconds when he runs through)
 function drawGate(gt) {
   const g = new THREE.Group(); g.userData.gate = gt; courseG.add(g);
@@ -354,9 +355,11 @@ function drawPiece(p) {
     add(g, new THREE.SphereGeometry(0.32, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat('leather', 0x7a4a2a, { roughness: 0.6 }), 0, H - 0.2, z).scale.y = 0.6;
   }
 }
+const lessMotion=matchMedia('(prefers-reduced-motion: reduce)');
 function drawCourse() {
   FSPerf.disposeGroup(courseG, new Set([...Object.values(geo), ...Object.values(mats)]));
   courseG.clear(); trampVis = []; starVis = [];
+  if(course.endless && E.tour)E.tour.scenery=createRushVenue(THREE,courseG,arena,E.seed);
   // start pad
   const start = add(courseG, new THREE.PlaneGeometry(1.6, 1.4), new THREE.MeshStandardMaterial({ map: textTex('START', '#2fd27a', '#ffffff') }), 0, 0.006, 0.9, false);
   start.rotation.set(-Math.PI / 2, -Math.PI / 2, 0, 'YXZ'); // text reads left to right from the camera side
@@ -530,7 +533,7 @@ function go(withFlip) {
   const z = comZ(), s = nextStop(z);
   if (rush()) {
     if (s.at-z > 6) {
-      queue({id:'run',opts:{to:z+Math.min(4,s.at-z-3),speed:s.at-z>13?3.6:3}});
+      queue({id:'run',opts:{to:z+Math.min(4,s.at-z-3),speed:E.tour && E.dist<9 && !TR.tricks ? 2.55 : s.at-z>13?3.6:3}});
       return;
     }
     if (stations.enter(s)) return;
@@ -983,7 +986,9 @@ function syncMode() {
 function rushHUD() {
   if (!course.endless || P.done) return RushUI.update({visible:false});
   RushUI.update({visible:true, mode:controlMode(), timed:!!E.timed, flow:E.run.flow, combo:TR.combo,
-    mult:mult(), metres:Math.floor(E.timed ? E.earnedMetres : E.dist),tour:E.tour});
+    mult:mult(), metres:Math.floor(E.timed ? E.earnedMetres : E.dist),tour:E.tour,
+    trio:E.planned.includes('backTuck'),
+    guide:!!E.tour && E.dist<12 && !TR.tricks && !E.planned.length && !inFlight() && !P.station && !gym.st.ragdoll});
 }
 function queuedMove() {
   if (!playing || P.done || gym.st.ragdoll) return '';
@@ -1001,6 +1006,11 @@ function queuedMove() {
 // keep ticking while the player looks at the next choice.
 function courseSpeed(dt) {
   if (GMODE==='realistic' || gym.st.ragdoll) return P.speed=1;
+  // Ease through the first beat of an earned landing only. Any fresh move,
+  // including a queued follow-up, returns the player to regular speed.
+  if(E.tour && E.tour.starTime>1 && !lessMotion.matches && !P.station &&
+      !E.planned.length && !gym.kit.queue.length && /^(land|recover|idle)$/.test(gym.st.phase))
+    return P.speed=.72;
   const air=inFlight(), station=P.station;
   const approach=station && ['approach','vault'].includes(station.phase) && gym.st.phase!=='air' &&
     (!station.p || station.p.c-comZ()<5);
@@ -1044,11 +1054,13 @@ function padHint() {
   }
   if (E.timed && trickCtx()==='busy') return 'Get ready to land';
   if (E.timed) return E.run.active?'Keep the combo going':'Land tricks to earn metres';
-  if (E.tour && E.dist<12 && !TR.tricks && !E.planned.length) return 'Hold up, then tap Tumble';
-  if (E.tour && E.planned.length && !inFlight()) return 'Watch the next move';
+  if (E.tour && E.dist<12 && !TR.tricks && !E.planned.length)
+    return GamePadUI.direction()==='up' ? 'Now tap Round-off' : 'Tap the up arrow';
+  if (E.tour && E.planned.length && !inFlight()) return 'Moves linked';
   if (!E.tour && E.dist<5) return 'Add a direction for more moves';
   if (!E.tour && E.dist<10) return E.challenge.label;
   if (E.run.flow<30) return 'Mix moves for Flow';
+  if (E.tour && E.dist%100>86) return E.challenge.label;
   const ahead = course.pieces.find(p=>p.c > E.dist + 1);
   return ahead ? moveNames[ahead.t]+' · '+Math.ceil(ahead.c-E.dist)+' m' : E.challenge.label;
 }
@@ -1202,7 +1214,10 @@ function beginEndless(seed,tour=seed===undefined||!!E.tour,worldId) {
   Object.assign(TR, { score: 0, combo: 0, wave: [], waveT: 0.8, ctx: '', tricks: 0, mpts: 0 }); P.armed = null; clearBalloons(); updScore(); updStreak(); EIN.reset();
   GH.start(); rushHUD();
   lastMode=null; syncMode(); cam.z = cam.tz = E.tour?1.7:3;
-  if(E.tour) $('gzFlash').className='';
+  if(E.tour){
+    $('gzFlash').className=''; $('pts').className='';
+    $('confetti').replaceChildren(); $('mile').classList.remove('on');
+  }
   else gzFlash(window.icon('endless',28), arenaById(ar).name + '!');
 }
 const updTime = () => { const seconds = String(Math.max(0, Math.ceil(E.time))), metres = Math.floor(E.earnedMetres) + ' m';
@@ -1497,7 +1512,7 @@ function trickResult(r) {
     E.tour.evaluate(E.run);
     if(clean && (earned.bonus>=1000 || (stuck && TR.combo>=3 && E.dist%100>=87))) {
       E.tour.starTime=1.45;
-      E.tour.highlight=earned.bonus>=1000?earned.title:'Showstopper!';
+      E.tour.highlight=earned.bonus>=1000?earned.title:'Stuck finish';
     }
   }
   try {
@@ -1968,23 +1983,31 @@ function frame(now) {
   // trampoline bed dips under him
   if (gym) for (const t of trampVis) { const f = (gym.parts.footL.body.translation().z + gym.parts.footR.body.translation().z) / 2, fy = Math.min(gym.parts.footL.body.translation().y, gym.parts.footR.body.translation().y); const on = f > t.p.c && f < t.p.c + 1 && fy < 0.5; t.dip += ((on ? 0.12 : 0) - t.dip) * Math.min(1, dt * 14); t.bed.position.y = t.base - t.dip; }
   arena.update(clock);
+  const tour=course.endless&&E.tour;
+  const target=tour && !lessMotion.matches && !P.done && !E.planned.length && tour.starTime>0 ?
+    Math.sin(Math.PI*tour.starTime/1.45)**2 : 0;
+  const spotlight=tour && !lessMotion.matches ?
+    tour.focus=target+((tour.focus||0)-target)*Math.exp(-dt*14) : 0;
+  if(tour)tour.scenery(comZ(),clock,spotlight,gym);
   // camera
   if (playing) {
     const c = gym.com().p; cam.tz = c[2] + 1.2; cam.ty = Math.max(1.4, c[1] * 0.7 + 0.5);
     if (course.endless) { // phones: closer in portrait, and keep him below the score row (more sky above him)
       const port = camera.aspect < 1, shortL = innerHeight < 500;
-      cam.dist = port ? fitDist(5.2, 4.2) : fitDist(9, 4.8);
+      cam.dist = port ? fitDist(tour?4.9:5.2, 4.2) : fitDist(9, 4.8);
+      cam.dist*=1-.10*spotlight;
       const vis = 2 * cam.dist * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
       cam.ty += vis * (shortL ? 0.08 : port ? 0.06 : 0.05); if (port) cam.tz = c[2] + 0.8;
       if (rush()) {
-        cam.tz = c[2] + (E.tour ? (port ? .4 : 1.1) : (port?1.35:2.1));
-        cam.ty -= vis * (port ? .045 : .03);
+        cam.tz = c[2] + (tour ? (port ? .64 : 1.1)*(1-.65*spotlight) : (port?1.35:2.1));
+        cam.ty -= vis * (port ? tour && innerHeight<650 ? .09 : .045 : .03);
       }
     } else cam.dist = fitDist(9, 4.8);
   } else { cam.ty = 1.9; cam.dist = fitDist(fitWidth(), 5.5); }
   cam.z += (cam.tz - cam.z) * Math.min(1, dt * (playing ? 4 : 10)); cam.y += (cam.ty - cam.y) * Math.min(1, dt * 3);
   const lift = playing ? 0.9 : cam.dist * 0.22;
-  camera.position.set(-cam.dist, cam.y + lift, cam.z); camera.lookAt(0, cam.y - (playing ? 0 : 0.5), cam.z);
+  camera.position.set(-cam.dist, cam.y + lift + .27*spotlight, cam.z-.85*spotlight);
+  camera.lookAt(0, cam.y - (playing ? 0 : 0.5), cam.z);
   if (skillT > 0) { skillT -= dt; if (skillT <= 0) $('skill').textContent = ''; }
   $('trailL').setAttribute('points', ptr ? trail.map(p => p.join(',')).join(' ') : '');
   if (window.FSPerf && !(window.__perfB ||= FSPerf(renderer, { sun: arena.sun })).tick(dt)) return;

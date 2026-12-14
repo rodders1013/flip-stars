@@ -205,3 +205,11 @@ body.rushTour #rushPanel #rushWorlds{display:flex;margin-bottom:7px}
   .rushTour #doneSheet .btn{font-size:15px;min-height:44px;padding-inline:9px}
   .rushTour #rushProgress{margin-top:8px;padding:8px 10px}
 }
+body[data-rush-guide=up] #gymPad [data-dir=up],
+body[data-rush-guide=round] #gymPad [data-pad="1"]{
+  color:#11265c;background:#ffdb46;box-shadow:inset 0 0 0 3px white,0 0 12px #ffdc49
+}
+body.rushTour #pts{
+  color:#ffdd5e;background:#06102e;border:1px solid #8299d5;
+  box-shadow:0 3px 8px #070e2466
+}
