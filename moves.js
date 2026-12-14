@@ -223,7 +223,7 @@ export const MAKERS = {
     const { as, st, cmd, joints, ARMS, expandPose, swingTick, balanceHold, holdResult, setPose, hangAssist, barState, finish, face, upright, math: { smooth } } = K, dt = K.dt;
     const bar = K.hangBar, sg = face(); let t = 0; st.phase = 'settle'; hangAssist();
     const pull=yield* K.gripPull(def,o);
-    if(pull!==true)return pull || 'fall';
+    if(pull!==true)return pull;
     while (!o.attempt && t < 5) { const b = swingTick(bar, sg, 0, 0.8, false); t += dt; if (Math.abs(b.w) < 0.35 && Math.abs(Math.sin(b.psi)) < 0.12 && t > 0.2) break; yield; }
     const th0 = upright(st.theta), d = face(), U = def.u, PI = Math.PI;
     const shape = (u, fold, w = 0) => {
@@ -251,7 +251,7 @@ export const MAKERS = {
     const { as, st, cmd, joints, ARMS, expandPose, swingTick, balanceHold, holdResult, setPose, hangAssist, barState, ringBarUpdate, finish, face, upright, math: { smooth } } = K, dt = K.dt;
     const bar = K.hangBar, sg = face(); let t = 0; st.phase = 'settle'; hangAssist();
     const pull=yield* K.gripPull(def,o);
-    if(pull!==true)return pull || 'fall';
+    if(pull!==true)return pull;
     while (!o.attempt && t < 5) { const b = swingTick(bar, sg, 0, 0.8, false); t += dt; if (Math.abs(b.w) < 0.35 && Math.abs(Math.sin(b.psi)) < 0.12 && t > 0.2) break; yield; }
     const th0 = upright(st.theta), d = face(), sup = def.sup || 'support';
     const sh0 = () => { const a = K.parts.slL.body.translation(), b = K.parts.slR.body.translation(); return [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2]; };
@@ -343,8 +343,9 @@ export const MAKERS = {
   barKip: K => function* barKip(def, o) {
     const { as, st, cmd, joints, ARMS, expandPose, swingTick, giantE, barState, hangAssist, finish, quality, face, upright, com, nudge, toLane, legsCollide, math: { smooth, TAU } } = K, dt = K.dt;
     const bar = K.hangBar, sg = face(); let t = 0; st.phase = 'settle'; hangAssist();
+    const live=o.attempt;
     const pull=yield* K.gripPull(def,o);
-    if(pull!==true)return pull || 'fall';
+    if(pull!==true)return pull;
     while (!o.attempt && t < 5) { const b = swingTick(bar, sg, 0, 0.8, false); t += dt; if (Math.abs(b.w) < 0.4 && Math.abs(Math.sin(b.psi)) < 0.15 && t > 0.2) break; yield; }
     const th0 = upright(st.theta), d = face(), PI = Math.PI, B = bar.p;
     const fz = z => { const v = K.fromLane([0, 0, z * d]); return v; };
@@ -360,28 +361,38 @@ export const MAKERS = {
     };
     const go = function* (b, T) { const a = A; for (let t = 0; t < T; t += dt) { apply(a, b, smooth(t / (T * 0.9))); yield; } A = { ...a, ...b }; };
     hy0 = sh0()[1] - B[1]; st.allowBody = true;
-    st.phase = 'pike'; yield* go({ th: -0.55, sh: -2.7, hip: -2.5, kn: 0, spine: 0.2, up: null, fwd: 0 }, 0.8); // ankles to the bar
+    // Start from the actual body angle and use the incoming swing to
+    // accelerate the fold. A strained lift takes longer to reach support.
+    if(live){
+      A.th=(st.theta-th0)*d;
+      hy0=-.58; // lower back to arm length even from a high entry
+    }
+    const tempo=live ? 1.25-.25*live.lift-.29*live.cast : 1;
+    st.phase = 'pike'; yield* go({ th: -0.55, sh: -2.7, hip: -2.5, kn: 0, spine: 0.2, up: null, fwd: 0 }, 0.8*tempo); // ankles to the bar
     legsCollide(false);
-    st.phase = 'kip'; yield* go({ th: 0.15, sh: 0.25, hip: -0.35, kn: 0, spine: 0.05, up: 0.48, fwd: 0.08 }, 0.75); // pull the bar up the legs into front support
+    st.phase = 'kip'; yield* go({ th: 0.15, sh: 0.25, hip: -0.35, kn: 0, spine: 0.05, up: 0.48, fwd: 0.08 }, 0.75*tempo); // pull the bar up the legs into front support
     st.phase = 'support'; yield* go({ th: 0.2, sh: 0.3, hip: -0.15, up: 0.5, fwd: 0.1 }, 0.4);
     legsCollide(true);
     const res = quality({ shape: 'kip' }, Math.abs(st.tilt) * 0.5);
-    if (def.cast === 'hs') {
+    const full=def.cast==='hs' && (!live || live.cast>=.65);
+    if(live && !full && def.cast==='hs')res.shortCast=true;
+    if (full) {
       st.phase = 'cast'; yield* go({ th: 1.2, sh: -0.9, hip: -0.2, spine: 0, up: 0.5, fwd: 0.12 }, 0.5);
       yield* go({ th: PI, sh: -3.0, hip: 0, up: 0.6, fwd: 0 }, 0.8);
       st.phase = 'handstand'; yield* go({ th: PI, sh: -3.05, hip: 0, up: 0.62, fwd: 0 }, 0.35);
       as.hold = null; hangAssist(); st.allowBody = false;
       const c = com(), rl = toLane([c.p[0] - B[0], c.p[1] - B[1], c.p[2] - B[2]]); K.psiRaw = Math.atan2(rl[2], -rl[1]); st.psi = K.psiRaw + TAU * Math.round((PI * sg - K.psiRaw) / TAU);
       nudge({ vx: 0, vy: 0, vz: -0.5 * sg, w: 0 }, 0.3);
-      st.phase = 'giant'; for (t = 0; t < 1.6; t += dt) { swingTick(bar, sg, giantE(barState(bar)), K.mode.assist / 1.8); yield; }
+      st.phase = 'giant'; for (t = 0; t < (live ? .35 : 1.6); t += dt) { swingTick(bar, sg, giantE(barState(bar)), K.mode.assist / 1.8); yield; }
     } else {
-      st.phase = 'cast'; yield* go({ th: 0.75, sh: -0.45, hip: 0, spine: 0, up: 0.5, fwd: 0.12 }, 0.5); // a small cast, back to the bar
+      const height=!live ? .75 : .52+live.cast*(res.shortCast?2.45:.63);
+      st.phase = 'cast'; yield* go({ th: height, sh: -.45-(height-.75)*.86, hip: 0, spine: 0, up: 0.5, fwd: 0.12 }, 0.5); // a small cast, back to the bar
       yield* go({ th: 0.2, sh: 0.3, hip: -0.15, up: 0.5, fwd: 0.1 }, 0.5);
       st.phase = 'lower'; legsCollide(false);
-      yield* go({ th: -0.5, sh: -2.6, hip: -2.3, kn: 0, spine: 0.2, up: hy0 + 0.25, fwd: 0 }, 0.9);
-      legsCollide(true); yield* go({ th: 0, sh: -3.05, hip: 0, kn: 0, spine: 0, up: hy0, fwd: 0 }, 0.7);
+      yield* go({ th: -0.5, sh: -2.6, hip: -2.3, kn: 0, spine: 0.2, up: hy0 + 0.25, fwd: 0 }, live ? .62 : .9);
+      legsCollide(true); yield* go({ th: 0, sh: -3.05, hip: 0, kn: 0, spine: 0, up: hy0, fwd: 0 }, live ? .42 : .7);
       as.hold = null; hangAssist(); st.allowBody = false; K.psiRaw = 0; st.psi = 0; barState(bar);
-      for (t = 0; t < 0.6; t += dt) { swingTick(bar, sg, 0, 0.8, false); yield; }
+      for (t = 0; !live && t < 0.6; t += dt) { swingTick(bar, sg, 0, 0.8, false); yield; }
     }
     finish(def, res);
     return 'hang';

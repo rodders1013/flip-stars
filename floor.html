@@ -2845,6 +2845,9 @@ function disDowngraded(r, was) {
   return { id: (was && was.id) || 'disDown', name: nm, v: up, g: (was && was.g) || 4 };
 }
 function apResult(id, r) {
+  // The handstand medal requires the full cast. A shorter cast still
+  // completes a kip, including for repeats and the trick book.
+  if(r.shortCast)id='hbKipCast';
   const P = G.pass2, lib = apLib(), elId = P.choice.els[id];
   const fell = r.landing === 'fall', isDis = id === P.salto;
   // apparatus.js 0.2.2+: a dismount the swing couldn't power is swapped for the nearest one that fits; judge what he really did
@@ -2875,8 +2878,17 @@ function apResult(id, r) {
 
   if (modeKey === 'crazy' && (s || isDis)) { if (fell) G.hype = 1; else { G.hype = Math.min(3, G.hype + 0.2); G.wow += 0.3 + (s ? letterVal(s.v) : 0) + (r.circles || 0) * 0.1; } }
   if (s || isDis || fell || swingDrill || (G.free && !/Swing$/.test(id) && !/Mount$/.test(id))) {
-    showCall({ name, fig: GY.SKILLS[id]?.fig || '', letter: s ? s.v : '' }, isDis || (r.recovery && !fell && !noKick && !r.lost) ? { recovery:r.recovery, landing: fell ? 'Fall' : cap1(r.landing || 'landed'), ded: fell ? 1 : r.ded || 0, kind: fell ? 'fall' : 'ok' } : null, fell ? 'Fall' : noKick ? 'Missed' : r.lost ? 'Lost balance' : APP_HOLDS.has(id) ? 'Held!' : 'Nice!');
-    sfx(fell ? 'crowd.ooh' : 'crowd.applause');
+    const short=r.landing==='short pull';
+    if(short)flash(APP==='hbar'?'Lift on the upswing':'Let the swing settle','hint');
+    const mark=isDis || r.shortCast || (r.recovery && !fell && !noKick && !r.lost);
+    const status=fell ? 'Fall' : noKick ? 'Missed' : short ? 'Short lift' :
+      r.lost ? 'Lost balance' : APP_HOLDS.has(id) ? 'Held!' : 'Nice!';
+    showCall({id,name,fig:GY.SKILLS[id]?.fig || '',letter:s?.v || ''}, mark ? {
+      highlight:r.shortCast?'Low cast':undefined, recovery:r.recovery,
+      landing:fell?'Fall':r.shortCast?'Kip to support':cap1(r.landing || 'landed'),
+      ded:fell?1:r.ded || 0, kind:fell?'fall':'ok'
+    } : null, status);
+    if(!r.lost)sfx(fell ? 'crowd.ooh' : 'crowd.applause');
   }
   updateScore();
 }

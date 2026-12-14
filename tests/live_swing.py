@@ -14,6 +14,34 @@ HOOK = """window.__game = {test(app, difficulty, style) {
   GamePadUI.motion = () => ({x, y:0});
   embed.start({apparatus:app, mode:expert?'realistic':'arcade',
     difficulty, play:'free', sound:false});
+  if(typeof style==='object'){
+    // Sample one continuous grip, from the press until the wheel is live again.
+    let at,risk,grips;
+    const phases=new Set();
+    for(let i=0;i<24/DT;i++){
+      if(at==null && GY.st.phase==='liveSwing'){
+        const s=GY.liveSwing();
+        x=style.rest?0:s.dir;
+        const built=app==='rings'?s.E>.8:G.landed?.some(m=>m.id==='hbGiant');
+        if(style.rest ? G.time>5 : built && s.w>0 && s.x>=style.angle){
+          at=i;
+          grips={...GY.kit.grips};
+          if(style.cast){eventPad.action(3,'',true);eventPad.action(3,'',false)}
+          risk=eventPad.risk(1);
+          eventPad.action(1,'',true);eventPad.action(1,'',false);
+        }
+      }
+      tick();
+      if(at==null)continue;
+      if(!['L','R'].every(side=>grips[side] && grips[side]===GY.kit.grips[side]))
+        throw Error('Unexpected grip loss at '+GY.st.phase);
+      phases.add(GY.st.phase);
+      const move=G.landed?.find(m=>/^(hbKip|rgSupport)/.test(m.id));
+      if(move && GY.st.phase==='liveSwing' && eventPad.labels()[1])
+        return {...move,risk,phases:[...phases],seconds:(i-at)*DT};
+    }
+    throw Error('Swing did not resume: '+[...phases]);
+  }
   if(style==='weak' || style==='strong'){
     let at,latency;
     for(let i=0;i<16/DT;i++){
@@ -142,7 +170,22 @@ def run(url):
                 print(app, difficulty, style, result)
                 return result
 
+            if app=='rings':
+                pull=test('normal',dict(angle=1.1))
+                assert not pull['success'] and not pull['fall'] and pull['seconds']>.5
             if app=='hbar':
+                for cast in (False,True):
+                    quiet=test('normal',dict(cast=cast,rest=True))
+                    assert quiet['id']=='hbKipCast' and quiet['success']
+                    for angle in (.65,1.2,1.8):
+                        kip=test('normal',dict(cast=cast,angle=angle))
+                        full=cast and angle<1.8
+                        assert kip['success'] and kip['scored'] and 'support' in kip['phases']
+                        assert ('handstand' in kip['phases'])==full
+                        assert kip['id']==('hbKip' if full else 'hbKipCast')
+                    short=test('normal',dict(cast=cast,angle=2.5))
+                    assert short['seconds']>.5 and 'pull' in short['phases']
+                    assert not short['fall'] and not short['success'] and not short['scored']
                 early=test('easy',.01)
                 assert early['latency']<=2 and early['risk']=='red' and early['fall'] and not early['scored']
                 scrape=test('easy',1.5)

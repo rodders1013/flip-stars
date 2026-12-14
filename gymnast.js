@@ -1579,25 +1579,30 @@ export function createGymnast(R, world, opts = {}) {
   let hangBar = null;
   function ringBarUpdate(bar) { const a = st.rings.L.body.translation(), b = st.rings.R.body.translation(); bar.p[0] = (a.x + b.x) / 2; bar.p[1] = (a.y + b.y) / 2; bar.p[2] = (a.z + b.z) / 2; }
   // Rings: lift from a still hang to an inverted hang, hold it (wobble as for floor holds), lower again
-  // A pull made far from hang loads the grip. Let a strained pull cost
-  // stability and a completely missed one swing out or slip.
+  // Fold the legs and bend the elbows against the travelling grip. When
+  // the lift stalls, unfold into the existing swing without letting go.
   function* gripPull(def, o) {
     const a=o.attempt;
-    if(!a || a.q>=.25)return true;
+    if(!a || (a.lift ?? a.q)>=.25)return true;
     st.phase='pull';
-    for(let t=0;t<.1;t+=dt){
-      swingTick(hangBar,face(),0,.45,false);
-      cmd.pose.hipL=cmd.pose.hipR=-.85;
+    const energy=barState(hangBar).E;
+    const duration=.62+.4*(a.lift ?? a.q);
+    for(let t=0;t<duration;t+=dt){
+      const u=t/duration, curl=Math.sin(Math.PI*u)**2;
+      swingTick(hangBar,face(),energy*(1-.42*u),.65,false);
+      for(const side of ['L','R']){
+        cmd.pose['hip'+side]-=curl*(a.lift!=null?1.9:1.15);
+        cmd.pose['el'+side]-=curl*.66;
+      }
       yield;
     }
-    if(a.q<.08 && a.speed>2.9+a.ease*1.5)return false;
     finish(def,{landing:'short pull',lost:true,held:0,ded:.3});
     return 'hang';
   }
   function* ringInverted(def, o) {
     const bar = hangBar, sg = face(); let t = 0; st.phase = 'settle'; hangAssist();
     const pull=yield* gripPull(def,o);
-    if(pull!==true)return pull || 'fall';
+    if(pull!==true)return pull;
     while (!o.attempt && t < 5) { const b = swingTick(bar, sg, 0, 0.8, false); t += dt; if (Math.abs(b.w) < 0.35 && Math.abs(Math.sin(b.psi)) < 0.12 && t > 0.2) break; yield; }
     const th0 = upright(st.theta), d = face(), straight = def.straight;
     const shape = (u, w = 0) => {

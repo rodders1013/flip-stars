@@ -68,6 +68,8 @@ Try First flip in Training to learn on the mat. Slide out from the centre of the
 
 In Free Play, the game recognises your swings on High Bar, Rings and Parallel Bars, and counts circles on Pommel Horse. Keep going around High Bar to link giants. To reverse, hold down on the movement stick briefly, then build your swing in the other direction. For a release and catch, slide up to **Tkatchev** as you rise above the bar. Your gymnast lets go as you press. To dismount, tap **Fly off** on green.
 
+On High Bar, tap **Kip** as you swing through the bottom and start to rise. For a handstand, build speed, tap **Switch** and choose **Kip cast** on green. A lower cast still counts as a kip. If the lift stalls, keep swinging and try again.
+
 **Slow-mo** gives you three seconds at one-third speed in Free Play and Flip Rush. Tap it again to save the rest, or press **Q** on a keyboard. It starts full. While off, it recharges in 24 seconds of play. A fresh scored landing adds 10%, or 20% if clean. Once the bar reaches 20% you can use it again. Pausing stops the effect. Training, timed races and judged competitions keep their own timing.
 
 Watch the wheel rim in Free Play. Solid green means good timing, amber dashes mean risky and red dots mean a long shot. Try any colour. Turn off move tips in Controls to hide the hints.

@@ -92,6 +92,14 @@ window.swingAttempt=function(id,s,level){
   const x=s.x*(s.w<0?-1:1), speed=Math.abs(s.w);
   const width=.76+.56*ease;
   let q;
+  if(id==='hbKip' || id==='hbKipCast'){
+    // Rising legs help the lift. A quiet hang still allows a strength kip,
+    // but a full cast needs speed left over once the hips reach the bar.
+    const offset=Math.max(0,Math.abs(x)-.42)-Math.min(.54,Math.max(0,x)*.46);
+    const lift=Math.max(0,Math.min(1,1-offset/(1.21+.54*ease)));
+    const cast=lift*Math.min(1,speed/(4.8-1.6*ease));
+    return {lift,cast,q:id==='hbKip'?Math.min(lift,.26+.56*cast):lift,ease};
+  }
   if(id==='hbTkatchev'){
     // Release on the rise. A high but stationary swing has too little lift.
     q=Math.min(1-Math.abs(x-2.08)/width,(speed-1.05+.32*ease)/1.35,
