@@ -1,16 +1,24 @@
-#score:has(#arcadeGoal:not([hidden])){position:relative}
+/* The goal owns its own row on narrow screens, keeping move feedback below it. */
 #arcadeGoal:not([hidden]){
-  position:absolute;right:0;top:calc(100% + 3px);z-index:2;pointer-events:auto;
-  display:flex;align-items:center;justify-content:space-between;gap:10px;
-  min-height:30px;border:1px solid #8dcfff80;border-radius:14px;padding:2px 4px 2px 11px;
+  position:relative;align-self:center;margin-top:5px;pointer-events:auto;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  min-height:36px;border:1px solid #8dcfff80;border-radius:16px;padding:3px 5px 3px 10px;
   background:#081947ed;color:#fff;font-size:15px;font-weight:700;white-space:nowrap;
   box-shadow:0 2px 6px #0002;
 }
-#arcadeGoal b{padding:1px 8px;background:#2966d4;border-radius:10px;font-variant-numeric:tabular-nums}
+#arcadeGoal::after{content:"";position:absolute;inset:-4px 0}
+#arcadeGoal b{padding:2px 8px;background:#2966d4;border-radius:11px;font-variant-numeric:tabular-nums}
 #arcadeGoal.won b{background:#59f8b5;color:#052659}
 #arcadeGoal:active{filter:brightness(1.25)}
-@media(orientation:portrait){
-  #arcadeGoal:not([hidden]){font-size:14px;min-height:27px;top:100%}
-}
 #arcadeGoal svg{display:block}
 #arcadeGoal:disabled{pointer-events:none}
+@media(min-width:660px) and (orientation:landscape){
+  #arcadeGoal:not([hidden]){
+    position:absolute;top:calc(max(env(safe-area-inset-top),var(--sat,0px)) + 16px);
+    left:max(env(safe-area-inset-left),var(--sal,0px));right:max(env(safe-area-inset-right),var(--sar,0px));
+    width:max-content;margin:0 auto;
+  }
+}
+@media(min-width:660px) and (max-width:760px) and (orientation:landscape){
+  #arcadeGoal:not([hidden]){font-size:13px;gap:5px;padding-inline:6px}
+}

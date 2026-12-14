@@ -131,7 +131,8 @@ def free_play():
     frame = p.frame_locator('#frameBox iframe')
     frame.locator('#gymPad [data-pad="0"]').click()
     p.wait_for_function("window.lastLanding?.success",timeout=45000)
-    frame.locator('button[data-i="end"]').click(timeout=30000)
+    frame.locator('#menuBtn').click()
+    p.click('#finishSession')
     p.wait_for_selector('#results.on', timeout=15000)
     result = p.evaluate('window.lastRoutine')
     assert result['free'] and result['points'] > 0, result
@@ -159,11 +160,15 @@ def air_lesson():
     def layout():
         assert not frame.locator('#tray').is_visible()
         assert not frame.locator('#main').is_visible()
+        assert not frame.locator('#lessonFinish').is_visible()
         return [frame.locator(sel).bounding_box() for sel in
-                ['#lessonSlow','#lessonRetry','#lessonFinish','.padMoves','.padStick']]
+                ['#lessonSlow','#lessonRetry','.padMoves','.padStick']]
     cue('1/4')
     positions = layout()
-    assert all(positions)
+    slow, restart, moves, stick = positions
+    assert all(box and box['height'] >= 44 for box in positions)
+    assert stick['x'] + stick['width'] < slow['x']
+    assert restart['x'] + restart['width'] < moves['x']
     tap(0)
     cue('2/4')
     frame.locator('[data-dir="up"]').click()
@@ -186,8 +191,10 @@ def air_lesson():
     cue('Tap Tumble')
     tap(1)
     cue('Combo landed')
-    assert frame.locator('#lessonFinish').inner_text().strip() == 'Next'
-    frame.locator('#lessonFinish').click()
+    frame.locator('#lessonAgain').wait_for()
+    assert not frame.locator('#lessonRetry').is_visible()
+    assert not frame.locator('.padMoves').is_visible()
+    frame.locator('#lessonFinish').filter(has_text='Next lesson').click()
     cue('Stick the landing')
     cue('Press Hold to run')
     assert layout() == positions

@@ -87,8 +87,6 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #tray{position:fixed;left:0;right:0;bottom:calc(max(env(safe-area-inset-bottom),var(--sab,0px)) + 170px);display:flex;gap:10px;overflow-x:auto;padding:6px 14px;z-index:3;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 #tray[hidden]{display:none}
 #tray button{flex:none;border:0;border-radius:16px;padding:10px 16px;font-size:19px;font-weight:800;min-height:58px;box-shadow:0 5px 0 #0006;background:#fff;color:#0a1230;scroll-snap-align:start}
-#tray button.book{background:#92edff}
-@media(max-width:480px){#tray:has(.book) button{padding:7px 10px;font-size:15px;min-height:44px}#tray:has(.book){gap:5px;padding-inline:6px}}
 #tray button.pass{background:#ffd23f}#tray button.hold{background:#9be7ff}#tray button.dis{background:#ff9fb2}#tray button.end{background:#2b3358;color:#fff}
 
 #pick button{border:0;border-radius:18px;padding:8px;line-height:1.15;font-size:20px;overflow-wrap:anywhere;font-weight:800;min-height:84px;box-shadow:0 6px 0 #0006;background:var(--ink);color:#0a1230}
@@ -207,7 +205,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #landingGuide.ready i{outline:2px solid #081a52}
 #landingGuide.miss{color:#ffd23f}
 @media(prefers-reduced-motion:reduce){#landingGuide i{display:none}#landingGuide{padding-block:8px}}
-</style><link rel="stylesheet" href="controls.css"><link rel="stylesheet" href="coach.css"><link rel="stylesheet" href="training.css"></head>
+</style><link rel="stylesheet" href="controls.css"><link rel="stylesheet" href="coach.css"><link rel="stylesheet" href="hud.css"><link rel="stylesheet" href="training.css"></head>
 <body>
 <div id="load"><div><h2>Floor</h2><p id="lmsg">Loading the physics engine (about 2 MB)…</p><div id="bar"><i></i></div></div></div>
 <div id="hud">
@@ -2045,6 +2043,8 @@ function tick2() {
   GY.step(); W2.step();
   const c = GY.com();
   G.maxH = Math.max(G.maxH || 0, c.p[1]);
+  // A pause-menu finish can interrupt a trick. Freeze the score at that instant.
+  if(G.free && G.phase==='end'){GY.events.length=0;return;}
   for (const ev of GY.events.splice(0)) onGymEvent(ev);
   if (G.mv?.gz && !GY.busy && GY.st.phase === 'idle') checkFloorReturn(c.p);
   const P2 = G.pass2;
@@ -2979,8 +2979,8 @@ function freePlaySteps() {
 // ---------- the tray ----------
 function trayShow(items) {
   const t = $('tray');
-  if(BOOK)items.splice(G.retry?1:0,0,{label:'Trick Book',cls:'book',go:()=>post({type:'gym:book'})});
-  t.innerHTML = items.map((o, i) => `<button data-i="${i}" class="${o.cls || ''}">${o.label}</button>`).join('') + '<button data-i="end" class="end">End</button>';
+  // The embedded game keeps session actions in Pause.
+  t.innerHTML = items.map((o, i) => `<button data-i="${i}" class="${o.cls || ''}">${o.label}</button>`).join('') + (EMBED?'':'<button data-i="end" class="end">End</button>');
   t.hidden = false; t.scrollLeft = 0;
   for (const b of t.querySelectorAll('button')) b.onclick = e => {
     e.stopPropagation(); sfx('ui.select');
@@ -3480,7 +3480,7 @@ function freeHud() {
   $('sb').innerHTML = `<small>Moves</small>${F.scoredMoves || 0}`;
   $('st').innerHTML = `<small>Points</small>${F.points}`;
   $('hype').hidden = true;
-  $('rulesTag').textContent = mode.name;   // the step chip already says Free play
+  $('rulesTag').textContent = mode.name;
 }
 function freeEnd() {
   if(G.pass2?.free){G.pass2.live=false;beat=null;}
@@ -3913,7 +3913,7 @@ function playStroke(stroke) {
 }
 function gzDown(e) {
   if (!GZ.on || floorStyle()!=='gestures') return;
-  if (GZ.returning || paused || e.target.closest('button, .ovl, #tray, #sheet, #lessonBar, dialog')) return;
+  if (GZ.returning || paused || Training.finished || e.target.closest('button, .ovl, #tray, #sheet, #lessonBar, dialog')) return;
   if (!Training.active && GZ.padId === null && innerWidth > innerHeight && (GZ_LEFTY() ? e.clientX > innerWidth * 0.7 : e.clientX < innerWidth * 0.3)) {
     GZ.padId = e.pointerId; GZ.padHeld = true; GZ.padY = e.clientY; gzUI().pad.classList.add('on'); return;
   }
@@ -3983,7 +3983,7 @@ function gzUp(e) {
   if (e.pointerId === GZ.padId) { GZ.padId = null; GZ.padHeld = false; gzUI().pad.classList.remove('on'); return; }
   const P = GZ.ptr; if (!P || e.pointerId !== P.id) return;
   GZ.ptr = null; GZ.held = false;
-  if (e.type==='pointercancel' || !GZ.on || paused) return;
+  if (e.type==='pointercancel' || !GZ.on || paused || Training.finished) return;
   if (P.stroke) {
     P.stroke.push([e.clientX,e.clientY]);
     const stroke=floorStroke(P.stroke);
@@ -4388,7 +4388,7 @@ function freeGestures() {
   G.phase = 'freeLive';
   GZ.tip = 0;
   if (floorStyle() === 'buttons') prompt('', ''); else gzTip();
-  trayShow([]); // just the End button
+  trayShow([]);
   // results go through showCall (points, combo, HUD) via our own event handler; t0 Infinity keeps the step open
   G.mv = { gz: true, id: 'jump', live: true, done: false, t0: Infinity };
   Object.assign(GZ, { on: true, cur: null, pending: null, returning: false });
@@ -4690,7 +4690,11 @@ function applyFloorStyle() {
       nextStep();
     }
   }))]);
-  function compact(){trayShow(!BOOK && !careerRun?[{label:'More',go:more},controls]:[controls])}
+  function compact(){
+    const cards=!BOOK && !careerRun?[{label:'More',go:more}]:[];
+    if(!EMBED)cards.push(controls);
+    trayShow(cards);
+  }
   compact();
   if(currentStyle==='buttons')window.Signatures?.mount?.();
 }
@@ -5083,8 +5087,14 @@ const CRAZY = (() => {
     const bw = U.b.offsetWidth || 84;
     if (r && r.width > 10 && innerWidth < 700 && innerHeight > innerWidth) { U.b.style.left = (r.left + r.width / 2 - bw / 2) + 'px'; U.b.style.top = Math.max(80, r.top - bw - 30) + 'px'; U.b.style.right = U.b.style.bottom = ''; } /* phone portrait: above the blue button, clear of the hint text */
     else if (r && r.width > 10) { U.b.style.left = (L ? r.right + 14 : r.left - bw - 14) + 'px'; U.b.style.top = Math.max(80, r.top + r.height / 2 - bw / 2) + 'px'; U.b.style.right = U.b.style.bottom = ''; }
-    else { U.b.style.left = L ? '20px' : ''; U.b.style.right = L ? '' : '20px'; U.b.style.top = ''; U.b.style.bottom = '150px'; }
-    U.s.style.top = 'calc(env(safe-area-inset-top) + 160px)'; U.s.style.left = L ? '' : 'calc(env(safe-area-inset-left) + 16px)'; U.s.style.right = L ? 'calc(env(safe-area-inset-right) + 16px)' : '';
+    else {
+      U.b.style.left = L ? 'calc(var(--sal) + 16px)' : '';
+      U.b.style.right = L ? '' : 'calc(var(--sar) + 16px)';
+      U.b.style.top = ''; U.b.style.bottom = 'calc(var(--sab) + 150px)';
+    }
+    U.s.style.top = 'calc(var(--sat) + 160px)';
+    U.s.style.left = L ? '' : 'calc(var(--sal) + 16px)';
+    U.s.style.right = L ? 'calc(var(--sar) + 16px)' : '';
     U.b.style.setProperty('--m', Math.round(C.meter * 100)); U.b.classList.toggle('full', C.meter >= 1);
     U.s.classList.toggle('has', !!C.slot && !C.active); U.s.classList.toggle('act', !!C.active);
     U.s.innerHTML = C.active ? PU[C.active].icon : C.slot ? PU[C.slot].icon : '';
@@ -5274,6 +5284,11 @@ if (typeof window !== 'undefined') window.__arenaCheer = n => {
 const $ = id => document.getElementById(id);
 // Embed contract: the game shell (menus) loads this page in an iframe at #embed.
 const EMBED = /embed/.test(location.hash);
+if(EMBED){
+  document.body.classList.add('embedded');
+  $('menuBtn').innerHTML=window.icon('pause',28);
+  $('menuBtn').setAttribute('aria-label','Pause');
+}
 const post = (m) => {
   if(globalThis.Training?.active){
     if(m?.type==='gym:landed')Training.land(m,GZ.cur);
@@ -5692,8 +5707,8 @@ function retryLesson(){
   GamePadUI.reset();
   newRun(true);
 }
-function finishLesson(){
-  if(paused||!Training.active||G.phase==='end')return;
+function finishFreeSession(){
+  if(paused||!G?.free||G.phase==='end')return;
   resetInput();
   G.delays=[];
   if(GZ.on){gzStop();blStop();}
@@ -5968,7 +5983,7 @@ function drillGestures() {
 }
 let slideAny = null;
 addEventListener('pointerdown', e => {
-  if (paused || !G || G.phase === 'end' || e.target.closest('button, .ovl, #gymPad, #lessonBar, dialog')) return;
+  if (paused || Training.finished || !G || G.phase === 'end' || e.target.closest('button, .ovl, #gymPad, #lessonBar, dialog')) return;
   if (drillGestures()) {
     if (G.retry || G.phase === 'after' || e.button !== 0) return;
     e.preventDefault();
@@ -5988,7 +6003,7 @@ addEventListener('lostpointercapture', slideEnd);
 bindPad($('main'), 'main'); bindPad($('alt'), 'alt'); bindPad($('tw'), 'twist');
 const keyMap = { Space: 'main', KeyJ: 'main', KeyK: 'alt', ShiftLeft: 'alt', KeyL: 'twist', KeyT: 'twist' };
 addEventListener('keydown', e => {
-  if (paused || e.repeat) return;
+  if (paused || Training.finished || e.repeat) return;
   if (keyMap[e.code]) { e.preventDefault(); press(keyMap[e.code], true); }
   if (e.code === 'ArrowLeft') dragX = -0.8; if (e.code === 'ArrowRight') dragX = 0.8;
 });
@@ -6315,7 +6330,7 @@ const embed = {
     setRoutine = !careerRun && !competition && !FREE && APP==='floor' && !!cfg.setRoutine;
     FIRST_FLIP = !!cfg.first && FREE; /* menus thread: first ever play */
     SANDBOX = cfg.sandbox && typeof cfg.sandbox === 'object' && cfg.mode !== 'realistic' && modeKey !== 'realistic' ? cfg.sandbox : null;
-    Training.start(EMBED&&FREE&&!cfg.career&&!competition&&!SANDBOX?cfg.training:null,APP,retryLesson,finishLesson);
+    Training.start(EMBED&&FREE&&!cfg.career&&!competition&&!SANDBOX?cfg.training:null,APP,retryLesson,finishFreeSession);
     BOOK=EMBED && FREE && !cfg.career && !competition && !SANDBOX && !Training.active;
     freestyleEnabled = !!cfg.freestyle && BOOK && !cfg.training && !cfg.first;
     TRICK=Training.drill?{id:Training.drill,loop:true}:BOOK?cfg.trick||null:null;
@@ -6331,6 +6346,13 @@ const embed = {
     try { if (soundOn) SND.ambience(true); } catch {}
   },
   pause: pauseRun,
+  camera: cycleCam,
+  end(){
+    if(!G?.free || G.phase==='end')return;
+    this.resume();
+    if(Training.active)Training.end();
+    else finishFreeSession();
+  },
   resume() { if (G && G.steps && G.steps.length) { paused = false; last = performance.now(); try { if (soundOn) SND.ambience(true); } catch {} } },
   tricks:bookSession, practise,
   restart(kit) { if (kit) Object.assign(KIT, kit); $('sheet').hidden = true; newRun(); },
@@ -6353,7 +6375,7 @@ GamePadUI.mount({
   slow:()=>AirTime.slow() || Training.scale<1,
   balancing:()=>Training.drill ? drillBalance() : APP==='floor' ? floorPad.balancing() : !!G?.pass2?.holding && !G.pass2.salto,
   active(){
-    if (paused || !G?.free) return false;
+    if (paused || Training.finished || !G?.free) return false;
     if (Training.drill) return !drillGestures() && G.phase!=='end';
     return APP==='floor' ? G.phase==='freeLive' && floorStyle()==='buttons' : eventPad.active();
   },

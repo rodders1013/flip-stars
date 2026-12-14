@@ -36,7 +36,8 @@
   chip.id = 'arcadeGoal';
   chip.type = 'button';
   chip.hidden = true;
-  document.getElementById('score').append(chip);
+  chip.setAttribute('aria-live', 'polite');
+  document.getElementById('top').after(chip);
   const label = document.createElement('span');
   const count = document.createElement('b');
   const swap = document.createElement('span');

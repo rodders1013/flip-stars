@@ -16,7 +16,7 @@ body.letgo #gymPad .padTip,body.letgo #gymPad [data-pad].pressed{background:#83f
 /* Trace beside the landing area. The gesture works across the playfield. */
 #coachGesture{
  position:fixed;z-index:7;pointer-events:none;
- right:max(14px,env(safe-area-inset-right));bottom:max(15px,env(safe-area-inset-bottom));
+ right:max(14px,env(safe-area-inset-right),var(--sar));bottom:max(15px,env(safe-area-inset-bottom),var(--sab));
  width:clamp(84px,23vmin,126px);aspect-ratio:1;border-radius:25%;
  background:#0b2057e8;border:2px solid #93dfff;box-shadow:0 4px 0 #07183b77
 }

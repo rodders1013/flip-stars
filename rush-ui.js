@@ -11,8 +11,6 @@
     if (ui) return;
 
     const choice = ([id, pic, label]) => `<button type="button" data-rush="${id}">${icon(pic,28)}${label}</button>`;
-    byId('pAgain').insertAdjacentHTML('beforebegin',
-      `<button id="rushOptions" aria-label="Controls and run menu" type="button" aria-haspopup="dialog" aria-controls="rushPanel">${icon('settings',24)}<span>Menu</span></button>`);
     byId('pTime').insertAdjacentHTML('beforebegin', '<span id="rushDistance" class="pill"></span>');
     byId('score').insertAdjacentHTML('beforeend', `
       <div id="rushCombo" aria-label="Combo multiplier">${icon('fire',22)}<strong></strong></div>
@@ -22,14 +20,18 @@
       </div>`);
     document.body.insertAdjacentHTML('beforeend', `
       <dialog id="rushPanel" aria-labelledby="rushTitle">
-        <h2 id="rushTitle">Flip Rush</h2>
+        <h2 id="rushTitle">Paused</h2>
+        <button id="rushResume" type="button" autofocus>Resume</button>
+        <div>
+          <button id="pAgain" type="button" data-rush="restart">${icon('spin',22)} Restart</button>
+          <button id="rushFinish" type="button" data-rush="finish">Finish run</button>
+          <button id="pEdit" type="button" data-rush="exit">${icon('build',22)} Edit</button>
+        </div>
         <button type="button" data-rush="controls">${icon('settings',24)} Controls</button>
         <p id="rushHelp"></p>
         <fieldset><legend>Run type</legend>${choices.map(choice).join('')}</fieldset>
         <p id="rushType"></p>
-        <div><button data-rush="code" type="button">${icon('lock',22)} Enter code</button>
-          <button id="rushFinish" type="button" data-rush="finish">Finish run</button>
-          <button id="rushResume" type="button" autofocus>Resume</button></div>
+        <button data-rush="code" type="button">${icon('lock',22)} Enter code</button>
       </dialog>`);
     ui = {
       panel:byId('rushPanel'), options:byId('rushOptions'),
@@ -38,14 +40,14 @@
     };
     ui.options.onclick = () => {
       actions.reset();
-      if (visible) ui.panel.showModal();
-      else GamePadUI.open();
+      ui.panel.showModal();
     };
     byId('rushResume').onclick = () => ui.panel.close();
     ui.panel.onclick = e => {
       const choice = e.target.closest('[data-rush]')?.dataset.rush;
       if (!choice) return;
       ui.panel.close();
+      if (choice === 'restart' || choice === 'exit') return;
       if (choice !== mode && choice !== (timed?'time':'flow')) actions.settings(choice);
     };
   }

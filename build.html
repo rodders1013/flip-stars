@@ -49,14 +49,10 @@ body.playing #build{display:none}
 #pTime.low{background:#ff5a6acc;animation:pop .5s infinite alternate}
 @keyframes pop{to{transform:scale(1.08)}}
 /* Flip Rush */
-#score{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);display:none;align-items:center;gap:8px;pointer-events:none;z-index:3}
+#score{display:none;align-items:center;gap:8px;pointer-events:none;z-index:3}
 body.endless #score{display:flex}
 body.endless #combo{display:none}
 body.endless #pTime{white-space:nowrap}body.endless #pTime .m:before{content:'· '}
-@media (max-width:500px){body.endless #play .top{gap:6px}body.endless #pTime,body.endless #pStars{font-size:21px;padding:0 9px;min-height:50px}body.endless #pTime{flex-direction:column;justify-content:center;gap:0;line-height:1.05}body.endless #pTime .m{font-size:14px;opacity:.85}body.endless #pTime .m:before{content:''}}
-@media (max-width:440px){body.endless #pStars{display:none}}
-@media (max-width:700px),(max-height:500px){#score{top:calc(env(safe-area-inset-top) + 70px)}#score b{font-size:26px}#streak{font-size:28px}#mult{font-size:19px}#race{top:calc(env(safe-area-inset-top) + 116px);font-size:15px}#pts{top:calc(env(safe-area-inset-top) + 156px)}}
-@media (max-height:500px){#score{top:calc(env(safe-area-inset-top) + 64px);left:calc(env(safe-area-inset-left) + 12px);transform:none}#race{top:calc(env(safe-area-inset-top) + 104px);left:calc(env(safe-area-inset-left) + 12px);transform:none}#pts{top:calc(env(safe-area-inset-top) + 70px)}body.endless #hint{display:none}}
 #score b{font-size:clamp(28px,5vw,42px);font-weight:700;text-shadow:0 3px 12px #000b;background:var(--glass);border-radius:18px;padding:2px 16px}
 #mult{font-size:24px;font-weight:700;background:var(--acc);color:#1b1400;border-radius:14px;padding:4px 10px;display:none}
 #mult.on{display:block;animation:pop .35s}
@@ -66,7 +62,6 @@ body.endless #pTime{white-space:nowrap}body.endless #pTime .m:before{content:'·
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 #race{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 66px);transform:translateX(-50%);display:none;pointer-events:none;z-index:3;font:700 17px/1.2 system-ui;background:var(--glass);border-radius:12px;padding:4px 12px;white-space:nowrap}
 body.endless #race.on{display:block}
-html.lefty #play .top{flex-direction:row-reverse}
 #mile{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%) scale(.4);opacity:0;pointer-events:none;z-index:4;text-align:center;white-space:nowrap}
 #mile b{display:block;font:800 clamp(54px,12vw,110px)/1 system-ui;color:var(--acc);text-shadow:0 6px 0 #b08a10,0 10px 30px #000c}
 #mile i{display:block;font:700 clamp(20px,4vw,32px)/1.4 system-ui;font-style:normal;color:#fff;text-shadow:0 3px 12px #000}
@@ -154,15 +149,14 @@ html.lefty #play .top{flex-direction:row-reverse}
 <!-- PLAY HUD -->
 <div class="hud" id="play">
   <div class="top">
-    <button class="round" id="pEdit" aria-label="Back to building"><span data-pictogram="build"></span></button>
+    <button id="rushOptions" aria-label="Pause" type="button" aria-haspopup="dialog" aria-controls="rushPanel"><span data-pictogram="pause" data-size="26"></span></button>
     <div class="pill score" id="pStars"><span data-pictogram="star"></span> 0/0</div>
     <div class="pill score" id="pTime" hidden><span><span data-pictogram="time" data-size="20"></span> <span id="timerSeconds">30</span></span><span id="timerMetres" class="m">0 m</span></div>
     <div class="grow"></div>
-    <button class="round" id="pAgain" aria-label="Start again"><span data-pictogram="spin"></span></button>
+    <div id="score"><b id="scoreN">0</b><span id="streak" title="Clean tricks in a row"><span data-pictogram="fire"></span><i id="streakN">0</i></span><span id="mult">x2</span></div>
   </div>
   <div class="bottom"><div id="hint"></div></div>
 </div>
-<div id="score"><b id="scoreN">0</b><span id="streak" title="Clean tricks in a row"><span data-pictogram="fire"></span><i id="streakN">0</i></span><span id="mult">x2</span></div>
 <div id="race"></div>
 <div id="mile"><b>100 m!</b><i></i></div><div id="confetti"></div>
 <div id="pts"></div>
@@ -1878,7 +1872,7 @@ if (fromArcade) $('bBack').setAttribute('aria-label','Back to Arcade');
 if (runOnly) {
   const destination = fromArcade ? 'Arcade' : 'Home';
   const icon = window.icon(fromArcade ? 'back' : 'home');
-  $('pEdit').innerHTML = icon;
+  $('pEdit').innerHTML = icon + ' ' + destination;
   $('pEdit').setAttribute('aria-label',fromArcade ? 'Back to Arcade' : destination);
   $('dEdit').innerHTML = icon + ' ' + destination;
 }

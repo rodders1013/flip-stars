@@ -5,10 +5,18 @@
   bar.id='lessonBar';
   bar.hidden=true;
   bar.innerHTML=`<div id="lessonInfo"><b></b><span aria-live="polite"></span></div>
-    <button id="lessonSlow" aria-label="Slow motion" aria-pressed="false">${icon('time',21)}<span>Slow</span></button>
-    <button id="lessonRetry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/></svg>Retry</button>
-    <button id="lessonFinish">${icon('check',21)}End</button>`;
+    <div id="lessonActions">
+      <button id="lessonSlow" aria-label="Slow motion" aria-pressed="false">${icon('time',21)}<span>Slow</span></button>
+      <button id="lessonRetry"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/></svg>Restart</button>
+    </div>
+    <div id="lessonComplete" hidden>
+      <strong role="status">${icon('trophy',27)}Lesson complete!</strong>
+      <button id="lessonAgain">Try again</button>
+      <button id="lessonFinish">Next lesson</button>
+    </div>`;
   el('top').append(bar);
+  const panel=el('lessonComplete');
+  let revealAt;
   const title=bar.querySelector('b'), line=bar.querySelector('#lessonInfo span');
   const write=(node,s)=>{if(node.textContent!==s)node.textContent=s};
   const alias=id=>({phCircles:'mrCircles',phFlairs3:'mrFlairs3'})[id]||id;
@@ -20,7 +28,7 @@
   }
   function reset(){
     advance=false;
-    el('lessonFinish').lastChild.textContent='End';
+    panel.hidden=true;
     index=0;hit=false;feedback='';lastGrade='';
     bar.classList.remove('nailed');
     PadCoach.reset();
@@ -34,7 +42,7 @@
     attempts=0;completed=false;
     reset();
     if(!lesson)return;
-    el('lessonRetry').onclick=()=>{reset();retry()};
+    el('lessonAgain').onclick=el('lessonRetry').onclick=retry;
     finish=end;
     el('lessonFinish').onclick=finishLesson;
     write(title,lesson.title||'First flip');
@@ -48,7 +56,7 @@
   function success(){
     if(!completed)parent.postMessage({type:'gym:lessonComplete',apparatus:app,kind:lesson.kind,id:lesson.id},location.origin);
     hit=completed=true;
-    el('lessonFinish').lastChild.textContent='Next';
+    revealAt=performance.now()+400;
     bar.classList.add('nailed');
   }
   function land(move,started){
@@ -97,8 +105,8 @@
   }
   function tip(g,body,beat,open,held){
     const p=g.pass2;
+    if(hit){PadCoach.point();return feedback||'You did it!'}
     if(lesson.kind==='first')return PadCoach.hint();
-    if(hit){PadCoach.point();return feedback+' · Tap Next'}
     const gestures=window.GamePadUI?.prefs().mode==='gestures';
     if(lesson.kind==='combo'){
       if(body.ragdoll){PadCoach.point();return 'Back up in a moment'}
@@ -192,6 +200,8 @@
   }
   function draw(g,body,beat,open,held){
     if(!lesson || g.phase==='end')return;
+    // Give the gymnast a beat to finish the landing before swapping out the wheels.
+    if(hit && panel.hidden && !body.ragdoll && performance.now()>=revealAt)panel.hidden=false;
     lastGrade=g.grades?.at(-1)||'';
     const count=lesson.kind==='combo'?Math.min(index+1,lesson.steps.length)+' / '+lesson.steps.length+' · ':'';
     write(title,count+(lesson.title||'First flip'));
@@ -199,6 +209,8 @@
   }
   window.Training={
     get active(){return !!lesson},
+    get finished(){return !panel.hidden},
+    end(){advance=false;finish()},
     get kind(){return lesson?.kind},
     get airLink(){return lesson?.id==='air-link'},
     get scale(){return slow?0.5:1},

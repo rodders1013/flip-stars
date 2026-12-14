@@ -1,0 +1,43 @@
+/* Shared apparatus HUD. The host provides the pause sheet and safe insets. */
+.embedded #camBtn,#tray:empty{display:none}
+.embedded #menuBtn{
+  display:grid;place-items:center;width:44px;height:44px;padding:0;
+  border:2px solid #84e7ff;border-radius:14px;background:#112957;
+  box-shadow:0 3px 0 #071635;touch-action:manipulation;
+}
+.embedded #menuBtn:active{transform:translateY(2px);box-shadow:none}
+.embedded #score{
+  margin-left:auto;background:#0c225aee;padding:4px;
+  font-variant-numeric:tabular-nums;box-shadow:0 2px 6px #0002
+}
+.embedded #score div{font-size:clamp(18px,4.8vmin,22px);padding:3px 5px}
+.embedded #score small{font-size:11px;color:#c7e9ff}
+.embedded #left{min-width:0}
+.embedded #left:has(#steps[hidden]){display:none}
+.embedded #steps span:not(.now){background:#10265adc;color:#e6f7ff}
+.embedded #steps span{font-size:14px}
+.embedded #skill{font-size:clamp(21px,5vmin,38px)}
+.embedded #land{font-size:clamp(16px,4vmin,21px);margin-top:3px}
+@media(orientation:portrait){
+  body.embedded.pad-active #tray{
+    top:auto;bottom:calc(var(--pad-gap) + var(--wheel) + 54px);
+    left:max(var(--sal),10px);right:max(var(--sar),10px)
+  }
+}
+@media(max-height:520px){
+  .embedded #top{column-gap:7px}
+  .embedded #score div{min-width:42px}
+  .embedded #score #st{min-width:64px}
+  .embedded #steps span{font-size:13px;padding:3px 7px}
+  .embedded #left{gap:2px}
+  .embedded #call{margin-top:6px}
+}
+@media(max-width:640px),(max-height:520px){
+  .embedded #steps{
+    min-width:0;justify-content:center;-webkit-mask-image:none;mask-image:none
+  }
+  .embedded #steps span{overflow:hidden;text-overflow:ellipsis}
+  .embedded #steps span:not(.now){flex-shrink:1}
+  .embedded #steps span.now{max-width:100%}
+  .embedded #left{justify-content:center;text-align:center}
+}

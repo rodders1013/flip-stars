@@ -41,7 +41,7 @@ body{--wheel:min(calc(min(202px,43vw,46vh) * var(--pad-scale,1)),calc(50vw - 15p
 .padTip:empty{display:none}
 body.pad-active #main,body.pad-active #pads,body.pad-active #gzPad,body.pad-active #hint{display:none!important}
 body.pad-active #tray{top:auto;left:0;right:0;bottom:calc(var(--wheel) + var(--pad-gap) + 48px);gap:6px;padding:5px 10px;justify-content:safe center}
-body.pad-active #tray button{font-size:14px;min-height:39px;padding:5px 11px;border-radius:13px}
+body.pad-active #tray button{font-size:14px;min-height:44px;padding:5px 11px;border-radius:13px}
 body.pad-active #wob{bottom:calc(var(--wheel) + 42px)}
 @media(min-width:620px) and (orientation:landscape){
   #gymPad .padTip{bottom:4px;max-width:calc(100% - 2.1 * var(--wheel))}
@@ -68,13 +68,9 @@ body.pad-active #wob{bottom:calc(var(--wheel) + 42px)}
 #padOptions p{font-size:14px;color:#bee3ff;line-height:1.35;margin:10px 0}
 #padOptions footer{position:sticky;bottom:-18px;background:#11275a;padding:10px 0}
 #padOptions button[value=save]{flex:1}
-/* In a short viewport reserve the runway around the feet for landings. */
-@media(orientation:landscape) and (min-width:620px){
-  body.pad-active #tray,body.pad-active.lefty #tray{top:calc(max(env(safe-area-inset-top),var(--sat,0px)) + 8px);bottom:auto;left:26%;right:29%;padding-bottom:9px}
-}
 body:has(#padOptions[open]) #gzPad{visibility:hidden}
-body.pad-active #czBtn{bottom:auto!important;top:calc(max(12vh,80px) + env(safe-area-inset-top))!important;width:62px;height:62px}
-body.pad-active #czSlot{top:calc(max(12vh,80px) + env(safe-area-inset-top))!important;width:56px;height:56px}
+body.pad-active #czBtn{bottom:auto!important;top:calc(max(12vh,66px) + var(--sat,0px))!important;width:62px;height:62px}
+body.pad-active #czSlot{top:calc(max(12vh,66px) + var(--sat,0px))!important;width:56px;height:56px}
 #gymPad [data-pad][data-move=""]{visibility:hidden}
 body.pad-active.letgo #gymPad .sector3{fill:#1d935f}
 body.pad-active.letgo #gymPad .padTip,
@@ -89,7 +85,6 @@ body.pad-active:has(#landingGuide:not([hidden])) .padTip{visibility:hidden}
 }
 
 @media(orientation:portrait){
-  body.pad-active #tray{top:calc(max(env(safe-area-inset-top),var(--sat,0px)) + 93px);bottom:auto;padding-bottom:10px}
   #gymPad .padStick{align-self:center}
 }
 @media(orientation:landscape) and (max-width:619px){
@@ -103,13 +98,9 @@ body.pad-active:has(#landingGuide:not([hidden])) .padTip{visibility:hidden}
 #gymPad .balancing .padPuck:before{display:none}
 #gymPad .balancing [data-pad="3"]{top:50%;width:52%;height:52%;border-radius:50%}
 #gymPad .balancing [data-pad="3"].pressed{color:#102653;background:#72ffca;left:var(--offset,50%)}
-@media(orientation:landscape) and (max-width:760px){
-  body.pad-active #tray,body.pad-active.lefty #tray{top:calc(max(env(safe-area-inset-top),var(--sat,0px)) + 8px);left:23%;right:33%;padding-inline:2px;gap:4px}
-  body.pad-active #tray button{font-size:13px;min-height:40px;padding:4px 7px}
-}
 
 @media(orientation:portrait){
-  body.pad-active #czBtn,body.pad-active #czSlot{top:calc(env(safe-area-inset-top) + 162px)!important}
+  body.pad-active #czBtn,body.pad-active #czSlot{top:calc(var(--sat,0px) + 136px)!important}
 }
 
 /* Keep the queued move over the action thumb even when tips are hidden. */
@@ -138,4 +129,20 @@ body.pad-active:has(#landingGuide:not([hidden])) .padTip{visibility:hidden}
   content:"Slow";inset:0;display:grid;place-items:center;background:none;
   font-size:clamp(10px,calc(var(--wheel)*.06),14px);font-weight:900;
   color:#081b4a;font-style:normal
+}
+
+/* Keep More and saved combos above the movement wheel. Expanded choices
+   scroll across the lane above both wheels, clear of the goal. */
+body.pad-active #tray #signatureShortcut{min-width:84px;min-height:44px}
+body.pad-active #tray:has(> button:only-child){
+  left:max(10px,env(safe-area-inset-left),var(--sal,0px));right:auto;width:var(--wheel);
+}
+body.pad-active.lefty #tray:has(> button:only-child){
+  left:auto;right:max(10px,env(safe-area-inset-right),var(--sar,0px));
+}
+@media(orientation:landscape){
+  body.pad-active #tray,body.pad-active.lefty #tray{
+    top:auto;bottom:calc(var(--pad-gap) + var(--wheel) + 4px);
+    left:max(var(--sal,0px),10px);right:max(var(--sar,0px),10px)
+  }
 }

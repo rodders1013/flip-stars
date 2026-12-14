@@ -88,6 +88,23 @@ with sync_playwright() as w:
       for (let i=0; i<15; i++) stepGame();
     }''')
     assert page.evaluate('Math.abs(__build.E.time - 54.2)<.001 && __build.P.speed<.7')
+    for width, height in [(390, 844), (844, 390)]:
+        page.set_viewport_size(dict(width=width, height=height))
+        pause = page.locator('#rushOptions').bounding_box()
+        score = page.locator('#score').bounding_box()
+        assert pause['x'] <= 12 and pause['width'] >= 44 and pause['height'] >= 44
+        assert score['x'] + score['width'] >= width - 12 and score['y'] == pause['y']
+        assert not page.locator('#pAgain').is_visible()
+        remaining = page.evaluate('__build.E.time')
+        page.click('#rushOptions')
+        page.evaluate('for(let i=0; i<30; i++) stepGame()')
+        assert page.evaluate('__build.E.time') == remaining
+        page.click('#rushResume')
+        page.evaluate('stepGame()')
+        assert page.evaluate('__build.E.time') < remaining
+    page.click('#rushOptions')
+    page.click('#pAgain')
+    assert page.evaluate('!RushUI.open && __build.E.timed && __build.E.time===55')
     setting('finish')
     page.wait_for_selector('#doneSheet.on')
     page.evaluate('dSame.click()')
@@ -111,6 +128,10 @@ with sync_playwright() as w:
       return [a.gym.mode.name, a.gym.st.phase, a.P.speed];
     }''')
     assert realistic == ['Realistic','air',1], realistic
+    page.click('#rushOptions')
+    assert not page.locator('#rushFinish').is_visible()
+    page.click('#pEdit')
+    assert page.locator('#build').is_visible() and not page.evaluate('RushUI.open')
     assert not errors, errors
     print('Passed idle, long run, restart, share, ghost and clock checks', run)
     browser.close()

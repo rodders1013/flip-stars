@@ -30,6 +30,7 @@
     calendar:calendar+p('none','M9 18h2m4 0h2m4 0h2M9 23h2m4 0h2'),daily:calendar+'<g transform="translate(9 13) scale(.45)">'+check+'</g>',
     medal:p(pink,'M4 3h8l4 8 4-8h8L19 18h-6Z')+c(gold,16,20,10)+p(white,'M13 18l4-3v10m-3 0h6'),
     lock:r(sky,8,3,16,20,8)+r(white,12,7,8,10,4)+r(gold,4,13,24,16,4)+c(ink,16,20,2)+p('none','M16 21v3'),
+    pause:r(white,6,4,8,24,3)+r(white,18,4,8,24,3),
     play:p(mint,'M7 5Q7 1 11 4L28 14q3 2 0 4L11 28Q7 31 7 27Z')+shine('M11 9v10'),
     next:arrow,back:turn(180,arrow),up:turn(-90,arrow),down:turn(90,arrow),
     gym:r(sky,4,11,24,17)+p(pink,'M2 13V8l14-6 14 6v5Z')+r(white,12,18,8,10)+p('none','M8 17v4m16-4v4'),

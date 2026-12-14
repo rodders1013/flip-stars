@@ -44,6 +44,7 @@ with sync_playwright() as w:
     assert p.evaluate("!('age' in lastConfig) && !lastConfig.career")
     assert p.evaluate('lastConfig.sandbox.gravity<1 && !lastConfig.freestyle')
     def quit_game():
+        p.wait_for_selector("#play.ready")
         p.evaluate('pauseGame()')
         p.click('#quit')
     quit_game()

@@ -1,30 +1,57 @@
 #lessonBar[hidden]{display:none}
 #lessonBar{display:contents}
-body:is([data-lesson="skill"],[data-lesson="technique"],[data-lesson="combo"],[data-lesson="first"]) #top{
- display:flex;align-items:center;gap:6px;flex-wrap:nowrap;pointer-events:none;position:relative;z-index:10;
+body[data-lesson]:not([data-lesson=""]) #top{
+ display:grid;grid-template-columns:60px 1fr 60px;align-items:start;gap:5px;
+ pointer-events:none;position:relative;z-index:10
 }
-body[data-lesson]:not([data-lesson=""]) :is(#left,#sa,#sb,#call,#clock){display:none}
-body[data-lesson]:not([data-lesson=""]) #score{order:3;padding:0}
+body[data-lesson]:not([data-lesson=""]) :is(#camBtn,#left,#sa,#sb,#call,#clock,#tray,#main,#pads,#hint,#gzPad,.padTip){display:none!important}
+body[data-lesson]:not([data-lesson=""]) #score{order:3;justify-self:end;padding:0}
 body[data-lesson]:not([data-lesson=""]) #score #st{min-width:56px}
-body[data-lesson]:not([data-lesson=""]) #top button:where(:not([hidden])){pointer-events:auto;background:#0c225aec;border:1px solid #fffa;border-radius:14px;height:48px;min-width:48px;display:grid;place-items:center;align-content:center;font-weight:800;line-height:1.05}
-body[data-lesson]:not([data-lesson=""]) #lessonBar button{font-size:14px}
-body[data-lesson]:not([data-lesson=""]) #lessonSlow[aria-pressed="true"]{background:#ffd949;color:#121e47}
-#lessonRetry svg{width:19px;height:21px}
-#lessonInfo{flex:1;min-height:48px;display:flex;justify-content:center;flex-direction:column;align-items:center;border-radius:16px;padding:5px 8px;background:#0c225aee;text-align:center;line-height:1.13;font-size:clamp(15px,2.2vw,20px);font-weight:600}
+#lessonInfo{
+ width:100%;max-width:460px;justify-self:center;min-height:46px;display:flex;justify-content:center;
+ flex-direction:column;align-items:center;border-radius:16px;padding:5px 7px;background:#0c225aee;
+ text-align:center;line-height:1.17;font-size:clamp(15px,2.2vmin,20px);font-weight:700
+}
 #lessonInfo b{font-size:.91em;color:#ffdf5b}
 #lessonBar.nailed #lessonInfo{background:#004b41ed;color:#a3ffcf}
-body[data-lesson]:not([data-lesson=""]) :is(#tray,#main,#pads,#hint,#gzPad,.padTip){display:none!important}
-@media(max-width:660px){
- body[data-lesson]:not([data-lesson=""]) #top{flex-wrap:wrap;justify-content:space-between;gap:4px}
- body[data-lesson]:not([data-lesson=""]) #top button:not([hidden]){min-width:42px;height:42px;width:42px}
- #lessonInfo{order:4;flex:1 1 100%;min-height:42px;padding-block:4px}
+
+/* Keep a clear lane for the gymnast. Only offer Next after a successful landing. */
+#lessonActions,#lessonComplete{
+ position:fixed;bottom:var(--pad-gap);left:50%;transform:translateX(-50%);
+ display:flex;justify-content:center;gap:8px
 }
-@media(max-height:520px){
- body[data-lesson]:not([data-lesson=""]) #top{flex-wrap:nowrap;gap:3px}
- body[data-lesson]:not([data-lesson=""]) #top button:not([hidden]){min-width:42px;height:42px;width:42px}
- #lessonInfo{order:0;flex:1;font-size:15px;min-height:42px}
+#lessonBar button{
+ display:flex;align-items:center;justify-content:center;gap:5px;pointer-events:auto;touch-action:manipulation;
+ min-height:44px;padding:0 13px;font-size:15px;font-weight:800;
+ background:#112957;border:1px solid #84e7ff;border-radius:14px;box-shadow:0 3px #061636a6
 }
-/* Keep the way forward distinct from Retry and End. */
-body[data-lesson] #lessonBar.nailed #lessonFinish{
- background:#ffd949;color:#121e47;border-color:#fff3ab
+#lessonRetry svg{width:20px;height:20px}
+#lessonBar #lessonSlow{min-width:92px}
+#lessonBar :is(#lessonSlow[aria-pressed="true"],#lessonFinish){background:#ffd949;color:#121e47;border-color:#fff3ab}
+#lessonBar button:active{transform:translateY(2px);box-shadow:none}
+#lessonComplete{
+ width:min(360px,94vw);display:grid;grid-template-columns:2fr 3fr;padding:12px;
+ border-radius:22px;border:1px solid #8abaff;background:#081d50f7;box-shadow:0 6px 24px #04103866
+}
+#lessonComplete strong{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;font-size:19px}
+#lessonComplete[hidden],body:has(#lessonComplete:not([hidden])) :is(#lessonActions,#gymPad,#coachGesture,#mid){display:none!important}
+
+body[data-lesson]:not([data-lesson=""]) :is(#wob,#landingGuide:not([hidden])){
+ position:fixed;bottom:calc(var(--pad-gap) + 56px);left:50%;transform:translateX(-50%);margin:0
+}
+@media(orientation:portrait){
+ body[data-lesson]:not([data-lesson=""]) :is(#gymPad,#coachGesture){bottom:calc(var(--pad-gap) + 56px)}
+ body[data-lesson]:not([data-lesson=""]) :is(#wob,#landingGuide:not([hidden])){bottom:calc(var(--pad-gap) + 66px + var(--wheel))}
+}
+@media(orientation:landscape) and (min-width:520px){
+ #lessonComplete{width:max-content;grid-template-columns:auto auto auto;padding:7px}
+ #lessonComplete strong{grid-column:auto;margin-inline:5px;font-size:17px}
+}
+@media(orientation:landscape){
+ body[data-lesson]:not([data-lesson=""]){
+  --lane:calc(100vw - 2 * max(10px,var(--sal),var(--sar),env(safe-area-inset-left),env(safe-area-inset-right)));
+  --lesson-wheel:min(var(--wheel),calc((var(--lane) - 218px)/2))
+ }
+ body[data-lesson]:not([data-lesson=""]) #gymPad{--wheel:var(--lesson-wheel)}
+ body[data-lesson]:not([data-lesson=""]) :is(#wob,#landingGuide:not([hidden])){max-width:calc(var(--lane) - 2 * var(--lesson-wheel) - 10px)}
 }

@@ -1,21 +1,18 @@
-/* Flip Rush. The editor and regular courses keep the original HUD. */
-#rushOptions,#rushDistance,#rushCombo,#rushFlow{display:none}
+/* Course play, Flow and Time Attack share one safe-area-aware HUD row. */
+#play{padding-inline:calc(env(safe-area-inset-left) + 10px) calc(env(safe-area-inset-right) + 10px)}
+#play .top{align-items:flex-start;gap:7px;position:relative;z-index:4}
+#play .pill,#rushOptions,#score{
+  height:44px;min-height:44px;padding:0 10px;white-space:nowrap;border-radius:14px;
+  font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;
+  box-shadow:0 3px 0 #08173855;background:#101c4fee;border:1px solid #b5d6ff40
+}
+#rushOptions{display:grid;place-items:center;width:44px;border:2px solid #84e7ff;background:#112957;flex:none;padding:0;color:var(--acc)}
+#play #pTime[hidden],#rushDistance,#rushCombo,#rushFlow,
 body.rushActive:not(.rushTimed) #pTime,body.rushActive[data-rush-mode=buttons] #hint,
 body.rushActive #streak,body.rushActive #mult{display:none}
-body.rushActive #play .top{gap:6px;z-index:3;position:relative}
-body.rushActive #play .top .round,body.rushActive #play .top .pill,body.rushActive #rushOptions{
-  height:48px;min-height:48px;border-radius:16px;font-size:17px;white-space:nowrap;
-  box-shadow:0 3px 0 #08173855;background:#101c4fee
-}
-body.rushActive #play .top .round{width:48px}
-body.rushActive:not(.rushTimed) #rushDistance,body.rushActive #rushOptions{display:flex;align-items:center;font-weight:700}
-body.rushActive #rushOptions{gap:6px;padding:0 12px}
-body.rushActive #rushDistance{font-variant-numeric:tabular-nums}
-body.rushActive #score{
-  left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);
-  padding:5px 10px;gap:10px;min-height:48px;background:#101c4fee;white-space:nowrap;
-  border-radius:16px;box-shadow:0 3px 0 #08173855;font-variant-numeric:tabular-nums
-}
+body.playing:not(.endless) #pStars{margin-left:auto}
+body.playing:not(.endless) #play .grow{display:none}
+body.rushActive:not(.rushTimed) #rushDistance{display:flex}
 body.rushActive #score #scoreN{font:700 clamp(21px,3vw,30px)/1 var(--font);padding:0;background:none}
 body.rushActive #rushCombo{
   display:flex;align-items:center;background:var(--acc);color:#0c1a49;
@@ -31,51 +28,64 @@ body.rushActive[data-rush-heat=hot] #rushFlow i{background:linear-gradient(90deg
 body.rushActive[data-rush-heat=hot] #rushCombo{background:#ff387f;color:white;box-shadow:0 0 16px #ff367ba6}
 body.rushActive[data-rush-heat=hot] #score{box-shadow:0 0 0 2px #ffc943,0 4px 22px #ff30887a}
 #rushPanel{
-  width:min(455px,95vw);max-height:94dvh;overflow:auto;color:white;background:linear-gradient(155deg,#253b8f,#0e1849);
+  width:min(455px,100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 24px);
+  margin:auto;top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);
+  max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);overflow:auto;color:white;background:linear-gradient(155deg,#253b8f,#0e1849);
   border:2px solid #80abff66;box-shadow:0 16px 60px #0007;padding:22px;border-radius:28px
 }
 #rushPanel::backdrop{background:#050b2abc}
 #rushPanel h2{color:#ffdc60;font-size:32px;text-align:center;margin:0 0 12px}
 #rushPanel fieldset{margin:0;border:none;padding:0;display:flex;gap:8px}
 #rushPanel legend{font-weight:700;font-size:19px;margin-bottom:6px}
-#rushPanel button{min-height:48px;display:flex;align-items:center;justify-content:center;gap:5px;flex:1;padding:7px 3px;border-radius:15px;font-size:clamp(14px,3.8vw,17px);background:#fff2;border:2px solid transparent}
-#rushPanel fieldset:first-of-type button{flex-direction:column}
+#rushPanel button{min-height:48px;display:flex;align-items:center;justify-content:center;gap:5px;flex:1;padding:7px 3px;border-radius:14px;font-size:clamp(14px,3.8vw,17px);background:#fff2;border:2px solid transparent}
+
 #rushPanel button[aria-pressed=true]{color:#122357;background:#fff;border-color:#ffdc60}
 #rushPanel p{margin:8px 0 16px;color:#dae7ff;font-size:15px;line-height:1.2}
 #rushPanel>div{display:flex;gap:9px}
+#rushPanel>button{width:100%}
+#rushPanel>div{margin:10px 0}
+body:not(.rushActive) #rushPanel :is(#rushFinish,fieldset,p,[data-rush=code]){display:none}
 #rushPanel #rushResume{background:#ffce3d;color:#141d46}
 #rushPanel button:focus-visible{outline:3px solid white;outline-offset:2px}
-@media(max-width:1000px){
-  body.rushActive #score{top:calc(env(safe-area-inset-top) + 66px);min-height:39px;gap:7px;padding:4px 9px}
-  body.rushActive #score #scoreN{font-size:21px}
-  body.rushActive #rushCombo{font-size:17px;padding:3px 6px 3px 2px}
-  body.rushActive #race{top:calc(env(safe-area-inset-top) + 112px)}
-  body.rushActive #gzFlash{top:max(26%,calc(env(safe-area-inset-top) + 147px));font-size:20px}
-  body.rushActive #pts{top:calc(env(safe-area-inset-top) + 160px)}
+@media(max-width:700px),(max-height:520px){
+  body.rushActive #pStars{display:none}
+  #score{gap:6px;padding:4px 8px}
+  body.rushActive #score #scoreN{font-size:19px}
+  body.rushActive #rushCombo{font-size:16px;padding:3px 6px 3px 2px}
+  body.rushActive #rushFlow{width:105px}
+  #rushPanel{padding:14px}
 }
-@media(max-width:540px){
-  body.rushActive #play #pStars{display:none}
-  body.rushActive #play .top #pTime,body.rushActive #rushDistance{padding-inline:8px}
-  body.rushActive #rushOptions{gap:3px;padding-inline:7px;font-size:15px}
-  body.rushActive #play .top{gap:4px}
-  body.rushActive #rushFlow{width:110px}
-  body.rushActive #race{font-size:13px;max-width:95vw;white-space:normal}
-  #rushPanel{padding:16px}
+@media(max-width:460px){
+  #play{padding-inline:calc(env(safe-area-inset-left) + 10px) calc(env(safe-area-inset-right) + 10px)}
+#play .top{align-items:flex-start;gap:4px}
+  #play .pill{font-size:15px;padding-inline:6px}
+  #play #pTime{flex-direction:column;justify-content:center;gap:0;line-height:1.05}
+  #pTime .m{font-size:13px}
+  body.endless #pTime .m:before{content:''}
+  #play #score{height:auto;flex-wrap:wrap;justify-content:space-between;gap:3px;max-width:clamp(154px,49vw,206px)}
+  body.rushActive #rushFlow{width:100%}
+  #rushFlow>div:first-child{font-size:12px}
+  #rushFlow [role=meter]{height:5px;margin-top:1px}
+  #rushPanel>div{gap:5px}
 }
 @media(max-height:520px){
-  body.rushActive #play{padding-top:calc(env(safe-area-inset-top) + 5px)}
-  body.rushActive #play .top .round,body.rushActive #play .top .pill,body.rushActive #rushOptions{height:44px;min-height:44px}
-  body.rushActive #play .top .round{width:44px}
-  body.rushActive #score{top:calc(env(safe-area-inset-top) + 55px)}
-  body.rushActive #play #pStars{display:none}
-  body.rushActive #race{top:calc(env(safe-area-inset-top) + 99px);font-size:13px}
-  body.rushActive #gzFlash{top:calc(env(safe-area-inset-top) + 118px);font-size:17px;padding:4px 10px}
-  body.rushActive #pts{top:calc(env(safe-area-inset-top) + 110px);font-size:18px}
+  body.endless #hint{display:none}
   #rushPanel{padding:12px 16px}
-  #rushPanel h2{display:none}
+  #rushPanel h2{font-size:21px;margin-bottom:6px}
   #rushPanel p{font-size:14px;margin:4px 0 9px}
   #rushPanel legend{font-size:16px;margin-bottom:4px}
-  #rushPanel fieldset:first-of-type button{flex-direction:row}
+}
+@media(max-height:520px) and (min-width:560px){
+  body.rushActive #rushPanel[open]{
+    display:grid;grid-template-columns:1.1fr 1fr;column-gap:14px;
+    width:min(720px,100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - 24px)
+  }
+  #rushPanel h2{grid-column:1/-1}
+  #rushPanel fieldset{grid-area:2/2/4;align-self:start}
+  #rushPanel #rushType{grid-area:3/2/5;align-self:center;margin:24px 0 0}
+  #rushPanel [data-rush=code]{grid-area:5/2;align-self:end}
+  #rushPanel>div{gap:5px}
+  #rushPanel button{font-size:14px;min-height:44px}
 }
 @media(prefers-reduced-motion:reduce){#rushFlow i{transition:none}}
 body.rushActive #rushFlow.low i{background:#ff5477}
@@ -87,8 +97,6 @@ body.rushActive.rushTimed #rushFlow b,body.rushActive.rushTimed #rushFlow [role=
 body.rushActive.rushTimed #rushFlow span{font-size:16px}
 body.rushActive.rushTimed #play #pTime.low{background:#b02949}
 #rushPanel #rushFinish{background:#953867}
-#rushPanel [data-rush=code]{flex:1.1}
-#rushPanel button#rushFinish, #rushPanel [data-rush=code]{font-size:15px}
 body.rushActive #gzFlash .gi:empty{display:none}
 body.rushActive #gzFlash{padding-inline:12px;max-width:92vw;white-space:normal;line-height:1.05;text-align:center}
 body.rushActive #pts{
@@ -96,41 +104,19 @@ body.rushActive #pts{
   max-width:92vw;padding:4px 12px;border-radius:14px;background:#111c50e6;
   font-size:clamp(15px,2.3vw,21px);text-shadow:none;line-height:1.1
 }
-@media (min-width:1001px) and (max-height:890px){
-  body.rushActive #gzFlash{top:calc(env(safe-area-inset-top) + 128px);font-size:23px}
+body.playing #gzFlash{top:calc(env(safe-area-inset-top) + 109px);font-size:clamp(17px,3.5vw,24px)}
+body.playing #race{top:calc(env(safe-area-inset-top) + 77px);font-size:14px;max-width:96vw;white-space:normal;text-align:center}
+body.playing #race.on ~ #pts{top:calc(env(safe-area-inset-top) + 178px)}
+body.playing #race.on ~ #gzFlash{top:calc(env(safe-area-inset-top) + 138px)}
+@media(max-height:520px){
+  body.playing #gzFlash{top:calc(env(safe-area-inset-top) + 80px);font-size:16px;padding:4px 10px}
+  body.playing #pts{top:calc(env(safe-area-inset-top) + 104px);font-size:15px}
+  body.playing #race{top:calc(env(safe-area-inset-top) + 59px);font-size:13px}
+  body.playing #race.on ~ #gzFlash{top:calc(env(safe-area-inset-top) + 100px)}
+  body.playing #race.on ~ #pts{top:calc(env(safe-area-inset-top) + 123px)}
 }
-@media (min-width:1001px) and (min-height:891px){
-  body.rushActive #gzFlash{top:calc(env(safe-area-inset-top) + 134px);font-size:28px}
-  body.rushActive #pts{top:calc(env(safe-area-inset-top) + 200px)}
-}
-@media(max-width:1000px) and (min-height:521px){
-  body.rushActive #gzFlash{top:calc(env(safe-area-inset-top) + 169px);font-size:18px}
-  body.rushActive #pts{top:calc(env(safe-area-inset-top) + 217px)}
-}
-@media(orientation:landscape) and (max-height:680px){
-  body.rushActive #play #pStars{display:none}
-  body.rushActive #gzFlash{top:calc(env(safe-area-inset-top) + 114px);left:75%;max-width:42vw;font-size:16px}
-  body.rushActive #pts{top:calc(env(safe-area-inset-top) + 151px);margin-right:3%;max-width:42%;font-size:15px}
-  body.rushActive #race{top:calc(env(safe-area-inset-top) + 101px);left:calc(env(safe-area-inset-left) + 14px);transform:none;max-width:46vw;white-space:normal}
-}
-@media(max-width:395px){
-  #rushPanel>div{flex-wrap:wrap;gap:6px}
-  #rushPanel #rushResume{flex-basis:100%}
-}
-
 body.rushActive #pts.up{animation:rushAward 1.1s ease-out forwards}
 @keyframes rushAward{0%,100%{opacity:0}15%,75%{opacity:1}}
-@media(orientation:landscape) and (min-width:765px) and (max-height:520px){
-  body.rushActive #score{top:calc(env(safe-area-inset-top) + 7px)}
-  body.rushActive #gzFlash{top:calc(env(safe-area-inset-top) + 77px)}
-  body.rushActive #pts{top:calc(env(safe-area-inset-top) + 110px)}
-  body.rushActive #race{top:calc(env(safe-area-inset-top) + 58px)}
-}
 /* End-of-run freeze and results keep the scene, without the editor controls. */
 body.endless:not(.rushActive) :is(#play,#score,#race,#pts,#call,#balloons,#mile,#confetti),
 body.endless:has(#doneSheet.on) #gzFlash{display:none}
-
-body.playing:not(.endless) #rushOptions{display:flex;align-items:center;justify-content:center;border-radius:50%;width:46px;height:46px;background:var(--glass)}
-body.playing:not(.endless) #rushOptions span{display:none}
-#rushPanel [data-rush=controls]{width:100%}
-@media(max-width:385px){body.rushActive #rushOptions span{display:none}}

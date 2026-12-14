@@ -99,7 +99,11 @@ h1,h2,h3{margin:0;font-weight:700;line-height:1.05}
 .coach b{font-size:22px}
 /* pause */
 .pausebox{background:#fff;color:var(--ink);border-radius:30px;padding:22px;display:flex;flex-direction:column;gap:12px;width:min(420px,92vw);margin:auto;align-self:center}
-#pause{align-items:center}
+#pause{padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 8px) calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 8px)}
+#pause .pausebox{max-height:100%;border-radius:26px;width:min(490px,100%);padding:18px}
+#pause .pausebox>*{flex-shrink:0}
+#pause #finishSession{background:#9decd8}
+#pause .go{display:flex;align-items:center;justify-content:center;gap:8px}
 #pause .go{align-self:stretch}
 #pause [hidden]{display:none}
 
@@ -244,7 +248,12 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 #pause .row{flex-wrap:nowrap}
 #pause .row .btn{flex:1;padding-inline:10px;font-size:clamp(15px,4vw,20px)}
 #pause .btn[data-controls],#options [data-controls]{gap:8px}
-#pause .row:has(#pauseBook) .btn{background:#edf3ff}
+#pause .row:has(#pauseBook) .btn{background:#edf3ff;gap:4px;flex-direction:column;padding:7px 2px;font-size:16px}
+@media(max-width:380px){#pause .row:has(#pauseBook) .btn{font-size:14px}}
+@media(max-height:440px){
+ #pause .pausebox{padding:10px 16px}
+ #pause .row:has(#pauseBook) .btn{flex-direction:row}
+}
 #options [data-controls]{width:100%}
 @media(max-width:680px){
  #pickControls{width:42px;padding:0;flex:none}
@@ -440,12 +449,14 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 </div></div>
 
 <!-- pause -->
-<div class="sheet" id="pause" style="align-items:center"><div class="pausebox">
+<div class="sheet" id="pause" style="align-items:center"><div class="pausebox" role="dialog" aria-label="Paused">
   <h3 style="text-align:center;font-size:32px">Paused</h3>
-  <button class="go" id="resume">Keep going</button>
+  <button class="go" id="resume" data-icon="play">Resume</button>
   <div class="row"><button class="btn" id="pauseControls" data-controls data-icon="tap">Controls</button>
-    <button class="btn" id="pauseBook" hidden>Trick Book</button></div>
-  <div class="row" style="justify-content:center"><button class="btn" id="restart">Start again</button><button class="btn" id="quit">Menu</button></div>
+    <button class="btn" id="pauseBook" data-icon="skills" hidden>Trick Book</button>
+    <button class="btn" id="pauseCamera" data-icon="camera">Camera</button></div>
+  <button class="btn" id="finishSession" hidden>Finish</button>
+  <div class="row" style="justify-content:center"><button class="btn" id="restart" data-icon="spin">Restart</button><button class="btn" id="quit">Menu</button></div>
 </div></div>
 
 <!-- reset confirm -->
@@ -643,7 +654,10 @@ function pauseGame(){
   const party=!!window.__party?.on();
   $('#pauseBook').hidden=!E()?.tricks?.();
   $('#restart').hidden=party;
-  $('#quit').textContent=party?'End match':'Menu';
+  const free=attempt.play==='free' && !party;
+  $('#finishSession').hidden=!free;
+  $('#finishSession').textContent=attempt.training?'End lesson':'Finish & score';
+  $('#quit').textContent=party?'End match':free?'Leave':'End routine';
   sheet('pause');
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame()});
@@ -700,7 +714,6 @@ addEventListener('message',ev=>{
     return;
   }
   if(m.type==='gym:pause')pauseGame();
-  else if(m.type==='gym:book')openPlayBook();
   else if(m.type==='gym:landed'){
     if(!attempt.training && !labRun && !m.sandbox && !window.__party?.on())window.__daily?.land(m.apparatus,m.name,m.scored!==false && m.clean && !m.fall);
   }
@@ -745,6 +758,11 @@ function openPlayBook(){
   Mastery.open('skills',session);
 }
 $('#pauseBook').onclick=openPlayBook;
+$('#pauseCamera').onclick=()=>{E()?.camera?.();$('#resume').click()};
+$('#finishSession').onclick=()=>{
+  if(attempt?.play!=='free'||window.__party?.on())return;
+  sheet('pause',false);E()?.end?.();frame.focus();
+};
 $('#resume').onclick=()=>{if(!attempt)return;sheet('pause',false);E()?.resume();frame.focus()};
 $('#restart').onclick=()=>{
   if(!attempt||window.__party?.on())return;
