@@ -1,0 +1,48 @@
+#worldCup{
+ margin:auto;padding:0;border:none;border-radius:24px;background:#edf5ff;color:#102455;
+ width:min(440px,94vw);max-height:91dvh;box-shadow:0 8px 0 #092468,0 18px 60px #011132aa;
+}
+#worldCup::backdrop{background:#021438bb}
+#worldCup[open]{display:flex;flex-direction:column}
+#worldCup .wcHero{flex:none;position:relative;isolation:isolate;padding:58px 16px 18px;color:white;background-size:cover;background-position:28% center}
+#worldCup .wcHero button{
+ position:absolute;top:10px;left:12px;height:40px;width:40px;border-radius:50%;background:#fff;
+ display:grid;place-items:center;box-shadow:0 3px 0 #558fd0
+}
+#worldCup .wcHero small{font-size:16px;color:#8af4ff}
+#worldCup h2{font-size:clamp(18px,6vw,26px);line-height:1.1;margin:3px 0 7px;max-width:70%;text-shadow:0 2px 4px #041741}
+#worldCup .wcHero b{font-size:15px;background:#102459;color:#ffdb58;padding:4px 9px;border-radius:20px}
+#worldCup .wcRival{position:absolute;right:0;bottom:0;width:32%;height:96%;display:grid;place-items:end center;z-index:-1}
+#worldCup .wcRival>*{height:100%;width:100%;object-fit:contain;min-height:0}
+#worldCup .wcSteps{display:grid;overflow-y:auto;gap:10px;padding:14px;overscroll-behavior:contain}
+#worldCup [data-stop],#worldCup .wcKit,#worldCup #wcPractice{
+ display:flex;align-items:center;gap:10px;text-align:left;font-size:18px;font-weight:600;line-height:1.1
+}
+#worldCup [data-stop]{
+ min-height:62px;color:#112451;background:#fff;box-shadow:0 3px 0 #9ababf;border-radius:15px;padding:9px 12px
+}
+#worldCup [data-stop]:disabled{color:#426191;background:#d9e9fd;box-shadow:none;opacity:1}
+#worldCup [data-stop]:not(:disabled):not(.wcDone){background:linear-gradient(#ffe977,#ffc62b);box-shadow:0 4px 0 #cc8512}
+#worldCup [data-stop] strong{display:grid;place-items:center;width:34px;height:34px;background:#eff6ff;border-radius:50%;color:#264991}
+#worldCup .wcDone strong{background:#8ef6cc}
+#worldCup [data-stop] span,#worldCup .wcKit span,.venueStep span{flex:1}
+#worldCup [data-stop] small,.venueStep small{display:block;font-size:14px;font-weight:500;margin-bottom:3px}
+#worldCup #wcPractice{padding:10px 16px;justify-content:center;background:#d2e8ff;border-radius:20px;font-size:15px;color:#153682}
+#worldCup .wcKit{flex:none;padding:10px 15px;color:#fff;background:#163679;font-size:16px}
+#worldCup #wcWear{border-radius:18px;background:#ffdb5b;color:#132651;font-size:15px;padding:10px 12px}
+#results #resNext.venueStep{display:flex;align-items:center;gap:6px;background:#ffd944;min-height:54px}
+#resNext.venueStep small{margin:2px 0}
+@media(orientation:landscape) and (max-height:500px){
+ #worldCup[open]{width:min(730px,94vw);display:grid;grid-template-columns:38% 1fr;grid-template-rows:minmax(0,1fr) auto;height:90dvh}
+ #worldCup .wcHero{display:flex;flex-direction:column;justify-content:end;align-items:start;padding:10px}
+ #worldCup .wcRival{height:60%;width:55%;bottom:37%}
+ #worldCup h2{font-size:18px;max-width:100%}
+ #worldCup .wcKit{grid-column:1/-1;padding:5px 15px}
+ #worldCup .wcSteps{padding:10px;gap:7px;align-content:start}
+ #worldCup [data-stop]{min-height:49px;font-size:16px;padding:7px}
+}
+@media(max-width:370px){
+ #worldCup [data-stop]{font-size:16px;padding:6px 8px;min-height:54px}
+ #worldCup .wcHero{padding:48px 10px 12px}
+ #worldCup .wcSteps{gap:8px;padding:10px}
+}

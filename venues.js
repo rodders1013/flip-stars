@@ -11,7 +11,11 @@
     {id:'orbit',name:'Orbit Arena',need:30,sky:['#070f39','#331775','#e26cf1'],carpet:0x2b278d,border:0x2dedff,surround:0x731fb3,
       stands:[0x172265,0x411c81,0x632693,0x82249a],board:['#35126a','#64108f','#27218a','#481687']},
     {id:'city',name:'Victory City',need:75,sky:['#0a1650','#234298','#ff9966'],carpet:0x122986,border:0xffd247,surround:0x253e96,
-      stands:[0x131957,0x2b2f91,0x1b2564,0x344695],board:['#27277f','#92216a','#213965','#d43f45']}
+      stands:[0x131957,0x2b2f91,0x1b2564,0x344695],board:['#27277f','#92216a','#213965','#d43f45']},
+    {id:'grand',name:'Grand Arena',need:110,sky:['#60183d','#ed655d','#ffd4a1'],carpet:0x7d1943,border:0xfed280,surround:0x381341,
+      stands:[0x831844,0xbc2d50,0x562441,0xe07537],board:['#7d1943','#ae2842','#502448','#d05932']},
+    {id:'legends',name:'Hall of Legends',need:148,sky:['#111839','#553370','#ffc157'],carpet:0x272248,border:0xffcd3a,surround:0x0f1327,
+      stands:[0x3b275f,0x635080,0x222243,0xc27b22],board:['#67468b','#191635','#604156','#956320']}
   ];
   // Count individual skills, never repetition, completion flags or exhibition playback.
   const medals=d=>Object.values(d.mastery || {}).filter(m=>m?.won>0).length;
@@ -136,6 +140,33 @@
         for(let j=y+10;j<490;j+=10)for(let k=x+4;k<x+18;k+=6)
           if(rand()<.6)fill(i%2?'#ffd768':'#74d8ff',k,j,3,4);
       }
+    }
+    if(venue.id==='grand'||venue.id==='legends'){
+      const hall=venue.id==='legends',ink=hall?'#20153b':'#571432';
+      for(const x of [375,1143]){
+        glow(x,310,228,'#ffcf4aa8');
+        disc(x,310,107,gradient(220,400,'#fffec4','#ff8f3f'));
+        if(hall)for(let i=0;i<16;i++){
+          const a=i*Math.PI/8;
+          poly('#ffde8b44',x,310,x+Math.cos(a)*355,310+Math.sin(a)*355,
+            x+Math.cos(a+.12)*355,310+Math.sin(a+.12)*355);
+        }
+      }
+      for(let i=0;i<12;i++){
+        const x=i*128,y=307+22*Math.cos(i*Math.PI/3);
+        fill(ink,x-14,y,28,234);fill('#ffd76d',x-18,y,36,7);
+        fill('#f5ab39',x-12,y,3,210);
+        if(hall){
+          fill(ink,x-43,y-19,86,18);
+          poly(ink,x-43,y-19,x-43,y-56,x-18,y-37,x,y-74,x+18,y-37,x+43,y-56,x+43,y-19);
+          disc(x,y-42,7,'#ffcd55');
+        }else{
+          fill(ink,x-2,y-103,4,103);
+          poly(i%2?'#a61843':'#ec5932',x,y-102,x+74,y-81,x,y-63);
+        }
+        for(let k=0;k<32;k++)disc(x+rand()*128,rand()*405,rand()*2.8,'#ffe89d');
+      }
+      fill(ink,0,440);
     }
     // Feather the seam where two copies meet around the cylindrical horizon.
     if(scale===1)for(let i=0;i<24;i++){

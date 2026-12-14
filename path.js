@@ -144,10 +144,11 @@
       '<p>Earn a medal for each new move you land.</p>'+
       '<div class="venueGrid">'+Venues.list.map(v=>{
         const left=v.need-count, name=v.name, selected=v===current;
-        const action=selected?'Selected':left>0?'Learn a move':'Use venue';
+        const chapter=window.Worlds?.label(v.id);
+        const action=selected?(chapter?'Play cup':'Selected'):left>0?'Learn a move':'Use venue';
         return '<button data-venue="'+v.id+'" aria-pressed="'+selected+'">'+
           '<div class="venueArt">'+(v.sky?'<img alt="" src="'+Venues.postcard(v)+'">':Gym.scene(undefined,false))+'</div>'+
-          '<span><b>'+name+'</b><small>'+(left>0?icon('lock',18)+left+(left===1?' more medal':' more medals'):icon('check',20)+'Unlocked')+'</small></span>'+
+          '<span><b>'+name+'</b><small>'+(left>0?icon('lock',18)+left+(left===1?' more medal':' more medals'):icon('check',20)+(chapter||'Unlocked'))+'</small></span>'+
           '<strong>'+action+'</strong></button>';
       }).join('')+'</div>';
     panel.querySelector('header button').onclick=()=>panel.close();
@@ -158,9 +159,11 @@
       panel.close();
       Journey.sync();
       if(choice.need>Venues.medals(Journey.state))return learn();
+      if(choice===current && window.Worlds?.label(choice.id))return Worlds.open(choice.id);
       state().venue=choice.id;
       Journey.save();
       window.__shell.toast(choice.name+' selected');
+      window.Hub?.refresh();
     };
     panel.onclose=()=>panel.remove();
     document.body.append(panel);
