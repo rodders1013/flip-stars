@@ -15,9 +15,9 @@ const FLIPS = [['Back tuck', 1], ['Back pike', 2], ['Full twist', 3]], VAULTS = 
 const STEPS = {
   floor: [S_SALUTE, S_PICK('next flip', FLIPS), { ...S_BEAT('punch'), s: 'Hold to run. Tap on green to spring off the floor.' }, S_LAND, S_BAL],
   vault: [S_PICK('vault', VAULTS), { ...S_BEAT('jump'), s: 'Hold to sprint. Tap on green at the board, then again at the table.' }, S_LAND],
-  pommel: [S_PICK('routine', ROUTINES), { ...S_BEAT('kick'), s: 'Tap to start. Tap on green each circle to keep spinning.' }],
+  pommel: [S_PICK('routine', ROUTINES), { k:'motion',t:'Keep circling',s:'Circle the movement stick. On Easy or Normal, holding a side helps too.' }],
 };
-for (const a of ['rings', 'pbars', 'highbar']) STEPS[a] = [S_PICK('routine', ROUTINES), { ...S_BEAT('kick'), s: 'Tap to jump up. Tap on green to kick each swing.' }, S_BAL, S_LAND];
+for (const a of ['rings', 'pbars', 'highbar']) STEPS[a] = [S_PICK('routine', ROUTINES), { k:'motion',t:'Build your swing',s:'Rock the stick with the glow. On Easy or Normal, hold a side for help.' }, S_BAL, S_LAND];
 
 /* controls thread: Free Play tricks lessons (swipe/circle, tuck/pike/layout, balloons, Crazy button, left-handed). A few seconds each. */
 const TRICKS = [
@@ -48,7 +48,11 @@ document.body.append(css);
 let steps = [], i = 0, onEnd = null, cleanup = null, appK = 'floor';
 function render() {
   cleanup?.(); cleanup = null;
-  const st = steps[i];
+  let st = steps[i];
+  if(st.k==='motion' && window.GamePadUI?.prefs().mode==='gestures')
+    st={...S_BEAT('swing'),s:appK==='pommel'?'Tap on green to spin.':'Tap on green to swing higher.'};
+  if(st.k==='beat' && appK==='vault' && window.GamePadUI?.prefs().mode!=='gestures')
+    st={...st,s:'Push the stick right to sprint. Tap Board, then hold Table.'};
   $('#tutApp').innerHTML = appK === 'tricks' ? TAPP.svg + `<b>${TAPP.n}</b>` : SH.appSvg(appK) + `<b>${SH.APP[appK].n}</b>`; /* controls thread: tricks header */
   $('#tutDots').innerHTML = steps.map((_, j) => `<i class="${j === i ? 'on' : j < i ? 'ok' : ''}"></i>`).join('');
   $('#tutT').textContent = st.t; $('#tutS').textContent = st.s; $('#tutFb').textContent = '';
@@ -62,6 +66,37 @@ const PAD = (label) => `<button class="tpad" id="tpad"><span>${label}</span></bu
 
 const WIDGET = {
   tap(el) { el.innerHTML = PAD('TAP'); $('#tpad').onpointerdown = e => { e.preventDefault(); win('Great! The judges wave back.'); }; },
+  motion(el) {
+    const circle=appK==='pommel', directions=circle?['right','down','left','up']:['right','left','right'];
+    el.innerHTML='<div class="tMotion" role="group" aria-label="Movement stick">'+
+      ['left','up','right','down'].map((dir,j)=>'<button aria-label="'+dir+'" data-side="'+dir+'" style="--turn:'+((j-2)*90)+'deg">'+window.icon('next',28)+'</button>').join('')+'</div>';
+    const stick=el.firstChild, buttons=Array.from(stick.children);
+    let step=0, pointer;
+    const mark=()=>buttons.forEach(b=>b.classList.toggle('lit',b.dataset.side===directions[step]));
+    const push=side=>{
+      if(side!==directions[step])return;
+      step++;
+      mark();
+      if(step===directions.length)win(circle?'Smooth circle!':'Great swing! Try a trick on the other wheel.');
+      else miss('Keep going · '+step+' / '+directions.length);
+    };
+    mark();
+    buttons.forEach(b=>b.onclick=e=>{if(e.detail===0)push(b.dataset.side)});
+    const slide=e=>{
+      if(pointer!==e.pointerId)return;
+      const r=stick.getBoundingClientRect(), x=e.clientX-r.left-r.width/2, y=e.clientY-r.top-r.height/2;
+      if(Math.hypot(x,y)<r.width*.15)return;
+      push(Math.abs(x)>Math.abs(y)?x>0?'right':'left':y>0?'down':'up');
+    };
+    stick.onpointerdown=e=>{
+      e.preventDefault();
+      pointer=e.pointerId;
+      stick.setPointerCapture(pointer);
+      slide(e);
+    };
+    stick.onpointermove=slide;
+    stick.onpointercancel=stick.onpointerup=()=>{pointer=null};
+  },
   beat(el) {
     el.innerHTML = `<div class="tring" id="tring"></div>` + PAD('TAP');
     const P = 1700; let t0 = performance.now(), raf, hits = 0;

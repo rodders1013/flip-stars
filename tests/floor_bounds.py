@@ -76,6 +76,46 @@ HOOK = """window.__game = {embed, boundary(go, follow, strip) {
   for (let i=0; i<500; i++) tick();
   check(G.landed.length===expected+1 && G.landed.at(-1).id==='jump', 'stale queue');
   paused=true;
+}, approach(app,side,corner){
+  const original=GamePadUI.motion;
+  let x=0;
+  GamePadUI.motion=()=>({x,y:0});
+  const run=n=>{for(let i=0;i<n;i++)tick()};
+  try {
+    embed.start({apparatus:app,mode:'arcade',difficulty:'easy',play:'free',sound:false});
+    for(let i=0;i<550;i++){
+      if(G.onTap || G.onPress){press('main',true);press('main',false)}
+      tick();
+    }
+    if(app==='vault'){
+      eventPad.action(0,'',true);eventPad.action(0,'',false);
+      x=1;
+      run(120);
+      if(G.phase!=='run' || G.pass2.speedK<.99 || input.main)throw Error('Sprint failed or pressed tuck');
+      for(let i=0;i<1600 && G.pass2?.live;i++){
+        if(beat&&!beat.done&&G.time+DT>=beat.at){
+          if(G.pass2.boardGraded)eventPad.action(2,'',true);
+          else {eventPad.action(0,'',true);eventPad.action(0,'',false)}
+        }
+        if(G.pass2.tookOff && input.main && canOpen(GY.st.livePe))eventPad.action(2,'',false);
+        tick();
+      }
+      if(!G.vault?.landed || G.vault.void)throw Error('Vault failed');
+      return;
+    }
+    x=side;
+    run(corner?1100:160);
+    const pos=uOf(GY.com().p[2])*side;
+    if(pos<1 || G.landed?.length)throw Error('Running failed or awarded points');
+    if(corner){
+      if(pos<line.len-.9 || fs*GY.facing!==-side || !floorPad.idle())throw Error('Missed turn');
+    }else{
+      if(!approachGuide()?.running || !floorPad.action(0,'',true))throw Error('No jump from jog');
+      x=0;
+      run(550);
+      if(G.landed?.length!==1 || !G.landed[0].success)throw Error('Jump missed');
+    }
+  } finally {GamePadUI.motion=original;paused=true}
 }};"""
 
 html = Path('floor.html').read_text().replace('window.__game = { embed };', HOOK)
@@ -94,5 +134,8 @@ with sync_playwright() as w:
                  (1, 'side', True), (-1, 'inward', False)]:
         page.evaluate('args=>__game.boundary(...args)', case)
         print('Passed', case)
+    for case in [('floor',1,True), ('floor',-1,True), ('floor',1,False), ('floor',-1,False), ('vault',1,False)]:
+        page.evaluate('args=>__game.approach(...args)', case)
+        print('Passed approach', case)
     assert not errors, errors
     browser.close()

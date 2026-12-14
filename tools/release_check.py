@@ -32,7 +32,7 @@ def check():
     for suite in sorted(Path('tests').glob('*.mjs')):
         run('node',str(suite))
     if options.browser:
-        for suite in ('saves','update','path','worlds','rivals','club','sets','play_guide','studio','progress','rematch','locker','controls','floor_bounds','fliprush','gesture_combos','gesture_drills','all_moves'):
+        for suite in ('saves','update','path','worlds','rivals','club','sets','play_guide','studio','progress','rematch','locker','controls','movement','live_swing','floor_bounds','fliprush','gesture_combos','gesture_drills','all_moves'):
             run(sys.executable,'-B','tests/'+suite+'.py')
     print('Release checks passed')
 

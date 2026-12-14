@@ -1,7 +1,7 @@
 // Shared action pad. A direction can be held or tapped once before a skill.
 (() => {
   const key='fs-pad-v1', modes=['buttons','gestures','balloons'];
-  const defaults={mode:'buttons',lefty:false,size:100,opacity:95,grip:true,landing:true,hints:true};
+  const defaults={mode:'buttons',lefty:false,size:100,opacity:95,grip:true,landing:true,hints:true,haptics:false};
   function read(){
     try {
       const old=localStorage.getItem('fs-rush-control');
@@ -44,18 +44,18 @@
       dialog.setAttribute('aria-labelledby','padTitle');
       dialog.innerHTML='<form method="dialog"><header><h2 id="padTitle">Controls</h2><button value="cancel">Cancel</button></header>'+
         '<fieldset><legend>Play style</legend>'+modes.map((v,i)=>'<label><input type="radio" name="mode" value="'+v+'"><span>'+['Wheel','Gestures','Balloons'][i]+'</span></label>').join('')+'</fieldset><p id="padHelp"></p>'+
-        [['lefty','Actions on the left'],['grip','Help me grip'],['landing','Help me land'],['hints','Show move tips']].map(([name,title])=>'<label>'+title+'<input type="checkbox" name="'+name+'"></label>').join('')+
+        [['lefty','Actions on the left'],['grip','Help me grip'],['landing','Help me land'],['hints','Show move tips'],['haptics','Vibrate on perfect timing']].map(([name,title])=>'<label>'+title+'<input type="checkbox" name="'+name+'"></label>').join('')+
         '<p>Assists apply in supported practice modes. Competition rules stay the same.</p>'+
         '<label>Control size<input name="size" type="range" min="85" max="115" step="5"><output></output></label>'+
         '<label>Opacity<input name="opacity" type="range" min="50" max="100" step="5"><output></output></label>'+
-        '<details><summary>Keyboard &amp; controller</summary><p>Use arrows or WASD to choose a direction. Press 1, 2, 3 for moves and Space for Hold. On a standard gamepad use the left stick or D-pad, A, X, B and the right trigger.</p></details>'+
+        '<details><summary>Keyboard &amp; controller</summary><p>Move with arrows or WASD. Press 1, 2, 3 and Space for the four wheel actions. On a standard gamepad use the left stick or D-pad, A, X, B and the right trigger.</p></details>'+
         '<footer><button type="reset">Reset</button><button value="save">Done</button></footer></form>';
       document.body.append(dialog);
       const f=dialog.querySelector('form');
       function refresh(){
         for(const el of f.querySelectorAll('input[type=range]'))el.nextElementSibling.value=el.value+'%';
         dialog.querySelector('p').textContent=({
-          buttons:'Slide from the centre to a move, or tap it. Use the arrows for more moves.',
+          buttons:'Use the stick to move. Slide or tap the wheel for tricks. Switch changes the moves.',
           gestures:'Swipe up to jump. Draw a circle to flip.',
           balloons:'Tap a balloon to perform its move.'
         })[f.elements.mode.value];
@@ -92,20 +92,29 @@
     keys.forEach(k=>k.classList.remove('pressed'));
     api?.reset?.();
   }
+  const neutral={x:0,y:0};
+  function motion(){
+    return visible && !isOpen() ? Array.from(arrows.values()).at(-1) || neutral : neutral;
+  }
   function choose(){
-    dir=Array.from(arrows.values()).at(-1)?.value||latched;
+    const current=motion();
+    dir=current.value===undefined ? latched : api.moving?.(current.value)?'':current.value;
     paint();
   }
-  function aim(id,value){
+  function aim(id,value,x,y){
     const prior=arrows.get(id);
-    if(prior?.value===value)return;
-    arrows.set(id,{value,used:false});
+    x??=value==='left'?-1:value==='right'?1:0;
+    y??=value==='up'?-1:value==='down'?1:0;
+    if(prior?.value===value){prior.x=x;prior.y=y;return;}
+    latched='';
+    arrows.set(id,{value,x,y,used:!!prior?.used || !!prior?.value,start:prior?.start??performance.now()});
     choose();
   }
   function unAim(id,tap=false){
     const a=arrows.get(id);
     if(!a)return;
-    latched=tap&&!a.used&&a.value!==latched?a.value:'';
+    const quick=performance.now()-a.start<170;
+    latched=tap&&!a.used&&(!api.moving?.(a.value) || quick && api.flick?.())?a.value:'';
     arrows.delete(id);choose();
   }
   function hit(id,i){
@@ -133,7 +142,7 @@
     if(id==='Space' && e.target.closest?.('button') && !ui.contains(e.target))return;
     e.stopImmediatePropagation();e.preventDefault();
     if(e.repeat)return;
-    if(id in dkeys)down?aim(id,dkeys[id]):unAim(id);
+    if(id in dkeys)down?aim(id,dkeys[id]):unAim(id,!!api.moving?.(dkeys[id]));
     else down?hit(id,akeys[id]):lift(id);
   }
   let connected=false;
@@ -185,8 +194,24 @@
     return 'jump';
   };
 
+  let lastPulse=false;
+  function light(){
+    const guide=api.guide?.();
+    const direction=prefs.hints && guide?.dir || '';
+    if(pad.dataset.glow!==direction)pad.dataset.glow=direction;
+    const power=Math.max(0,Math.min(100,Math.round((guide?.power||0)*100)));
+    if(power!==lastPower){pad.style.setProperty('--power',power+'%');lastPower=power;}
+    const pulse=guide?.pulse>0;
+    if(pulse!==lastPulse){
+      pad.classList.toggle('pumped',pulse);
+      if(pulse && guide.quality>=.99 && prefs.haptics)navigator.vibrate?.(18);
+      lastPulse=pulse;
+    }
+  }
+  let lastPower=-1;
   function paint(){
     if(!visible)return;
+    light();
     const names=api.labels(dir);
     const next=api.queued?.() || '';
     if(queue.textContent!==next)queue.textContent=next;
@@ -208,13 +233,13 @@
         btn.dataset.move=label;
         btn.dataset.long=String(label.length>7);
         btn.querySelector('strong').textContent=label;
-        const icon=/hold|grip|balance|tap|start|salute|kick|board|table|sprint/i.test(label) ? window.icon('tap',26) : poseSVG(poses[art(label)]);
+        const icon=label==='Switch'?window.icon('next',26):/hold|grip|balance|tap|start|salute|kick|board|table|sprint/i.test(label) ? window.icon('tap',26) : poseSVG(poses[art(label)]);
         btn.querySelector(':scope > svg').outerHTML=icon;
       }
       if(btn.disabled!==!label)btn.disabled=!label;
     });
     for(const b of directions){
-      const on=b.dataset.dir===dir;
+      const on=b.dataset.dir===(motion().value??dir);
       if(b.classList.contains('picked')!==on){b.classList.toggle('picked',on);b.setAttribute('aria-pressed',on);}
     }
     const text=prefs.hints?api.hint?.()||'':'';
@@ -285,17 +310,20 @@
     queue=ui.querySelector('.padQueue');
     tip=ui.querySelector('.padTip');pad=ui.querySelector('.padStick');
     const capture=e=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture(e.pointerId)};
+    function steer(e){
+      const r=pad.getBoundingClientRect(),x=e.clientX-r.x-r.width/2,y=e.clientY-r.y-r.height/2;
+      const radius=Math.hypot(x,y);
+      if(radius<r.width*.13)return aim(e.pointerId,'');
+      const d=Math.abs(x)>Math.abs(y)?x<0?'left':'right':y<0?'up':'down';
+      const scale=Math.max(radius,r.width*.32);
+      aim(e.pointerId,d,x/scale,y/scale);
+    }
     pad.onpointerdown=e=>{
       if(e.button!==0)return;
       capture(e);
-      aim(e.pointerId,e.target.closest('button')?.dataset.dir||'');
+      steer(e);
     };
-    pad.onpointermove=e=>{
-      if(!arrows.has(e.pointerId))return;
-      const r=pad.getBoundingClientRect(),x=e.clientX-r.x-r.width/2,y=e.clientY-r.y-r.height/2;
-      const d=Math.hypot(x,y)<r.width*.13?'':Math.abs(x)>Math.abs(y)?x<0?'left':'right':y<0?'up':'down';
-      aim(e.pointerId,d);
-    };
+    pad.onpointermove=e=>{if(arrows.has(e.pointerId))steer(e)};
     pad.onpointerup=e=>unAim(e.pointerId,true);
     pad.onlostpointercapture=pad.onpointercancel=e=>unAim(e.pointerId);
     for(const b of directions)b.onclick=e=>{if(!e.detail){latched=b.dataset.dir;choose()}};
@@ -322,5 +350,5 @@
     }
     apply(prefs);padFrame();
   }
-  window.GamePadUI={mount,balance:()=>balance,direction:()=>dir,prefs:()=>prefs,open,isOpen,set,reset};
+  window.GamePadUI={mount,motion,balance:()=>balance,direction:()=>dir,prefs:()=>prefs,open,isOpen,set,reset};
 })();

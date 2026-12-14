@@ -90,6 +90,14 @@
         return launch ? combo(line.index) : tile('data-combo="'+line.index+'"',icon('endless',48),line.title,
           line.id==='air-link'?(gestures()?'Up next · Swipe up, circle, swipe right':'Up next · Jump, flip, tumble'):'Up next · Floor combo','sc-first');
       if(!event)continue;
+      // Learn to generate momentum before attempting a release.
+      if(event==='highbar'){
+        const swing=Mastery.lessons(event).find(m=>['hbSwing','hbGiant'].includes(m.id) && unfinished(event,m));
+        if(swing){
+          const title=swing.id==='hbSwing'?'Build your swing':'Giant swing';
+          return launch ? skill(event,swing.id,title) : tile('data-skill="'+swing.id+'" data-event="highbar"',icon('swing',48),title,'Up next · High bar','sc-first');
+        }
+      }
       const [move,title]=drills[event];
       if(!done.has(key(event,'technique',move)))
         return launch ? technique(event) : tile('data-drill="'+event+'"',icon('technique',48),title,'Up next · '+shell().APP[event].n,'sc-first');
@@ -112,7 +120,7 @@
   function home(){
     const replay=done.has(intro);
     const first=tile('data-hub="first" id="quickFlip"',icon('spin',48),'First flip',
-      gestures()?'Swipe up to jump. Circle to flip.':'Use the wheel to land a back flip.',replay?'':'sc-first');
+      gestures()?'Swipe up to jump. Circle to flip.':GamePadUI.prefs().lefty?'Right to move · Left wheel for tricks':'Left to move · Right wheel for tricks',replay?'':'sc-first');
     return (replay?nextLesson():first)+
       tile('data-school="skill"',icon('training'),'Skill School','Pick any move, from Beginner to Elite.')+
       tile('data-school="combo"',icon('endless'),'Combo Training',gestures()?'Link swipes and circles on Floor.':'Link moves on Floor.')+
@@ -128,7 +136,8 @@
       const row=moves.filter(move=>move.level===level);
       const total=row.filter(move=>!unfinished(app,move)).length;
       const cards=row.map(move=>{
-        const {id,title,tier}=move;
+        const {id,tier}=move;
+        const title=id==='hbSwing'?'Build your swing':move.title;
         const badge=tier!=='Start'?icon(tier==='Diamond'?'diamond':'medal',20)+tier:
           move===suggested?'Up next':unfinished(app,move)?'':icon('check',20)+'Done';
         return `<button class="sc-move" data-skill="${id}">${icon('play',21)}<b>${title}</b><span>${badge}</span></button>`;

@@ -146,3 +146,10 @@ body.pad-active.lefty #tray:has(> button:only-child){
     left:max(var(--sal,0px),10px);right:max(var(--sar,0px),10px)
   }
 }
+.padStick{position:relative}
+.padStick:after{content:"";position:absolute;inset:-3px;border-radius:50%;pointer-events:none;background:conic-gradient(#61fadc var(--power,0%),transparent 0);mask:radial-gradient(closest-side,transparent 93%,#000 94%);-webkit-mask:radial-gradient(closest-side,transparent 93%,#000 94%)}
+#gymPad .padStick[data-glow=right] [data-dir=right],
+#gymPad .padStick[data-glow=left] [data-dir=left],
+#gymPad .padStick[data-glow=up] [data-dir=up],
+#gymPad .padStick[data-glow=down] [data-dir=down]{background:#6dfedf;color:#0d2754;box-shadow:0 0 0 2px white,0 0 17px #53fbd9}
+#gymPad .padStick.pumped [data-dir=""]{background:#75ffcb;box-shadow:0 0 20px #63ffdd,inset 0 -4px #23ae9c}

@@ -250,7 +250,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 <div id="sheet" class="ovl" hidden><div class="card"><div id="sheetBody"></div><div id="sheetBtns"><button id="again">Go again</button><button id="toMenu">Menu</button></div></div></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script src="gymsound.js"></script>
-<script src="venues.js"></script><script src="freestyle.js"></script><script src="perf.js"></script><script src="icons.js"></script><script src="controls.js"></script><script src="airtime.js"></script><script src="studio-run.js"></script><script src="training.js"></script><script src="coach.js"></script><script src="signatures.js"></script><script src="play-guide.js"></script><script type="module">
+<script src="venues.js"></script><script src="freestyle.js"></script><script src="perf.js"></script><script src="icons.js"></script><script src="horse-motion.js"></script><script src="controls.js"></script><script src="airtime.js"></script><script src="studio-run.js"></script><script src="training.js"></script><script src="coach.js"></script><script src="signatures.js"></script><script src="play-guide.js"></script><script type="module">
 import * as GYM2 from './gymnast.js';
 import { buildHall } from './arena-hall.js';
 import { createGymnastView } from './gymnast-view.js';
@@ -1932,6 +1932,7 @@ function newRun2() {
   GY = GYM2.createGymnast(RAPIER, W2, { mode: modeKey, modeOverrides: selection.physics, stopAtStand: stopFloorQueue, position: AP ? AP.start : [0, 0, 0], heading: 0 });
   if (AP && AP.use) GY[AP.use[0]](AP.use[1]);
   installApparatus(GY);
+  if(APP==='pbars')installSupportMotion(GY.kit);
   MOVESMOD.installMoves(GY, GYM2.POSES);
   // the moves thread's extra skills.js entries, so D scores value them
   for (const app in MOVESMOD.LIB_EXTRA) for (const s of MOVESMOD.LIB_EXTRA[app]) if (SKILLS[app] && !SKILLS[app].some(x => x.id === s.id)) SKILLS[app].push(s);
@@ -1955,14 +1956,17 @@ function steadyHold(steer, easy) {
   const balance = travel <= 0 ? 0 : Math.sign(steer) * travel * (.5 + .5 * travel);
   return { balance, steady: easy ? 1 : .65 };
 }
+function stickBalance(){
+  const slide=GamePadUI.balance();
+  return Math.abs(slide)>.08 ? slide : GamePadUI.motion().x*.65;
+}
 function holdInput() {
-  if(eventPad.active() || Training.drill){
+  if(eventPad.active() || scriptedPad()){
     // Give beginners a moment to move from the skill sector to the centre.
     if(!competition && modeKey==='arcade' && selection.difficulty!=='normal' &&
         ((G.pass2?.holding && G.pass2.holdT<.48) || (G.hold2?.on && G.hold2.t<.48)) && !input.main)return {};
     if (!drillGestures()) {
-      const dir=window.GamePadUI.direction?.();
-      dragX=dir==='left'?-0.65:dir==='right'?0.65:GamePadUI.balance();
+      dragX=stickBalance();
     }
   }
   if (modeKey === 'realistic') return { balance: input.main ? dragX : 0.7 * (GY.st.wobble || 0) }; /* live-play */
@@ -2047,7 +2051,63 @@ function liveGlow() {
   const on = pe != null && modeKey !== 'realistic' && held && canOpen(pe);
   if (pe != null || !(typeof LB !== 'undefined' && LB && GY.st.phase === 'liveSwing')) { if (on !== m.classList.contains('letgo')) m.classList.toggle('letgo', on); document.body.classList.toggle('letgo', on); }
 }
+// Read physical travel, never a latched direction used for picking a trick.
+// The approach owns no main-button presses. A running thumb cannot hold a
+// tuck or accidentally time the board and table.
+function sprintPressure(){
+  const x=(GamePadUI.motion?.()?.x || 0)*(G.runSide||1);
+  return x>.25 ? x : 0;
+}
+function approachGuide(){
+  if(APP==='vault'||G.runSide){
+    const dir=G.runSide===-1?'left':'right';
+    if(G.phase==='ready')return {dir,power:0,pulse:0,quality:0};
+    const P=G.pass2;
+    if(P?.live && !P.inSalto && GY.st.phase==='run')return {dir,power:P.speedK,pulse:0,quality:P.speedK};
+  }
+  if(APP==='floor' && G?.stride && GY.st.skill==='jogBack' && !GZ.returning){
+    const power=Math.min(1,Math.abs(GY.com().v[2])/4.3);
+    return {dir:G.stride>0?'right':'left',power,pulse:0,quality:power,running:true};
+  }
+}
+function approachTick(){
+  if(G.runSide && G.phase!=='ready' && G.phase!=='run')G.runSide=0;
+  if(APP==='vault'||G.runSide){
+    if(G.phase==='ready' && G.onPress && sprintPressure())G.onPress();
+    return;
+  }
+  if(APP!=='floor'||G.phase!=='freeLive'||Training.active||BL.on||floorStyle()!=='buttons')return;
+  const x=GamePadUI.motion?.()?.x || 0;
+  const side=Math.abs(x)>.3?Math.sign(x):0;
+  if(G.stride && !GY.busy){
+    const edge=G.stride;
+    G.stride=0;
+    if(uOf(GY.com().p[2])*edge>line.len-cornerInset-.55 && GY.facing*fs===edge){
+      G.edgeLock=edge;
+      GY.stepToCorner((edge*(line.len-cornerInset)-fo)*fs,-edge*fs);
+      return;
+    }
+  }
+  if(GY.st.skill!=='jogBack')G.stride=0;
+  if(G.edgeLock && side===G.edgeLock)return;
+  G.edgeLock=0;
+  if(!side || G.walkDir!==side){
+    G.walkDir=side;
+    G.walkAt=G.time+.17;
+  }
+  if(!side||G.time<G.walkAt||GY.busy||!floorPad.idle()||floorPad.holding())return;
+  const u=uOf(GY.com().p[2]);
+  const target=side*(line.len-cornerInset);
+  if((target-u)*side<.25)return;
+  G.stride=side;
+  GY.jogTo((target-fo)*fs,side*fs,()=>{
+    const pace=side*(GamePadUI.motion?.()?.x||0);
+    return pace>.3 ? pace : 0;
+  });
+}
 function tick2() {
+  if(APP==='pommel' && GamePadUI.prefs().mode==='buttons')horseTick();
+  approachTick();
   if (G.passTick) G.passTick();
   liveGlow();
   GY.step(); W2.step();
@@ -2231,7 +2291,8 @@ function stPass2(s) {
 function readyRun2(s, choice) {
   if (choice.dance) return readyDance2(s, choice);
   G.phase = 'ready';
-  prompt('HOLD', `<b>${choice.label}</b><br>Hold to run · tap when the ring closes`);
+  G.runSide=fs;
+  prompt('HOLD', `<b>${choice.label}</b><br>Hold ${fs<0?'left':'right'} to run · tap on the ring`);
   G.onPress = () => {
     G.onPress = null; G.phase = 'run';
     const P = G.pass2 = { s, choice, salto: choice.salto, before: choice.moves[choice.moves.length - 1] || 'run', live: true, t0: G.time,
@@ -2239,7 +2300,8 @@ function readyRun2(s, choice) {
     const vmax = modeKey === 'crazy' ? 8 : 7;
     G.passTick = () => {
       if (GY.st.skill === 'run') {
-        P.speed = input.main ? Math.min(vmax, P.speed + 4 * DT) : Math.max(4.5, P.speed - 2 * DT);
+        const drive = input.main ? 1 : sprintPressure();
+        P.speed = drive ? Math.min(vmax, P.speed + 4 * drive * DT) : Math.max(4.5, P.speed - 2 * DT);
         P.speedK = (P.speed - 4.5) / (vmax - 4.5);
         setPower(P.speedK);
       } else setPower(-1);
@@ -2560,6 +2622,28 @@ function apPlace() {
 }
 function apRoutine() { return [{ kind: 'salute2', label: 'Salute' }, { kind: 'app2', label: 'Routine' }, { kind: 'finish2', label: 'Finish' }]; }
 const apLib = () => Object.fromEntries([...SKILLS[APP], ...(movesExtra('skills')?.[APP] || [])].map(s => [s.id, s]));
+function horseGuide(){
+  if(APP!=='pommel' || !G?.horseMotion)return;
+  const active=G.phase==='swing' && G.pass2?.live && Number.isFinite(GY.st.circlePhi);
+  const phi=active?GY.st.circlePhi:G.time*5;
+  return G.horseMotion.guide(G.time,phi*(G.pass2?.winding||1));
+}
+function horseTick(){
+  const stick=G.horseMotion ||= new HorseMotion(competition?'expert':selection.difficulty);
+  const fresh=stick.sample(G.time,GamePadUI.motion());
+  // Require a new touch for each unqueued set. Holding the stick must
+  // never replay the same series indefinitely.
+  if(G.phase==='waitTap' && fresh && eventPad.active())G.onTap?.();
+  if(G.phase==='salute')stick.fromSalute=stick.held;
+  if(G.phase==='choose' && eventPad.active()){
+    if(fresh || stick.fromSalute && stick.held)G.padCards?.[5]?.go();
+    stick.fromSalute=false;
+  }
+  if(G.phase==='ready' && stick.held && G.onPress)G.onPress();
+  if(G.phase!=='swing' || !beat || beat.done || G.time+DT<beat.at)return;
+  const grade=stick.grade(G.time);
+  if(grade)beatPress(grade);
+}
 function stApp2() {
   const lib = apLib();
   const all = [...APP_ROUTINES[APP], ...(movesExtra(APP) || [])].filter(r => eligible(r) && (!careerRun || !r.on || r.on === (AP && AP.mush ? 'mush' : 'horse')));
@@ -2581,6 +2665,84 @@ function fitPommel(on){
   newRun2();
   apPlace();
 }
+// A support swing is movement. Leave the skill queue empty so a trick can
+// take over at once without scoring each pass through the bottom.
+function installSupportMotion({st,queue,idles,supportTick,pb}){
+  idles.support=function*(){
+    st.phase='support';
+    while(!queue.length){
+      const P=G.pass2;
+      const r=P?.free && P.live && !P.salto && P.motion;
+      const sw=supportTick(r ? r.drive : 0);
+      if(r){
+        r.power=Math.min(1,pb.A/1.45);
+        // Positive support angle moves the legs behind the shoulders.
+        const next=sw.cs>0?-1:1;
+        if(next!==r.side)r.pushed=false;
+        r.side=next;
+      }
+      yield;
+    }
+    return 'support';
+  };
+}
+function barGuide(){
+  if(!G || !['hbar','pbars','rings'].includes(APP))return;
+  const P=G.pass2;
+  if(G.phase==='ready')return {dir:'right',power:0,pulse:0,quality:0};
+  if(!P?.live || P.holding || P.inSalto || GY.st.phase==='liveSwing')return;
+  const r=P.motion;
+  if(!r)return;
+  const side=beat?.swingSide && !beat.done ? beat.swingSide : r.side;
+  return {dir:side<0?'left':side>0?'right':'',power:r.power,
+    pulse:Math.max(0,1-(G.time-r.hit)/.26),quality:r.quality};
+}
+function barMotionTick(){
+  if(!['hbar','pbars','rings'].includes(APP))return;
+  const {x}=GamePadUI.motion();
+  const side=Math.abs(x)>.32?Math.sign(x):0;
+  if(side && G.phase==='ready' && G.onPress)G.onPress();
+  const P=G.pass2;
+  if(!P?.live || P.holding || P.inSalto || GY.st.phase==='liveSwing')return;
+  const expert=modeKey==='realistic' || competition;
+  const easy=selection.difficulty==='easy' && !expert;
+  const buffer=expert ? .10 : easy ? .40 : .25;
+  const r=P.motion ||= {side:0,last:0,drive:0,power:0,quality:0,hit:-1,edge:-1};
+  if(side && r.last!==side){
+    r.edge=G.time;
+    r.intent=side;
+  }
+  r.last=side;
+  if(APP==='pbars' && P.free && !GY.busy && GY.st.phase==='support'){
+    // One push per half swing. Repeating taps cannot add more power.
+    if(side && r.edge===G.time && !r.pushed && G.time-r.hit>.36){
+      r.pushed=true;
+      r.quality=r.side===side ? 1 : .6;
+      r.hit=G.time;
+    }
+    const power=G.time-r.hit<.85 ? r.quality : side && !expert ? .65 : 0;
+    const target=power*1.45;
+    r.drive+=Math.max(-DT*(easy ? .55 : .9),Math.min(DT*1.4,target-r.drive));
+    return;
+  }
+  if(!beat || beat.done || P.salto===P.cur)return;
+  if(!beat.swingSide)beat.swingSide=APP==='pbars'?-1:Math.sign(GY.com().v[2])||1;
+  const dt=G.time-beat.at;
+  if(dt<0)return;
+  // Keep early pushes until the bottom, even when the thumb has already
+  // returned to neutral. A held direction can only earn assisted power.
+  const edge=r.edge-beat.at;
+  const active=edge>=-buffer && edge<=beatWin()[2];
+  if(!active && (expert || !side))return;
+  const q=!active ? .65 : r.intent!==beat.swingSide ? .6 :
+    Math.abs(edge)<=beatWin()[0] ? 1 : Math.abs(edge)<=beatWin()[1] ? .85 : .6;
+  const grade={q,label:q===1?'PERFECT':q>=.8?'GOOD':'SWING',cls:q>=.8?'good':'ok'};
+  if(beatPress(grade)){
+    r.hit=G.time;
+    r.power=r.quality=P.kickQ;
+    r.edge=-1;
+  }
+}
 function apReady(choice) {
   fitPommel(choice.on);
   G.phase = 'ready';
@@ -2601,9 +2763,14 @@ function apReady(choice) {
     const dOpts = {};
     Object.defineProperty(dOpts, 'input', { get: () => playerIn }); /* live-play: no auto-open in Fun */
     const moves = choice.moves.map(m => m.id === 'mrCircles' ? { ...m, id: AP.circles } : m).map(m => APP_HOLDS.has(m.id) ? { id: m.id, opts: { hold: 2, wobble: wob, input: holdIn, ...m.opts } } : { id: m.id, opts: { kick, ...m.opts } });
+    if(APP==='pommel' && G.horseMotion?.held){
+      P.winding=Math.sign(G.horseMotion.arc || G.horseMotion.x) || 1;
+      for(const move of moves)move.opts.dir=P.winding;
+    }
     GY.perform(...(APP_MOUNT[APP] ? [APP_MOUNT[APP]] : []), ...moves, ...(choice.dis ? [{ id: choice.dis, opts: dOpts }] : []));
     if (!choice.dis) P.judged = true;
-    prompt(APP === 'pommel' ? 'TAP' : 'KICK', APP === 'pommel' ? 'One tap per circle as the ring closes' : 'Tap as the ring closes to <b>kick</b>', 'main');
+    if(APP==='pommel' && GamePadUI.prefs().mode==='buttons')prompt('CIRCLE',competition || selection.difficulty==='expert'?'Circle the stick':'Circle the stick or hold');
+    else prompt(APP === 'pommel' ? 'TAP' : 'SWING', APP === 'pommel' ? 'One tap per circle as the ring closes' : 'Rock the stick · Follow the glow', 'main');
     G.passTick = () => { /* live-play: a dismount nobody holds is not committed: no press from its start to 0.35 s after letting go of the bar = crash */
       if (P.inSalto && input.main) P.flyPress = true;
       if (P.inSalto && P.tookOff && !P.flyPress && !P.noCommit && modeKey !== 'crazy' && G.time - (P.toT || G.time) > 0.35 && !GY.st.ragdoll) { P.noCommit = true; GY.fall('no commit'); flash('Hold blue for the dismount!', 'bad'); }
@@ -2625,7 +2792,7 @@ function app2Event(ev) {
     P.cur = ev.id; P.elKicks = 0; P.elCues = 0; /* live-play: kicks counted per element */
     if (ev.id === P.salto) { cancelPendingKick(P); P.inSalto = true; P.holding = false; prompt('HOLD', '<b>Hold</b> to spin · <b>Release</b> to land', 'main'); }
   } else if (ev.type === 'cue') {
-    if ((ev.what === 'kick' || ev.what === 'circle') && ev.in < 2 && !P.inSalto && !P.holding) { P.kicks++; P.elCues = (P.elCues || 0) + 1; setBeat(ev.in, q => { P.kickQ = q; if (q >= 0.3) P.elKicks = (P.elKicks || 0) + 1; if (q < 0.3) P.kickMiss++; /* live-play: kicks nobody taps let the swing die and he comes off */ P.missRun = q <= 0 ? (P.missRun || 0) + 1 : q < 0.3 ? (P.missRun || 0) + 0.5 : 0; if (modeKey !== 'crazy' && P.missRun >= (modeKey === 'realistic' ? 2 : 3) && !GY.st.ragdoll) { P.missRun = 0; GY.clearQueue(); GY.fall('no swing'); flash(APP === 'pommel' ? 'Lost the rhythm!' : 'No kicks: lost the swing!', 'bad'); } if (modeKey === 'crazy' && q >= 1) G.hype = Math.min(3, G.hype + 0.05); }); }
+    if ((ev.what === 'kick' || ev.what === 'circle') && ev.in < 2 && !P.inSalto && !P.holding) { P.kicks++; P.elCues = (P.elCues || 0) + 1; setBeat(ev.in, q => { P.kickQ = q; if (q >= 0.3) P.elKicks = (P.elKicks || 0) + 1; if (q < 0.3) P.kickMiss++; /* live-play: kicks nobody taps let the swing die and he comes off */ P.missRun = q <= 0 ? (P.missRun || 0) + 1 : q < 0.3 ? (P.missRun || 0) + 0.5 : 0; if (modeKey !== 'crazy' && P.missRun >= (modeKey === 'realistic' ? 2 : 3) && !GY.st.ragdoll) { P.missRun = 0; GY.clearQueue(); GY.fall('no swing'); flash(APP === 'pommel' ? 'Lost the rhythm!' : 'Lost the swing!', 'bad'); } if (modeKey === 'crazy' && q >= 1) G.hype = Math.min(3, G.hype + 0.05); }); }
     if (ev.what === 'hold') { cancelPendingKick(P); P.holding = true; P.holdT = 0; prompt('HOLD', (P.cur === 'pbHandstand' ? 'Handstand · ' : P.cur === 'pbLsit' ? 'L-sit · ' : '') + holdHint(), 'hold'); }
   } else if (ev.type === 'takeoff') {
     if (P.inSalto && !P.tookOff) { P.tookOff = true; P.toT = G.time; /* live-play */ prompt('LET GO', '<b>Let go</b> to open out', 'main'); }
@@ -2635,7 +2802,7 @@ function app2Event(ev) {
       if (P.fellOn === r.id) return;
       P.fellOn = r.id;
     }
-    if (APP_HOLDS.has(r.id)) { P.holding = false; prompt('KICK', 'Tap as the ring closes to <b>kick</b>', 'main'); }
+    if (APP_HOLDS.has(r.id)) { P.holding = false; prompt('SWING', 'Rock the stick · Follow the glow', 'main'); }
     apResult(r.id, r);
   } else if (ev.type === 'fall') {
     if (!P.judged && !P.fellOn) { P.fellOn = P.inSalto ? P.salto : P.cur; apResult(P.fellOn, { landing: 'fall' }); }
@@ -2666,7 +2833,8 @@ function apResult(id, r) {
   if (s) {
     /* live-play: a swing element he never kicked (rings came and went, no good tap) was not his: no value, 0.5 off */
     noKick = !isDis && !APP_HOLDS.has(id) && modeKey !== 'crazy' && (P.elCues || 0) > 0 && !(P.elKicks > 0);
-    if (noKick && !fell) { addDed(`${s.name}: no kick, not done`, 1.0); flash('No kick!', 'bad'); }
+    if(noKick && !fell && APP==='pommel'){addDed(name+': missed rhythm',1.0);flash('Missed rhythm','bad');}
+    else if (noKick && !fell) { addDed(`${s.name}: no kick, not done`, 1.0); flash('No kick!', 'bad'); }
     const got = !fell && !noKick && !(r.lost && (r.held ?? 0) < 1);
     G.elements.push({ id: s.id, name: s.name, fig: GY.SKILLS[id]?.fig, letter: s.v, value: letterVal(s.v) * 10, group: s.g, credited: got, kind: isDis ? 'dismount' : 'element' });
   }
@@ -2756,7 +2924,7 @@ function stVault2() {
 }
 function v2VaultReady(choice) {
   G.phase = 'ready';
-  prompt('HOLD', `<b>${choice.label}${rules.setworks && choice.move === VAULT_LIB[0].move ? ' into a dive roll' : ''}</b><br>Hold to run · tap at board and table`);
+  prompt('HOLD', `<b>${choice.label}${rules.setworks && choice.move === VAULT_LIB[0].move ? ' into a dive roll' : ''}</b><br>Hold right to run · tap Board and Table`);
   G.onPress = () => {
     G.onPress = null; G.phase = 'run';
     const vmax = modeKey === 'crazy' ? 8.5 : 7.5;
@@ -2765,10 +2933,11 @@ function v2VaultReady(choice) {
       // Once the hurdle starts the sprint is over. Releasing for the board
       // must not drain the speed already carried into the jump.
       if (GY.st.phase === 'run') {
-        P.speed = input.main ? Math.min(vmax, P.speed + 4 * DT) : Math.max(5, P.speed - 2 * DT);
+        const drive = input.main ? 1 : sprintPressure();
+        P.speed = drive ? Math.min(vmax, P.speed + 4 * drive * DT) : Math.max(5, P.speed - 2 * DT);
         /* live-play: nobody holding HOLD = he slows and balks at the board (no vault, 0) */
-        if (!input.main) P.idle = (P.idle || 0) + DT; else P.idle = 0;
-        if (P.idle > (modeKey === 'realistic' ? 0.4 : 0.7) && !P.balk && !P.inSalto) { P.balk = true; GY.clearQueue(); flash('Hold to sprint! He balked', 'bad'); }
+        if (!drive) P.idle = (P.idle || 0) + DT; else P.idle = 0;
+        if (P.idle > (modeKey === 'realistic' ? 0.4 : 0.7) && !P.balk && !P.inSalto) { P.balk = true; GY.clearQueue(); flash('Run stopped · Hold right', 'bad'); }
         P.speedK = (P.speed - 5) / (vmax - 5); setPower(P.speedK);
       } else setPower(-1);
     };
@@ -2837,7 +3006,7 @@ function v2VaultResult(r) {
   const P = G.pass2; if (P.judged) return; P.judged = true;
   const rec = vaultRec(P.salto), fell = r.landing === 'fall';
   rec.landed = !fell || (r.err !== undefined && Math.abs(r.err) < 1.2);
-  if (P.balk || P.noBoard || P.noBlock) { rec.landed = false; rec.void = true; addDed(P.balk ? 'Balk: no vault (hold blue to run)' : 'No push: vault not done', 10); } /* live-play */
+  if (P.balk || P.noBoard || P.noBlock) { rec.landed = false; rec.void = true; addDed(P.balk ? 'Balk: no vault (hold right to run)' : 'No push: vault not done', 10); } /* live-play */
   G.vault = rec;
   const height = G.maxH - VAULT.H;
   if (!rec.void) {   // a balk / no-push vault shows only that fault (QA 02:17)
@@ -3037,17 +3206,17 @@ const eventPad = window.eventPad = (() => {
   const empty=['','','',''];
   const barIDs={
     rings:{
-      '':['','rgSupport','rgFlyaway'],up:['rgInverted','rgCross','rgDoubleBack'],
+      '':['rgInverted','rgSupport','rgFlyaway'],up:['rgInverted','rgCross','rgDoubleBack'],
       left:['rgSwing','rgRearLever','rgFlyawayPike'],right:['rgSwing','rgFrontLever','rgFlyawayLayout'],
       down:['rgPikeInverted','rgLsit','rgFullTwist']
     },
     hbar:{
-      '':['','hbKipCast','hbFlyaway'],up:['hbGiant','hbKip','hbDoubleBack'],
+      '':['hbGiant','hbKipCast','hbFlyaway'],up:['hbGiant','hbKip','hbDoubleBack'],
       left:['hbSwing','hbKipCast','hbFullTwist'],right:['hbGiant','hbTkatchev','hbFlyawayLayout'],
       down:['hbSwing','hbKipCast','hbFlyawayPike']
     },
     pbars:{
-      '':['pbSwing','pbLsit','pbDismount'],up:['pbSwing','pbHandstand','pbDoubleBack'],
+      '':['pbHandstand','pbLsit','pbDismount'],up:['pbSwing','pbHandstand','pbDoubleBack'],
       left:['pbBackUprise1','pbHealy','pbBackPike'],right:['pbFrontUprise1','pbDiamidov','pbBackLayout'],
       down:['pbSwing','pbHandstandLong','pbBackSalto']
     }
@@ -3102,11 +3271,15 @@ const eventPad = window.eventPad = (() => {
     press('main',handles.size>0);
     if(!handles.size)dragX=0;
   }
-  // Sprint stays down after a quick tap until the board. Keep physical holds
-  // separate so players who hold Sprint throughout the vault can still do so.
-  function sprint(){
-    hold(3,true);
-    hold('sprint',true);
+  // Only the action thumb changes pages. Keep the same three skills under
+  // that thumb through reversals, and return to the first page on a new turn.
+  const pages=['','up','left','right','down'];
+  let page=0;
+  function canCycle(){
+    const P=G?.pass2;
+    return G?.phase==='choose' ? APP==='vault'||APP==='pommel' :
+      !!(barIDs[APP] && P?.live && P.padCards && !P.salto && !P.holding &&
+        !GY.st.ragdoll && (APP==='pbars' || swinging() && !LB.transfer && assist()));
   }
   function choices(cards){
     // Keep the entire library one tap away even without the Trick Book.
@@ -3117,6 +3290,7 @@ const eventPad = window.eventPad = (() => {
   function setup(then){
     const next=!barIDs[APP] && queued() && pending.id;
     reset();
+    page=0;
     G.padNext=then;
     G.padCards={};
     if(APP==='vault'){
@@ -3140,7 +3314,10 @@ const eventPad = window.eventPad = (() => {
   }
   function mount(){
     const label=APPS[APP];
-    G.padNext({kind:'fapp',label,choice:{label,moves:[],dis:null,els:FREE_ELS[APP],free:true,pad:true}});
+    const launch=G.padNext;
+    if(!launch)return;
+    G.padNext=null;
+    launch({kind:'fapp',label,choice:{label,moves:[],dis:null,els:FREE_ELS[APP],free:true,pad:true}});
   }
   function bars(P){
     P.padCards={};
@@ -3186,13 +3363,28 @@ const eventPad = window.eventPad = (() => {
     }
     flash(o.label);
   }
-  const kick=()=>{
-    const s=GY.liveSwing();
-    if(!s || G.time-(LB.lastKick??-1)<.24)return;
-    LB.lastKick=G.time;
-    GY.liveKick();
-    flash(s.sweet?'Kick!':s.x*Math.sign(s.w||1)<0?'Too early':'Too late',s.sweet?'good':'bad');
-  };
+  function drive(){
+    if(!active())return;
+    const x=GamePadUI.motion().x;
+    if(G.phase==='waitTap' && APP!=='pommel' && Math.abs(x)>.32)G.onTap?.();
+    if(!barIDs[APP])return;
+    if(G.phase==='choose' && Math.abs(x)>.32 && G.padNext){
+      mount();
+      return;
+    }
+    if(swinging())livePump(Math.abs(x)>.32?x:0);
+  }
+  function guide(){
+    if(!G)return;
+    if(APP==='floor' || APP==='vault')return approachGuide();
+    if(APP==='pommel')return horseGuide();
+    if(G.phase==='choose' || G.phase==='waitTap')return {dir:'right'};
+    if(swinging() && !LB.transfer){
+      const s=LB.rel;
+      return {...s,dir:s?.dir<0?'left':'right'};
+    }
+    return barGuide();
+  }
   function first(dir){
     if(APP==='vault')return vaults[dir]||vaults[''];
     if(APP==='pommel'){
@@ -3213,18 +3405,18 @@ const eventPad = window.eventPad = (() => {
       if(!picks)return ['Jump on','','',''];
       return [...picks.map(id=>G.padCards[id]?.name||G.padCards[id]?.label||''),''];
     }
-    if(G.phase==='ready')return APP==='vault'?['','','','Sprint']:['Start','','',''];
+    if(G.phase==='ready')return APP==='vault'?empty:['Start','','',''];
     if(!P?.live||GY.st.ragdoll)return empty;
-    if(APP==='vault')return [P.boardGraded?'':'Board','',handles.has(2)?'Tuck':P.boardGraded&&!P.tableGraded?'Table':'',P.inSalto?'Tuck':'Sprint'];
-    if(APP==='pommel')return ['Tap','','',''];
+    if(APP==='vault')return [P.boardGraded?'':'Board','',handles.has(2)?'Tuck':P.boardGraded&&!P.tableGraded?'Table':'',P.inSalto?'Tuck':''];
+    if(APP==='pommel')return empty;
     if(P.salto)return ['','',handles.has(2)?'Tuck':'','Tuck'];
     if(P.holding)return ['','','','Balance'];
     if(swinging() && !LB.transfer){
       if(!assist()&&!LB.latched)return ['','','','Grip'];
-      return ids(dir).map((id,i)=>!dir&&i===0?'Kick':!dir&&i===2?'Fly off':P.padCards[id]?(nick(id)||P.padCards[id].label):'')
+      return ids(dir).map((id,i)=>!dir&&i===2?'Fly off':P.padCards[id]?(nick(id)||P.padCards[id].label):'')
         .concat(assist()?'':'Let go');
     }
-    if(GY.busy)return beat&&!beat.done?['Kick','','','']:empty;
+    if(GY.busy)return empty;
     if(APP==='pbars')return ids(dir).map(id=>P.padCards[id]?(nick(id)||P.padCards[id].label):'').concat('');
     return empty;
   }
@@ -3235,27 +3427,32 @@ const eventPad = window.eventPad = (() => {
     if(!P?.live || !canQueue(P))return;
     if(APP==='vault'||APP==='pommel'){
       const picks=first(dir).slice();
-      if(APP==='pommel')return ['',picks[1],picks[2],picks[0]];
+      if(APP==='pommel')return picks;
       if(!P.tableGraded)picks[0]='';
       if(!P.tookOff)picks[2]='';
       return picks;
     }
     if(!P.padCards || P.salto || (swinging()?!LB.transfer:!GY.busy))return;
-    const picks=ids(dir);
-    if(!dir && P.elCues)return ['',picks[1],picks[2]];
-    return picks;
+    return ids(dir);
   }
   function labels(dir=''){
+    dir=dir||pages[page];
     const now=direct(dir), picks=future(dir);
-    if(!picks)return now;
-    const cards=G.pass2.padCards||G.padCards;
-    return now.map((label,i)=>label || cardName(picks[i],cards[picks[i]]));
+    const cards=G.pass2?.padCards||G.padCards;
+    const names=picks?now.map((label,i)=>label || cardName(picks[i],cards[picks[i]])):now.slice();
+    if(canCycle())names[3]='Switch';
+    return names;
   }
   function action(i,dir='',down){
     if(!down){
       if(handles.has(i))hold(i,false);
       return;
     }
+    if(i===3 && canCycle()){
+      page=(page+1)%(APP==='pommel'?3:pages.length);
+      return;
+    }
+    dir=dir||pages[page];
     const P=G?.pass2;
     if(!direct(dir)[i]){
       const id=future(dir)?.[i];
@@ -3271,8 +3468,6 @@ const eventPad = window.eventPad = (() => {
       hold(i,true);return;
     }
     if(APP==='vault'){
-      if(G.phase==='ready'||(i===3&&!P.inSalto&&!P.boardGraded)){sprint();return;}
-      if(handles.has('sprint'))hold('sprint',false);
       if(i===0 || (i===2 && input.main)){press('alt',true);press('alt',false);}
       if(i===2||i===3)hold(i,true);
       return;
@@ -3287,35 +3482,33 @@ const eventPad = window.eventPad = (() => {
     }
     if(G.phase==='ready'){hold(i,true);return;}
     if(swinging()&&!dir){
-      if(i===0)return kick();
       if(i===2){LB.release=true;hold(i,true);return;}
     }
-    if(!swinging() && GY.busy){press('alt',true);press('alt',false);return;}
     P.padCards[ids(dir)[i]].go();
     if(i===2)hold(i,true);
   }
   function hint(){
     if(!active())return '';
     const P=G.pass2;
-    if(swinging()&&!assist()&&!LB.latched)return 'Tap Grip to hang on';
+    if(swinging()&&!assist()&&!LB.latched)return 'Move to grip and swing';
     const pinned=window.Signatures?.hint?.(APP);
     if(pinned && ((G.phase==='choose' && !barIDs[APP]) || (P?.live && !P.salto && !P.holding && (swinging() && !LB.transfer || APP==='pbars' && !GY.busy))))return pinned;
-    if(G.phase==='waitTap')return 'Tap Salute to start';
-    if(G.phase==='choose')return barIDs[APP]?'Tap Jump on':'Pick a move · Use arrows for more';
-    if(G.phase==='ready')return APP==='vault'?'Tap Sprint to run':'Tap Start, then follow the rings';
+    if(G.phase==='waitTap')return 'Push to start or tap Salute';
+    if(G.phase==='choose')return barIDs[APP]?'Push sideways to swing':APP==='pommel'?'Circle the stick or pick a trick':'Choose a vault';
+    if(G.phase==='ready')return APP==='vault'?'Push right to run':'Circle the stick to start';
     if(!P?.live)return '';
-    if(APP==='pommel')return 'Tap as each ring closes';
+    if(APP==='pommel')return modeKey==='realistic'||competition?'Circle the stick':'Circle the stick or hold';
     if(APP==='vault'){
       if(P.tookOff || P.tableGraded)return P.tookOff?'Release to land':P.layoutVault?'Hold straight':'Hold to spin';
       return P.boardGraded?'Tap and hold Table':'Tap Board on the ring';
     }
     if(P.holding)return 'Hold centre · Slide to balance';
     if(P.salto)return P.tookOff?'Release to land':'Hold to spin';
-    if(swinging())return LB.rel?.release?'Fly off now!':LB.rel?.sweet?'Kick now!':'Kick low · Arrows change moves';
-    if(beat&&!beat.done)return 'Kick as the ring closes';
-    return GY.busy?(canQueue(P)?'Pick your next move':''):'Pick a move · Use arrows for more';
+    if(swinging())return LB.rel?.release?'Fly off now!':swingTip();
+    if(beat&&!beat.done || APP==='pbars')return swingTip();
+    return GY.busy?(canQueue(P)?'Pick your next move':''):'Switch for more tricks';
   }
-  return {active,action,labels,hint,reset,setup,bars,wanted,assist,queued,tick};
+  return {active,action,labels,hint,reset,setup,bars,wanted,assist,queued,tick,drive,guide};
 })();
 
 // the 'free' step: offer the tray, then insert what was picked and come back here afterwards
@@ -3644,26 +3837,58 @@ function installLive(gym, cfg = {}) {
   const { TAU, clamp } = K.math;
   const fun = mode.tol > 1;
   const normal = !!mode.normal;
-  const L = { kick: 0, last: null };
+  const L = { kick: 0, pulse: 0, quality: 0, dir: 1 };
   gym.liveKick = () => { L.kick = 1; };
   // what the swing is doing now, for the game's glow ring and feedback: x 0 = bottom, pi = top; rising in front when w*sg > 0
   gym.liveSwing = () => { const bar = K.hangBar; if (!bar || st.phase !== 'liveSwing') return null; const b = barState(bar), sg = face(), x = (((b.psi * sg) % TAU) + TAU) % TAU, xw = x > Math.PI ? x - TAU : x;
-    return { x: xw, w: b.w * sg, E: b.E / giantE(b), sweet: Math.abs(xw) < (normal ? 0.45 : fun ? 0.55 : 0.35), release: b.w * sg > 1.2 && xw > (fun ? 0.6 : 0.8) && xw < (fun ? 1.9 : 1.6) }; };
+    return { x: xw, w: b.w * sg, E: b.E / giantE(b), power: clamp(b.E / giantE(b),0,1),
+      dir:L.dir, pulse:L.pulse, quality:L.quality, sweet:Math.abs(xw)<(normal ? .72 : fun ? .92 : .5), release: b.w * sg > 1.2 && xw > (fun ? 0.6 : 0.8) && xw < (bar.rings ? 1.75 : 1.5) }; };
   function* liveSwing(def, o) {
     const bar = K.hangBar; if (!bar) return 'stand';
     const sg = face(); hangAssist(); st.phase = 'liveSwing';
     const unit = MASS * K.G * barState(bar).R; // energy to lift him one bar radius
-    let Et = Math.max(barState(bar).E, unit * 0.05), t = 0, kicks = 0, good = 0;
+    let Et = Math.max(barState(bar).E, unit * 0.05), t = 0, lastPump = -1, crossing = -1;
+    let prev = null, kicks=0, good=0, turn=0;
+    L.kick=L.pulse=L.quality=0;
+    const buffer=normal ? .25 : fun ? .4 : .1;
     const grip = () => (o.live ? o.live().grip : true);
     while (grip()) {
       const b0 = barState(bar), x = (((b0.psi * sg) % TAU) + TAU) % TAU, xw = x > Math.PI ? x - TAU : x;
-      if (L.kick) { L.kick = 0; kicks++;
-        const q = clamp(1 - Math.abs(xw) / (normal ? 0.575 : fun ? 0.7 : 0.45), 0, 1); // timed at the bottom = strong
-        if (q > 0) { good++; Et += unit * (0.25 + 0.55 * q) * (mode.swing ?? 1) * (fun ? 1.25 : 1); emit('liveKick', { q }); }
-        else { Et -= unit * 0.15; emit('liveKick', { q: 0, early: xw < 0 }); }
+      const pad=o.pump?.pad ? o.pump : null;
+      const w=b0.w*sg, speed=Math.abs(w);
+      const direction=speed>.2?Math.sign(w):Math.abs(xw)>.1?-Math.sign(xw):1;
+      // Mirror the movement of the body on screen, including above the bar.
+      const dir=direction*(pad?.screen||1)*(Math.cos(xw)<0?-1:1);
+      if(dir!==L.dir)turn=t;
+      L.dir=dir;
+      L.pulse=Math.max(0,L.pulse-K.dt*4);
+      // One impulse per low pass, including a forgiving window just after it.
+      // Don't confuse wrapping through the top with passing the bottom.
+      if(Math.abs(xw)<1 && (prev===null || xw*prev<=0))crossing=t;
+      prev=xw;
+      const near=Math.abs(xw)<.16 || t-crossing<(normal ? .17 : fun ? .23 : .1);
+      // Holding through a turn after switching sides is a deliberate pump.
+      // A stationary thumb earns only the smaller assist on subsequent passes.
+      const following=pad?.axis===L.dir && pad.age<=t-turn+buffer;
+      const fresh=pad && (pad.age<=buffer || following);
+      if(t-lastPump>.48 && near && (L.kick || fresh || (fun && pad?.axis))){
+        const matched=fresh && (pad.stroke===L.dir || speed<.3);
+        const timely=fresh && (pad.age<.13 || Math.abs(t-turn-pad.age)<.14);
+        const q=L.kick ? 1 : !kicks && fun ? .65 : matched && timely ? 1 : matched ? .85 : fresh ? .6 : .65;
+        kicks++;
+        if(q>=.85)good++;
+        lastPump=t;
+        L.quality=q;
+        L.pulse=1;
+        const drive=bar.rings && q>=.85 ? 1.55 : 1;
+        Et+=unit*q*drive*(mode.swing??1)*(normal ? 1.04 : fun ? 1.21 : .83);
+        emit('liveKick',{q});
+        if(pad)pad.age=Infinity;
       }
-      Et = clamp(Et - Et * (fun ? 0.05 : 0.09) * K.dt, 0, giantE(b0) * (fun ? 1.12 : 1.18)); // a swing nobody pumps dies away
-      K.swingTick(bar, sg, Et, 1, true);
+      if(pad)pad.age+=K.dt;
+      L.kick=0;
+      Et=clamp(Et-Et*(normal ? .066 : fun ? .04 : .1)*K.dt,0,giantE(b0)*1.18);
+      K.swingTick(bar,sg,Et,L.quality>=.85?1.25:1,!pad || t-lastPump<.72 || !!pad.axis);
       t += K.dt; yield;
       if (t > 600) break;
     }
@@ -3673,12 +3898,12 @@ function installLive(gym, cfg = {}) {
     releaseAll(); emit('takeoff', { from: bar.rings ? 'rings' : 'bar', live: true, x: xw, w: b.w * sg });
     const T = Math.max(0.05, timeTo(K.groundY + LAND_H, c)), dir = Math.sign(sp.w) || -sg, Is = poseInertia('tuck');
     const rotMax = Math.abs(sp.L) * (Math.max(0, T - 0.3) / Is + 0.3 / ((Is + I_PREP) / 2));
-    const need = n => Math.abs(upright(st.theta) + TAU * n * dir - 0.2 * dir - st.theta);
+    const need = n => Math.abs(upright(st.theta) + TAU * n * dir + 0.2 * dir - st.theta);
     const eK = b.E / giantE(b), nMax = mode.power > 1.2 ? (eK > 0.9 ? 3 : 2) : eK > 0.9 ? 2 : 1; // a double needs a giant-sized swing
     let n = 1; while (n < nMax && need(n + 1) < rotMax * 0.9) n++;
     if (rotMax < TAU * 0.45 || Math.abs(sp.w) < 1.2) n = 0; // hardly any swing: he just drops to his feet
     emit('livePlan', { n, dir, T: +T.toFixed(2), rotMax: +(rotMax / TAU).toFixed(2), need1: +(need(1) / TAU).toFixed(2), vy: +c.v[1].toFixed(2) });
-    const res = yield* flight({ saltos: n * dir, shape: n ? 'tuck' : 'layout', aim: n ? -0.2 * dir : 0, input: o.input });
+    const res = yield* flight({ saltos: n * dir, shape: n ? 'tuck' : 'layout', aim: n ? 0.2 * dir : 0, input: o.input });
     res.liveRelease = { x: +xw.toFixed(2), w: +(b.w * sg).toFixed(2), T: +T.toFixed(2), kicks, good };
     res.saltos = n * Math.sign(dir * -sg || -1);
     yield* land(res);
@@ -3695,10 +3920,21 @@ function installLive(gym, cfg = {}) {
 
 
 let LB = null; // live bar state
+function livePump(x){
+  if(!LB?.pad || LB.P!==G.pass2 || LB.release || LB.transfer)return;
+  const axis=Math.sign(x||0);
+  LB.screen=gzScreenFacing();
+  if(axis && axis!==LB.axis){
+    LB.latched=true;
+    LB.stroke=axis;
+    LB.age=0;
+  }
+  LB.axis=axis;
+}
 function liveBar(pad=false) {
   const P = G.pass2; if (!GY.liveVersion) installLive(GY);
   const id = APP === 'rings' ? 'rgLive' : 'hbLive';
-  const swing=LB={P,id,pad,gripSeen:false,rel:null};
+  const swing=LB={P,id,pad,gripSeen:false,rel:null,axis:0,age:Infinity};
   P.salto=P.choice.dis=pad?null:id;
   P.judged=pad;P.inSalto=false;P.tookOff=false;P.liveBar=true;
   const grip=()=>{
@@ -3708,12 +3944,15 @@ function liveBar(pad=false) {
     if(!swing.release && (swing.pad && eventPad.assist() || !swing.gripSeen || input.main))return true;
     if(swing.pad){
       P.salto=P.choice.dis=id;P.judged=false;P.inSalto=true;
+      // Selecting Fly off commits the dismount, even on a short tap.
+      P.flyPress=!!swing.release;
       trayHide();
     }
     return false;
   };
   const playerIn = () => ({ live: true, open: !input.main, shape: input.main ? 'tuck' : 'layout' });
-  GY.perform({ id, opts: { live: () => ({ grip: grip() }), input: playerIn, transfer:()=>swing.transfer } });
+  const assisted=pad && !competition && modeKey!=='realistic' && GamePadUI.prefs().landing;
+  GY.perform({ id, opts: { pump:swing, live: () => ({ grip: grip() }), input: assisted?undefined:playerIn, transfer:()=>swing.transfer } });
   if(pad)return;
   prompt('HOLD', '<b>Hold</b> blue to hang on · tap with your <b>other thumb</b> at the bottom to kick · <b>let go</b> to fly, hold again to tuck', 'main');
 }
@@ -3728,7 +3967,7 @@ addEventListener('pointerdown', liveKickTap, true);
 { const ap0 = apResult; apResult = (id, r) => {
   if (!/^(hb|rg)Live$/.test(id)) return ap0(id, r);
   const P = G.pass2, fell = r.landing === 'fall', n = Math.abs(Math.round((r.actual && r.actual.saltos) ?? 0));
-  if (!n && !fell) { P.judged = true; showCall({ name: 'Drop off', fig: 'Let go with no swing', letter: '' }, null, 'Kick to build a swing first!'); flash('Kick to swing first!', 'bad'); return; }
+  if (!n && !fell) { P.judged = true; showCall({ name: 'Drop off', fig: 'Let go with no swing', letter: '' }, null, 'Build your swing first!'); flash('Swing higher first!', 'bad'); return; }
   const s = disDowngraded({ saltos: Math.max(1, n), twists: 0, shape: r.shape || 'tuck' }, null); P.judged = true;
   G.elements.push({ id: s.id, name: s.name, fig: 'Let go and flew', letter: s.v, value: letterVal(s.v) * 10, group: 4, credited: !fell, kind: 'dismount' });
   if (fell) addDed(`${s.name}: fall`, 1.0); else if (r.ded) addDed(`${s.name}: ${r.landing}`, r.ded);
@@ -4239,8 +4478,7 @@ const floorControls = (() => {
           const w=GY.st.wobble||0;
           return {balance:1.5*w+.35*(Math.sign(w)||1)};
         }
-        const direction=GamePadUI.direction();
-        const steer=GZ.steady?.value ?? (direction==='left' ? -.65 : direction==='right' ? .65 : GamePadUI.balance());
+        const steer=GZ.steady?.value ?? stickBalance();
         if (!competition && modeKey === 'arcade') return steadyHold(steer, selection.difficulty === 'easy');
         return Math.abs(steer)>.08 || modeKey==='realistic'?{balance:steer}:{};
       };
@@ -5571,14 +5809,14 @@ function gradeBeat(dt) {
 }
 /* live-play: presses that are part of the move (holds, tucking in the air) are never mashing */
 function liveLegitPress() { return !G.v2 || G.phase === 'hold2' || G.phase === 'hold' || !!(G.pass2 && (G.pass2.holding || G.pass2.inSalto)) || !!(G.sw && G.sw.holding) || (GY && GY.st && GY.st.livePe != null); }
-function beatPress() {
+function beatPress(override) {
   if (!G.free && ['salute','prep','choose','after'].includes(G.phase)) return false;
   if (!beat || beat.done) { if (!G.onTap && !G.onPress && !liveLegitPress()) { G.spamT = G.time; G.spamN = (G.spamN || 0) + 1; } return false; } /* live-play: presses with no ring showing are remembered */
   const dt = G.time - beat.at;
   if (dt < -beat.lead) { if (!G.onTap && !G.onPress && !liveLegitPress()) { G.spamT = G.time; G.spamN = (G.spamN || 0) + 1; } return false; } // ring not showing yet: ignore (but remember it)
   // any press while the ring is showing counts (no free retries by mashing)
   beat.done = true;
-  let gr = gradeBeat(dt);
+  let gr = override || gradeBeat(dt);
   /* live-play: mashing doesn't pay. A press in the 0.6 s before this ring appeared makes this one TOO EARLY */
   if (G.spamT !== undefined && G.time - G.spamT < 0.6 + beat.lead && modeKey !== 'crazy' && gr.q > 0.15) gr = { q: 0.15, label: 'TOO EARLY', cls: 'bad' };
   (G.grades = G.grades || []).push(gr.label); (G.qs = G.qs || []).push(gr.q);
@@ -5652,7 +5890,9 @@ function drawCue() {
   const hot = flight ? flight.opening : ringEl.classList.contains('hot');
   timingCue.classList.toggle('now', hot);
   timingCue.style.setProperty('--size', flight?String(flight.size):String(1+Math.max(0, (beat.at-G.time)/beat.lead)*.85));
-  const word = flight ? (flight.hold ? 'HOLD' : 'OPEN') : hot ? 'NOW' : $('mainTxt').textContent === 'KICK' ? 'KICK' : 'TAP';
+  const motionCue=GamePadUI.prefs().mode==='buttons' && (APP==='pommel' || beat?.swingSide);
+  const word = flight ? (flight.hold ? 'HOLD' : 'OPEN') : motionCue ?
+    APP==='pommel'?'CIRCLE':beat.swingSide<0?'LEFT':'RIGHT' : hot?'NOW':'TAP';
   if(timingCue.textContent !== word) timingCue.textContent = word;
   timingCue.hidden = false;
 }
@@ -5937,6 +6177,7 @@ function saveBest(v) {
 
 // ================= input =================
 function resetInput() {
+  GamePadUI.reset();
   if(GZ.steady){GZ.steady=null;floorPad.action(3,'',false)}
   eventPad.reset();
   pressQ.length = 0;
@@ -6019,7 +6260,7 @@ function renderMenu() {
     ap.appendChild(b);
   }
   $('eventNote').textContent = {
-    hbar:'Swing, kick and choose your dismount.', pommel:'Tap on each circle.',
+    hbar:'Rock side to side, then pick a dismount.', pommel:'Tap on each circle.',
     rings:'Swing, hold steady and fly away.', pbars:'Balance, swing and dismount.',
     vault:'Choose a vault. Tap at the board and the table.',
     floor:'Pick four passes and balance through two holds.'
@@ -6053,6 +6294,8 @@ function tick() {
   G.time += DT;
   if (G.clock && !['waitTap', 'ready', 'waitPress'].includes(G.phase)) G.routineT += DT;
   while (pressQ.length) handleFresh(pressQ.shift());
+  eventPad.drive();
+  barMotionTick();
   beatTick();
   tick2();
   eventPad.tick();
@@ -6335,11 +6578,11 @@ function playGuide(now){
   }
   if(G.time<1 || input.main || input.alt)return clear();
   if(eventPad.active()){
+    if(APP!=='vault' || G.phase!=='choose')return clear();
     if(G.phase==='choose' && !G.fp.log.length && !GamePadUI.direction() && !Signatures.hint(APP))
       return PadCoach.point({pad:0,direct:true});
-    if(G.phase==='ready' || G.phase==='waitTap')
-      return PadCoach.point({pad:APP==='vault' && G.phase==='ready'?3:0,direct:true});
-  }else if((G.onPress || G.onTap) && $('mainTxt').textContent && !G.retry){
+  }else if(scriptedPad())return clear();
+  else if((G.onPress || G.onTap) && $('mainTxt').textContent && !G.retry){
     return PadCoach.point({button:$('main')});
   }
   clear();
@@ -6359,7 +6602,7 @@ function frame(now) {
     acc += dt * (SBR.timeScale || 1) * playSpeed(dt); let n = 0;
     while (!paused && acc >= DT && n < 16) { tick(); acc -= DT; n++; }
     if (n === 16) acc = 0;
-    if(Training.active)Training.draw(G,GY.st,beat,canOpen(GY.st.livePe),liveHeld());
+    if(Training.active)Training.draw(G,GY.st,beat,canOpen(GY.st.livePe),liveHeld(),competition||modeKey==='realistic');
   }
   if(!Training.active)playGuide(now);
   REPLAY.update(dt); /* polish thread: instant replay */
@@ -6453,26 +6696,52 @@ const embed = {
 // Scripted drills use the same wheel as open floor lessons. Only the
 // actions used by the current phase are available.
 const drillBalance=()=>!!(G.hold2?.on && !G.hold2.done || G.pass2?.holding);
+function swingTip(){
+  return modeKey==='realistic' || competition ? 'Switch sides with the glow' : 'Hold a side · Follow the glow for power';
+}
+function scriptedPad(){
+  return Training.drill || ((!G?.free || TRICK) && ['ready','run','swing'].includes(G?.phase)
+    && (APP!=='floor' || G.runSide) && GamePadUI.prefs().mode==='buttons');
+}
+function scriptedTip(){
+  if(drillBalance())return 'Hold and steer to balance';
+  if(G.pass2?.inSalto)return 'Hold to spin · Release to land';
+  if(APP==='vault'||APP==='floor')return G.phase==='ready'?'Push to run':'Tap on the ring';
+  if(APP==='pommel')return modeKey==='realistic'||competition?'Circle the stick':'Circle the stick or hold';
+  return swingTip();
+}
 function drillLabels(){
   if(drillBalance())return ['','','','Balance'];
   if(G.retry || G.phase==='after')return ['','','',''];
   if(G.onPress || G.onTap)return $('mainTxt').textContent==='HOLD'
     ? ['','','','Hold'] : ['Start','','',''];
-  return ['Tap','','',APP==='pommel'?'':'Hold'];
+  if(APP==='pommel')return ['','','',''];
+  if(APP==='vault' && G.phase==='run'){
+    if(G.pass2?.tableGraded)return ['','','','Tuck'];
+    const table=G.pass2?.boardGraded;
+    return [table?'':'Board','','',table?'Table':'Hold'];
+  }
+  if(['rings','hbar','pbars'].includes(APP) && G.phase==='swing')
+    return ['','','',G.pass2?.inSalto?'Tuck':G.pass2?.choice?.dis?'Hold':''];
+  return ['Tap','','','Hold'];
 }
 GamePadUI.mount({
+  moving:dir=>APP!=='floor' || (!floorPad.air() && (dir==='left'||dir==='right')),
+  flick:()=>APP==='floor' || APP==='vault' && G.phase==='choose',
+  guide:eventPad.guide,
   queued:queuedMove,
   slow:()=>AirTime.slow() || Training.scale<1,
-  balancing:()=>Training.drill ? drillBalance() : APP==='floor' ? floorPad.balancing() : !!G?.pass2?.holding && !G.pass2.salto,
+  balancing:()=>scriptedPad() ? drillBalance() : APP==='floor' ? floorPad.balancing() : !!G?.pass2?.holding && !G.pass2.salto,
   active(){
-    if (paused || Training.finished || !G?.free) return false;
+    if (paused || Training.finished || !G) return false;
+    if(!G.free || TRICK)return !!scriptedPad() && !drillGestures();
     if (Training.drill) return !drillGestures() && G.phase!=='end';
     return APP==='floor' ? G.phase==='freeLive' && floorStyle()==='buttons' : eventPad.active();
   },
-  labels:d=>Training.drill ? drillLabels() : APP==='floor'?floorPad.labels(d):eventPad.labels(d),
-  hint:()=>Training.active?'':APP==='floor'?floorPad.hint():eventPad.hint(),
+  labels:d=>scriptedPad() ? drillLabels() : APP==='floor'?floorPad.labels(d):eventPad.labels(d),
+  hint:()=>Training.active?'':scriptedPad()?scriptedTip():APP==='floor'?floorPad.hint():eventPad.hint(),
   action(i,d,down){
-    if(Training.drill){
+    if(scriptedPad()){
       // Timing taps must not release a held sprint or tuck.
       if(i===3)press('main',down);
       if(i===0 && down){

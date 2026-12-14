@@ -107,9 +107,16 @@ export function installApparatus(gym, cfg = {}) {
       pelG = parts.pelvis.collider.collisionGroups();
       as.strength = cfg.scTrunk ?? 3; // lifting the whole body up each side takes more of the guide than circling does
       const qIn = flow ? parts.pelvis.body.rotation() : q0, hold = flowNext(M) ? 0.1 : cfg.scSettle ?? 0.4, total = Te + n * Math.PI / om + Te + hold; let ts = 0; st.track = 0; // ends with a moment in front support, both hands on, before the feet come down
+      let nextSwitch=1;
       while (ts < total) {
         ts += dt * clamp(1.5 - 2 * (st.track || 0), cfg.scWait ?? 0.3, 1); const q = kickOf(o); // the swing waits for the body when it lags (changing hands at the bottom), instead of dragging it along
         const th = clamp((ts - Te) * om, 0, n * Math.PI), kk = Math.round(th / Math.PI), dth = th - kk * Math.PI;
+        // Match the rhythm cue for circles, once per leg switch.
+        const untilSwitch=(nextSwitch*Math.PI-th)/om;
+        if(nextSwitch<=n && untilSwitch<=.45){
+          emit('cue',{what:'circle',in:untilSwitch});
+          nextSwitch++;
+        }
         const amp = B * (0.82 + 0.18 * q), be = amp * Math.cos(th), bn = be / amp;      // poor timing: a lower swing
         const kin = smooth(ts / Te), kout = smooth((ts - (total - Te - hold)) / Te);
         const free = kout <= 0; // between the first and the last top the legs pass either side of the horse body by the shape of the swing, not by bumping along it

@@ -55,7 +55,20 @@ Practise on Easy or Normal to use your training bonuses. Competitions, Expert an
 
 ## Controls
 
-Try First flip in Training to learn on the mat. Slide out from the centre of the action wheel or tap a labelled sector. Return to the centre before sliding again. On Floor, slide up to Jump, left to Tumble, right to Flip and down to Hold. Tap a direction on the other pad to preview variations for your next move, or keep it held.
+Try First flip in Training to learn on the mat. Slide out from the centre of the action wheel or tap a labelled sector. Return to the centre before sliding again. On Floor, slide up to Jump, left to Tumble, right to Flip and down to Hold. Hold left or right to run. A quick direction tap selects a variation for your next trick.
+
+| Apparatus | Movement stick | Trick wheel |
+| --- | --- | --- |
+| Floor | Run left or right | Jump, tumble, flip or hold |
+| High Bar | Push to mount, then follow the glow | Giant, kip or fly off |
+| Rings | Build swing and steer balance | Invert, muscle-up or fly off |
+| Parallel Bars | Swing in support | Handstand, L-sit or dismount |
+| Pommel Horse | Trace circles in either direction | Choose circles, flairs or scissors |
+| Vault | Push right to accelerate after choosing a vault | Tap Board, hold Table and release to land |
+
+In Free Play, **Switch** shows another group of tricks. **More** opens the list. On High Bar and Rings, release the stick to coast. On Easy and Normal you can hold a side for a steady swing or follow the glow for more power. On Expert and in judged competitions, move with the rhythm. Pommel also accepts a hold in assisted play. Training starts High Bar with **Build your swing**.
+
+Open Controls to swap hands, change hints or enable vibration on supported devices.
 
 Try **Training → Combo Training → Jump to flip**. On the wheel, jump, tap Flip in the air, then tap Tumble to queue a round-off. With gestures, swipe up, draw a circle in the air and swipe right. The lesson waits near the top of the jump until you choose. In assisted Free Play, a late Flip queues a back tuck after landing. Use Up + Tumble to pike in the air. Expert and Lab keep the direct Pike control.
 

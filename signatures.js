@@ -32,6 +32,8 @@
     if(!app)return;
     const [button,dir,name]=known(id)?controls[id]:[null,...events[app][id]];
     const key=actionNames[button]||name;
+    if(['rings','pbars','highbar'].includes(app) && dir)
+      return {name,app,button,dir,key,input:'More · '+key};
     return {name,app,button,dir,key,input:dir?dir[0].toUpperCase()+dir.slice(1)+' + '+key:key};
   }
   function read(){

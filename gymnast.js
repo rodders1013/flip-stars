@@ -1344,7 +1344,7 @@ export function createGymnast(R, world, opts = {}) {
   }
   // Unscored transition. Keep the body in the same world and steer back
   // towards the lane, including after a sideways landing.
-  function* jogBack({ targetZ, direction }) {
+  function* jogBack({ targetZ, direction, stick }) {
     const [x,,z] = toLane(com().p);
     const dz = targetZ - z, dist = Math.hypot(x, dz);
     const heading = Math.atan2(-x, dz);
@@ -1364,7 +1364,11 @@ export function createGymnast(R, world, opts = {}) {
       // remaining distance. Allow for the lag in the horizontal drive.
       const turning = t < pivot;
       st.phase = turning ? 'pivot' : 'jog';
-      const target = t < pivot - 0.1 ? 0 : clamp(3.2 * left, 0, 4.3);
+      // Free running shares the return gait. Brake for a queued skill or
+      // released stick, then hand the next grounded action to the normal queue.
+      const pace = stick ? (queue.length ? 0 : stick()) : 1;
+      if (stick && !pace && t >= pivot && (speed < .45 || queue.length)) break;
+      const target = t < pivot - 0.1 ? 0 : clamp(3.2 * left, 0, 4.3 * pace);
       speed += clamp(target - speed, -12 * dt, 10 * dt);
       as.phiRef = turning ? start + turn * smooth(t / pivot) : finishYaw + align * smooth(1 - left / 1.3);
       as.drive = { vx: -speed * x / dist, vz: speed * dz / dist, max: 1100 };
@@ -2072,7 +2076,7 @@ export function createGymnast(R, world, opts = {}) {
     perform(...ids) { for (const i of ids.flat()) { const q = typeof i === 'string' ? { id: i } : i; if (!SKILLS[q.id]) throw new Error('unknown skill ' + q.id); queue.push(q); } return api; },
     clearQueue() { queue.length = 0; },
     stepToCorner(targetZ, direction) { queue.push({ link: 'corner', targetZ, direction }); },
-    jogTo(targetZ, direction) { queue.push({ link: 'jog', targetZ, direction }); },
+    jogTo(targetZ, direction, stick) { queue.push({ link: 'jog', targetZ, direction, stick }); },
     /** Switch to another move right now, from wherever he is, instead of finishing the current one. item = id or {id, opts}.
      *  Wind-up: the take-off is swapped without restarting the dip. In the air: the flight changes (extra salto if the height
      *  allows, more twist, new shape). Landing or recovering: straight into the new move as a rebound, no stand. Mid-tumble

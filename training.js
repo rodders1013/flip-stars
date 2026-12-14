@@ -86,6 +86,8 @@
     }
     success();
     const hold=/^(handstand|rg(Support|Cross|Inverted|PikeInverted|Lsit)|pb(Lsit|Handstand))$/.test(move.id);
+    if(move.id==='hbGiant'){feedback='All the way around!';return}
+    if(/Swing$/.test(move.id)){feedback='Great swing!';return}
     feedback=combo?'Combo landed!':app==='pommel'?'In rhythm!':hold?'Steady hold!':move.clean?'Clean landing!':'You did it!';
   }
   function correction(g){
@@ -95,6 +97,10 @@
     if(p?.noBlock)return 'Press on the table ring, then hold';
     if(g.releaseTip)return g.releaseTip;
     if(p?.noCommit)return 'Hold through take-off';
+    if(window.GamePadUI?.prefs().mode!=='gestures' && !p?.inSalto && !p?.holdT){
+      if(app==='pommel')return 'Keep circling the stick';
+      if(p?.app2)return 'Rock the stick with the glow';
+    }
     if(lastGrade==='EARLY'||lastGrade==='TOO EARLY')return 'Wait for the ring to shrink';
     if(lastGrade==='LATE'||lastGrade==='TOO LATE')return 'Tap a little sooner';
     if(lastGrade==='MISS')return 'Try Slow and tap on green';
@@ -108,7 +114,7 @@
     return lesson?.id==='air-link' && !hit && !index && floorPad.air() &&
       !floorPad.decided() && !floorPad.queued();
   }
-  function tip(g,body,beat,open,held){
+  function tip(g,body,beat,open,held,manual){
     const p=g.pass2;
     if(hit){PadCoach.point();return feedback||'You did it!'}
     if(lesson.kind==='first')return PadCoach.hint();
@@ -146,6 +152,26 @@
     const hold=el('mainTxt').textContent==='HOLD';
     const ring=beat && !beat.done && beat.at-g.time<=beat.lead;
     const balance=p?.holding || g.hold2?.on;
+    if(!gestures){
+      const lefty=window.GamePadUI?.prefs().lefty;
+      const stick=lefty?'Right stick':'Left stick';
+      const arrow=dir=>PadCoach.point({button:document.querySelector('#gymPad [data-dir="'+dir+'"]')});
+      const {x,y}=window.GamePadUI?.motion?.()||{x:0,y:0};
+      if(app==='vault' && (starting || g.phase==='run' && !ring && !p?.boardGraded)){
+        if(x<.3){arrow('right');return stick+' · Push right to run'}
+        PadCoach.point();return 'Keep running · Watch the board';
+      }
+      if(['pommel','pbars','rings','hbar'].includes(app) && !balance && !p?.inSalto &&
+          !g.retry && !body.ragdoll && (starting || g.phase==='swing')){
+        if(starting){arrow('right');return stick+(app==='pommel'?' · Push to start':' · Push to swing')}
+        PadCoach.point();
+        if(app==='pommel')return manual?'Circle the stick with the glow':Math.hypot(x,y)>.3?'Keep circling the stick':'Circle the stick or hold a side';
+        if(lesson.id==='hbGiant')return 'Keep swinging · Go all the way around';
+        if(p?.elKicks>0 && p.choice?.dis)return 'Get ready to hold for the flip';
+        if(manual||Math.abs(x)<.3)return 'Follow the glow · Left and right';
+        return p?.elKicks>0?'Higher! Follow the glow':'Hold or rock side to side';
+      }
+    }
     if(gestures){
       if(g.retry || body.ragdoll || g.phase==='after'){
         PadCoach.point();return correction(g);
@@ -208,14 +234,14 @@
     if(app==='hbar')return 'Tap at the bottom of each swing';
     return 'Watch the landing';
   }
-  function draw(g,body,beat,open,held){
+  function draw(g,body,beat,open,held,manual){
     if(!lesson || g.phase==='end')return;
     // Give the gymnast a beat to finish the landing before swapping out the wheels.
     if(hit && panel.hidden && !body.ragdoll && performance.now()>=revealAt)panel.hidden=false;
     lastGrade=g.grades?.at(-1)||'';
     const count=lesson.kind==='combo'?Math.min(index+1,lesson.steps.length)+' / '+lesson.steps.length+' · ':'';
-    write(title,count+(lesson.title||'First flip'));
-    write(line,tip(g,body,beat,open,held));
+    write(title,count+(lesson.id==='hbSwing'?'Build your swing':lesson.title||'First flip'));
+    write(line,tip(g,body,beat,open,held,manual));
   }
   function offerBag(open){
     const button=el('lessonPrize');

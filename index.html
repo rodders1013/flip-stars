@@ -883,13 +883,20 @@ function bankStars(r){
   r.gain=Math.max(0,stars-(best[a]||0));
   if(r.gain){best[a]=stars;store.set('allAround',medals)}
 }
+function rhythmTip(app){
+  if(window.GamePadUI?.prefs().mode!=='gestures'){
+    if(app==='pommel')return 'Circle the stick to keep spinning.';
+    if(['rings','highbar','hbar','pbars'].includes(app))return 'Push the stick with your swing as you pass the bottom.';
+  }
+  return 'Tap once as the ring closes.';
+}
 function kidTip(label,app){
   const l=String(label||'').toLowerCase();
-  if(/balk|run stopped/.test(l))return 'Hold blue to sprint all the way to the board.';
+  if(/balk|run stopped/.test(l))return window.GamePadUI?.prefs().mode==='gestures'?'Hold to sprint all the way to the board.':'Push right to sprint all the way to the board.';
   if(/no board|missed the board/.test(l))return 'Tap as your feet hit the board.';
   if(/missed the push|no push|block/.test(l))return 'Tap as your hands hit the table.';
   if(/extra taps|button bashing/.test(l))return 'Wait for NOW. Tap once per ring.';
-  if(/kick|beat|rhythm/.test(l))return app==='pommel'?'Tap once as each circle comes round.':'Tap at the bottom of each swing.';
+  if(/kick|beat|rhythm|no swing/.test(l))return rhythmTip(app);
   if(/held too long/.test(l))return 'Let go sooner to land.';
   if(/hold to spin|didn.t tuck/.test(l))return 'Hold blue to tuck. Let go to land.';
   if(/early release|let go too early/.test(l))return 'Hold your tuck a little longer.';
@@ -897,7 +904,7 @@ function kidTip(label,app){
   if(/balance|wobbl|hold/.test(l))return 'Slide gently. Keep the dot in the green.';
   if(/bound|out of|line|step out/.test(l))return 'Stay inside the white lines.';
   if(/fall|feet didn|land|hop|step|stick/.test(l)){
-    if(app==='pommel')return 'Tap on NOW to keep your circles going.';
+    if(app==='pommel')return rhythmTip(app);
     if(app==='floor')return 'Watch for NOW. Tap to link your moves.';
     return 'Let go to open out. Land feet first!';
   }
@@ -914,7 +921,7 @@ function resTip(r){
   const first=faults[0]?.label||r.deds?.[0]?.label||r.deds?.[0];
   const app=resApp(r);
   if(r.invalid)return '<b>'+esc(r.invalid)+'</b><br>'+kidTip(r.invalid==='Feet didn’t land first'&&r.releaseTip||r.invalid,app);
-  if(r.practiceOnly)return '<b>Find your rhythm</b><br>Tap once as the ring closes to earn rewards.';
+  if(r.practiceOnly)return '<b>Find your rhythm</b><br>'+rhythmTip(app);
   if(r.releaseTip && !/extra taps|missed .*beat/i.test(first||''))return '<b>Open out</b><br>'+kidTip(r.releaseTip,app);
   if(r.missed?.length && !(faults[0]?.v>=1))return '<b>Try again · '+esc(r.missed[0])+'</b><br>Tap on NOW to link your moves.';
   if(first){
