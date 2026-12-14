@@ -1662,7 +1662,9 @@ export function createGymnast(R, world, opts = {}) {
     const w = 3.5 / (1 + 0.4 * Math.max(0, pb.A - 0.8)); pb.phi += w * dt;
     const sn = Math.sin(pb.phi), Af = Math.min(pb.A, 0.95);
     supportShape(sn >= 0 ? pb.A * sn : Af * sn, sn < 0 ? -(0.25 * Af + clamp((pb.A - Af) * 0.6, 0, 1.2)) * -sn : 0);
-    return { sn, cs: Math.cos(pb.phi), w };
+    // Wait for the rising legs to clear both rails before pushing sideways.
+    const cs = Math.cos(pb.phi);
+    return { sn, cs, w, canDismount: cs < 0 && pb.th < -0.935 };
   }
   const pbCue = sw => { if (sw.sn < 0 && sw.cs > 0 && !pb.cued) { pb.cued = true; emit('cue', { what: 'kick', in: (TAU - (pb.phi % TAU)) / sw.w }); } if (sw.sn > 0) pb.cued = false; };
   function* supportIdle() { st.phase = 'support'; while (!queue.length) { supportTick(0); yield; } return 'support'; }
@@ -1727,7 +1729,7 @@ export function createGymnast(R, world, opts = {}) {
     const d = face(), side = o.side ?? 1, shape = o.shape || def.shape || 'tuck'; let t = 0;
     st.phase = 'swing';
     if (def.saltos) {
-      while (t < 9) { const sw = supportTick(1.5); pbCue(sw); t += dt; if (pb.A > 1.4 && sw.cs < 0 && pb.th < -0.25) break; yield; }
+      while (t < 9) { const sw = supportTick(1.5); pbCue(sw); t += dt; if (pb.A > 1.4 && sw.canDismount) break; yield; }
       releaseAll();
       const vy = 3.4 * Math.min(mode.power, 1.15), T = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(0.05, com().p[1] - groundY - LAND_H))) / G;
       const need = pb.th0 - d * (TAU + 0.2) - st.theta;
@@ -1737,11 +1739,14 @@ export function createGymnast(R, world, opts = {}) {
       yield* land(res); finish(def, res);
       if (res.landing === 'fall') return 'fall';
     } else {
-      while (t < 9) { const sw = supportTick(1.15); pbCue(sw); t += dt; if (pb.A > 1.05 && sw.sn > 0.97) break; yield; }
+      while (t < 9) { const sw = supportTick(1.92); pbCue(sw); t += dt; if (pb.A > 1.82 && sw.sn > 0.985) break; yield; }
       releaseAll();
-      const vy = 1.7, T = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(0.05, com().p[1] - groundY - LAND_H))) / G;
+      const vy = 2.25, T = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(0.05, com().p[1] - groundY - LAND_H))) / G;
       yield* launch({ vy, vx: 1.35 * side, vz: 0, w: (pb.th0 - st.theta) / (T * 0.85) }, 0.08);
-      st.phase = 'air'; as.att = 'full'; as.strength = 1.4; as.com = 0; as.lean = 0; as.thetaRef = pb.th0;
+      st.phase = 'air'; as.att = 'full'; as.strength = 1.4; as.com = 0; as.lean = 0; as.thetaRef = st.theta;
+      // Hold the top of the backswing until both legs pass the near rail.
+      yield* wait(0.21);
+      as.thetaRef = pb.th0;
       setPose('prep', { gain: 1.3, blend: 0.25 });
       for (t = 0; t < 1.5 && !(touch.feet && t > 0.1); t += dt) yield;
       const res = { shape: 'dismount', saltos: 0, rot: 0 };

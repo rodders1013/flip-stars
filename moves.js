@@ -407,7 +407,7 @@ export const MAKERS = {
     const { st, pb, supportTick, pbCue, releaseAll, launch, flight, land, finish, recover, com, face, planSpin, poseInertia, math: { TAU } } = K, dt = K.dt, G = K.G;
     const d = face(), side = o.side ?? 1, shape = o.shape || def.shape || 'tuck', n = def.saltos || 2; let t = 0;
     st.phase = 'swing';
-    while (t < 9) { const sw = supportTick(def.amp ?? 1.6); pbCue(sw); t += dt; if (pb.A > (def.amp ?? 1.6) - 0.1 && sw.cs < 0 && pb.th < -0.25) break; yield; }
+    while (t < 9) { const sw = supportTick(def.amp ?? 1.6); pbCue(sw); t += dt; if (pb.A > (def.amp ?? 1.6) - 0.1 && sw.canDismount) break; yield; }
     releaseAll();
     const vy = (def.vy ?? 4.6) * Math.min(Math.max(K.mode.power, 1), 1.15), T = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(0.05, com().p[1] - K.groundY - K.LAND_H))) / G;
     const need = pb.th0 - d * (TAU * n + 0.2 + (def.more ?? 0)) - st.theta;

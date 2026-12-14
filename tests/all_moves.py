@@ -43,6 +43,12 @@ HOOK = """window.__game = {embed, test(app, id, capture) {
       const v=body.translation(), q=body.rotation();
       if (app==='floor' && v.y<0.13 && /^(foot|farm)/.test(name) && beyondMarking(v.x,v.z))
         throw Error(id+' planted '+name+' outside the carpet at '+i);
+      if (app==='pbars' && GY.st.skill===id && GY.st.phase==='air' && /^(foot|shin|thigh)/.test(name)) {
+        const bar=GY.st.pbars;
+        const side=Math.abs(v.x-bar.p[0])-bar.width/2;
+        if (Math.abs(v.z-bar.p[2])<bar.length/2 && Math.hypot(side,v.y-bar.height)<0.09)
+          throw Error(id+' crossed rail with '+name+' at '+i);
+      }
       const pose=[v.x,v.y,v.z,q.x,q.y,q.z,q.w];
       if (!pose.every(Number.isFinite)) throw Error(id+' invalid '+name+' at '+i);
       if (capture) parts[name]=pose.map(x=>Math.round(x*1e5)/1e5);
