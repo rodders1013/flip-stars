@@ -80,10 +80,13 @@
   }
   const state=()=>window.Journey.state;
   const owned=id=>state().items.includes(id);
+  const painted=it=>window.Sets?.styled(it)||it;
   const worn=slot=>{
     const s=window.__shell.S;
-    return Object.keys(catalogue).find(id=>{
-      const it=catalogue[id];
+    if(!state().equipped[slot])return;
+    const active=state().outfit?.[slot];
+    return (active&&catalogue[active]?[active]:Object.keys(catalogue)).find(id=>{
+      const it=painted(catalogue[id]);
       return it.slot===slot && state().equipped[slot]===it.color &&
         (slot!=='team' || s.top===it.color && s.pants===it.pants) &&
         (!['top','pants','hair'].includes(slot) || s[slot]===it.color && (slot!=='hair'||s.hs===it.style));
@@ -105,7 +108,8 @@
     celebrate:'<path d="M12 82l16-54q36 4 36 36z"/><path d="M26 45q14 3 21 22M22 59l9 13" stroke="#fff"/><path d="M54 32q0-16 12-20m5 33q12-13 20-7M38 18l-4-6M79 22l5-5m-6 46 8 5" stroke-width="6"/>',
   };
   function art(id) {
-    const it=catalogue[id];if(!it)return '';
+    if(!catalogue[id])return '';
+    const it=painted(catalogue[id]);
     const cuts=['M15 51Q20 4 58 14T86 56Q62 31 15 51Z','M14 54Q0 36 20 31Q14 14 32 15Q46 0 58 14Q80 6 82 29Q103 30 86 57Q82 46 65 51Q51 37 40 47Q21 41 14 54Z','M12 62Q2 11 51 13L86 8L74 21Q100 28 85 62L68 36L25 44Z','M14 61 4 23l22 10L24 9l21 12L52 4l12 17 22-9-4 18 14-4-9 36L67 40 47 49 31 41Z'];
     if(it.slot==='team'){
       return `<svg viewBox="0 0 100 92" aria-hidden="true" stroke="#0a2156" stroke-width="4.5" stroke-linejoin="round">
@@ -115,10 +119,12 @@
     const hair=it.slot==='hair'?'<circle cx="50" cy="48" r="34" fill="#fbd1ab"/><path d="'+cuts[['buzz','curly','short','spiky'].indexOf(it.style)]+'"/><path d="M37 56v4m26-4v4"/>':'';
     return '<svg aria-hidden="true" viewBox="0 0 100 92" fill="'+it.color+'" stroke="#0a2156" stroke-linejoin="round" stroke-linecap="round" stroke-width="3.6">'+(hair||drawing[it.slot])+(it.stage?'<g transform="translate(51 -12) scale(.6)"><circle cx="50" cy="46" r="27" fill="#ffbd25"/>'+star+'</g>':'')+'</svg>';
   }
-  function equip(it,remove=false){
+  function equip(it,remove=false,changing=false,save=true){
     const data=state(),s=window.__shell.S,k=it.slot;
     if(!owned(it.id))return;
     data.beforeGear ||= {};
+    data.outfit ||= {};
+    it=painted(it);
     // Unpack a team outfit before switching either piece. Keep manual edits made since.
     if(['top','pants','team'].includes(k) && data.equipped.team){
       const prior=data.beforeGear.team;
@@ -144,14 +150,19 @@
       window.__shell.saveS();
     }
     if(['top','pants','hair'].includes(k)){
-      if(!remove&&!worn(k))data.beforeGear[k]={value:s[k],style:s.hs};
+      if(!remove&&!changing&&!worn(k))data.beforeGear[k]={value:s[k],style:s.hs};
       const old=data.beforeGear[k];
       s[k]=remove&&old?old.value:it.color;
       if(k==='hair')s.hs=remove&&old?old.style:it.style;
       window.__shell.saveS();
     }
-    if(remove)delete data.equipped[k];else data.equipped[k]=it.color;
-    Journey.save();
+    if(remove){delete data.equipped[k];delete data.outfit[k]}
+    else {data.equipped[k]=it.color;data.outfit[k]=it.id}
+    if(save)Journey.save();
+  }
+  function applyFinish(id,i,save=true){
+    const it=catalogue[id],changing=worn(it.slot)===id;
+    if(Sets.use(id,i))equip(it,false,changing,save);
   }
   // Save the offer before revealing it. Closing a bag never consumes it or rerolls it.
   function offer(tier){
@@ -210,7 +221,7 @@
     }
     const earned=document.querySelector('#results.on #earned');
     if(earned){
-      earned.querySelector('.gbResult')?.remove();
+      earned.querySelector('.gbResult:not(.gsEarned)')?.remove();
       if(!g)return;
       const prize=document.createElement('button');prize.className='gbResult';
       prize.innerHTML=art(g.id)+'<span>'+g.name+' · '+g.next+'</span>';
@@ -219,6 +230,7 @@
     }
   }
   function tryOn(it){
+    it=painted(it);
     const k=it.slot,s={...__shell.S,gear:{...state().equipped}};
     if(k==='team'){s.top=it.color;s.pants=it.pants}
     else if(k==='hair'){s.hair=it.color;s.hs=it.style}
@@ -265,6 +277,7 @@
   function render(){
     const d=state(),it=catalogue[detail],bagTypes=tiers.filter(t=>d.bags.includes(t));
     const sub=it||opening;
+    const setTab=window.Sets?button('sets','Sets',tab==='sets'?'selected':''):'';
     const title=it?(claim?'All yours!':slots[it.slot][0]):opening?'Pick one':'My gear';
     const header='<header>'+button('back',ic('back',27),'gbBack')+'<h2>'+title+'</h2><b>'+coin(d.coins)+'</b></header>';
     let html='';
@@ -278,16 +291,21 @@
         owned(it.id)?button('equip',active?'Take off':'Equip','gbGo'):button('buy',buy,'gbGo',true);
       html='<article><div class="gbHero'+(claim?' gbWon':'')+'" style="--gb-color:'+it.color+'">'+tryOn(it)+'</div><div class="gbProfile"><small>'+
         (pinned(it)?'Dream gear':rarity[it.rarity])+' · '+slots[it.slot][0]+'</small><h2>'+it.name+'</h2>'+
-        (g?'':'<p>'+descriptions[it.slot]+'</p>')+actions+'</div></article>';
+        (g?'':'<p>'+descriptions[it.slot]+'</p>')+actions+
+        (claim&&!firstBag&&!dream()&&dailyPick()?button('another','Pick my next prize'+ic('next',18),'gsNext'):'')+
+        (firstBag?'':window.Sets?.detail(it.id)||'')+'</div></article>';
     }else if(opening){
       const ids=offer(opening);
       shownOffer=ids;
+      const bonus=!firstBag&&window.Sets?.bonus();
       html='<section class="gbReveal"><div class="gbPrize"><div class="gbBurst">'+ic('bag',86)+'</div><b>'+opening+' bag</b></div>'+(ids.length?
         '<div class="gbChoice">'+ids.map(id=>itemCard(catalogue[id],true)).join('')+'</div>':
-        '<h2>All bag gear collected!</h2>'+button('cash','Collect '+coin(100),'gbGo'))+'</section>';
+        '<h2>All bag gear collected!</h2>'+button('cash','Collect '+coin(100),'gbGo'))+
+        (bonus?button('tint:'+bonus.id+','+bonus.i,'Or unlock '+bonus.label,'gsNext'):'')+'</section>';
     }else{
-      html='<nav>'+button('collection','Gear '+Object.keys(catalogue).filter(owned).length+'/'+Object.keys(catalogue).length,tab==='collection'?'selected':'')+button('bags','Gym bags · '+d.bags.length,tab==='bags'?'selected':'')+'</nav>';
-      if(tab==='bags'){
+      html='<nav>'+button('collection','Gear '+Object.keys(catalogue).filter(owned).length+'/'+Object.keys(catalogue).length,tab==='collection'?'selected':'')+setTab+button('bags',(window.Sets?'Bags · ':'Gym bags · ')+d.bags.length,tab==='bags'?'selected':'')+'</nav>';
+      if(tab==='sets')html+=Sets.list();
+      else if(tab==='bags'){
         html+='<section class="gbBody"><div class="gbBags">'+bagTypes.map(t=>button('bag:'+t,ic('bag',74)+'<b>'+t[0].toUpperCase()+t.slice(1)+' ×'+d.bags.filter(v=>v===t).length+'</b><span>Open</span>','gbCard')).join('')+'</div>'+
           (!bagTypes.length?'<div class="gbEmpty">'+ic('bag',102)+'<h2>Ready for a new look?</h2><p>Finish three routines to earn a training bag.</p></div>':'<p>Open a bag and choose your reward.</p>')+'</section>';
       }else{
@@ -321,7 +339,7 @@
   function preview(id){
     Journey.sync();
     if(!catalogue[id])return;
-    tab='collection';slot='career';firstBag=false;scroll=0;opening=null;detail=id;claim=false;
+    tab='collection';slot=catalogue[id].stage?'career':'';firstBag=false;scroll=0;opening=null;detail=id;claim=false;
     render();if(!box.open)box.showModal();
   }
   window.addEventListener('storage',e=>{
@@ -343,7 +361,21 @@
       if(firstBag||!detail&&!opening){box.close();return}
       detail=opening=null;claim=false;
     }
-    if(cmd==='collection'||cmd==='bags'){tab=cmd;scroll=0}
+    if(cmd==='collection'||cmd==='bags'||cmd==='sets'){tab=cmd;detail=null;claim=false;scroll=0}
+    if(cmd==='another'){detail=dailyPick()?.id;claim=false;scroll=0;tab='collection'}
+    if(cmd==='swatch'||cmd==='paint'){
+      if(!catalogue[detail])return;
+      if(cmd==='swatch'&&!Sets.swatch(detail,+id))return;
+      if(cmd==='paint'&&!Sets.unlock(detail,+id))return render();
+      applyFinish(detail,+id);
+    }
+    if(cmd==='shine'){
+      const set=Sets.group(id);
+      if(!set?.ids.every(owned))return render();
+      for(const key of set.ids)applyFinish(key,7,false);
+      Journey.save();
+      detail=id;claim=false;sound('medal.fanfare');
+    }
     if(cmd==='dream'){detail=dailyPick()?.id;scroll=box.querySelector('.gbBody').scrollTop}
     if(cmd==='pin'||cmd==='unpin'){
       const it=catalogue[detail];
@@ -358,9 +390,9 @@
       Journey.save();sound('medal.fanfare');notify(detail,'dream');
     }
     if(cmd==='play'){box.close();Hub.train(id);return}
-    if(cmd==='item'){detail=id;scroll=box.querySelector('.gbBody').scrollTop}
+    if(cmd==='item'){claim=false;detail=id;scroll=box.querySelector('.gbBody').scrollTop}
     if(cmd==='bag'&&d.bags.includes(id)){opening=id;sound('score.reveal')}
-    if(cmd==='claim'||cmd==='cash'){
+    if(cmd==='claim'||cmd==='cash'||cmd==='tint'){
       const n=d.bags.indexOf(opening);
       const ids=d.gearOffers?.[opening];
       // A second tab can spend this bag while the choices are still on screen.
@@ -368,7 +400,11 @@
       if(n<0||!ids||ids!==shownOffer||(cmd==='claim'&&owned(id))){
         opening=null;render();return;
       }
-      if(cmd==='claim'){
+      if(cmd==='tint'){
+        const bonus=window.Sets?.bonus();
+        if(!bonus||id!==bonus.id+','+bonus.i||!Sets.unlock(bonus.id,bonus.i,true))return render();
+        detail=bonus.id;claim=false;
+      }else if(cmd==='claim'){
         if(!ids.includes(id)||!(catalogue[id]?.rarity<5))return;
         d.items.push(id);detail=id;claim=true;
       }else if(ids.length===0)d.coins+=100;
@@ -376,6 +412,7 @@
       const tier=opening;
       d.bags.splice(n,1);delete d.gearOffers[opening];opening=null;
       if(cmd==='claim')clearPin(id);
+      if(cmd==='tint')applyFinish(detail,+id.split(',')[1],false);
       Journey.save();sound('medal.fanfare');
       if(cmd==='claim')notify(id,'bag',tier);
     }
@@ -394,14 +431,15 @@
   };
   document.addEventListener('journey-result',e=>{
     refresh();
-    const id=worn('celebrate');
+    const shine=window.Sets?.shine();
+    const id=shine?.id||worn('celebrate');
     if(!id||!(e.detail.final>0)||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
-    const it=catalogue[id],burst=document.createElement('div');burst.className='gbFx';
+    const it=painted(catalogue[id]),burst=document.createElement('div');burst.className='gbFx';
     burst.style.color=it.color;burst.setAttribute('aria-hidden','true');document.body.append(burst);
     for(let i=0;i<24;i++){
       const chip=document.createElement('i'),a=i*Math.PI/12;
       const r=(i%2?.35:.55)*innerWidth;
-      chip.innerHTML=ic(it.stage?['trophy','star','medal'][i%3]:['star','diamond','fire','trophy','star'][it.rarity],20);
+      chip.innerHTML=ic(shine?['diamond','star','trophy'][i%3]:it.stage?['trophy','star','medal'][i%3]:['star','diamond','fire','trophy','star'][it.rarity],20);
       burst.append(chip);
       chip.animate([{opacity:0},{transform:'translate('+Math.cos(a)*r+'px,'+Math.sin(a)*innerHeight*.4+'px) rotate('+it.rarity*120+'deg)',opacity:1,offset:.54},{transform:'translate('+Math.cos(a)*r+'px,60vh) rotate(500deg)',opacity:0}],{duration:1500,delay:i*14});
     }
