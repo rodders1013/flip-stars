@@ -249,7 +249,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 <div id="sheet" class="ovl" hidden><div class="card"><div id="sheetBody"></div><div id="sheetBtns"><button id="again">Go again</button><button id="toMenu">Menu</button></div></div></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script src="gymsound.js"></script>
-<script src="freestyle.js"></script><script src="perf.js"></script><script src="icons.js"></script><script src="controls.js"></script><script src="airtime.js"></script><script src="training.js"></script><script src="coach.js"></script><script src="signatures.js"></script><script type="module">
+<script src="freestyle.js"></script><script src="perf.js"></script><script src="icons.js"></script><script src="controls.js"></script><script src="airtime.js"></script><script src="training.js"></script><script src="coach.js"></script><script src="signatures.js"></script><script src="play-guide.js"></script><script type="module">
 import * as GYM2 from './gymnast.js';
 import { createGymnastView } from './gymnast-view.js';
 import { installApparatus } from './apparatus.js';
@@ -3769,7 +3769,7 @@ function gzUI() {
 @keyframes gzPop{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}14%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}24%{transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%) scale(1)}}
 @media (prefers-reduced-motion:reduce){#gzFlash.go{animation:gzFade .9s forwards}@keyframes gzFade{0%,75%{opacity:1}100%{opacity:0}}}
 #gzTrail{position:fixed;inset:0;pointer-events:none;z-index:29}
-#gzPad{position:fixed;left:calc(env(safe-area-inset-left) + 16px);bottom:calc(env(safe-area-inset-bottom) + 18px);width:140px;height:140px;border-radius:50%;border:4px solid #ffffff55;background:#ffffff14;display:none;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;font-weight:800;font-size:22px;color:#fff;z-index:29}
+#gzPad{position:fixed;left:calc(max(env(safe-area-inset-left),var(--sal)) + 16px);bottom:calc(max(env(safe-area-inset-bottom),var(--sab)) + 18px);width:140px;height:140px;border-radius:50%;border:4px solid #ffffff55;background:#ffffff14;display:none;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;font-weight:800;font-size:22px;color:#fff;z-index:29}
 #gzPad small{font-size:14px;font-weight:600;opacity:.75}#gzPad.on{background:#ffcf3a55;border-color:#ffcf3a}
 @media (orientation:landscape){body.gzOn #gzPad{display:flex}}
 body.gzOn #main{visibility:hidden}`;
@@ -3823,25 +3823,14 @@ function gzInput() {
 // ---------- do a move ----------
 // one short tip at a time (QA: a 4-line wall of text on phones); each tip moves on once he has done it, then they fade out
 const GZ_TIPS = [['jump', '<b>Swipe up</b> to jump'], ['flip', '<b>Draw a circle</b> to flip'], ['tumble', '<b>Swipe left or right</b> to tumble'], ['handstand', '<b>Swipe down</b> for a handstand'], [null, 'Flying: <b>hold</b> to tuck, <b>slide up</b> to pike']];
-function dailyHint(gesture) {
-  if(!dailyGoal)return '';
-  if(dailyGoal.done || dailyGoal.k==='combo' && G.fp.best>=dailyGoal.need)return 'Done · Pause to finish';
-  if(dailyGoal.k==='combo')return gesture?'Link different clean moves':'Link clean moves · No repeats';
-  const cue={
-    'Round-off':['Tap Tumble','roundoff'],
-    'Tuck jump':['Down + Jump','tuckJump'],
-    'Back flick':['Left + Tumble','backHandspring'],
-    'Handstand':['Down + Tumble','handstand'],
-    'Front tuck':['Right + Flip','frontTuck'],
-    'Back tuck':['Tap Flip','backTuck'],
-    'Back pike':['Down + Flip','backPike'],
-    'Back layout':['Up + Flip','backLayout']
-  }[dailyGoal.name];
-  return (gesture?PadCoach.gestureLabel(cue?.[1]):cue?.[0]) || 'Pause · Trick Book';
+function linkRoundoff() {
+  return dailyGoal?.name==='Round-off' && GZ.cur==='roundoff' && GY.busy && !floorPad.queued();
 }
 function gzTip(kind) {
-  if(dailyGoal)return prompt('',dailyHint(true));
-  if (kind !== undefined && GZ_TIPS[GZ.tip] && GZ_TIPS[GZ.tip][0] === kind) GZ.tip++;
+  if(!Training.active && !GamePadUI.prefs().hints)return prompt('','');
+  if (kind !== undefined && GZ_TIPS[GZ.tip]?.[0] === kind) GZ.tip++;
+  const goal=!Training.active && PlayGuide.text(dailyGoal,G.fp,true,linkRoundoff());
+  if(goal)return prompt('',goal);
   const t = GZ_TIPS[GZ.tip];
   if (!t) return;
   prompt('', t[1]);
@@ -4092,8 +4081,9 @@ const floorControls = (() => {
     }
     if (holding && !air()) return 'Tap Flip, then release Hold to land';
     if (queued()) return '';
+    if (dailyGoal && linkRoundoff())return 'Tap Flip now';
     const signature = window.Signatures?.hint?.();
-    if (signature) return signature;
+    if (signature && (!dailyGoal || Signatures.playing())) return signature;
     if (air() && assisted() && !active.playback) {
       if (active.jump && !active.decided) return 'Tap Flip in the air';
       if (active.extra) return 'Tap Tumble for the next move';
@@ -4101,7 +4091,8 @@ const floorControls = (() => {
     }
     if (air()) return active.twisted ? 'Open to land' : 'Left or right + Flip to twist';
     if (holding) return 'Flip, then release Hold to land';
-    if(dailyGoal)return dailyHint(false);
+    const guide=PlayGuide.text(dailyGoal,G.fp,false,false);
+    if(guide)return guide;
     const from = active?.id || last;
     if (from === 'roundoff') return 'Link a back handspring · Left + Tumble';
     if (from === 'backHandspring') return 'Finish with Flip';
@@ -4424,7 +4415,7 @@ const GZ_LEFTY = () => { try { return !!JSON.parse(localStorage.getItem('gymui-s
   const css = document.createElement('style');
   css.textContent = `body.lefty #bottom{flex-direction:row-reverse}
 body.lefty #main{margin-left:0;margin-right:auto}
-body.lefty #gzPad{left:auto;right:calc(env(safe-area-inset-right) + 16px)}
+body.lefty #gzPad{left:auto;right:calc(max(env(safe-area-inset-right),var(--sar)) + 16px)}
 @media (max-height:520px){body.lefty #tray,body.lefty #pick{right:calc(max(env(safe-area-inset-right),var(--sar,0px)) + 10px);left:calc(max(env(safe-area-inset-left),var(--sal,0px)) + 150px)}}`;
   document.head.appendChild(css);
   const apply = () => document.body.classList.toggle('lefty', GZ_LEFTY());
@@ -4514,20 +4505,28 @@ function blSpawn() {
   const n = W < 500 ? 3 : land ? 4 : 3;
   const bw = Math.round(Math.max(84, Math.min(124, Math.min(W / (n + 0.8), H * 0.22))));
   const life = 3.6 + Math.random() * 0.6;
-  const pick = blPick(n);
+  let pick = blPick(n);
+  // Keep a named challenge playable even when only one balloon fits.
+  const target=dailyGoal?.k==='land' && !dailyGoal.done && blPool().find(t=>t[0]===dailyGoal.name);
+  if(target)pick=[target,...pick.filter(t=>t!==target)].slice(0,n);
   // free band between the top HUD (and the tray when it sits up there) and the tray / bottom: balloons rise through it and fade before the HUD
   const R = id => { const e = document.getElementById(id); if (!e || e.hidden) return null; const r = e.getBoundingClientRect(); return r.height ? r : null; };
-  const top = R('top'), tray = R('tray'), bh = bw;
-  let yTop = (top ? top.bottom : 60) + 8, yBot = H - 12;
+  const top = R('arcadeGoal') || R('top'), tray = R('tray'), bh = bw;
+  let yTop = (top ? top.bottom : 60) + 12, yBot = (R('hint')?.top || H) - 12;
+  const insets=getComputedStyle(document.documentElement);
+  const left=parseFloat(insets.getPropertyValue('--sal')) || 0;
+  const right=parseFloat(insets.getPropertyValue('--sar')) || 0;
   if (tray) { if (tray.top > H / 2) yBot = Math.min(yBot, tray.top - 8); else yTop = Math.max(yTop, tray.bottom + 8); }
   // never over the gymnast: keep out of a box around him on screen (head to feet plus jump height), and apart from each other
   const g = blGym();
-  const yA = yTop + bh / 2, yB = yBot - bh / 2, xA = bw / 2 + 8, xB = W - bw / 2 - 8, spots = [];
+  const yA = yTop + bh / 2, yB = yBot - bh / 2, xA = bw / 2 + left + 8, xB = W - bw / 2 - right - 8, spots = [];
+  BL.bounds={xA,xB,yA};
   const ok = (x, y) => !(Math.abs(x - g.x) < g.half + bw / 2 && y > g.top - bh / 2 && y < g.bot + bh / 2) && spots.every(o => Math.hypot(o[0] - x, o[1] - y) > bw * 1.08);
   for (let k = 0; k < 400 && spots.length < n; k++) { const x = xA + Math.random() * Math.max(1, xB - xA), y = yA + Math.random() * Math.max(1, yB - yA); if (ok(x, y)) spots.push([x, y]); }
   if (!spots.length) { BL.waveT = 0.3; return; }
   BL.wave = pick.slice(0, spots.length).map((t, i) => {
     const el = document.createElement('button'); el.className = 'blB t' + t[2]; el.setAttribute('aria-label', t[0]);
+    if(t===target)el.classList.add('dailyBalloon');
     el.innerHTML = blSVG(t[2]) + `<span class="nm">${t[0]}</span>`;
     const [x, y] = spots[i];
     el.style.cssText = `--bw:${bw}px;--life:${life}s;left:${x}px;top:${y}px;animation-delay:${(i * 0.12).toFixed(2)}s,${(Math.random() * 0.8).toFixed(2)}s`;
@@ -4548,14 +4547,14 @@ function blGym() {
 // bubbles drift out of his way when he tumbles toward them, so he is never hidden
 function blDodge(dt) {
   if (!BL.wave.length) return;
-  const g = blGym(), W = innerWidth;
+  const g = blGym(), {xA,xB,yA} = BL.bounds;
   for (const el of BL.wave) {
     if (/pop|gone/.test(el.className)) continue;
     const bw = parseFloat(el.style.getPropertyValue('--bw')) || 100, x = parseFloat(el.style.left), y = parseFloat(el.style.top);
     if (Math.abs(x - g.x) < g.half + bw / 2 && y > g.top - bw / 2 && y < g.bot + bw / 2) {
       const side = Math.sign(x - g.x) || 1;
-      if ((side > 0 && x > W - bw) || (side < 0 && x < bw)) el.style.top = Math.max(bw / 2 + 60, y - 520 * dt) + 'px'; // pinned at the edge: float up out of his way
-      else el.style.left = Math.max(bw / 2, Math.min(W - bw / 2, x + side * 520 * dt)) + 'px';
+      if ((side > 0 && x >= xB) || (side < 0 && x <= xA)) el.style.top = Math.max(yA, y - 520 * dt) + 'px'; // pinned at the edge: float up out of his way
+      else el.style.left = Math.max(xA, Math.min(xB, x + side * 520 * dt)) + 'px';
     }
   }
 }
@@ -4661,6 +4660,10 @@ function blTick(dt) {
   if (BL.wave.length && (BL.life -= dt) <= 0) { for (const o of BL.wave) o.remove(); BL.wave = []; BL.waveT = 0.35 + Math.random() * 0.4; }
   if (!BL.wave.length && (BL.waveT -= dt) <= 0 && !GY.st.ragdoll && GY.st.phase !== 'getup') blSpawn();
 }
+// Repack the current wave when a phone turns.
+addEventListener('resize',()=>{
+  if(BL.on && BL.wave.length){BL.el.layer.replaceChildren();BL.wave=[];BL.waveT=.15}
+});
 let blLastT = 0;
 function blLoop(now) {
   if (!BL.on) return;
@@ -4722,7 +4725,9 @@ function freeStart() {
   if(G.steps[G.i]?.first)PadCoach.start();
 }
 addEventListener('padprefs',()=>{
-  if(GZ.on && G?.phase==='freeLive' && currentStyle!==floorStyle())applyFloorStyle();
+  if(!GZ.on || G?.phase!=='freeLive')return;
+  if(currentStyle!==floorStyle())applyFloorStyle();
+  else if(currentStyle==='gestures' && !Training.active)gzTip();
 });
 
 // ================= instant replay (polish thread) =================
@@ -6330,6 +6335,36 @@ function playSpeed(dt){
   const scale=AirTime.advance(dt,G,GY.st,beat,liveHeld() || (freeFloor && floorPad.holding()),swing,choosing,committed);
   return Math.min(scale,Training.scale);
 }
+// Outside lessons, wait for the player before suggesting an input.
+// Avoid showing a tap before timing windows, inside a replay, or during a fall.
+let nextGuideAt=0;
+function playGuide(now){
+  if(now<nextGuideAt)return;
+  nextGuideAt=now+120;
+  const clear=()=>PadCoach.point();
+  if(paused || REPLAY.playing || !GamePadUI.prefs().hints || !G.v2 || GY.st.ragdoll || G.phase==='end')return clear();
+  if(GZ.on){
+    const gestures=floorStyle()==='gestures';
+    if(BL.on || GZ.ptr || floorBlocked() || Signatures.playing())return clear();
+    const link=linkRoundoff();
+    if(gestures && (dailyGoal || G.fp.arcade?.suggestion)) {
+      const cue=PlayGuide.text(dailyGoal,G.fp,true,link);
+      if(cue && $('hint').textContent!==cue)prompt('',cue);
+    }
+    if(!link && (!floorPad.idle() || GY.busy))return clear();
+    return PlayGuide.floor(dailyGoal,G.fp,gestures,link,GZ_TIPS[GZ.tip]?.[0]);
+  }
+  if(G.time<1 || input.main || input.alt)return clear();
+  if(eventPad.active()){
+    if(G.phase==='choose' && !G.fp.log.length && !GamePadUI.direction() && !Signatures.hint(APP))
+      return PadCoach.point({pad:0,direct:true});
+    if(G.phase==='ready' || G.phase==='waitTap')
+      return PadCoach.point({pad:APP==='vault' && G.phase==='ready'?3:0,direct:true});
+  }else if((G.onPress || G.onTap) && $('mainTxt').textContent && !G.retry){
+    return PadCoach.point({button:$('main')});
+  }
+  clear();
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -6340,6 +6375,7 @@ function frame(now) {
     if (n === 16) acc = 0;
     if(Training.active)Training.draw(G,GY.st,beat,canOpen(GY.st.livePe),liveHeld());
   }
+  if(!Training.active)playGuide(now);
   REPLAY.update(dt); /* polish thread: instant replay */
   if (!(window.__perfG ||= FSPerf(renderer, { sun, idle: () => paused && !REPLAY.playing })).tick(dt)) return; /* polish thread: frame rate + battery */
   render(dt);
@@ -6403,6 +6439,7 @@ const embed = {
   },
   pause: pauseRun,
   camera: cycleCam,
+  points:()=>G?.fp?.points || 0,
   goal(target){
     dailyGoal=target;
     Freestyle.goal(target);

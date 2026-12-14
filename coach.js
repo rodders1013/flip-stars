@@ -28,8 +28,8 @@
   function start(){reset();index=0}
   function point(step){
     if(!step){clearCue();return}
-    const button=document.querySelector('#gymPad [data-pad="'+step.pad+'"]');
-    const dir=!step.direct && document.querySelector('#gymPad [data-dir="'+(step.dir||'')+'"]');
+    const button=step.button || document.querySelector('#gymPad [data-pad="'+step.pad+'"]');
+    const dir=!step.button && !step.direct && document.querySelector('#gymPad [data-dir="'+(step.dir||'')+'"]');
     const next=dir && !dir.classList.contains('picked') ? dir : button;
     if(!next || next.disabled){clearCue();return}
     if(next===target && ghost?.isConnected)return target;

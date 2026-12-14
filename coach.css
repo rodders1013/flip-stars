@@ -29,3 +29,16 @@ body.letgo #gymPad .padTip,body.letgo #gymPad [data-pad].pressed{background:#83f
 @keyframes coachHold{0%,100%{transform:translate(4px,-8px)}15%,86%{transform:scale(.85)}}
 @keyframes coachLift{0%,20%{transform:scale(.85)}80%,100%{transform:translate(9px,-25px);opacity:.2}}
 @media(prefers-reduced-motion:reduce){#coachGesture .finger{animation:none!important}}
+
+/* The same fingertip marks a waiting start button in judged routines. */
+#main #coachHand{
+ position:absolute;pointer-events:none;z-index:2;right:2%;bottom:4%;
+ width:36%;padding:0;line-height:0;animation:coachTap 1.2s ease-in-out infinite
+}
+#main #coachHand svg{width:100%;height:auto}
+@media(prefers-reduced-motion:reduce){#main #coachHand{animation:none}}
+body.gzOn:not(.pad-active):has(#coachGesture) #hint{font-size:clamp(13px,3vmin,17px)}
+body.gzOn.lefty[data-lesson=""] #coachGesture{
+ right:auto;left:max(14px,env(safe-area-inset-left),var(--sal))
+}
+.blB.dailyBalloon{outline:3px solid #ffdd4f;outline-offset:3px;border-radius:50%}

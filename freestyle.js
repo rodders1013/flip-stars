@@ -115,9 +115,21 @@
       if (current) { current.notice = null; paint(); }
     }, 2400);
   }
+  // A landed partial sequence can suggest the next input without playing it.
+  function suggest(recent){
+    if(current.app!=='floor' || !goals[current.index])return;
+    // Prefer the longest match, so jump + round-off leads to Sky high.
+    for(let n=recent.length;n>0;n--){
+      for(const [name,...sequence] of recipes.floor){
+        if(n<sequence.length && !current.known.has(name) && recent.slice(-n).every((id,i)=>sequence[i].test(id)))
+          return Signatures.ids.find(id=>sequence[n].test(id));
+      }
+    }
+  }
   function land(move) {
     if (!current) return;
     const recent = current.recent;
+    current.suggestion=null;
     if (!move.scored || move.repeat || !move.success) { recent.length = 0; return; }
     recent.push(move.id);
     if (recent.length > 3) recent.shift();
@@ -130,6 +142,7 @@
       notice(name,'Secret!');
       return;
     }
+    current.suggestion=suggest(recent);
   }
   function update(f) {
     if (!current || f !== fp) return;

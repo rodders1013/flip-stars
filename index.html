@@ -661,8 +661,11 @@ function pauseGame(){
   $('#pauseBook').hidden=!E()?.tricks?.();
   $('#restart').hidden=party;
   const free=attempt.play==='free' && !party;
+  // Once there are points to keep, give Free Play a single scoring exit.
+  const points=free && !attempt.training && !labRun && E()?.points?.();
   $('#finishSession').hidden=!free;
-  $('#finishSession').textContent=attempt.training?'End lesson':'Finish & score';
+  $('#finishSession').textContent=attempt.training?'End lesson':points?'Finish · '+points.toLocaleString()+' points':'Finish & score';
+  $('#quit').hidden=!!points;
   $('#quit').textContent=party?'End match':free?'Leave':'End routine';
   sheet('pause');
 }
