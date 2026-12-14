@@ -55,3 +55,7 @@ body[data-lesson]:not([data-lesson=""]) :is(#wob,#landingGuide:not([hidden])){
  body[data-lesson]:not([data-lesson=""]) #gymPad{--wheel:var(--lesson-wheel)}
  body[data-lesson]:not([data-lesson=""]) :is(#wob,#landingGuide:not([hidden])){max-width:calc(var(--lane) - 2 * var(--lesson-wheel) - 10px)}
 }
+#lessonBar #lessonPrize[hidden]{display:none}
+#lessonComplete:has(#lessonPrize:not([hidden])) strong{display:none}
+#lessonBar #lessonPrize{background:#8bffd9;color:#081e4e}
+@media(orientation:portrait){#lessonBar #lessonPrize{grid-column:1/-1}}

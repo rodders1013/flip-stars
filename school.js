@@ -72,6 +72,7 @@
     if(Array.isArray(prior))for(const id of prior)done.add(id);
     done.add(key(event,plan.kind,plan.id));
     shell().store.set('lessons',[...done]);
+    ClubPath.complete(event,plan);
   }
   function unfinished(event,move){
     return move.tier==='Start' && !done.has(key(event,'skill',move.id));

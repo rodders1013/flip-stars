@@ -11,6 +11,7 @@
     </div>
     <div id="lessonComplete" hidden>
       <strong role="status">${icon('trophy',27)}Lesson complete!</strong>
+      <button id="lessonPrize" hidden></button>
       <button id="lessonAgain">Try again</button>
       <button id="lessonFinish">Next lesson</button>
     </div>`;
@@ -29,6 +30,7 @@
   function reset(){
     advance=false;
     panel.hidden=true;
+    offerBag(null);
     index=0;hit=false;feedback='';lastGrade='';
     bar.classList.remove('nailed');
     PadCoach.reset();
@@ -207,7 +209,14 @@
     write(title,count+(lesson.title||'First flip'));
     write(line,tip(g,body,beat,open,held));
   }
+  function offerBag(open){
+    const button=el('lessonPrize');
+    button.hidden=!open;
+    button.onclick=open;
+    if(open) button.innerHTML=icon('bag',25)+'First flip! Open bag';
+  }
   window.Training={
+    offerBag,
     get active(){return !!lesson},
     get finished(){return !panel.hidden},
     end(){advance=false;finish()},

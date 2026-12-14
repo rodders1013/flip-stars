@@ -273,6 +273,8 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 }
 </style>
 <script src="icons.js"></script>
+<link rel="stylesheet" href="path.css">
+<script src="path.js"></script>
 <script src="journey.js"></script>
 </head>
 <body>
@@ -292,10 +294,12 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
       <div id="gymScene"></div>
       <div id="homeGym"></div>
       <button id="gymTag" data-hub="gym"></button>
+      <button id="pathSkip" hidden>Skip intro</button>
       <button id="bagTag" data-hub="bags"></button>
     </div>
     <div class="actions">
       <h1 class="wordmark">Flip <em>Stars</em></h1>
+      <button class="hubAction heroAction" id="pathGo" hidden></button>
       <button class="hubAction heroAction" id="careerGo" data-hub="career"></button>
       <div class="duo">
         <button class="hubAction trainAction" id="playBtn"></button>

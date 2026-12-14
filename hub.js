@@ -83,6 +83,7 @@
     }
   });
   let outfit='';
+  ClubPath.start();
   function refresh(){
     if(!$('#home.on'))return;
     const bar=J.bar(),D=window.__daily?.cur(),done=D?.list.filter(v=>v.done).length||0;
@@ -101,6 +102,7 @@
     const idx=c?Career.SEASONS.slice(0,c.season).reduce((n,x)=>n+x.comps.length,0)+c.comp:0;
     const stage=Career.STAGES.filter(t=>t.start<=idx).pop()||Career.STAGES[0];
     $('#careerGo').innerHTML=button('career',c?'Continue career':'Start career',Career.goal?.() || stage.name,50)+icon('play',40);
+    ClubPath.home();
     $('#questsBtn').innerHTML=button('daily','Challenges',done===3?'Daily goals complete':done+' of 3 daily goals',32)+'<i class="dots">'+D.list.map(g=>'<i class="'+(g.done?'done':'')+'"></i>').join('')+'</i>'+icon('next',21);
   }
   function challenges(){
