@@ -51,8 +51,9 @@ const PAR_APP = {"arcade":{"sw2":{"floor":9.95,"vault":10.0,"pommel":10.4,"rings
 const par = (mode, age, app) => PAR_APP[mode]?.[age]?.[app] ?? PAR[mode]?.[age] ?? 10;
 /* What a player gets WITHOUT skill: the better of a lazy run (only start taps) and random mashing, from career-input.mjs.
    Rivals sit between this floor and par, so lazy or random play finishes last and only good timing wins. */
-const LOW_APP = {};
-const low = (mode, age, app) => Math.min(par(mode, age, app) * 0.9, LOW_APP[mode]?.[age]?.[app] ?? par(mode, age, app) * 0.6);
+// measured 2026-12-14 01:15 on the input-driven build (lazy and mash mostly 0-1; Setworks floor mash 5-7; vault lazy about 4 from U12 up)
+const LOW_APP = { arcade: { sw2: { floor: 6.9 } }, realistic: { sw2: { floor: 5.0 } } };
+const low = (mode, age, app) => Math.min(par(mode, age, app) * 0.9, LOW_APP[mode]?.[age]?.[app] ?? (app === 'vault' && age !== 'sw2' ? 4 : 1));
 
 const CRAZY_T = [12, 16, 20, 24];   // Crazy challenge scores (bot gets 23-28 on floor, 2026-12-13)
 /* ---------- names (made up, never real gymnasts) ---------- */
@@ -397,6 +398,6 @@ function fieldFor(si, ci, mode) {
   const keep = C; C = { ...blank(), season: si, comp: ci, mode: mode === 'realistic' || mode === 'real' ? 'real' : 'fun' };
   try { return { apps: compDef()[2], age: season().age, kit: season().kit, name: compDef()[0], field: makeField() }; } finally { C = keep; }
 }
-window.Career = { fieldFor, onResult, onQuit, active: () => !!(C && C.run), get state() { return C; }, SEASONS, setPar: (m, a, app, v) => { ((PAR_APP[m] ||= {})[a] ||= {})[app] = v; } };
+window.Career = { _par: par, _low: low, fieldFor, onResult, onQuit, active: () => !!(C && C.run), get state() { return C; }, SEASONS, setPar: (m, a, app, v) => { ((PAR_APP[m] ||= {})[a] ||= {})[app] = v; } };
 if ($('#career').classList.contains('on')) drawCareer();
 })();
