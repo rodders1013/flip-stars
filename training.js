@@ -99,11 +99,17 @@
     const p=g.pass2;
     if(lesson.kind==='first')return PadCoach.hint();
     if(hit){PadCoach.point();return feedback+' · Tap Next'}
+    const gestures=window.GamePadUI?.prefs().mode==='gestures';
     if(lesson.kind==='combo'){
       if(body.ragdoll){PadCoach.point();return 'Back up in a moment'}
       if(lesson.id==='air-link'){
         if(floorPad.queued() || body.skill==='roundoff' && !floorPad.idle()){
           PadCoach.point();return 'Watch your combo';
+        }
+        if(gestures){
+          if(index || floorPad.flipped())return PadCoach.gesture('roundoff');
+          if(floorPad.air())return PadCoach.gesture('flip')+' · Take your time';
+          return (feedback?feedback+' · ':'')+PadCoach.gesture('jump');
         }
         if(index || floorPad.flipped()){PadCoach.point({pad:1});return 'Tap Tumble'}
         if(floorPad.air()){PadCoach.point({pad:2});return 'Tap Flip · Take your time'}
@@ -112,6 +118,7 @@
       }
       const next=lesson.steps[index];
       if(!floorPad.idle()){PadCoach.point();return 'Watch the landing'}
+      if(gestures)return (feedback?feedback+' · ':'')+PadCoach.gesture(next.id);
       const target=PadCoach.point(next);
       const direction=target?.dataset.dir;
       const label=direction===undefined?target?.dataset.move:direction?direction[0].toUpperCase()+direction.slice(1):'Centre';
@@ -121,11 +128,43 @@
     const hold=el('mainTxt').textContent==='HOLD';
     const ring=beat && !beat.done && beat.at-g.time<=beat.lead;
     const balance=p?.holding || g.hold2?.on;
+    if(gestures){
+      if(g.retry || body.ragdoll || g.phase==='after'){
+        PadCoach.point();return correction(g);
+      }
+      if(starting){
+        if(!hold)return PadCoach.gesture('tap')+' to start';
+        return PadCoach.gesture('hold')+(g.phase==='waitPress'?' to balance':' to run');
+      }
+      if(balance){
+        const x=body.wobble||0;
+        if(!held)return PadCoach.gesture('hold')+' to balance';
+        if(Math.abs(x)<.32){PadCoach.gesture('hold');return 'Hold steady'}
+        return PadCoach.gesture(x>0?'left':'right')+' a little';
+      }
+      if(ring){
+        const hot=el('approach').classList.contains('hot');
+        const keep=app==='vault' && p.boardGraded && !held;
+        PadCoach.gesture(keep?'hold':'tap');
+        const action=held?(navigator.maxTouchPoints>1?'Tap with another finger':'Press again'):keep?'Touch and hold':'Tap';
+        return action+(hot?' now!':' on green');
+      }
+      if(p?.tookOff){
+        if(open && held){PadCoach.gesture('release');return 'Lift your finger now!'}
+        if(held){PadCoach.gesture('hold');return 'Hold until the bar turns green'}
+        PadCoach.point();return 'Watch the landing';
+      }
+      if(p?.inSalto || g.phase==='run' || g.phase==='hold'){
+        PadCoach.gesture('hold');
+        return g.phase==='run'?'Keep holding to run':g.phase==='hold'?'Hold through the lift':'Hold to spin';
+      }
+      PadCoach.point();
+    }
     let pad=null;
     if(starting)pad=hold?3:0;
     else if(balance && !held)pad=3;
     else if(ring)pad=app==='vault' && p.boardGraded && !held?3:0;
-    PadCoach.point(pad===null?null:{pad,direct:true});
+    if(!gestures)PadCoach.point(pad===null?null:{pad,direct:true});
     if(g.retry || body.ragdoll || g.phase==='after')return correction(g);
     if(starting){
       if(hold)return g.phase==='waitPress'?'Press Hold to balance':'Press Hold to run';
@@ -161,6 +200,7 @@
   window.Training={
     get active(){return !!lesson},
     get kind(){return lesson?.kind},
+    get airLink(){return lesson?.id==='air-link'},
     get scale(){return slow?0.5:1},
     get drill(){return lesson && ['skill','technique'].includes(lesson.kind)?lesson.id:null},
     firstComplete(){if(lesson?.kind==='first')success()},

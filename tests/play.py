@@ -143,9 +143,9 @@ def free_play():
 
 
 def air_lesson():
-    # A saved Free Play style must never switch a lesson away from the wheel.
+    # The wheel path remains available even if optional Free Play hints are off.
     p.evaluate('''localStorage.setItem('fs-pad-v1',JSON.stringify({
-        mode:'gestures', hints:false, landing:false
+        mode:'buttons', hints:false, landing:false
     }))''')
     p.goto(base, wait_until='domcontentloaded')
     p.click('#playBtn')
@@ -192,7 +192,7 @@ def air_lesson():
     cue('Press Hold to run')
     assert layout() == positions
     assert frame.locator('[data-pad="3"]').inner_text() == 'Hold'
-    assert p.evaluate("JSON.parse(localStorage.getItem('fs-pad-v1')).mode") == 'gestures'
+    assert p.evaluate("JSON.parse(localStorage.getItem('fs-pad-v1')).mode") == 'buttons'
     result = p.evaluate('window.lastRoutine')
     assert result['training']['complete'] and not result.get('freestyle'), result
     assert [move['id'] for move in result['landed']] == ['backTuck','roundoff'], result

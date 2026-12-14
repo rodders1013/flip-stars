@@ -12,7 +12,7 @@ This repository contains a static release with changes applied after generation.
 
 ## Journey edition
 
-Start in **Training** with First flip. Follow the hand on the action wheel, then try Skill School, Combo Training or Technique drills. Skill School groups moves into Beginner, Intermediate, Advanced and Elite. Pick any move or follow the next lesson at the top. Open the Trick Book to watch a move and check your medals.
+Start in **Training** with First flip. Choose **Control wheel** or **Gestures** at the top of Training. Your choice carries into Floor Free Play. Follow the animated hand, then try Skill School, Combo Training or Technique drills. Skill School groups moves into Beginner, Intermediate, Advanced and Elite. Pick any move or follow the next lesson at the top. Open the Trick Book to watch a move and check your medals.
 
 In **Arcade**, tap any of the six apparatus to start Free Play. Pick Routines for a judged score and stars. You’ll also find Flip Rush, Time Attack, Crazy, Course Builder, Friends and Lab here.
 
@@ -32,11 +32,11 @@ Practise on Easy or Normal to use your training bonuses. Competitions, Expert an
 
 Try First flip in Training to learn on the mat. Slide out from the centre of the action wheel or tap a labelled sector. Return to the centre before sliding again. On Floor, slide up to Jump, left to Tumble, right to Flip and down to Hold. Tap a direction on the other pad to preview variations for your next move, or keep it held.
 
-Try **Training → Combo Training → Jump to flip**. Jump, tap Flip in the air, then tap Tumble to queue a round-off. The lesson waits near the top of the jump until you choose. In assisted Free Play, a late Flip queues a back tuck after landing. Use Up + Tumble to pike in the air. Expert and Lab keep the direct Pike control.
+Try **Training → Combo Training → Jump to flip**. On the wheel, jump, tap Flip in the air, then tap Tumble to queue a round-off. With gestures, swipe up, draw a circle in the air and swipe right. The lesson waits near the top of the jump until you choose. In assisted Free Play, a late Flip queues a back tuck after landing. Use Up + Tumble to pike in the air. Expert and Lab keep the direct Pike control.
 
 Try Tumble, then Left + Tumble, then Flip. Use Left or Right + Flip to twist while you still have height. During a handstand or a strength hold the centre becomes Balance. Keep your thumb there and slide gently to steady the dot. The Trick Book lets you pin a move, save a sequence of two to five landed skills, and replay a signature for practice without earning extra points.
 
-Controls lets you swap sides, change size and opacity, and choose landing help, grip help and tips. Swipes and Balloons are available on Floor and the course modes. Other apparatus keep their classic controls when the wheel is off. In routines follow the timing ring and blue action button. Scored meets keep their own assistance rules.
+Controls lets you swap sides, change size and opacity, and choose landing help, grip help and tips. Gestures and Balloons are available on Floor and the course modes. Training uses the wheel when Balloons is selected. In Skill School and technique drills with gestures, tap the play area on green, hold to run or spin, slide to balance and lift to land. A second finger can tap a timing ring while you keep holding. Other apparatus keep their classic controls when the wheel is off. In routines follow the timing ring and blue action button. Scored meets keep their own assistance rules.
 
 Flips slow down briefly so you can choose a shape or time your landing. Hold to tuck and let go on **OPEN** when you see it. Expert physics and Lab keep their own pace. The Time Attack clock keeps ticking during slow motion.
 
@@ -83,7 +83,7 @@ Run `python tests/all_moves.py` with Playwright and Chromium to play every Trick
 
 Run `node tests/scoring.mjs`, `node tests/training.mjs` and `node tests/journey.mjs` for scoring, timing, training bonuses, progression and icon checks. With Python Playwright and Chromium installed, run `python tests/progress.py` to check saved progress, coaching and phone layouts. Start `python -m http.server 8765` from this folder, then run `python tests/play.py` in another terminal to play all six routines and finish a Free Play session. The automated inputs test completion and browser errors. They do not measure touch latency or player skill.
 
-Run `python tests/controls.py` to check the action wheel and `node tests/signatures.mjs` to check pins and saved moves. Run `node tests/rush.mjs` to check Flow, multipliers and named combinations. With the local server running, `python tests/fliprush.py` checks idle play, a seeded three-minute run, apparatus recycling, friend codes, retries and Time Attack. It uses a fixed frame clock and skips rendering for simulation speed.
+Run `python tests/gesture_combos.py` to trace the lesson demos in Training and Floor Free Play. With the local server running, `python tests/gesture_drills.py` checks taps, holds, slides and releases across all six apparatus. Run `python tests/controls.py` to check the action wheel and `node tests/signatures.mjs` to check pins and saved moves. Run `node tests/rush.mjs` to check Flow, multipliers and named combinations. With the local server running, `python tests/fliprush.py` checks idle play, a seeded three-minute run, apparatus recycling, friend codes, retries and Time Attack. It uses a fixed frame clock and skips rendering for simulation speed.
 
 ### Measuring performance
 

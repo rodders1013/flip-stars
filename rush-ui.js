@@ -69,7 +69,7 @@
       put(byId('rushHelp'), {
         buttons:'Wheel · Slide to a move. Arrows change your choices.',
         balloons:'Balloons · Tap a trick before it floats away.',
-        gestures:'Swipes · Swipe up to jump. Circle to flip. Swipe right to dismount.'
+        gestures:'Gestures · Swipe up to jump. Circle to flip. Swipe right to dismount.'
       }[mode]);
       put(byId('rushType'), timed ? 'Land tricks to earn metres. Changing run type starts a new run.' :
         'Mix moves for Flow. Stick 5 in a row for 3,000 bonus points! Time Attack starts a new run.');

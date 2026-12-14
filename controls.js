@@ -43,7 +43,7 @@
       dialog.id='padOptions';
       dialog.setAttribute('aria-labelledby','padTitle');
       dialog.innerHTML='<form method="dialog"><header><h2 id="padTitle">Controls</h2><button value="cancel">Cancel</button></header>'+
-        '<fieldset><legend>Play style</legend>'+modes.map((v,i)=>'<label><input type="radio" name="mode" value="'+v+'"><span>'+['Wheel','Swipes','Balloons'][i]+'</span></label>').join('')+'</fieldset><p id="padHelp"></p>'+
+        '<fieldset><legend>Play style</legend>'+modes.map((v,i)=>'<label><input type="radio" name="mode" value="'+v+'"><span>'+['Wheel','Gestures','Balloons'][i]+'</span></label>').join('')+'</fieldset><p id="padHelp"></p>'+
         [['lefty','Actions on the left'],['grip','Help me grip'],['landing','Help me land'],['hints','Show move tips']].map(([name,title])=>'<label>'+title+'<input type="checkbox" name="'+name+'"></label>').join('')+
         '<p>Assists apply in supported practice modes. Competition rules stay the same.</p>'+
         '<label>Control size<input name="size" type="range" min="85" max="115" step="5"><output></output></label>'+

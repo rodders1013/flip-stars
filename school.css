@@ -57,3 +57,8 @@
 .sc-skill h3{display:flex;align-items:center;justify-content:space-between;font-size:21px;margin:4px 0 8px;color:white;scroll-margin-top:8px}
 .sc-skill h3 small{font-size:15px}
 .sc-move span:empty{display:none}
+
+.sc-controls{display:flex;background:#0c276b;border-radius:18px;padding:4px;width:min(100%,460px);margin:0 auto 14px}
+.sc-controls button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;font-weight:600;font-size:clamp(14px,4.1vw,18px);min-height:44px;border-radius:14px}
+.sc-controls button[aria-pressed=true]{color:var(--ink);background:var(--sun);box-shadow:0 3px 0 #eb8e1d}
+.sc-controls svg{width:1.35em;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}

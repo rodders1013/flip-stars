@@ -1957,8 +1957,10 @@ function holdInput() {
     // Give beginners a moment to move from the skill sector to the centre.
     if(!competition && modeKey==='arcade' && selection.difficulty!=='normal' &&
         ((G.pass2?.holding && G.pass2.holdT<.48) || (G.hold2?.on && G.hold2.t<.48)) && !input.main)return {};
-    const dir=window.GamePadUI.direction?.();
-    dragX=dir==='left'?-0.65:dir==='right'?0.65:GamePadUI.balance();
+    if (!drillGestures()) {
+      const dir=window.GamePadUI.direction?.();
+      dragX=dir==='left'?-0.65:dir==='right'?0.65:GamePadUI.balance();
+    }
   }
   if (modeKey === 'realistic') return { balance: input.main ? dragX : 0.7 * (GY.st.wobble || 0) }; /* live-play */
   /* live-play: Fun balances for him only while his finger is down; no finger = the wobble grows and he loses it */
@@ -3864,15 +3866,64 @@ function gzAct(kind, a = {}) {
 }
 
 // ---------- reading the finger ----------
+// Read the whole stroke before deciding. A circle can start like a swipe,
+// and an upward finish distinguishes a handspring from a round-off.
+function floorStroke(points) {
+  const [x,y]=points[0], [endX,endY]=points.at(-1);
+  const dx=endX-x, dy=endY-y;
+  let angle, turn=0, lastX=x, lastY=y, right=0, top=y, bottom=y;
+  for (const [px,py] of points) {
+    right=Math.max(right,px-x);
+    top=Math.min(top,py);
+    bottom=Math.max(bottom,py);
+    if (Math.hypot(px-lastX,py-lastY)<7) continue;
+    const next=Math.atan2(py-lastY,px-lastX);
+    if (angle!=null) {
+      const delta=next-angle;
+      turn+=delta-Math.round(delta/(2*Math.PI))*2*Math.PI;
+    }
+    angle=next; lastX=px; lastY=py;
+  }
+  if (Math.abs(turn)>3.5 && bottom-top>26) {
+    if (turn<0 && dy < -32 && endY<=top+8) return [2,'up'];
+    return [2,turn>0?'right':''];
+  }
+  if (Math.hypot(dx,dy)<28) return;
+  if (right>32 && dy<-30 && dx>24 && points.some(([px,py])=>px-x>dx*.72 && Math.abs(py-y)<-dy*.28)) return [1,'right'];
+  if (Math.abs(dx)>Math.abs(dy)*2) return [1,dx>0?'':'left'];
+  if (Math.abs(dy)>Math.abs(dx)*2) return dy<0?[0,'']:[1,'down'];
+  return [0,dy<0 ? (dx<0?'left':'up') : (dx<0?'down':'right')];
+}
+function playStroke(stroke) {
+  if (!stroke || paused || (floorBlocked() && !floorPad.air())) return;
+  let [pad,dir]=stroke;
+  // The first two lessons accept either circle direction. Directional
+  // combos introduce the difference between front and back later.
+  if (pad===2 && (Training.kind==='first' || Training.airLink || floorPad.air())) dir='';
+  if (!Training.active && pad===1 && dir==='down') return gzAct('handstand');
+  if (floorPad.action(pad,dir,true)) {
+    if (Training.active) PadCoach.input(pad,dir,true);
+    floorPad.action(pad,dir,false);
+    if (Training.active) PadCoach.input(pad,dir,false);
+    else {
+      gzTip(['jump','tumble','flip'][pad]);
+      gzFlash([GICON.up,dir==='left'?GICON.left:GICON.right,GICON.circle][pad],floorPad.labels(dir)[pad]);
+    }
+  }
+}
 function gzDown(e) {
-  if (floorButtons()) return;
-  if (!GZ.on || GZ.returning || paused || e.target.closest('button, .ovl, #tray, #sheet')) return;
-  if (GZ.padId === null && innerWidth > innerHeight && (GZ_LEFTY() ? e.clientX > innerWidth * 0.7 : e.clientX < innerWidth * 0.3)) {
+  if (!GZ.on || floorStyle()!=='gestures') return;
+  if (GZ.returning || paused || e.target.closest('button, .ovl, #tray, #sheet, #lessonBar, dialog')) return;
+  if (!Training.active && GZ.padId === null && innerWidth > innerHeight && (GZ_LEFTY() ? e.clientX > innerWidth * 0.7 : e.clientX < innerWidth * 0.3)) {
     GZ.padId = e.pointerId; GZ.padHeld = true; GZ.padY = e.clientY; gzUI().pad.classList.add('on'); return;
   }
-  if (GZ.ptr) return;
+  if (GZ.ptr || e.button!==0) return;
+  if (e.isTrusted) e.target.setPointerCapture?.(e.pointerId);
   GZ.ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), lx: e.clientX, ly: e.clientY, ang: null, turn: 0, turns: [], hist: [], trail: [[e.clientX, e.clientY]] };
-  Object.assign(GZ, { held: true, kind2: null, extra: 0 });
+  // Quick strokes transfer directly from lessons to Floor. Holding a
+  // stroke in Free Play still controls the live flight and extra rotations.
+  if (Training.active || !GY.busy || floorControls.inProgress) GZ.ptr.stroke=[[e.clientX,e.clientY]];
+  Object.assign(GZ, { held: !Training.active, kind2: null, extra: 0 });
 }
 function gzMove(e) {
   if (e.pointerId === GZ.padId) { // HOLD pad: slide the thumb up for pike, back down for tuck
@@ -3883,6 +3934,16 @@ function gzMove(e) {
   const P = GZ.ptr; if (!P || e.pointerId !== P.id) return;
   const now = performance.now();
   P.trail.push([e.clientX, e.clientY]); if (P.trail.length > 26) P.trail.shift();
+  if (P.stroke) {
+    const [x,y]=P.stroke.at(-1);
+    if (Math.hypot(e.clientX-x,e.clientY-y)>=4) {
+      // Bound memory for a finger left drawing on the screen.
+      if (P.stroke.length===256) P.stroke=P.stroke.filter((_,i)=>i%2===0);
+      P.stroke.push([e.clientX,e.clientY]);
+      P.moved=now;
+    }
+    if (Training.active) return;
+  }
   P.hist.push([now, e.clientX, e.clientY]); if (P.hist.length > 40) P.hist.shift();
   const sx0 = e.clientX - P.lx, sy0 = e.clientY - P.ly;
   if (Math.hypot(sx0, sy0) >= 10) { // how far the finger has turned: + = clockwise on screen
@@ -3891,6 +3952,10 @@ function gzMove(e) {
     P.ang = ang; P.lx = e.clientX; P.ly = e.clientY;
   }
   const dx = e.clientX - P.x, dy = e.clientY - P.y, at = Math.abs(P.turn);
+  if (P.stroke) {
+    if (at<7.5) return;
+    P.stroke=null;
+  }
   if (GZ.kind2 === 'flip') {
     // a straight sideways slide (not the end of the circle): 50 px in 0.2 s with hardly any turning = full twist
     const old = P.hist.find(q => now - q[0] < 200), bend = P.turns.filter(q => now - q[0] < 200).reduce((s, q) => s + Math.abs(q[1]), 0);
@@ -3918,7 +3983,13 @@ function gzUp(e) {
   if (e.pointerId === GZ.padId) { GZ.padId = null; GZ.padHeld = false; gzUI().pad.classList.remove('on'); return; }
   const P = GZ.ptr; if (!P || e.pointerId !== P.id) return;
   GZ.ptr = null; GZ.held = false;
-  if (GZ.kind2 || !GZ.on) return;
+  if (e.type==='pointercancel' || !GZ.on || paused) return;
+  if (P.stroke) {
+    P.stroke.push([e.clientX,e.clientY]);
+    const stroke=floorStroke(P.stroke);
+    if (stroke || Training.active) return playStroke(stroke);
+  }
+  if (GZ.kind2) return;
   const dx = e.clientX - P.x, dy = e.clientY - P.y, d = Math.hypot(dx, dy), dt = performance.now() - P.t;
   if (Math.abs(P.turn) > 2.2) return gzAct('flip', { turn: P.turn, loops: 1 });
   if (d < 30 && dt < 450) return gzAct('jump');
@@ -3935,10 +4006,13 @@ addEventListener('pointerup', gzUp); addEventListener('pointercancel', gzUp);
 // ---------- game side: events, scoring, the floor edge ----------
 // One waiting move, separate from the active flight. The physics runner
 // chooses the rebound or standing entry when it receives the feet again.
-// Combo prompts name wheel actions. Use the wheel only for this lesson.
-function floorStyle(){return Training.active?'buttons':GamePadUI.prefs().mode}
-function floorButtons() {
-  return GZ.on && !BL.on && floorStyle() === 'buttons';
+function floorStyle(){
+  const mode=GamePadUI.prefs().mode;
+  return Training.active && mode==='balloons' ? 'buttons' : mode;
+}
+function guidedFloor() {
+  // Guided strokes share the wheel's takeoff, buffer and landing rules.
+  return GZ.on && !BL.on && (Training.active || floorStyle()==='buttons');
 }
 const floorControls = (() => {
   const moves = {
@@ -3979,7 +4053,7 @@ const floorControls = (() => {
       waiting = null;
     }
   }
-  const ready = () => !!(floorButtons() && !paused && G?.phase === 'freeLive' && !waiting &&
+  const ready = () => !!(GZ.on && !BL.on && !paused && G?.phase === 'freeLive' && !waiting &&
     !GY.st.ragdoll && GY.st.phase !== 'getup' && !floorBlocked());
   function reset() {
     active = waiting = last = null;
@@ -4065,7 +4139,7 @@ const floorControls = (() => {
       release(i);
       return true;
     }
-    if (!floorButtons() || paused || G?.phase !== 'freeLive') return false;
+    if (!GZ.on || BL.on || paused || G?.phase !== 'freeLive') return false;
     const playback = !!window.Signatures?.playing?.();
     const jump = active || waiting;
     if (!playback && jump?.jump && !jump.launched && assisted()) {
@@ -4174,7 +4248,7 @@ const floorControls = (() => {
 })();
 
 function gzEvent(ev) {
-  const buttons = floorButtons() || floorControls.inProgress;
+  const buttons = guidedFloor() || floorControls.inProgress;
   if (ev.type === 'skillStart') {
     GZ.reportedFall = false;
     if (buttons) floorControls.start(ev.id);
@@ -4277,7 +4351,20 @@ let gzFrame;
 function gzTick() {
   if (!GZ.on) return;
   if (!G || G.phase !== 'freeLive') return gzStop();
-  if (floorButtons())floorControls.meter();
+  if (guidedFloor())floorControls.meter();
+  const ptr=GZ.ptr;
+  if (!paused && !Training.active && ptr?.stroke && ptr.moved && performance.now()-ptr.moved>140) {
+    ptr.moved=0;
+    const command=floorStroke(ptr.stroke);
+    if (command) {
+      ptr.stroke=null;
+      const [pad,dir]=command;
+      if (pad===2) gzAct('flip',{turn:ptr.turn,loops:1});
+      else if (pad===1 && dir!=='right' && dir!=='down') gzAct('tumble',{s:dir==='left'?-1:1});
+      else if (!pad && !dir) gzAct('jump');
+      else { playStroke(command); GZ.kind2='move'; }
+    }
+  }
   const t = GZ.ptr ? GZ.ptr.trail : [];
   gzUI().line.setAttribute('points', t.map(p => p.join(',')).join(' '));
   if (!GZ.ptr && t.length) t.shift();
@@ -5517,7 +5604,7 @@ const cuePoint = new THREE.Vector3();
 const landingGuide = $('landingGuide');
 function flightCue() {
   const pass = G.pass2;
-  const floorFlight=G.free && floorButtons() && LT.air && LT.ever;
+  const floorFlight=G.free && guidedFloor() && LT.air && LT.ever;
   if (!G.v2 || !GY || modeKey === 'realistic' || (!floorFlight && (!pass?.live || !pass.tookOff || pass.roll)) ||
       GY.st.ragdoll || !LT.air || (beat && !beat.done)) return;
   const pe = GY.st.livePe;
@@ -5550,7 +5637,7 @@ function drawCue() {
   timingCue.hidden = true;
   landingGuide.hidden = true;
   if (paused || REPLAY.playing || !G) return;
-  if (G.free && !Training.active && !eventPad.active() && !floorButtons()) return;
+  if (G.free && !Training.active && !eventPad.active() && !guidedFloor()) return;
   const flight = flightCue();
   if (!flight && (!beat || beat.done || ringEl.style.opacity !== '1')) return;
   if (CAM.box.isEmpty()) return;
@@ -5874,15 +5961,30 @@ function bindPad(el, key) {
   el.addEventListener('pointermove', e => { if (key === 'main' && dragStart !== null) dragX = Math.max(-1, Math.min(1, (e.clientX - dragStart) / 90)); });
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
-// during a balance hold a finger anywhere on the screen (not on a button) holds and slides too
+// Gesture drills use the entire play area for the same hold, ring taps
+// and balance steering as the wheel. A second finger can tap during a run.
+function drillGestures() {
+  return Training.drill && GamePadUI.prefs().mode === 'gestures';
+}
 let slideAny = null;
 addEventListener('pointerdown', e => {
-  if ($('wob').hidden || e.target.closest('button, .ovl, #gymPad')) return;
+  if (paused || !G || G.phase === 'end' || e.target.closest('button, .ovl, #gymPad, #lessonBar, dialog')) return;
+  if (drillGestures()) {
+    if (G.retry || G.phase === 'after' || e.button !== 0) return;
+    e.preventDefault();
+    if (input.main) {
+      press('alt', true);
+      press('alt', false);
+      return;
+    }
+    e.target.setPointerCapture?.(e.pointerId);
+  } else if ($('wob').hidden) return;
   slideAny = { id: e.pointerId, x: e.clientX }; dragStart = null; dragX = 0; press('main', true);
 });
 addEventListener('pointermove', e => { if (slideAny && e.pointerId === slideAny.id) dragX = Math.max(-1, Math.min(1, (e.clientX - slideAny.x) / 90)); });
 const slideEnd = e => { if (slideAny && e.pointerId === slideAny.id) { slideAny = null; dragX = 0; press('main', false); } };
 addEventListener('pointerup', slideEnd); addEventListener('pointercancel', slideEnd);
+addEventListener('lostpointercapture', slideEnd);
 bindPad($('main'), 'main'); bindPad($('alt'), 'alt'); bindPad($('tw'), 'twist');
 const keyMap = { Space: 'main', KeyJ: 'main', KeyK: 'alt', ShiftLeft: 'alt', KeyL: 'twist', KeyT: 'twist' };
 addEventListener('keydown', e => {
@@ -6159,7 +6261,7 @@ function playSpeed(dt){
   if(!GY||!G.v2||G.phase==='end'||!AirTime.enabled())return 1;
   const freeFloor=GZ.on && APP==='floor';
   const choosing=freeFloor && GY.canMorph && !(GY.SKILLS[GZ.cur]?.saltos);
-  const chosen=freeFloor && (floorButtons()?floorPad.decided():GZ.twistTo!=null||GZ.heldInAir||!!GZ.pending);
+  const chosen=freeFloor && (guidedFloor()?floorPad.decided():GZ.twistTo!=null||GZ.heldInAir||!!GZ.pending);
   const committed=chosen || (G.free && !!queuedMove());
   const swing=LB && G.pass2===LB.P ? LB.rel : null;
   if(choosing && GZ.cur==='jump' && Training.waitForFlip() && GY.com().v[1]<1.1)return 0;
@@ -6250,7 +6352,11 @@ GamePadUI.mount({
   queued:queuedMove,
   slow:()=>AirTime.slow() || Training.scale<1,
   balancing:()=>Training.drill ? drillBalance() : APP==='floor' ? floorPad.balancing() : !!G?.pass2?.holding && !G.pass2.salto,
-  active:()=>!paused && G?.free && (Training.drill ? G.phase!=='end' : APP==='floor' ? G.phase==='freeLive' && floorButtons() : eventPad.active()),
+  active(){
+    if (paused || !G?.free) return false;
+    if (Training.drill) return !drillGestures() && G.phase!=='end';
+    return APP==='floor' ? G.phase==='freeLive' && floorStyle()==='buttons' : eventPad.active();
+  },
   labels:d=>Training.drill ? drillLabels() : APP==='floor'?floorPad.labels(d):eventPad.labels(d),
   hint:()=>Training.active?'':APP==='floor'?floorPad.hint():eventPad.hint(),
   action(i,d,down){

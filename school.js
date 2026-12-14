@@ -21,6 +21,20 @@
   const list=()=>document.getElementById('schoolList');
   const icon=(name,size=32)=>window.icon(name,size);
   let page='home', app='floor';
+  const gestures=()=>GamePadUI.prefs().mode==='gestures';
+  function controls(){
+    const swipe=gestures();
+    return `<div class="sc-controls" role="group" aria-label="Training controls">
+      <button data-style="buttons" aria-pressed="${!swipe}">
+        <svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12"/><circle cx="14" cy="14" r="4"/><path d="M14 2v4m0 16v4M2 14h4m16 0h4"/></svg>
+        Control wheel
+      </button>
+      <button data-style="gestures" aria-pressed="${swipe}">
+        <svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="5" cy="21" r="3"/><path d="M9 19C16 16 10 4 25 7m-5-5 5 5-5 5"/></svg>
+        Gestures
+      </button>
+    </div>`;
+  }
 
   function skill(event,id,title){
     window.Hub.lesson(event,{kind:'skill',id,title});
@@ -73,7 +87,7 @@
       const line=combos[i], event=events[i];
       if(line && !done.has(key('floor','combo',line.id)))
         return launch ? combo(line.index) : tile('data-combo="'+line.index+'"',icon('endless',48),line.title,
-          line.id==='air-link'?'Up next · Jump, flip, tumble':'Up next · Floor combo','sc-first');
+          line.id==='air-link'?(gestures()?'Up next · Swipe up, circle, swipe right':'Up next · Jump, flip, tumble'):'Up next · Floor combo','sc-first');
       if(!event)continue;
       const [move,title]=drills[event];
       if(!done.has(key(event,'technique',move)))
@@ -97,10 +111,10 @@
   function home(){
     const replay=done.has(intro);
     const first=tile('data-hub="first" id="quickFlip"',icon('spin',48),'First flip',
-      replay?'Play the tutorial again.':'Land your first back flip.',replay?'':'sc-first');
+      gestures()?'Swipe up to jump. Circle to flip.':'Use the wheel to land a back flip.',replay?'':'sc-first');
     return (replay?nextLesson():first)+
       tile('data-school="skill"',icon('training'),'Skill School','Pick any move, from Beginner to Elite.')+
-      tile('data-school="combo"',icon('endless'),'Combo Training','Link moves on Floor.')+
+      tile('data-school="combo"',icon('endless'),'Combo Training',gestures()?'Link swipes and circles on Floor.':'Link moves on Floor.')+
       tile('data-school="technique"',icon('technique'),'Technique drills','Master timing and control.')+
       tile('data-hub="skills"',icon('skills'),'Trick Book','Watch tricks and track medals.')+(replay?first:'');
   }
@@ -125,7 +139,7 @@
   }
   function combos(){
     return lines.map(([id,title,moves],i)=>tile(`data-combo="${i}"`,`<b>${i+1}</b>`,title,
-      id==='air-link'?'Jump · Flip in the air · Tumble':moves.map(id=>window.Signatures.command(id).name).join(' · '))).join('');
+      id==='air-link'?(gestures()?'Swipe up · Circle in the air · Swipe right':'Jump · Flip in the air · Tumble'):moves.map(id=>window.Signatures.command(id).name).join(' · '))).join('');
   }
   function techniques(){
     return Object.entries(drills).map(([event,[,title]])=>tile(`data-drill="${event}"`,shell().appSvg(event),title,shell().APP[event].n)).join('');
@@ -134,13 +148,14 @@
     page=dest;
     document.querySelector('#school h2').textContent=headings[dest];
     const content={home,skill:skills,combo:combos,technique:techniques}[dest]();
-    list().innerHTML=`<div class="sc-grid sc-${dest}">${content}</div>`;
+    list().innerHTML=`${controls()}<div class="sc-grid sc-${dest}">${content}</div>`;
     list().scrollTop=0;
   }
   function choose(e){
     const button=e.target.closest('button');
     if(!button)return;
     const d=button.dataset;
+    if(d.style)GamePadUI.set({mode:d.style});
     if(d.school)render(d.school);
     if(d.jump){
       const section=document.getElementById('sc-'+d.jump);
@@ -150,12 +165,23 @@
     if(d.apparatus){
       app=d.apparatus;
       render('skill');
-      list().querySelector('[aria-pressed=true]').focus({preventScroll:true});
+      list().querySelector('[data-apparatus][aria-pressed=true]').focus({preventScroll:true});
     }
     if(d.skill)skill(d.event||app,d.skill,button.querySelector('b').textContent);
     if(d.combo)combo(Number(d.combo));
     if(d.drill)technique(d.drill);
   }
+  // The settings dialog and Free Play can also change the saved style.
+  window.addEventListener('padprefs',()=>{
+    if(!document.querySelector('#school.on'))return;
+    const mode=gestures()?'gestures':'buttons';
+    if(list().querySelector(`[data-style="${mode}"][aria-pressed=true]`))return;
+    const focus=list().contains(document.activeElement) && document.activeElement.dataset.style;
+    const y=list().scrollTop;
+    render(page);
+    list().scrollTop=y;
+    if(focus)list().querySelector(`[data-style="${mode}"]`).focus({preventScroll:true});
+  });
   function draw(){
     list().onclick=choose;
     render('home');

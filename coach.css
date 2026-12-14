@@ -12,3 +12,20 @@
 @keyframes coachTap{0%,100%{transform:translate(7%,10%) scale(1.02)}45%{transform:translate(-6%,-11%) scale(.8)}}
 @media(prefers-reduced-motion:reduce){#gymPad #coachHand{animation:none}}
 body.letgo #gymPad .padTip,body.letgo #gymPad [data-pad].pressed{background:#83ffab;color:#081943;box-shadow:0 0 0 3px #effff4,0 0 18px #32c764}
+
+/* Trace beside the landing area. The gesture works across the playfield. */
+#coachGesture{
+ position:fixed;z-index:7;pointer-events:none;
+ right:max(14px,env(safe-area-inset-right));bottom:max(15px,env(safe-area-inset-bottom));
+ width:clamp(84px,23vmin,126px);aspect-ratio:1;border-radius:25%;
+ background:#0b2057e8;border:2px solid #93dfff;box-shadow:0 4px 0 #07183b77
+}
+#coachGesture svg{display:block;overflow:visible}
+#coachGesture>svg{width:100%;height:100%}
+#coachGesture[data-gesture=tap] .finger{animation:coachTapField 1.2s ease-in-out infinite}
+#coachGesture[data-gesture=hold] .finger{animation:coachHold 2s ease-in-out infinite}
+#coachGesture[data-gesture=release] .finger{animation:coachLift 1.4s ease-out infinite}
+@keyframes coachTapField{0%,60%,100%{transform:translate(8px,-12px)}30%{transform:scale(.85)}}
+@keyframes coachHold{0%,100%{transform:translate(4px,-8px)}15%,86%{transform:scale(.85)}}
+@keyframes coachLift{0%,20%{transform:scale(.85)}80%,100%{transform:translate(9px,-25px);opacity:.2}}
+@media(prefers-reduced-motion:reduce){#coachGesture .finger{animation:none!important}}

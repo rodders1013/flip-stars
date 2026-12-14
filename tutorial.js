@@ -21,8 +21,8 @@ for (const a of ['rings', 'pbars', 'highbar']) STEPS[a] = [S_PICK('routine', ROU
 
 /* controls thread: Free Play tricks lessons (swipe/circle, tuck/pike/layout, balloons, Crazy button, left-handed). A few seconds each. */
 const TRICKS = [
-  { k: 'swipe', t: 'Swipe and draw', s: 'With Swipes on, swipe up to jump. Draw a circle to flip.' },
-  { k: 'air', t: 'Shapes in the air', s: 'With Swipes on, hold to tuck. Slide up to pike. Let go for a layout.' },
+  { k: 'swipe', t: 'Swipe and draw', s: 'With Gestures on, swipe up to jump. Draw a circle to flip.' },
+  { k: 'air', t: 'Shapes in the air', s: 'With Gestures on, hold to tuck. Slide up to pike. Let go for a layout.' },
   { k: 'balloon', t: 'Pop a balloon', s: 'With Balloons on, tap a trick. Go for gold!' },
   { k: 'crazy', t: 'The Crazy button', s: 'In Crazy mode, clean moves fill the meter. When it glows, tap it for a crazy trick!' },
   { k: 'lefty', t: 'Left-handed?', s: 'Move the action buttons to the left. Switch sides in Controls.' },

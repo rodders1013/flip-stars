@@ -225,7 +225,8 @@
   }
   let length=5;
   const sig=()=>window.Signatures;
-  function inputBadge(id){
+  function inputBadge(id,gesture){
+    if(gesture)return `<span class="ms-command ms-stroke" aria-hidden="true">${PadCoach.gestureArt(id)}${gesture}</span>`;
     const c=sig()?.command(id);
     if(!c)return '';
     const dir=c.dir==='left'?'back':c.dir==='right'?'next':c.dir;
@@ -247,7 +248,7 @@
       <button data-assign="${i}" aria-pressed="${i===active}">${i===active?'On shortcut':'Use shortcut'}</button>
       <button data-remove="${i}">Remove</button></section>`).join('');
     root().innerHTML=`<div class="ms-combos"><h3>Signature combos</h3>
-      <p>Land 2–5 moves in a row with the floor buttons. Save your favourites here.</p>
+      <p>Land 2–5 moves in a row on Floor. Save your favourites here.</p>
       ${recent}${rows}</div>`;
   }
   function watch(){
@@ -396,14 +397,15 @@
     if(tab==='combos'){
       const enabled=window.GamePadUI?.prefs().mode==='buttons';
       foot.innerHTML=`<div class="ms-tip"><b>${enabled?'Combo shortcut':'Use Wheel on Floor'}</b><span>Replay for practice only.</span></div>
-        <button class="ms-primary" data-action="floor">${!enabled?'Play with buttons':inPlay?'Back to play':'Floor Free Play'}</button>`;
+        <button class="ms-primary" data-action="floor">${!enabled?'Use the wheel':inPlay?'Back to play':'Floor Free Play'}</button>`;
       return;
     }
     const id=skillId(),command=sig()?.command(id),pinned=command&&sig().read().pin===id;
     const prefs=window.GamePadUI?.prefs();
-    const pinLabel=pinned?(prefs?.mode!=='buttons'?'Pinned · Wheel only':prefs.hints?'Unpin':'Pinned · Tips off'):'Pin';
-    const input=command?`<button class="ms-pin" data-action="pin" aria-pressed="${pinned}" aria-label="${pinned?'Unpin':'Pin'} ${esc(selected)} · ${command.input}">
-      ${inputBadge(id)}<small>${pinLabel}</small></button>`:'';
+    const gesture=prefs?.mode==='gestures' && event==='floor' && window.PadCoach?.gestureLabel(id);
+    const pinLabel=pinned?(prefs?.mode!=='buttons'?'Pinned · Wheel only':prefs.hints?'Unpin':'Pinned · Tips off'):prefs?.mode==='gestures'?'Pin for wheel':'Pin';
+    const input=command?`<button class="ms-pin" data-action="pin" aria-pressed="${pinned}" aria-label="${pinned?'Unpin':'Pin'} ${esc(selected)} · ${gesture||command.input}">
+      ${inputBadge(id,gesture)}<small>${pinLabel}</small></button>`:'';
     const item=get(event,selected), t=rank(item);
     const tip=['Land it for Bronze',`${item?.clean||0} / 3 clean for Silver`,`${item?.clean||0} / 10 clean for Gold`,'Go clean in competition for Diamond','Diamond earned!'][t];
     foot.innerHTML=`<div aria-live="polite" class="ms-tip"><b>${esc(selected)}</b><span>${tip}</span></div>
