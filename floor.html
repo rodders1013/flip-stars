@@ -6131,12 +6131,22 @@ function camRects() {
   const now = performance.now();
   if (CAM.rects && now - CAM.rectT < 250) return CAM.rects;
   const W = innerWidth, H = innerHeight, pad = Math.min(W, H) * 0.02;
-  const vis = id => { const e = document.getElementById(id); if (!e || e.hidden || !e.offsetParent) return null; const r = e.getBoundingClientRect(); return r.width > 0 ? r : null; };
+  // The two thumb wheels are fixed-position and have no offsetParent.
+  const visibleBox = e => {
+    if (!e || e.hidden) return null;
+    const r = e.getBoundingClientRect();
+    return r.width && r.height ? r : null;
+  };
+  const vis = id => visibleBox(document.getElementById(id));
   const top = vis('top'); const y0 = Math.min(H * 0.4, (top ? top.bottom : 0) + pad);
-  const M = vis('main'), side = [vis('alt'), vis('tw')].filter(Boolean);
+  const wheels = vis('gymPad');
+  const controls = wheels && [...document.querySelectorAll('#gymPad .padStick, #gymPad .padMoves')].map(visibleBox).filter(Boolean).sort((a,b) => a.left - b.left);
+  const M = controls?.length ? controls.at(-1) : vis('main');
+  const side = controls?.length ? controls.slice(0, -1) : [vis('alt'), vis('tw')].filter(Boolean);
   const pads = [M, ...side].filter(Boolean);
   const rects = [], wob = vis('wob'), yb = wob ? wob.top - pad : H - pad;   // the balance meter must not cover the feet
-  const padTop = pads.length ? Math.min(...pads.map(r => r.top)) : H;
+  const tip = wheels && visibleBox(document.querySelector('#gymPad .padTip'));
+  const padTop = pads.length ? Math.min(tip?.top ?? H, ...pads.map(r => r.top)) : H;
   rects.push({ x0: pad, x1: W - pad, y0, y1: Math.max(y0 + H * 0.25, Math.min(yb, padTop - pad)) });
   if (M) {
     const lx = side.length ? Math.max(...side.map(r => r.right)) + pad : pad;
@@ -6206,7 +6216,11 @@ function placeCam(c, wc, side, dt) {
   // camera basis: look along -side, slight downward tilt
   const back = side.clone().normalize(), right = new THREE.Vector3().crossVectors(Y, back).normalize(), up = Y;
   // never closer than a set stage size, so the picture keeps the same feel on every screen
-  const bars = BARS_APPS.has(APP), hw = bars ? 2.7 : 2.4, hh = bars ? 1.9 : 1.55;
+  const bars = BARS_APPS.has(APP);
+  // A narrow phone has plenty of vertical space. Use the athlete, active
+  // apparatus and lead points to set the width instead of a full 5.4 m stage.
+  const hw = camView === 'follow' && W < H ? (bars ? 2.03 : 1.95) : (bars ? 2.7 : 2.4);
+  const hh = bars ? 1.9 : 1.55;
   for (const sx of [-1, 1]) { const p = look.clone().addScaledVector(right, sx * hw); P.push(p); const q = look.clone(); q.y += sx * hh; P.push(q); }
   const f = (H / 2) / Math.tan(42 * Math.PI / 360);
   let best = null;
@@ -6281,7 +6295,13 @@ function placeRig(c, dt) {
   // camera: side-on, following the centre of mass
   const wc = line.o.clone().addScaledVector(line.d, uOf(c.z)); wc.y = c.y + yOff;
   wc.multiplyScalar(sS);
-  const side = APP === 'hbar' || APP === 'rings' || APP === 'pommel' ? new THREE.Vector3(-0.8, 0, -0.6) : APP === 'pbars' ? new THREE.Vector3(0.35, 0, 0.94) : new THREE.Vector3(line.d.z, 0, -line.d.x).multiplyScalar(-1);
+  // Keep a clear sightline across both hands for crosses, pommel circles
+  // and catches. Give the pommels a little height to reveal hand transfers.
+  const side = APP === 'rings' ? new THREE.Vector3(-0.28, 0.04, 0.96)
+    : APP === 'pommel' ? new THREE.Vector3(-0.62, 0.15, 0.79)
+    : APP === 'hbar' ? new THREE.Vector3(-0.85, 0.045, 0.53)
+    : APP === 'pbars' ? new THREE.Vector3(0.35, 0.04, 0.94)
+    : new THREE.Vector3(line.d.z, 0, -line.d.x).multiplyScalar(-1);
   placeCam(c, wc, side, dt);
   sun.position.set(wc.x + 3, 10, wc.z + 4); sun.target.position.copy(wc);
   // neon trail

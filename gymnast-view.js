@@ -556,6 +556,33 @@ void main() {`)
   // The body transforms are copied afresh each frame. Keep secondary motion
   // local to the mesh so contacts, balance and recorded poses stay untouched.
   let lastPhase, phaseStart;
+  // A flared arm rotates as a chain around the shoulder, including the hand.
+  const pivot = new V3(), axis = new V3();
+  function presentArm(side, angle) {
+    const upper = holders['uarm' + side].g, fore = holders['farm' + side].g;
+    pivot.set(0, 0.12, 0).applyQuaternion(upper.quaternion).add(upper.position);
+    axis.set(0, 0, 1).applyQuaternion(upper.quaternion);
+    tmpQ.setFromAxisAngle(axis, side === 'L' ? angle : -angle);
+    for (const arm of [upper, fore]) {
+      arm.position.sub(pivot).applyQuaternion(tmpQ).add(pivot);
+      arm.quaternion.premultiply(tmpQ);
+    }
+  }
+  // The physics controller starts preparing the ankles early so it can stand
+  // safely. Keep the visible toe line through the flight, unwinding above the
+  // mat. Vault's landing deck sits higher than the other contact surfaces.
+  function pointToes(app) {
+    const deck = app === 'vault' ? 0.3 : 0;
+    for (const side of ['L', 'R']) {
+      const foot = holders['foot' + side].g;
+      const clear = THREE.MathUtils.smoothstep(foot.position.y - deck, 0.24, 0.98);
+      if (!clear) continue;
+      tmpQ.copy(holders['shin' + side].g.quaternion).invert().multiply(foot.quaternion);
+      const pitch = 2 * Math.atan2(tmpQ.x * Math.sign(tmpQ.w), Math.abs(tmpQ.w));
+      const turn = Math.min(1.1, Math.max(0, 1.29 - pitch)) * clear;
+      foot.translateY(0.045).translateZ(-0.05).rotateX(turn).translateZ(0.05).translateY(-0.045);
+    }
+  }
   function accents(app, impact) {
     const {phase, t, skill, pose, wobble, ragdoll} = gymnast.st;
     if (lastPhase !== phase || t < phaseStart) { lastPhase = phase; phaseStart = t; }
@@ -570,11 +597,21 @@ void main() {`)
         arm.translateY(0.14).rotateX(-0.22 * pulse(0.26)).translateY(-0.14);
       }
     }
+    if (phase === 'air' || phase === 'giant' || phase === 'swing' || phase === 'hold' || phase === 'circle') pointToes(app);
     if (phase === 'air' && pose === 'prep') head.rotateX(0.1);
+    // A controlled lift of the chin and opening of the shoulders on a stick.
+    // Let the arm sweep flow into the controller's existing return to rest.
+    if (phase === 'recover' && gymnast.st.lastResult?.landing === 'stuck') {
+      const lift = pulse(0.54);
+      head.translateY(-0.14).rotateX(-0.12 * lift).translateY(0.14);
+      for (const side of ['L','R']) presentArm(side, 0.24 * lift);
+    }
     if (phase === 'land') {
       const load = Math.min(1, (impact || 3) / 6);
       head.rotateX(load * Math.sin(age * 21) * Math.exp(-age * 6) * 0.36);
-      if (pose === 'land') for (const side of ['L','R']) {
+      for (const side of ['L','R']) {
+        presentArm(side, 0.19 * load * pulse(0.43));
+        if (pose !== 'land') continue;
         holders['farm' + side].g.translateY(0.14).rotateX(-0.23 * load * pulse(0.32)).translateY(-0.14);
       }
     }
