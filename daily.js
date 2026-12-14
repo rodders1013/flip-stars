@@ -33,13 +33,23 @@
   const dayNum = n => Math.floor(Date.UTC((n / 10000) | 0, ((n / 100) | 0) % 100 - 1, n % 100) / 864e5);
   function hash(n) { let h = n * 2654435761 >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return h ^ (h >>> 13); }
   const plural = w => /[sxh]$/.test(w) ? w + 'es' : w + 's';
-  function pick(n, li) {
+  // Choose once per local day. A pin can steer a routine toward a new
+  // apparatus, and clean attempts put the next medal within reach.
+  function pick(n, li, previous) {
     const L = LVL[li], h = hash(n * 7 + li + 1), apps = Object.keys(NAMES);
     const kinds = L.stars ? ['stars', 'land', 'combo'] : ['any', 'land', 'combo'];
-    const k = kinds[((hash(n) >>> 0) + li) % 3], app = apps[(h >>> 4) % apps.length]; // the three levels always get three different kinds
+    const k = kinds[((hash(n) >>> 0) + li) % 3];
+    const pin=window.Journey?.dreamStatus?.();
+    const app = apps.includes(pin?.nextEvent)?pin.nextEvent:apps[(h >>> 4) % apps.length]; // the three levels always get three different kinds
     if (k === 'stars') return { k, app, need: L.stars, txt: `Get ${L.stars} stars on ${NAMES[app]}`, play: 'routine' };
     if (k === 'any') return { k, app, need: 1, txt: `Finish a routine on ${NAMES[app]}`, play: 'routine' };
-    if (k === 'land') { const nm = L.land[(h >>> 8) % L.land.length]; return { k, app: 'floor', name: nm, need: 3, txt: `Land 3 clean ${plural(nm.toLowerCase())}`, play: 'free' }; }
+    if (k === 'land') {
+      const mastery=Object.entries(window.Journey?.state.mastery || {}).filter(([id])=>id.startsWith('floor|'));
+      const last=previous?.find?.(x=>x?.c?.k==='land')?.c.name;
+      const close=L.land.filter(name=>name!==last && mastery.some(([,m])=>
+        key(m?.name)===key(name) && [1,2,7,8,9].includes(m?.clean)));
+      const choices=close.length?close:L.land.filter(name=>name!==last);
+      const nm=choices[(h >>> 8) % choices.length]; return { k, app: 'floor', name: nm, need: 3, txt: `Land 3 clean ${plural(nm.toLowerCase())}`, play: 'free' }; }
     return { k: 'combo', app: 'floor', need: L.combo, txt: `Get a ×${L.combo} combo in Free Play`, play: 'free' };
   }
   function cur() {
@@ -47,7 +57,7 @@
     // Never treat an empty or partial saved list as a clean sweep.
     if (D.date !== n || !Array.isArray(D.list) || D.list.length !== LVL.length ||
         !LVL.every((l,i) => D.list[i]?.lvl === l.k && D.list[i].c?.need > 0)) {
-      D = { date: n, list: LVL.map((L, i) => ({ lvl: L.k, c: pick(n, i), prog: 0, done: false })), streak: D.streak || 0, last: D.last || 0 };
+      D = { date: n, list: LVL.map((L, i) => ({ lvl: L.k, c: pick(n, i, D.list), prog: 0, done: false })), streak: D.streak || 0, last: D.last || 0 };
       put('daily', D);
     }
     for(const {c} of D.list)if(c.k==='land' && c.name)c.txt='Land 3 clean '+plural(c.name.toLowerCase());
