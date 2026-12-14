@@ -23,7 +23,7 @@
     <path fill="#fff" stroke="#132755" stroke-width="2.8" stroke-linejoin="round"
       d="M10 31V11a4 4 0 0 1 8 0v12a4 4 0 0 1 8 0v2a4 4 0 0 1 8 1v2a4 4 0 0 1 8 1v7q0 8-6 14H17L3 34q-3-7 4-6Z"/>
   </svg>`;
-  let mode, index, skip, ghost, target, waiting, misses, popped, held, complete, wonAt;
+  let mode, index, skip, ghost, target, waiting, misses, popped, held, instruction;
   function clearCue() {
     target?.classList.remove('coachTarget');
     target = null;
@@ -40,7 +40,7 @@
     skip?.remove();
     skip = null;
     document.removeEventListener('pointerdown', pop, true);
-    clearTimeout(complete);
+    instruction = '';
   }
   function start() {
     reset();
@@ -106,13 +106,12 @@
     if (step.ids && !step.ids.includes(id)) return;
     if (!success) { misses++; return; }
     clearCue();
+    instruction = '';
     index++;
     misses = 0;
     if (index === lessons[mode].length) {
       skip.textContent = 'Done';
       skip.setAttribute('aria-label','Finish lesson');
-      wonAt = performance.now();
-      complete = setTimeout(reset, mode==='buttons' ? 5500 : 3200);
     }
   }
   function hint() {
@@ -121,12 +120,12 @@
     if (prefs.mode !== mode) start();
     if (!mode) return '';
     const steps = lessons[mode], step = steps[index];
-    if (!step) {
-      if (mode !== 'buttons' || performance.now() - wonAt < 1800) return 'You did it! Mix your moves';
-      if (document.body.classList.contains('letgo')) return 'Let go now!';
-      return prefs.landing ? 'Try Hold + Flip. Release on green' : 'Try Left + Tumble';
-    }
     if (!skip.isConnected) document.getElementById('tray').prepend(skip);
+    // Let the player read the last tip until they choose Done.
+    if (!step) {
+      if (mode !== 'buttons') return 'You did it! Mix your moves';
+      return prefs.landing ? 'You did it! Try Hold + Flip. Release on green' : 'You did it! Try Left + Tumble';
+    }
     const lead = (index+1)+'/'+steps.length+' · ';
     const inFlight = performance.now() < waiting || held && !window.floorPad?.idle();
     if (!inFlight) point(step);
@@ -134,10 +133,15 @@
       if (held) return document.body.classList.contains('letgo') ? 'Let go now!' : 'Let go on green';
       if (!inFlight) return lead + (misses ? 'Hold Flip until green' : 'Hold Flip to tuck');
     }
-    if (inFlight) return lead + 'Spot the landing';
-    if (target?.dataset.dir === '') return lead + 'Tap the centre';
-    if (step.dir && target?.dataset.pad) return lead + 'Tap Star jump';
-    return lead + (step.slide && !reduced.matches ? step.slide : step.text);
+    // Keep the move visible while the gymnast performs it.
+    if (inFlight && instruction) return instruction;
+    instruction = lead + moveText(step);
+    return instruction;
+  }
+  function moveText(step) {
+    if (target?.dataset.dir === '') return 'Tap the centre';
+    if (step.dir && target?.dataset.pad) return 'Tap Star jump';
+    return step.slide && !reduced.matches ? step.slide : step.text;
   }
   // The style change rebuilds the tray before the next frame.
   addEventListener('padprefs', () => queueMicrotask(() => {

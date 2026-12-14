@@ -33,3 +33,11 @@ body.letgo #gymPad .padTip,body.letgo #gymPad [data-pad].pressed{background:#83f
 @media(prefers-reduced-motion:reduce){
   #gymPad #coachHand[data-slide]{animation:none;transform:translate(var(--dx),var(--dy))}
 }
+/* Keep the lesson text in place when the landing meter appears. */
+body.pad-active:has(#coachSkip) #gymPad .padTip{visibility:visible}
+body.pad-active:has(#coachSkip) #landingGuide:not([hidden]){
+  position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--pad-gap) + 66px)
+}
+@media(orientation:portrait){
+  body.pad-active:has(#coachSkip) #landingGuide:not([hidden]){bottom:calc(var(--pad-gap) + var(--wheel) + 70px)}
+}

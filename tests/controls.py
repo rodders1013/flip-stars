@@ -65,6 +65,31 @@ with sync_playwright() as pw:
     page.click('[value=save]')
     wheel.wait_for(state="visible")
     assert wheel.bounding_box()['x']<page.locator('.padStick').bounding_box()['x']
+    # First Flip should wait for successful landings and an explicit Done.
+    page.add_style_tag(path='coach.css')
+    page.add_script_tag(path='coach.js')
+    page.clock.install()
+    page.evaluate("""()=>{
+      document.body.insertAdjacentHTML('beforeend','<div id="tray"></div><div id="landingGuide" hidden></div>');
+      PadCoach.start();
+    }""")
+    first=page.evaluate('PadCoach.hint()')
+    assert '1/4' in first
+    page.evaluate("PadCoach.input(0,'',true)")
+    assert page.evaluate('PadCoach.hint()')==first
+    page.evaluate("PadCoach.input(0,'',false);PadCoach.land('jump',false)")
+    assert page.evaluate('PadCoach.hint()')==first
+    page.evaluate("""()=>{
+      document.querySelector('.padTip').textContent=PadCoach.hint();
+      document.querySelector('#landingGuide').hidden=false;
+    }""")
+    assert page.evaluate("getComputedStyle(document.querySelector('.padTip')).visibility=='visible'")
+    for move in ['jump','starJump','roundoff','backTuck']:
+        page.evaluate('id=>PadCoach.land(id,true)',move)
+    page.clock.fast_forward(30000)
+    assert 'You did it' in page.evaluate('PadCoach.hint()')
+    page.click('#coachSkip')
+    assert not page.evaluate('PadCoach.hint()')
     assert not errors,errors
     print('Passed neutral centre, four slides, direct tap, direction latch, keyboard, layouts and hand switch')
     browser.close()
