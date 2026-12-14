@@ -184,10 +184,10 @@ html.lefty #play .top{flex-direction:row-reverse}
   <input id="shIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Type the code here" style="width:100%;font:600 22px ui-monospace,Menlo,monospace;padding:12px 14px;border-radius:16px;border:3px solid #ffffff44;background:#0b1238;color:#fff;text-transform:uppercase">
   <p id="shMsg" style="margin:8px 0 0;color:var(--dim);font-size:17px;min-height:1.3em"></p>
   <div class="row"><button class="btn" id="shClose">Close</button><button class="btn y" id="shLoad">⬇ Put it in course <span id="shN2">1</span></button></div></div></div>
-<div class="sheet" id="ctlSheet"><div class="card"><h2>♾️ Trick Run</h2><p style="margin:0 0 12px;color:var(--dim);font-size:18px">He runs by himself. You do the tricks! <span id="ctlBest"></span></p>
+<div class="sheet" id="ctlSheet"><div class="card"><h2>♾️ Trick Run</h2><p style="margin:0 0 12px;color:var(--dim);font-size:18px">Your gymnast runs. You pick the tricks! <span id="ctlBest"></span></p>
   <div class="grid"><button id="ctlPop" data-c="pop"><span class="em">🎈</span>Pop balloons<small>Tap a balloon to do its trick</small></button><button id="ctlSwipe" data-c="swipe"><span class="em">👆</span>Swipe &amp; spin<small>Swipe ⬆ to jump, draw ⟲ to flip</small></button></div>
   <div class="row"><button class="btn" id="ctlHome">🏠 Home</button></div><button id="ctlCode">🔑 Got a friend's run code?</button></div></div>
-<div class="sheet" id="runSheet"><div class="card"><h2 id="rsTitle">Race a friend</h2><p id="rsInfo" style="margin:0;color:var(--dim);font-size:18px">Type their code to run the very same course.</p>
+<div class="sheet" id="runSheet"><div class="card"><h2 id="rsTitle">Race a friend</h2><p id="rsInfo" style="margin:0;color:var(--dim);font-size:18px">Enter their code to race on their course.</p>
   <div id="rsCode" style="font:700 clamp(26px,6vw,40px)/1.3 ui-monospace,Menlo,monospace;letter-spacing:3px;margin:12px 0;user-select:text;-webkit-user-select:text"></div>
   <input id="rsIn" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" style="font:700 28px ui-monospace,Menlo,monospace;letter-spacing:3px;text-align:center;width:min(100%,320px);padding:10px;border-radius:14px;border:2px solid #fff4;background:#0006;color:#fff;margin:10px 0">
   <p id="rsMsg" style="margin:0;color:#ffb0b0;font-size:17px;min-height:22px"></p>
@@ -560,7 +560,7 @@ function act(kind, a = {}) {
   if (course.endless) return swipeTrick(kind, a);
   const st = P.station;
   if (st && (st.phase === 'hang')) return appAct(kind, a);
-  if (st && (st.phase === 'mush' || st.phase === 'pbars' || st.phase === 'dismount')) { if (kind === 'go') { P.after = 'go'; gzFlash('➡', 'Run'); } else gzFlash('…', 'Wait till he lands', 'hint'); return; }
+  if (st && (st.phase === 'mush' || st.phase === 'pbars' || st.phase === 'dismount')) { if (kind === 'go') { P.after = 'go'; gzFlash('➡', 'Run'); } else gzFlash('…', 'Land first!', 'hint'); return; }
   if (st && st.phase === 'vault' && kind === 'flip' && P.q && P.q.includes('vaultHandspring')) { // circle during the run-up: flip off the table
     gzFlash('⟲', 'Vault + flip!'); go(true); return;
   }
@@ -763,7 +763,7 @@ $('ctlCode').onclick = () => openRunSheet(false);
 function setCtl(c) { CTL = c; try { localStorage.setItem('fs-endless-ctl', c); } catch {} for (const sp of $('pCtl').children) sp.classList.toggle('on', sp.dataset.c === c); $('pCtl').setAttribute('aria-label', c === 'pop' ? 'Balloons on (tap for swipe)' : 'Swipe on (tap for balloons)'); if (c === 'pop') TR.waveT = Math.min(TR.waveT, 0.2); if (c !== 'pop') { for (const o of TR.wave) o.remove(); TR.wave = []; } }
 $('pCtl').onclick = () => { setCtl(CTL === 'pop' ? 'swipe' : 'pop'); gzFlash(CTL === 'pop' ? '🎈' : '👆', CTL === 'pop' ? 'Pop balloons' : 'Swipe & spin'); };
 $('rsBack').onclick = () => $('runSheet').classList.remove('on');
-$('rsGo').onclick = () => { if (!playRunCode($('rsIn').value)) $('rsMsg').textContent = 'Hmm, that code does not work. Check each letter.'; };
+$('rsGo').onclick = () => { if (!playRunCode($('rsIn').value)) $('rsMsg').textContent = 'Check the code and try again.'; };
 $('rsIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('rsGo').onclick(); });
 $('dSame').onclick = () => beginEndless(E.seed);
 $('dShare').onclick = () => openRunSheet(true);
@@ -779,7 +779,7 @@ function beginEndless(seed) {
   $('pTime').hidden = false; updTime();
   Object.assign(TR, { score: 0, combo: 0, lastT: 0, wave: [], waveT: 0.8, ctx: '', moreT: 0, tricks: 0, mpts: 0 }); P.armed = null; clearBalloons(); updScore(); updStreak(); EIN.reset();
   GH.start(); $('pCtl').hidden = false; setCtl(CTL);
-  $('hint').innerHTML = CTL === 'pop' ? '<b>Tap a balloon</b> to do its trick! Gold ones are worth the most.<br>Be quick: they float away!' : '<b>Swipe ⬆</b> to jump · <b>draw ⟲</b> to flip · draw again in the air for <b>MORE!</b><br>Tricks in a row get cooler and score more';
+  $('hint').innerHTML = CTL === 'pop' ? '<b>Tap a balloon</b> to do its trick! Gold ones are worth the most.<br>Pop them before they float away!' : '<b>Swipe ⬆</b> to jump · <b>draw ⟲</b> to flip · draw again in the air for <b>MORE!</b><br>Tricks in a row get cooler and score more';
   $('hint').classList.remove('off'); clearTimeout(beginEndless.h); beginEndless.h = setTimeout(() => $('hint').classList.add('off'), 4000); cam.z = cam.tz = 3; gzFlash('♾️', arenaById(ar).name + '!');
 }
 const updTime = () => { $('pTime').innerHTML = `<span>⏱ ${Math.max(0, Math.ceil(E.time))}</span><span class="m">${Math.floor(E.dist)} m</span>`; $('pTime').classList.toggle('low', E.time < 6); };
@@ -899,7 +899,7 @@ const GH = {
 };
 function openRunSheet(show) {
   const on = !!show; $('rsTitle').textContent = on ? 'Race a friend' : "Friend's run code"; $('rsMsg').textContent = '';
-  $('rsInfo').textContent = on ? `Send this code. Your friend gets the very same course and tries to beat your ${Math.floor(E.dist)} m.` : 'Type their code to run the very same course.';
+  $('rsInfo').textContent = on ? `Share this code. Can your friend beat ${Math.floor(E.dist)} m?` : 'Enter their code to race on their course.';
   $('rsCode').textContent = on ? encodeRun(E.seed, Math.floor(E.dist)) : ''; $('rsCode').hidden = !on; $('rsIn').hidden = on; $('rsGo').hidden = on; $('rsIn').value = '';
   $('rsBack').textContent = on ? 'OK' : 'Back'; $('runSheet').classList.add('on'); if (!on) setTimeout(() => $('rsIn').focus(), 50);
 }
@@ -952,10 +952,10 @@ function openShare(prefill = '') {
 }
 $('bShare').onclick = () => openShare();
 $('shClose').onclick = () => $('shareSheet').classList.remove('on');
-$('shCopy').onclick = async () => { const code = $('shCode').textContent; try { await navigator.clipboard.writeText(code); toast('Code copied!'); } catch { toast('Press and hold the code to copy it'); } };
+$('shCopy').onclick = async () => { const code = $('shCode').textContent; try { await navigator.clipboard.writeText(code); toast('Code copied!'); } catch { toast('Hold the code to copy'); } };
 $('shLoad').onclick = () => {
   const cr = decodeCourse($('shIn').value);
-  if (!cr) { $('shMsg').textContent = 'Hmm, that code does not work. Check each letter and try again.'; return; }
+  if (!cr) { $('shMsg').textContent = 'Code not found. Check each letter and try again.'; return; }
   store.slots[store.slot] = course = cr; save(); setArena(cr.arena); resetBuildCam();
   $('shareSheet').classList.remove('on'); toast(`Got it! It's in course ${store.slot + 1}`);
 };
@@ -1051,7 +1051,7 @@ function doTrick(t) {
 function swipeTrick(kind, a) {
   const ctx = trickCtx(), lv = Math.min(TR.combo, 8);
   if (kind === 'back') { gzFlash('➡', 'Keep going forward!', 'bad'); return; }
-  if (kind === 'go' || kind === 'handstand') { gzFlash('…', 'He runs by himself! Swipe ⬆ or draw ⟲', 'hint'); return; }
+  if (kind === 'go' || kind === 'handstand') { gzFlash('…', 'Swipe ⬆ to jump or draw ⟲ to flip', 'hint'); return; }
   if (kind === 'flip' && gym.st.phase === 'air' && gym.canMorph && /Tuck|Pike|Layout|Full|rudi|Front|double|Double|tramp/.test(P.cur || '')) { if (gym.interrupt(P.cur)) return; }
   const pool = poolFor(ctx); if (!pool.length) return;
   let t;
@@ -1303,7 +1303,7 @@ function buildUp(e) {
   const b = bp; bp = null;
   if (b.moved) { save(); setArena(course.arena); return; }
   const p = b.p, c = Math.floor(p.z), pc = pieceAt(c);
-  if (c < 2) { toast('That is the start. Build further along!'); return; }
+  if (c < 2) { toast('Leave room at the start!'); return; }
   if (tool === 'rubber') {
     if (b.star) course.stars.splice(course.stars.indexOf(b.star), 1);
     else if (pc) { if (pc.t === 'block' && pc.h > 1) pc.h--; else course.pieces.splice(course.pieces.indexOf(pc), 1); }

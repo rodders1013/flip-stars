@@ -24,7 +24,7 @@
     let sh = document.getElementById('partySheet');
     if (!sh) { sh = document.createElement('div'); sh.className = 'sheet'; sh.id = 'partySheet'; document.body.append(sh); }
     const draw = () => {
-      sh.innerHTML = `<div class="pbox"><h3>Take turns</h3>
+      sh.innerHTML = `<div class="pbox"><h3>Who’s playing?</h3>
         <div class="pn" role="group" aria-label="How many players">${[2, 3, 4].map(k => `<button data-n="${k}" class="${k === n ? 'sel' : ''}">${k}<small>players</small></button>`).join('')}</div>
         <div class="pl">${names.slice(0, n).map((nm, i) => `<label><span class="dot" style="background:${COLS[i]}">${i + 1}</span><input maxlength="12" data-i="${i}" value="${esc(nm)}" aria-label="Player ${i + 1} name"></label>`).join('')}</div>
         <div class="row" style="justify-content:space-between"><button class="btn" id="pCancel">Back</button><button class="go" id="pStart">Start!</button></div></div>`;
@@ -55,10 +55,10 @@
     if (!P.on) { SH().show('home', false); return; }
     if (P.turn >= P.players.length) return podium(s);
     const p = P.players[P.turn], L = P.last;
-    s.innerHTML = `<div class="top"><button class="back" aria-label="Stop the party"></button><h2>Take turns</h2></div>
+    s.innerHTML = `<div class="top"><button class="back" aria-label="Stop the party"></button><h2>Game on!</h2></div>
       <div class="pturn">
         ${L ? `<div class="plast"><b style="color:${L.col}">${esc(L.name)}</b> scored <b>${fmt(L.v)}</b></div>` : ''}
-        <div class="pme" style="--c:${p.col}"><span class="pav">${P.turn + 1}</span><div><small>Pass the iPad to</small><b>${esc(p.name)}</b></div></div>
+        <div class="pme" style="--c:${p.col}"><span class="pav">${P.turn + 1}</span><div><small>Up next</small><b>${esc(p.name)}</b></div></div>
         <div class="pboard">${P.players.map((q, i) => `<span class="${i === P.turn ? 'now' : ''}"><i style="background:${q.col}"></i>${esc(q.name)} <b>${fmt(P.scores[i])}</b></span>`).join('')}</div>
       </div>
       <div class="bar"><span class="chip">${esc(document.getElementById('pickSum')?.textContent || '')}</span><button class="go" id="pGo">${esc(p.name)}, GO!</button></div>`;
@@ -74,7 +74,7 @@
     s.innerHTML = `<div class="top"><h2>${esc(order[0].name)} wins!</h2></div>
       <div class="podium">${blk(order[1], 90)}${blk(order[0], 140)}${blk(order[2], 60)}</div>
       ${order[3] ? `<div class="pfourth"><i style="background:${order[3].col}"></i>${order[3].place}. ${esc(order[3].name)} <b>${fmt(order[3].v)}</b></div>` : ''}
-      <div class="bar"><button class="btn" id="pHome">Home</button><button class="btn" id="pNew">New players</button><button class="go" id="pAgain">Play again!</button></div>`;
+      <div class="bar"><button class="btn" id="pHome">Home</button><button class="btn" id="pNew">New players</button><button class="go" id="pAgain">Rematch!</button></div>`;
     s.querySelector('#pHome').onclick = () => { P.on = false; SH().setHist?.(['home']); SH().show('home', false); };
     s.querySelector('#pNew').onclick = () => { P.on = false; SH().show('pick', false); openSetup(); };
     s.querySelector('#pAgain').onclick = () => { Object.assign(P, { turn: 0, scores: P.players.map(() => null), last: null }); drawParty(); };

@@ -9,29 +9,29 @@ const young = age => !age || age === 'sw2' || /^l[1-6]$/.test(age);
 const key = (app, age) => app + (young(age) ? '-y' : '-o');
 
 /* step kinds: tap (any tap), beat (tap when the ring is gold), hold (hold, let go in the green), drag (keep the dot in the middle), pick (choose a card) */
-const S_SALUTE = { k: 'tap', t: 'Say hello!', s: 'Tap the big blue button to salute the judges.' };
-const S_BEAT = (what) => ({ k: 'beat', t: 'Tap when the ring closes', s: `A ring shrinks onto the blue button. Tap when it closes and turns gold to ${what}.` });
-const S_BAL = { k: 'drag', t: 'Stay steady', s: 'On a hold, keep your finger on the button and slide it left or right to keep the dot in the middle.' };
-const S_PICK = (what, cards) => ({ k: 'pick', t: 'Pick your move', s: `Choose a card to pick your ${what}. More stars score more!`, cards });
-const S_LAND = (first) => ({ k: 'hold', t: 'Hold, then let go', s: `${first}Keep your finger down to tuck tight. Let go in the green to open out and land.` });
+const S_SALUTE = { k: 'tap', t: 'Say hello!', s: 'Tap blue to salute the judges.' };
+const S_BEAT = (what) => ({ k: 'beat', t: 'Tap when the ring closes', s: `Tap on green to ${what}.` });
+const S_BAL = { k: 'drag', t: 'Stay steady', s: 'Hold and slide left or right. Keep the dot in the middle.' };
+const S_PICK = (what, cards) => ({ k: 'pick', t: 'Pick your move', s: `Pick your ${what}. More stars, more points!`, cards });
+const S_LAND = (first) => ({ k: 'hold', t: 'Hold, then let go', s: `${first}hold to tuck. Let go in the green to land.` });
 const FLIPS = [['Back tuck', 1], ['Back pike', 2], ['Full twist', 3]], VAULTS = [['Handspring', 1], ['Handspring full', 2], ['Front tuck', 3]], ROUTINES = [['Easy routine', 1], ['Medium routine', 2], ['Hard routine', 3]];
 const STEPS = {
   'floor-y': [S_SALUTE, S_BEAT('punch into each move'), S_BAL],
-  'floor-o': [S_PICK('next flip', FLIPS), { ...S_BEAT('punch off the floor'), s: 'Hold the button to run. A ring shrinks onto it: tap when it closes and turns gold to punch off the floor.' }, S_LAND('After the punch, '), S_BAL],
-  'vault-y': [{ ...S_BEAT('hit the board, then the table'), s: 'Hold the button to sprint. Then tap when each ring closes and turns gold: first the BOARD, then the TABLE.' }],
-  'vault-o': [S_PICK('vault', VAULTS), { ...S_BEAT('hit the board, then the table'), s: 'Hold the button to sprint. Then tap when each ring closes and turns gold: first the BOARD, then the TABLE.' }, S_LAND('In the air, ')],
-  'pommel-y': [S_PICK('routine', ROUTINES), { ...S_BEAT('kick'), s: 'Tap to start. Every circle has a KICK ring: tap when it closes and turns gold to keep your legs swinging round.' }],
+  'floor-o': [S_PICK('next flip', FLIPS), { ...S_BEAT('punch off the floor'), s: 'Hold to run. Tap on green to spring off the floor.' }, S_LAND('After the punch, '), S_BAL],
+  'vault-y': [{ ...S_BEAT('hit the board, then the table'), s: 'Hold to sprint. Tap on green at the board, then again at the table.' }],
+  'vault-o': [S_PICK('vault', VAULTS), { ...S_BEAT('hit the board, then the table'), s: 'Hold to sprint. Tap on green at the board, then again at the table.' }, S_LAND('In the air, ')],
+  'pommel-y': [S_PICK('routine', ROUTINES), { ...S_BEAT('kick'), s: 'Tap to start. Tap on green each circle to keep spinning.' }],
 };
 STEPS['pommel-o'] = STEPS['pommel-y'];
-for (const a of ['rings', 'pbars', 'highbar']) STEPS[a + '-y'] = STEPS[a + '-o'] = [S_PICK('routine', ROUTINES), { ...S_BEAT('kick'), s: 'Tap to jump up. On every swing a KICK ring shrinks onto the button: tap when it closes and turns gold.' }, S_BAL, S_LAND('For the dismount, ')];
+for (const a of ['rings', 'pbars', 'highbar']) STEPS[a + '-y'] = STEPS[a + '-o'] = [S_PICK('routine', ROUTINES), { ...S_BEAT('kick'), s: 'Tap to jump up. Tap on green to kick each swing.' }, S_BAL, S_LAND('For the dismount, ')];
 
 /* controls thread: Free Play tricks lessons (swipe/circle, tuck/pike/layout, balloons, Crazy button, left-handed). A few seconds each. */
 const TRICKS = [
   { k: 'swipe', t: 'Swipe and draw', s: 'In Free Play, swipe up to jump. Draw a circle to flip. Two circles = a double!' },
-  { k: 'air', t: 'Shapes in the air', s: 'While he flips: hold your finger down to tuck, slide up to pike, let go to stretch into a layout.' },
-  { k: 'balloon', t: 'Pop a balloon', s: 'Or pick Balloons: tap one and he does that trick. Gold ones are the coolest!' },
+  { k: 'air', t: 'Shapes in the air', s: 'Hold to tuck. Slide up to pike. Let go for a layout.' },
+  { k: 'balloon', t: 'Pop a balloon', s: 'Tap a balloon to do its trick. Go for gold!' },
   { k: 'crazy', t: 'The Crazy button', s: 'In Crazy mode, clean moves fill the ⚡. When it glows, tap it for a crazy trick!' },
-  { k: 'lefty', t: 'Left-handed?', s: 'Turn this on to put the big button on the left. It is in Options too.' },
+  { k: 'lefty', t: 'Left-handed?', s: 'Move the button to the left. Change it anytime in Options.' },
 ];
 STEPS['tricks-y'] = STEPS['tricks-o'] = TRICKS;
 const FIG = {
@@ -71,10 +71,10 @@ const WIDGET = {
   beat(el) {
     el.innerHTML = `<div class="tring" id="tring"></div>` + PAD('TAP');
     const P = 1700; let t0 = performance.now(), raf, hits = 0;
-    const loop = now => { const f = ((now - t0) % P) / P; const r = $('#tring'); if (!r) return; r.style.transform = `scale(${2.2 - 1.2 * f})`; r.classList.toggle('hot', f > 0.78 && f < 0.98); raf = requestAnimationFrame(loop); };
+    const loop = now => { const f = ((now - t0) % P) / P; const r = $('#tring'); if (!r) return; r.style.transform = `scale(${2.2 - 1.2 * f})`; r.classList.toggle('hot', f > 0.74); const text=$('#tpad span'),label=f>0.74?'NOW':'TAP'; if(text && text.textContent!==label)text.textContent=label; raf = requestAnimationFrame(loop); };
     raf = requestAnimationFrame(loop);
     $('#tpad').onpointerdown = e => { e.preventDefault(); const f = ((performance.now() - t0) % P) / P;
-      if (f > 0.74 && f < 1) { hits++; win(hits > 1 ? `Perfect again! ${hits} in a row` : 'Perfect timing!'); } else { hits = 0; miss(f < 0.74 ? 'Too early. Wait for gold!' : 'A bit late. Try again!'); } };
+      if (f > 0.74 && f < 1) { hits++; win(hits > 1 ? `Perfect again! ${hits} in a row` : 'Perfect timing!'); } else { hits = 0; miss(f < 0.74 ? 'Too early. Wait for green!' : 'A bit late. Try again!'); } };
     return () => cancelAnimationFrame(raf);
   },
   hold(el) {
@@ -206,7 +206,7 @@ const grp = document.querySelector('#options .grp:has(#tgFull)') || document.que
 if (grp) {
   const b = document.createElement('button'); b.className = 'btn'; b.id = 'howBtn'; b.textContent = 'How to play'; grp.append(b);
   const sh = document.createElement('div'); sh.className = 'sheet'; sh.id = 'howSheet';
-  sh.innerHTML = `<div><h3>How to play</h3><span class="lbl">Pick one to learn its buttons</span><div class="howApps"><button class="opt howTricks" data-a="tricks"><span class="tstar">⭐</span>Free Play tricks</button>${Object.keys(SH.APP).map(k => `<button class="opt" data-a="${k}">${SH.appSvg(k)}${SH.APP[k].n}</button>`).join('')}</div><button class="btn" data-close>Close</button></div>`;
+  sh.innerHTML = `<div><h3>How to play</h3><span class="lbl">Pick an event to practise</span><div class="howApps"><button class="opt howTricks" data-a="tricks"><span class="tstar">⭐</span>Free Play tricks</button>${Object.keys(SH.APP).map(k => `<button class="opt" data-a="${k}">${SH.appSvg(k)}${SH.APP[k].n}</button>`).join('')}</div><button class="btn" data-close>Close</button></div>`;
   document.body.append(sh);
   sh.addEventListener('click', e => { if (e.target === sh) sh.classList.remove('on'); });
   sh.querySelector('[data-close]').onclick = () => sh.classList.remove('on');

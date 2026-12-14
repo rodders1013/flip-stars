@@ -42,7 +42,7 @@
     daily.onResult(r);
   }
 
-  /* ---------- daily challenges: Easy, Medium, Hard (research doc, NoomiClone section) ---------- */
+  /* ---------- daily challenges: ${k} of 3 done (research doc, NoomiClone section) ---------- */
   const NAMES = { floor: 'Floor', vault: 'Vault', pommel: 'Pommel', rings: 'Rings', pbars: 'P‑bars', highbar: 'High bar' };
   const LVL = [
     { k: 'easy', n: 'Easy', land: ['Cartwheel', 'Forward roll', 'Handstand', 'Tuck jump'], combo: 2, stars: 0 },
@@ -77,7 +77,7 @@
     if (x.prog >= x.c.need) {
       x.done = true; x.just = true;
       if (D.last !== D.date) { D.streak = (D.last && dayNum(D.date) - dayNum(D.last) === 1 ? D.streak : 0) + 1; D.last = D.date; }
-      SH().toast(`${LVL.find(l => l.k === x.lvl).n} challenge done!`);
+      if (!document.querySelector('#results.on')) SH().toast(`${LVL.find(l => l.k === x.lvl).n} challenge done!`);
     }
     put('daily', D);
   }
@@ -108,7 +108,7 @@
     const D = cur(), k = nDone(D), all = k === 3;
     const dots = D.list.map(x => `<i class="${x.done ? 'on' : ''}" style="--c:${COL[x.lvl]}"></i>`).join('');
     b.classList.toggle('done', all);
-    b.innerHTML = `<span class="di">${all ? '✓' : '★'}</span><span class="dt"><small>Today's challenges</small>${all ? `All done! ${D.streak > 1 ? `🔥 ${D.streak} days in a row` : 'New ones tomorrow'}` : `Easy, Medium, Hard`}</span><span class="dd">${dots}</span><span class="dg">▶</span>`;
+    b.innerHTML = `<span class="di">${all ? '✓' : '★'}</span><span class="dt"><small>Today's challenges</small>${all ? `All done! ${D.streak > 1 ? `🔥 ${D.streak} days in a row` : 'More tomorrow!'}` : `${k} of 3 done`}</span><span class="dd">${dots}</span><span class="dg">▶</span>`;
     b.setAttribute('aria-label', `Today's challenges: ${k} of 3 done`);
   }
   function openSheet() {
@@ -122,7 +122,7 @@
     SH().sheet('dailySheet');
   }
   function go(i) {
-    const x = cur().list[i], S = SH().S; if (x.done) { SH().toast('Done! Try another one.'); return; }
+    const x = cur().list[i], S = SH().S; if (x.done) { SH().toast('Already won! Pick another.'); return; }
     SH().sheet('dailySheet', false);
     S.app = x.c.app; S.play = x.c.play; if ((x.c.k === 'land' || x.c.k === 'combo') && S.mode === 'real') S.mode = 'fun';
     SH().saveS(); SH().setRun?.(null); SH().startGame();
@@ -136,7 +136,7 @@
     if (just.length) {
       just.forEach(x => delete x.just); put('daily', D);
       const nm = just.map(x => LVL.find(l => l.k === x.lvl).n).join(' and ');
-      side.insertAdjacentHTML('afterbegin', `<div class="info dailyRes done"><span><b>${nm} challenge done!</b> ${nDone(D) === 3 ? 'All three today! ' : ''}${D.streak > 1 ? `🔥 ${D.streak} days in a row.` : ''}</span></div>`);
+      side.insertAdjacentHTML('afterbegin', `<div class="info dailyRes done"><span><b>${nm} challenge done!</b> ${nDone(D) === 3 ? 'Clean sweep! ' : ''}${D.streak > 1 ? `🔥 ${D.streak} days in a row.` : ''}</span></div>`);
       return;
     }
     const x = D.list.find(x => !x.done && x.c.need > 1 && x.prog > 0);

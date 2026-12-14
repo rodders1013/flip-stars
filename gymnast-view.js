@@ -31,7 +31,7 @@ export function createGymnastView(THREE, gymnast, opts = {}) {
   function setRim() { const [c, k, p] = RIM[look]; rimU.uRimCol.value.set(c).multiplyScalar(k); rimU.uRimPow.value = p; }
   setRim();
   // leotard designs, painted in the trunk shader. Index = uDesign.
-  const DESIGNS = ['classic', 'plain', 'sash', 'stripes', 'star', 'lightning', 'flames', 'gold'];
+  const DESIGNS = ['classic', 'plain', 'sash', 'stripes', 'star', 'lightning', 'flames', 'gold', 'champion'];
   let design = Math.max(0, DESIGNS.indexOf(opts.design || 'classic'));
   const trunkU = { uSkin: { value: C.skin }, uTop: { value: C.top }, uShorts: { value: C.shorts }, uTrim: { value: C.trim }, uNeon: { value: 0 }, uDesign: { value: design } };
   // fresnel rim on any lit material; the trunk material also paints the kit regions
@@ -67,7 +67,17 @@ void main() {`)
             else if (uDesign == 5) { float tri = abs(fract(q.x / 0.09) - 0.5) * 2.0; m = band(q.y - 1.24 - 0.05 * tri + 0.02 * (1.0 - fr), 0.014); }
             else if (uDesign == 6) { float ft = 1.06 + 0.07 * abs(sin(q.x * 34.0 + 1.3)) + 0.04 * abs(sin(q.x * 71.0)); float a = max(fwidth(q.y - ft), 1e-4); m = 1.0 - smoothstep(-a, a, q.y - ft); pc = mix(vec3(1.0, 0.32, 0.05), vec3(1.0, 0.82, 0.2), clamp((ft - q.y) / 0.1, 0.0, 1.0)); }
             else if (uDesign == 7) { tc = vec3(1.0, 0.76, 0.2); pc = tc; m = max(chev, max(band(q.z, 0.011), band(abs(q.z) - 0.03, 0.006))); }
-            vec3 c = mix(uSkin, mix(mix(uTop, pc, m * step(0.012, vKit.x)), tc, pipe), inTop);
+            else if (uDesign == 8) {
+              // Champion: twin gold chevrons and a bright star on a midnight bib.
+              float d = starD(vec2(q.x, q.y - 1.29), 0.073);
+              float a = max(fwidth(d), 0.0001);
+              float stripes = q.y - 1.14 - 0.52 * abs(q.x);
+              tc = vec3(1.0, 0.65, 0.05);
+              pc = mix(tc, vec3(1.0, 0.96, 0.46), smoothstep(1.17,1.34,q.y));
+              m = max(max(band(stripes,0.015), band(stripes+0.046,0.007)),1.0-smoothstep(-a,a,d));
+            }
+            vec3 fabric = uDesign == 8 && q.y > 1.065 ? vec3(0.015,0.036,0.19) : uTop;
+            vec3 c = mix(uSkin, mix(mix(fabric, pc, m * step(0.012, vKit.x)), tc, pipe), inTop);
             float band = 1.0 - smoothstep(0.016 - aa.y, 0.016 + aa.y, vKit.y);
             c = mix(c, uShorts * mix(1.0, 0.72, band), inSh);
             kitK = max(inTop, inSh);

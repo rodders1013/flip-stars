@@ -323,7 +323,7 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
     <h1 class="logo">Flip Stars</h1>
     <div class="me">
       <button class="face" id="faceBtn" aria-label="Change my gymnast"></button>
-      <div style="flex:1"><b id="meName">Albert</b><span class="lbl">Tap your face to change your look</span></div>
+      <div style="flex:1"><b id="meName">Albert</b><span class="lbl">Tap to change your look</span></div>
       <button class="chip" id="ageChip" style="background:var(--sun);color:var(--ink)">Level 2</button>
     </div>
     <button class="go" id="playBtn">PLAY</button>
@@ -340,12 +340,19 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 
 <!-- PICK -->
 <section class="scr" id="pick" aria-label="Pick apparatus">
-  <div class="top"><button class="back" aria-label="Back"></button><h2>What do you want to do?</h2></div>
+  <div class="top"><button class="back" aria-label="Back"></button><h2>Pick your event</h2><button id="tourCount" aria-label="All-around stars"></button></div>
   <div class="modes" id="modes"></div>
   <div class="body"><div class="apps" id="apps"></div></div>
   <div class="bar"><div class="playkind" id="playKind" role="group" aria-label="How to play"><button data-p="routine">Routine</button><button data-p="free">Free play</button></div><button id="labBtn" aria-label="Lab: change gravity and more"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><path d="M7.5 15h9" stroke="currentColor" stroke-width="2"/></svg><span>Lab</span></button><span class="chip" id="pickSum">Floor · Fun</span><button class="go" id="goBtn">GO!</button></div>
 </section>
 
+<div class="sheet" id="tourSheet"><div>
+  <h3 id="tourHeading">All-around stars</h3>
+  <div id="tourList"></div>
+  <div id="tourGoal"></div>
+  <button class="go" id="tourNext"></button>
+  <button class="btn" data-close>Back</button>
+</div></div>
 <!-- PLAY -->
 <section class="scr" id="play" aria-label="Playing">
   <div id="frameBox"></div>
@@ -364,7 +371,7 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
     </div>
     <div style="display:flex;flex-direction:column;gap:12px;max-width:340px" id="resSide"></div>
   </div>
-  <div class="bar"><button class="btn" id="resHome">Home</button><button class="btn" id="resChange">Change</button><button class="go" id="againBtn">Again!</button></div>
+  <div class="bar"><button class="btn" id="resHome">Home</button><button class="btn" id="resChange">Events</button><button class="go" id="againBtn">Retry</button></div>
 </section>
 
 <!-- GYMNAST -->
@@ -382,7 +389,7 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 
 <!-- AGE -->
 <section class="scr" id="age" aria-label="My level">
-  <div class="top"><button class="back" aria-label="Back"></button><h2>What level are you?</h2></div>
+  <div class="top"><button class="back" aria-label="Back"></button><h2>Pick your level</h2></div>
   <div class="body" style="display:flex;flex-direction:column;gap:14px">
     <div class="ladder" id="ladder"></div>
     <div class="info" id="ageInfo"></div>
@@ -417,20 +424,20 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
   <div class="body"><div class="opts">
     <div class="grp"><h3>Look</h3>
       <div class="looks" id="looks"></div>
-      <button class="tg" role="switch" aria-checked="true" id="tgAuto">Change look with the mode<span class="sw2"></span></button>
+      <button class="tg" role="switch" aria-checked="true" id="tgAuto">Match the look to the mode<span class="sw2"></span></button>
     </div>
     <div class="grp"><h3>Sound</h3>
       <button class="tg" role="switch" aria-checked="true" id="tgSnd">Sound<span class="sw2"></span></button>
     </div>
     <div class="grp"><h3>Playing</h3>
-      <button class="tg" role="switch" aria-checked="false" id="tgFull">Show full judge scores<span class="sw2"></span></button>
-      <button class="tg" role="switch" aria-checked="false" id="tgLefty">Left-handed (buttons on the left)<span class="sw2"></span></button><!-- controls thread -->
+      <button class="tg" role="switch" aria-checked="false" id="tgFull">Show all scores<span class="sw2"></span></button>
+      <button class="tg" role="switch" aria-checked="false" id="tgLefty">Buttons on the left<span class="sw2"></span></button><!-- controls thread -->
     </div>
     <div class="grp"><h3>Grown-ups</h3>
       <button class="hold" id="hold"><i></i><span>Hold for 2 seconds</span></button>
       <div class="grown" id="grown">
         <div class="row"><button class="btn" data-go="age">Rules and level</button></div>
-        <div class="row"><button class="btn" id="resetBtn" style="background:var(--coral);color:#fff;box-shadow:0 5px 0 #b33">Reset progress</button></div>
+        <div class="row"><button class="btn" id="resetBtn" style="background:var(--coral);color:#fff;box-shadow:0 5px 0 #b33">Reset scores and career</button></div>
       </div>
     </div>
   </div></div>
@@ -441,7 +448,7 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 <!-- tweak sheet -->
 <div class="sheet" id="tweak"><div>
   <h3 id="twTitle">Pommel</h3>
-  <span class="lbl" id="twSub">Auto picks the size for your age. Change it if you want.</span>
+  <span class="lbl" id="twSub">Auto fits the equipment to your age.</span>
   <div class="pick3" id="twOpts"></div>
   <button class="go" id="twDone">Done</button>
 </div></div>
@@ -464,7 +471,7 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 
 <!-- reset confirm -->
 <div class="sheet" id="confirm"><div>
-  <h3>Reset everything?</h3><span>This clears scores, unlocked skills and career. It can't be undone.</span>
+  <h3>Reset scores and career?</h3><span>You’ll keep your stars and outfits. Your scores and career will be gone for good.</span>
   <div class="row"><button class="btn" data-close>Keep it</button><button class="btn" id="yesReset" style="background:var(--coral);color:#fff;box-shadow:0 5px 0 #b33">Yes, reset</button></div>
 </div></div>
 
@@ -521,7 +528,7 @@ const ico={
  fun:`<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#ffd23f"/><path d="M22 9l4 8.5 9 1-6.7 6.2 1.9 9L22 29l-8.2 4.7 1.9-9L9 18.5l9-1z" fill="#fff" stroke="#d99a00" stroke-width="2"/></svg>`,
  real:`<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#1747c9"/><path d="M15 8l7 10 7-10" stroke="#ff5a5f" stroke-width="4" fill="none"/><circle cx="22" cy="27" r="9" fill="#ffd23f" stroke="#fff" stroke-width="2.5"/></svg>`,
  crazy:`<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#ff4fb8"/><path d="M25 6L12 25h9l-3 13 14-20h-9z" fill="#fff"/></svg>`};
-const MODES=[{k:'fun',n:'Fun',d:'Easy controls, big jumps',look:'comic'},{k:'real',n:'Real',d:'Like a real competition',look:'arena'},{k:'crazy',n:'Crazy',d:'Wild tricks and power-ups',look:'neon'}];
+const MODES=[{k:'fun',n:'Fun',d:'Big jumps, easy controls',look:'comic'},{k:'real',n:'Real',d:'Compete like a pro',look:'arena'},{k:'crazy',n:'Crazy',d:'Wild tricks & power-ups',look:'neon'}];
 
 /* ---------- levels ---------- */
 const LEVELS=[
@@ -574,8 +581,10 @@ const AVAIL={floor:true,vault:true,highbar:true,pbars:true,rings:true,pommel:tru
 const APPID={floor:'floor',pommel:'pommel',rings:'rings',vault:'vault',pbars:'pbars',highbar:'hbar'};
 if(!AVAIL[S.app])S.app='floor';
 function drawPick(){
+  $('#tourCount').hidden=S.play==='free';
+  $('#tourCount').textContent=starCount()===18?'★ Champion!':'★ '+starCount()+' / 18';
   $('#modes').innerHTML=MODES.map(m=>`<button class="mode${S.mode===m.k?' sel':''}" data-m="${m.k}">${ico[m.k]}<div><b>${m.n}</b><span>${m.d}</span></div></button>`).join('');
-  $('#apps').innerHTML=Object.keys(APP).map(k=>`<button class="app${S.app===k?' sel':''}${AVAIL[k]?'':' soon'}" data-a="${k}">${appSvg(k)}<b>${APP[k].n}</b>${AVAIL[k]?'':'<span class="soonTag">Soon</span>'}</button>`).join('');
+  $('#apps').innerHTML=Object.keys(APP).map(k=>`<button class="app${S.app===k?' sel':''}${AVAIL[k]?'':' soon'}" data-a="${k}">${appSvg(k)}<b>${APP[k].n}</b>${S.play==='free'?'':`<span class="eventStars" aria-label="${card()[k]||0} stars">${'★'.repeat(card()[k]||0)}${'☆'.repeat(3-(card()[k]||0))}</span>`}${AVAIL[k]?'':'<span class="soonTag">Soon</span>'}</button>`).join('');
   $$('#modes .mode').forEach(b=>b.onclick=()=>{S.mode=b.dataset.m;save();drawPick()});
   $$('#apps .app').forEach(b=>b.onclick=()=>{const k=b.dataset.a;if(!AVAIL[k]){toast(APP[k].n+' is coming soon!');return}S.app=k;save();drawPick()});
   $('#pickSum').textContent=`${APP[S.app].n} · ${MODES.find(m=>m.k===S.mode).n}`;
@@ -624,7 +633,7 @@ function startGame(){
   $('#play').classList.remove('ready');
   $('#ldT').textContent='Warming up…';$('#ldS').textContent='Getting the '+(firstRun&&!RUN?'floor':APP[RUN?RUN.app:S.app].n.toLowerCase())+' ready';
   ensureFrame();
-  clearTimeout(loadT);loadT=setTimeout(()=>{if(!ready)$('#ldS').textContent='Still loading. The first time can take a little while on slow internet.'},12000);
+  clearTimeout(loadT);loadT=setTimeout(()=>{if(!ready)$('#ldS').textContent='Still warming up! Your first game can take a minute.'},12000);
   if(ready)launch();else pending=true;
 }
 /* polish thread: create the game frame early (preloaded from the menus) */
@@ -632,7 +641,7 @@ function ensureFrame(){if(!frame){frame=document.createElement('iframe');frame.t
 function launch(){
   pending=false;
   const e=E();
-  if(!e){$('#ldT').textContent='Oops';$('#ldS').textContent='The game did not start. Go back and try again.';return}
+  if(!e){$('#ldT').textContent='Oops';$('#ldS').textContent='Couldn’t start the game. Go back and try again.';return}
   try{e.start(cfg());if(firstRun){firstRun=false;store.set('ff',true)}$('#play').classList.add('ready');frame.focus()}catch(err){$('#ldT').textContent='Oops';$('#ldS').textContent='The game did not start: '+err.message}
 }
 addEventListener('message',ev=>{
@@ -640,7 +649,7 @@ addEventListener('message',ev=>{
   const m=ev.data;
   if(m.type==='gym:ready'){ready=true;if(pending)launch()}
   else if(m.type==='gym:pause')sheet('pause');
-  else if(m.type==='gym:result'){if(RUN&&window.Career){E()?.pause?.();window.Career.onResult(m);return}if(window.__party?.on()){E()?.pause?.();window.__party.onResult(m);return} /* menus thread: party */lastRes=m;saveBest(m);show('results',false)}
+  else if(m.type==='gym:result'){if(RUN&&window.Career){E()?.pause?.();window.Career.onResult(m);return}if(window.__party?.on()){E()?.pause?.();window.__party.onResult(m);return} /* menus thread: party */lastRes=m;saveBest(m);bankStars(m);show('results',false)}
   else if(m.type==='gym:menu'){E()?.hideSheet?.();if(RUN&&window.Career){E()?.pause?.();window.Career.onQuit();return}if(window.__party?.on()){E()?.pause?.();window.__party.onQuit();return} /* menus thread: party */show('results',false)}
 });
 $('#ldBack').onclick=()=>{pending=false;if(RUN&&window.Career){window.Career.onQuit();return}if(window.__party?.on()){window.__party.onQuit();return} /* menus thread: party */show('pick',false)};
@@ -655,28 +664,109 @@ const BEST=store.get('best',{});
 function resApp(r){const a=Object.keys(APPID).find(k=>APPID[k]===r.apparatus);return a||S.app}
 function saveBest(r){if(labRun||r.sandbox){r.lab=true;r.mine=false;r.best=false;return}const a=resApp(r),k=(r.free?'free-':'')+(r.modeKey||MODE_MAP[S.mode]);BEST[a]=BEST[a]||{};const v=+r.final||0;r.mine=v>(BEST[a][k]||0);if(r.mine){BEST[a][k]=v;store.set('best',BEST)}}
 /* menus thread: 1 to 3 stars and one tip (research report rec 3) */
-function resStarsN(r){const e=+r.e,ok=isFinite(e)&&e>0;const neat=ok?e:(+r.final||0)/(r.setworks?1:1.4);return neat>=9?3:neat>=8?2:1}
-function kidTip(label){const l=String(label||'').toLowerCase(),part=esc(String(label||'').split(':')[0].trim().toLowerCase());
-  if(/fall/.test(l))return `Stay on your feet in the ${part}`;
-  if(/step|hop|land|stick/.test(l))return `Stick the landing on your ${part}`;
-  if(/leg|knee|feet|foot|toe|apart|bent|straddle/.test(l))return `Keep your legs straight and together in the ${part}`;
-  if(/arm|elbow/.test(l))return `Keep your arms straight in the ${part}`;
-  if(/timing|early|late|rhythm/.test(l))return `Tap right as the ring closes in the ${part}`;
-  if(/balance|wobble|hold|short|second/.test(l))return `Hold still for the full count in the ${part}`;
-  if(/height|low|short of|amplitude/.test(l))return `Go bigger on your ${part}`;
-  if(/bound|out of|line|step out/.test(l))return `Stay inside the white lines`;
-  if(/missing|not credited|omitted/.test(l))return `Don't miss out the ${part}`;
-  return `Tidy up your ${part}`}
-function resTip(r){const v=(r.dedsV||[]).filter(d=>d&&d.v>0).sort((a,b)=>b.v-a.v);
-  if(v.length)return `<b>Next time:</b> ${kidTip(v[0].label)} for <b>+${(+v[0].v).toFixed(v[0].v<0.1?2:1)}</b>`;
-  const l=(r.deds||[]).map(d=>typeof d==='string'?d:d&&d.label).filter(Boolean);
-  return l.length?`<b>Next time:</b> ${kidTip(l[0])}`:'<b>No faults.</b> Perfect! Try a harder move next time.'}
+function resStarsN(r){
+  if(r.invalid || !(r.final>0))return 0;
+  // A missed part must count even if the other moves had clean form.
+  const neat=r.setworks?+r.final:Math.min(+r.final, +r.e||0);
+  return neat>=9?3:neat>=7?2:1;
+}
+const medals=store.get('allAround',{});
+const cardKey=(mode=MODE_MAP[S.mode])=>S.level+'-'+mode;
+const card=(mode)=>medals[cardKey(mode)]||{};
+function starCount(mode){
+  return Object.keys(APP).reduce((sum,k)=>sum+(card(mode)[k]||0),0);
+}
+function openTour(){
+  const keys=Object.keys(APP), best=card();
+  const next=keys.reduce((a,b)=>(best[a]||0)<=(best[b]||0)?a:b);
+  const won=starCount()===18;
+  $('#tourHeading').textContent=won?'All-around champion!':'All-around · '+starCount()+' / 18';
+  $('#tourList').innerHTML=keys.map(k=>`<div>${APP[k].n} <b>${'★'.repeat(best[k]||0)}${'☆'.repeat(3-(best[k]||0))}</b></div>`).join('');
+  $('#tourGoal').textContent=won?'Your Champion kit is ready!':'Score 9+ for both form and total. Earn 3 stars on all six events for the Champion kit!';
+  $('#tourNext').textContent=won?'Wear Champion':'Play '+APP[next].n;
+  $('#tourNext').onclick=()=>{
+    sheet('tourSheet',false);
+    if(won){S.design='champion';save();hist=[];show('home',false);return}
+    S.app=next;S.play='routine';save();drawPick();startGame();
+  };
+  sheet('tourSheet');
+}
+$('#tourCount').onclick=openTour;
+function bankStars(r){
+  if(r.free||r.lab||r.sandbox||r.invalid||!r.final)return;
+  const k=cardKey(r.modeKey),a=resApp(r),stars=resStarsN(r);
+  const best=medals[k]||(medals[k]={});
+  r.gain=Math.max(0,stars-(best[a]||0));
+  if(r.gain){best[a]=stars;store.set('allAround',medals)}
+}
+function kidTip(label,app){
+  const l=String(label||'').toLowerCase();
+  if(/balk|run stopped/.test(l))return 'Hold blue to sprint all the way to the board.';
+  if(/no board|missed the board/.test(l))return 'Tap as your feet hit the board.';
+  if(/missed the push|no push|block/.test(l))return 'Tap as your hands hit the table.';
+  if(/extra taps|button bashing/.test(l))return 'Wait for NOW. Tap once per ring.';
+  if(/kick|beat|rhythm/.test(l))return app==='pommel'?'Tap once as each circle comes round.':'Tap at the bottom of each swing.';
+  if(/held too long/.test(l))return 'Let go sooner to land.';
+  if(/hold to spin|didn.t tuck/.test(l))return 'Hold blue to tuck. Let go to land.';
+  if(/early release|let go too early/.test(l))return 'Hold your tuck a little longer.';
+  if(/late release|let go too late/.test(l))return 'Let go sooner to open out.';
+  if(/balance|wobbl|hold/.test(l))return 'Slide gently. Keep the dot in the green.';
+  if(/bound|out of|line|step out/.test(l))return 'Stay inside the white lines.';
+  if(/fall|feet didn|land|hop|step|stick/.test(l)){
+    if(app==='pommel')return 'Tap on NOW to keep your circles going.';
+    if(app==='floor')return 'Watch for NOW. Tap to link your moves.';
+    return 'Let go to open out. Land feet first!';
+  }
+  if(/not performed|not done|missing|not credited|omitted|short routine/.test(l))return 'Finish each move to earn its points.';
+  if(/leg|knee|feet|foot|toe|apart|bent/.test(l))return 'Legs together. Point your toes!';
+  if(/arm|elbow/.test(l))return 'Push tall through straight arms.';
+  if(/height|low|amplitude/.test(l))return app==='vault'?'Push off as your hands touch the table.':'Build speed before takeoff.';
+  if(/early/.test(l))return 'Wait a beat. Tap on NOW.';
+  if(/late/.test(l))return 'Tap a little sooner.';
+  return 'Tap as the ring closes.';
+}
+function resTip(r){
+  const faults=[...(r.dedsV||[])].filter(d=>d?.v>0).sort((a,b)=>b.v-a.v);
+  const first=faults[0]?.label||r.deds?.[0]?.label||r.deds?.[0];
+  const app=resApp(r);
+  if(r.invalid)return '<b>'+esc(r.invalid)+'</b><br>'+kidTip(r.invalid==='Feet didn’t land first'&&r.releaseTip||r.invalid,app);
+  if(r.releaseTip && !/extra taps|missed .*beat/i.test(first||''))return '<b>Open out</b><br>'+kidTip(r.releaseTip,app);
+  if(r.missed?.length && !(faults[0]?.v>=1))return '<b>Try again · '+esc(r.missed[0])+'</b><br>Tap on NOW to link your moves.';
+  if(first){
+    const title=/extra taps|kick|beat|rhythm/i.test(first)?'Find your rhythm':
+      /fall|landing|hop|step/i.test(first)?'Stick the landing':
+      /not performed|not done|missing|short routine/i.test(first)?'Missing move':
+      /wobbl|balance|hold/i.test(first)?'Steady now':'Next try';
+    return '<b>'+title+'</b><br>'+kidTip(first,app);
+  }
+  return r.panel?'<b>Nice routine!</b><br>The middle three marks count.':'<b>Clean routine!</b><br>Try a harder move.';
+}
+function scoreLine(r){
+  if(r.invalid)return 'No points';
+  const fmt=x=>Number((+x||0).toFixed(3));
+  if(r.setworks)return (resApp(r)==='vault'?'Start ':'Moves ')+fmt(r.d)+' − '+fmt(10-r.e);
+  const n=(r.neutral||[]).reduce((t,d)=>t+d.v,0);
+  const base='Skills '+fmt(r.d)+' + Form '+fmt(r.e)+(n?' − '+fmt(n):'')+(r.bonus?' + '+fmt(r.bonus):'');
+  return r.hype?'('+base+') × '+fmt(r.hype)+' + '+fmt(r.wow):base;
+}
 function drawRes(){drawRes0();try{window.__daily?.res(lastRes)}catch(e){}} /* menus thread: daily challenge line */
 function drawRes0(){
+  $('#tourSheet').classList.remove('on');
+  const toastBox=$('#toast');
+  if(toastBox?.textContent.includes('challenge done!'))toastBox.classList.remove('on');
   const r=lastRes;if(!r){show('home',false);return}
   E()?.pause?.();
   hist=['home','pick'];
-  $('#resTitle').textContent=APP[resApp(r)].n+(r.free?' free play!':' done!');
+  $('#resTitle').textContent=APP[resApp(r)].n+(r.free?' free play!':r.invalid?' · No score':' complete');
+  $('#tourResult')?.remove();
+  if(!r.free&&!r.lab){
+    const n=starCount(r.modeKey), badge=document.createElement('button');
+    badge.onclick=openTour; badge.setAttribute('aria-label','All-around stars');
+    badge.id='tourResult';
+    badge.innerHTML=n===18?'★ Champion!':(r.gain?'<strong>+'+r.gain+'</strong>':'')+'★ '+n+' / 18';
+    $('#resTitle').after(badge);
+    if(n===18 && r.gain)$('#resTitle').textContent='Champion kit unlocked!';
+  }
   if(r.free){const pts=Math.round(+r.points||+r.final||0),c=+r.bestCombo||1;
     $('#resStars').innerHTML=[1,2,3].map(i=>star(i<=(c>=4?3:c>=2?2:1))).join('');
     $('#resTot').textContent=pts;$('#resNew').style.display=(r.best||r.mine)?'inline-block':'none';
@@ -689,11 +779,10 @@ function drawRes0(){
   $('#resStars').innerHTML=[1,2,3].map(i=>star(i<=n)).join('');
   $('#resTot').textContent=f.toFixed(r.setworks?2:3);
   $('#resNew').style.display=(r.best||r.mine)?'inline-block':'none';
-  const fx=v=>(+v||0).toFixed(2);
-  $('#resDE').innerHTML=(S.full||S.mode==='real')?(r.setworks?`<span>Parts: ${fx(r.d)}</span><span>Neat: ${fx(r.e)}</span>`:`<span>Hard: ${fx(r.d)}</span><span>Neat: ${fx(r.e)}</span>`):'';
-  const ded=(r.deds||[]).map(d=>typeof d==='string'?d:d&&d.label).filter(Boolean);
-  $('#resSide').innerHTML=`<div class="info tip"><span>${resTip(r)}</span></div>`
-    +`<div class="info"><span class="lbl">${esc(r.label||'')}</span></div><button class="btn" id="judges">See the judges' sheet</button>`;
+  $('#resDE').innerHTML='<span>'+scoreLine(r)+'</span>';
+  const panel=!r.invalid&&r.panel?`<small>Judges ${r.panel>0?'+':''}${r.panel}</small>`:'';
+  $('#resSide').innerHTML=`<div class="info tip"><span>${resTip(r)}${panel}</span></div>
+    <button class="btn" id="judges">Score breakdown</button>`;
   if(r.lab)$('#resSide').insertAdjacentHTML('afterbegin','<div class="info"><span><b>Lab run.</b> Just for fun, so it isn\'t saved as a best.</span></div>');
   $('#judges').onclick=()=>{hist=['home','pick'];show('play',false);$('#play').classList.add('ready');E()?.showSheet()};
 }
@@ -736,14 +825,14 @@ function drawAge(){
   $$('#ladder .rung').forEach(b=>b.onclick=()=>{S.level=b.dataset.l;save();drawAge()});
   const i=LEVELS.indexOf(lv());
   const k=S.level,lvl=lv().n;
-  const txt=k==='l2'?'Floor uses the real Level 2 set routine, scored like a Setworks competition.':/^l[1-6]$/.test(k)?`${lvl} routines are on the way. Until then Floor uses the Level 2 set routine.`:k==='sen'?'Full senior rules, like the Olympics. Make up your own routine.':`Your own routine, judged with ${lvl} rules.`;
+  const txt=k==='l2'?'Play the Level 2 floor routine with Setworks scoring.':/^l[1-6]$/.test(k)?`Play the Level 2 floor routine while we build ${lvl}.`:k==='sen'?'Build your own routine under senior rules.':`Your own routine, judged with ${lvl} rules.`;
   $('#ageInfo').innerHTML=`${appSvg('floor')}<span style="flex:1;min-width:200px"><b>${lvl}</b>: ${txt}</span>`;
   $('#ageInfo svg').style.cssText='width:96px;height:64px;flex:none';
 }
 
 /* ---------- skills ---------- */
 // pommel, rings, P-bars, high bar: from the apparatus thread's skill library (letters are working values)
-const LIB={"pommel":[["Scissor forward","A","Swing the legs apart and switch them over the horse, moving forward.","",false],["Scissor backward","A","The same scissor movement, but swinging backward.","",false],["Scissor to handstand","C","A scissor that keeps rising all the way to a handstand on the pommels.","",false],["Double leg circle","A","Both legs together circle round the horse, hands lifting one at a time.","",false],["Flair (Thomas flair)","B","Circles with the legs straddled wide and high.","Kurt Thomas (USA)",false],["Spindle (1/1 in 1–2 circles)","C","Circles while turning a full 360° on one pommel.","",false],["Russian wendeswing 360°","C","Legs swing round while the body turns a full circle on the hands.","",false],["Russian wendeswing 720°","D","Two full turns in Russian wendeswings.","",false],["Flair to handstand","C","A flair that lifts into a handstand and lowers back to circles.","",false],["Magyar travel","D","Circles that travel forward along the whole horse in three steps.","Zoltán Magyar (HUN)",false],["Sivado travel","D","Circles that travel backward along the whole horse.","János Sivado (HUN)",false],["Tong Fei","D","A travel with a turn from one end of the horse to the other.","Tong Fei (CHN)",false],["Roth","E","A travel that turns while moving along the horse.","Ulrich Roth (GER)",false],["Kehre out dismount","A","Turn out over the end of the horse to land beside it.","",true],["Russian 360° dismount","B","Turn a full circle and land beside the horse.","",true],["Flair to handstand, 1/1 turn dismount","D","Rise to handstand, turn, and step down to land.","",true]],"rings":[["Kip to support","A","Swing the legs up to the rings and snap up into support.","",false],["Back uprise to handstand","B","Swing backward and press up through the bottom into a handstand.","",false],["Felge to handstand","B","Swing round backward from support to a handstand.","",false],["L-sit (2 s)","A","Hold in support with straight legs lifted level in front.","",false],["Press to handstand, straight arms","B","Slowly press up to a handstand with straight arms.","",false],["Iron cross (2 s)","B","Arms straight out to the sides, body hanging straight, held still.","",false],["Inverted cross (2 s)","C","An iron cross upside down.","",false],["Planche (2 s)","D","Body straight and level above the rings, arms straight.","",false],["Maltese (2 s)","E","A planche with the arms spread wide, body level with the rings.","",false],["Back uprise to planche","D","Swing up from hang and stop dead in a planche.","",false],["Azarian (felge to cross)","D","Swing round backward and stop in an iron cross.","Albert Azarian (URS)",false],["Honma to cross","D","Swing forward and stop in an iron cross.","Hiroshi Honma (JPN)",false],["Double back tuck dismount","B","Swing, let go, two back flips tucked, land.","",true],["Double back pike dismount","C","Two back flips piked.","",true],["Double layout dismount","D","Two back flips stretched.","",true],["Full-in tuck dismount","D","A double back tucked with a full twist on the first flip.","",true]],"pbars":[["Stutz to handstand","B","Swing forward and turn half round into a handstand.","",false],["Diamidov","C","A full pirouette on one arm in handstand.","Sergei Diamidov (URS)",false],["Healy","D","A full turn on one arm while swinging forward from handstand.","Tim Healy (USA)",false],["Press to handstand","A","Lift slowly into a handstand on the bars.","",false],["Moy to support","B","Swing under the bars from upper-arm hang and rise to support.","",false],["Tippelt","C","A swing through the bars into a back salto onto the upper arms.","Sven Tippelt (GER)",false],["Morisue","E","Double front salto from upper-arm hang back to upper arms.","Shinji Morisue (JPN)",false],["Peach basket to handstand","B","Swing down under the bars and back up to handstand.","",false],["Bhavsar","D","An underswing with a salto back to handstand.","Raj Bhavsar (USA)",false],["Belle","E","Underswing with a back salto back into support.","Dimitri Belle (FRA)",false],["Double back tuck dismount","B","Swing up off the end, two back flips tucked, land.","",true],["Double back pike dismount","C","Two back flips piked off the bars.","",true],["Double front pike dismount","D","Two front flips piked off the end of the bars.","",true]],"hbar":[["Pirouette (1/2 turn in handstand)","A","At the top of a giant, turn the body round and change grip.","",false],["Giant with 1/1 turn","B","A full turn on top of the bar during a giant swing.","",false],["Tkatchev straddle","C","Let go, fly backward over the bar with legs straddled, catch.","Alexander Tkatchev (URS)",false],["Tkatchev piked","D","A Tkatchev with legs together, piked.","Alexander Tkatchev (URS)",false],["Kovacs","D","Let go, double back flip over the bar, catch.","Péter Kovács (HUN)",false],["Kolman","F","A Kovacs with a full twist.","Alojz Kolman (TCH)",false],["Cassina","G","A stretched Kovacs with a full twist.","Igor Cassina (ITA)",false],["Stalder to handstand","B","Circle backward round the bar with legs straddled, back to handstand.","Josef Stalder (SUI)",false],["Endo to handstand","B","Circle forward round the bar with legs straddled, back to handstand.","Yukio Endo (JPN)",false],["Adler to handstand","C","Swing through with legs under the hands and rise to handstand.","",false],["Double layout flyaway","C","Let go at the bottom of the swing, two stretched back flips, land.","",true],["Full-in layout flyaway","D","A double layout with a full twist on the first flip.","",true],["Double-double layout","E","Two stretched back flips with two full twists.","",true],["Double back tuck flyaway","B","Two tucked back flips from the bottom of the swing.","",true]]};
+const LIB={"pommel":[["Scissor forward","A","Swing forward and switch legs over the horse.","",false],["Scissor backward","A","Swing back and switch legs over the horse.","",false],["Scissor to handstand","C","Swing a scissor up to handstand.","",false],["Double leg circle","A","Circle with legs together. Lift one hand at a time.","",false],["Flair (Thomas flair)","B","Circles with the legs straddled wide and high.","Kurt Thomas (USA)",false],["Spindle (1/1 in 1–2 circles)","C","Circles while turning a full 360° on one pommel.","",false],["Russian wendeswing 360°","C","Legs swing round while the body turns a full circle on the hands.","",false],["Russian wendeswing 720°","D","Two full turns in Russian wendeswings.","",false],["Flair to handstand","C","A flair that lifts into a handstand and lowers back to circles.","",false],["Magyar travel","D","Circles that travel forward along the whole horse in three steps.","Zoltán Magyar (HUN)",false],["Sivado travel","D","Circles that travel backward along the whole horse.","János Sivado (HUN)",false],["Tong Fei","D","A travel with a turn from one end of the horse to the other.","Tong Fei (CHN)",false],["Roth","E","A travel that turns while moving along the horse.","Ulrich Roth (GER)",false],["Kehre out dismount","A","Turn out over the end of the horse to land beside it.","",true],["Russian 360° dismount","B","Turn a full circle and land beside the horse.","",true],["Flair to handstand, 1/1 turn dismount","D","Rise to handstand, turn, and step down to land.","",true]],"rings":[["Kip to support","A","Swing the legs up to the rings and snap up into support.","",false],["Back uprise to handstand","B","Swing backward and press up through the bottom into a handstand.","",false],["Felge to handstand","B","Swing round backward from support to a handstand.","",false],["L-sit (2 s)","A","Hold your legs out straight to make an L.","",false],["Press to handstand, straight arms","B","Slowly press up to a handstand with straight arms.","",false],["Iron cross (2 s)","B","Arms straight out to the sides, body hanging straight, held still.","",false],["Inverted cross (2 s)","C","An iron cross upside down.","",false],["Planche (2 s)","D","Body straight and level above the rings, arms straight.","",false],["Maltese (2 s)","E","A planche with the arms spread wide, body level with the rings.","",false],["Back uprise to planche","D","Swing up from hang and stop dead in a planche.","",false],["Azarian (felge to cross)","D","Swing round backward and stop in an iron cross.","Albert Azarian (URS)",false],["Honma to cross","D","Swing forward and stop in an iron cross.","Hiroshi Honma (JPN)",false],["Double back tuck dismount","B","Swing, let go, two back flips tucked, land.","",true],["Double back pike dismount","C","Two back flips piked.","",true],["Double layout dismount","D","Two back flips stretched.","",true],["Full-in tuck dismount","D","A double back tucked with a full twist on the first flip.","",true]],"pbars":[["Stutz to handstand","B","Swing forward and turn half round into a handstand.","",false],["Diamidov","C","A full pirouette on one arm in handstand.","Sergei Diamidov (URS)",false],["Healy","D","A full turn on one arm while swinging forward from handstand.","Tim Healy (USA)",false],["Press to handstand","A","Lift slowly into a handstand on the bars.","",false],["Moy to support","B","Swing under the bars from upper-arm hang and rise to support.","",false],["Tippelt","C","A swing through the bars into a back salto onto the upper arms.","Sven Tippelt (GER)",false],["Morisue","E","Double front salto from upper-arm hang back to upper arms.","Shinji Morisue (JPN)",false],["Peach basket to handstand","B","Swing down under the bars and back up to handstand.","",false],["Bhavsar","D","An underswing with a salto back to handstand.","Raj Bhavsar (USA)",false],["Belle","E","Underswing with a back salto back into support.","Dimitri Belle (FRA)",false],["Double back tuck dismount","B","Swing up off the end, two back flips tucked, land.","",true],["Double back pike dismount","C","Two back flips piked off the bars.","",true],["Double front pike dismount","D","Two front flips piked off the end of the bars.","",true]],"hbar":[["Pirouette (1/2 turn in handstand)","A","At the top of a giant, turn the body round and change grip.","",false],["Giant with 1/1 turn","B","A full turn on top of the bar during a giant swing.","",false],["Tkatchev straddle","C","Let go, fly backward over the bar with legs straddled, catch.","Alexander Tkatchev (URS)",false],["Tkatchev piked","D","A Tkatchev with legs together, piked.","Alexander Tkatchev (URS)",false],["Kovacs","D","Let go, double back flip over the bar, catch.","Péter Kovács (HUN)",false],["Kolman","F","A Kovacs with a full twist.","Alojz Kolman (TCH)",false],["Cassina","G","A stretched Kovacs with a full twist.","Igor Cassina (ITA)",false],["Stalder to handstand","B","Circle backward round the bar with legs straddled, back to handstand.","Josef Stalder (SUI)",false],["Endo to handstand","B","Circle forward round the bar with legs straddled, back to handstand.","Yukio Endo (JPN)",false],["Adler to handstand","C","Swing through with legs under the hands and rise to handstand.","",false],["Double layout flyaway","C","Let go at the bottom of the swing, two stretched back flips, land.","",true],["Full-in layout flyaway","D","A double layout with a full twist on the first flip.","",true],["Double-double layout","E","Two stretched back flips with two full twists.","",true],["Double back tuck flyaway","B","Two tucked back flips from the bottom of the swing.","",true]]};
 const L2S=l=>Math.max(1,Math.min(5,'ABCDEFGHIJ'.indexOf(l)+1));
 const fromLib=a=>LIB[a].map(([n,v,h,nm])=>[n,L2S(v),h+(nm?' Named after '+nm+'.':''),v]);
 const SK={
@@ -778,7 +867,7 @@ let trT='realistic';
 function drawTr(){
   $$('#trTabs .tab').forEach(b=>{b.classList.toggle('sel',b.dataset.t===trT);b.onclick=()=>{trT=b.dataset.t;drawTr()}});
   $('#pbs').innerHTML=Object.keys(APP).map(k=>{const v=BEST[k]?.[trT];return `<div class="pb">${appSvg(k,'a')}<div><span class="lbl">${APP[k].n} best</span><b>${v?v.toFixed(3):(AVAIL[k]?'Not yet':'Soon')}</b></div></div>`}).join('');
-  $('#trNote').textContent=trT==='crazy'?'Crazy scores have their own board, so they never mix with real scores.':'Your best score on each apparatus. Beat it to get a new best!';
+  $('#trNote').textContent=starCount(trT)===18?'All-around champ! All 18 stars are yours.':'All-around · '+starCount(trT)+' / 18 stars at this level';
 }
 
 /* ---------- career: see career.js (career thread) ---------- */
@@ -835,7 +924,7 @@ try {
 </script>
 <script src="designs.js"></script><!-- gymnast look thread: leotard designs to unlock -->
 <script>/* release build: offline cache + update */
-if('serviceWorker' in navigator&&location.protocol!=='file:'){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(r=>{r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){const t=document.getElementById('toast');if(t){t.textContent='New version ready. It starts next time.';t.classList.add('on');setTimeout(()=>t.classList.remove('on'),4000)}}})})}).catch(()=>{})})}
+if('serviceWorker' in navigator&&location.protocol!=='file:'){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(r=>{r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){const t=document.getElementById('toast');if(t){t.textContent='Update ready! Play it next time.';t.classList.add('on');setTimeout(()=>t.classList.remove('on'),4000)}}})})}).catch(()=>{})})}
 </script>
 </body>
 </html>

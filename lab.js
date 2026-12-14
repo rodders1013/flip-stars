@@ -22,9 +22,9 @@ const save = () => store.set('lab', V);
 const isOn = () => KNOBS.some(x => Math.abs(V[x.k] - 1) > 0.01);
 
 const sh = document.createElement('div'); sh.className = 'sheet'; sh.id = 'labSheet';
-sh.innerHTML = `<div class="lab"><h3>Lab</h3><span class="lbl">Change how the world works. Only in Fun and Crazy, and lab scores don't count as bests.</span>
+sh.innerHTML = `<div class="lab"><h3>Lab</h3><span class="lbl">Play with gravity in Fun or Crazy. No best scores here.</span>
   <div class="labPre">${PRESETS.map(([n], i) => `<button class="opt" data-p="${i}">${n}</button>`).join('')}</div>
-  <button class="btn labMore" id="labMore">Fine tune…</button>
+  <button class="btn labMore" id="labMore">More controls</button>
   <div class="labKnobs">${KNOBS.map(x => `<label class="knob"><span class="kn">${x.n}<b id="lv-${x.k}"></b></span>
     <span class="kr"><small>${x.lo}</small><input type="range" id="lab-${x.k}" min="${x.min}" max="${x.max}" step="0.05"><small>${x.hi}</small></span></label>`).join('')}</div>
   <div class="row labFoot"><button class="btn" id="labReset">Back to normal</button><button class="go" id="labDone">Done</button></div></div>`;

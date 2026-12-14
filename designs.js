@@ -7,8 +7,9 @@
   const D = [
     ['classic', 'Classic', 0, ''], ['plain', 'Plain', 0, ''],
     ['sash', 'Sash', 1, 'Finish a routine'], ['stripes', 'Stripes', 2, 'Finish 5 routines'],
-    ['star', 'Star', 3, 'Get 4 stars'], ['lightning', 'Lightning', 4, 'Do a Crazy run'],
-    ['flames', 'Flames', 5, 'Get 5 stars'], ['gold', 'Gold', 6, 'Win gold in Career'],
+    ['star', 'Star', 3, 'Earn 4 stars total'], ['lightning', 'Lightning', 4, 'Do a Crazy run'],
+    ['flames', 'Flames', 5, 'Earn 5 stars total'], ['gold', 'Gold', 6, 'Win gold in Career'],
+    ['champion', 'Champion', 7, 'Earn all 18 stars'],
   ];
   const prog = () => {
     const p = Object.assign({ runs: 0, stars: 0, crazy: 0 }, store.get('look', {}));
@@ -17,9 +18,10 @@
     if (p.runs < nb) p.runs = nb;
     if (Object.values(best).some(a => a && Object.keys(a).some(k => /crazy/.test(k)))) p.crazy = Math.max(p.crazy, 1);
     const car = store.get('career', null); p.gold = car && car.medals ? car.medals.g || 0 : 0;
+    p.champ = Object.values(store.get('allAround', {})).some(c => Object.keys(sh.APP).every(k => c[k] === 3));
     return p;
   };
-  const open = (rule, p) => rule === 0 || (rule === 1 && p.runs >= 1) || (rule === 2 && p.runs >= 5) || (rule === 3 && p.stars >= 4) || (rule === 4 && p.crazy >= 1) || (rule === 5 && p.stars >= 5) || (rule === 6 && p.gold >= 1);
+  const open = (rule, p) => rule === 0 || (rule === 7 && p.champ) || (rule === 1 && p.runs >= 1) || (rule === 2 && p.runs >= 5) || (rule === 3 && p.stars >= 4) || (rule === 4 && p.crazy >= 1) || (rule === 5 && p.stars >= 5) || (rule === 6 && p.gold >= 1);
   const unlocked = () => { const p = prog(); return D.filter(d => open(d[2], p)).map(d => d[0]); };
   if (S.design && !unlocked().includes(S.design)) S.design = 'classic';
 
@@ -29,7 +31,7 @@
     const before = unlocked(), p = Object.assign({ runs: 0, stars: 0, crazy: 0 }, store.get('look', {}));
     p.runs++;
     if (m.modeKey === 'crazy') p.crazy++;
-    if (!m.free) { const f = +m.final || 0, n = Math.max(1, Math.min(5, Math.round(f / (m.setworks ? 2 : m.modeKey === 'crazy' ? 8 : 2.8)))); p.stars = Math.max(p.stars, n); }
+    if (!m.free && !m.invalid) p.stars = (p.stars || 0) + sh.resStarsN(m);
     store.set('look', p);
     const fresh = unlocked().filter(id => !before.includes(id));
     if (fresh.length) setTimeout(() => { const d = D.find(x => x[0] === fresh[0]); sh.toast(`New leotard: ${d[1]}! Find it in My gymnast.`); }, 2200);

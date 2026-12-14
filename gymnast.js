@@ -105,14 +105,14 @@ export const POSES = {
   prep:     { spine: 0.05, sh: -2.3, ab: 0.28, el: -0.2, hip: -0.3, kn: 0.3, an: 0.2 },
   land:     { spine: 0.2, sh: -1.3, ab: 0.32, el: -0.38, hip: -0.7, kn: 1.0, an: -0.36, lean: 0.3 },
   stick:    { spine: 0.05, sh: -1.75, ab: 0.45, el: -0.26, hip: -0.22, kn: 0.32, an: -0.12, lean: 0.06 },
-  sit:      { spine: 0.1, sh: 0.5, hip: -0.9, kn: 1.2, an: -0.35, lean: -0.15 },
+  sit:      { spine: 0.12, sh: 0.6, hip: -0.97, kn: 1.3, an: -0.40, lean: -0.15 },
   arch:     { spine: -0.4, neck: -0.45, sh: -3.05, hip: 0.3, an: 1.2 },
   snap:     { spine: 0.35, neck: 0.1, sh: -2.9, hip: -0.75, kn: 0.1, an: 0.2 },
   lunge:    { sh: -3.0, hipL: -0.75, knL: 0.8, anL: -0.1, hipR: 0.35, knR: 0.1, anR: 0.3, lean: 0.12 },
   kick:     { neck: -0.3, sh: -3.05, hipL: -0.55, knL: 0.05, anL: 0.6, hipR: 0.5, anR: 0.7 },
   handstand:{ neck: -0.25, sh: -3.08, an: 1.2 },
   stepDown: { neck: -0.3, sh: -3.05, hipL: -2.0, knL: 0.2, anL: -0.2, hipR: 0.15, anR: 0.7 },
-  ball:     { spine: 0.75, neck: 0.7, sh: -1.5, el: -0.5, hip: -2.3, kn: 2.4, an: 0.2 },
+  ball:     { spine: 0.81, neck: 0.7, sh: -1.5, el: -0.5, hip: -2.36, kn: 2.45, an: 0.45 },
   squat:    { spine: 0.35, neck: 0.3, sh: -1.3, el: -0.2, hip: -1.9, kn: 2.2, an: -0.5, lean: 1.25 },
   hurdleL:  { sh: -2.9, hipL: -0.7, knL: 0.5, anL: -0.1, hipR: 0.3, knR: 0.5, anR: 0.4 },
   hurdleP:  { sh: -2.7, hip: -0.35, kn: 0.25, an: -0.1 },
@@ -328,6 +328,14 @@ export function createGymnast(R, world, opts = {}) {
   function life(J) {
     if (!soft) return 0;
     const t = st.t, n = J.name, sd = n.endsWith('L') ? 1 : -1;
+    if (st.phase === 'hold' && curDef?.apparatus) {
+      // The hands stay fixed. Balance corrections travel up through the shoulders.
+      const w = st.wobble || 0, strain = curDef.apparatus === 'rings' ? 1 : 0.5;
+      if (n.startsWith('sh')) return soft * strain * (0.045 * w + 0.018 * Math.sin(t * 9 + sd));
+      if (n.startsWith('ab')) return soft * strain * sd * 0.014 * Math.sin(t * 13);
+      if (n === 'spine') return soft * (0.025 * w + 0.009 * Math.sin(t * 3));
+      return 0;
+    }
     if (st.phase === 'hold' && curDef && !curDef.apparatus) { // a held balance is never still: the shoulders, hips and ankles keep correcting, each side a little differently
       const w = st.wobble || 0;
       if (n === 'spine') return (0.07 * w + 0.012 * Math.sin(t * 2.3)) * soft;
@@ -701,7 +709,11 @@ export function createGymnast(R, world, opts = {}) {
       }
       st.phase = 'land';
     }
-    setPose('land', { gain: 1.4, blend: 0.1 });
+    // Load the knees on impact before rising to the finish.
+    const load = clamp((-com().v[1] - 1.2) / 4.8, 0, 1);
+    setPose({ ...POSES.land, hip: -0.68 - 0.18 * load, kn: 0.98 + 0.23 * load,
+      an: -0.35 - 0.08 * load, sh: -1.35 - 0.2 * load }, { gain: 1.4, blend: 0.1 });
+    st.pose = 'land'; // retain the existing landing corrections
     ground(0, 0); if (lean !== undefined) as.lean = lean;
     if (mode.cap) for (const p of list) {
       const v = p.body.linvel(), w = p.body.angvel();
@@ -715,7 +727,7 @@ export function createGymnast(R, world, opts = {}) {
       if (touch.hands) res.hands = true;
       const k = Math.min(1, t / 0.06) * mode.assist; as.strength = k; as.com = k;
       if (t <= (opts.reboundGrace ?? 0.17) && t > 0 && !res.hands && (lateFwd ? punchNext() : reboundNext())) { res.landing = 'rebound'; res.ded = 0; res.late = t; res.peak = peak; lateRebound = lateFwd ? 'punchF' : 'rebound'; return res; } // a move queued just after touchdown still rebounds
-      if (!up && t > 0.13) { up = true; setPose('stick', { gain: 1.3, blend: 0.24 }); as.lean = null; }
+      if (!up && t > 0.13 + (queue.length ? 0 : 0.06 * load)) { up = true; setPose('stick', { gain: 1.3, blend: 0.24 }); as.lean = null; }
       // a clean landing flows straight on up: legs straighten and the arms carry on rising to the finish
       // slightly off balance but holding it: one foot shifts a little on its own to settle (no step, no deduction)
       if (!adj && t > 0.2 && peak > 0.1 * mode.tol && peak < 0.4 * mode.tol && asymK) { adj = true; res.adjust = true; st.adjust = { side: rnd() < 0 ? -1 : 1, t: 0, T: 0.26, reach: -0.1 * dir, out: 0.07 }; }
@@ -1430,7 +1442,7 @@ export function createGymnast(R, world, opts = {}) {
     const bar = hangBar, sg = face() * (def.dir ?? 1); hangAssist(); st.phase = 'swing';
     const amp = o.amp ?? def.amp ?? 1.2; let n = o.swings ?? def.swings ?? 5, last = 0, peak = 0;
     while (n > 0) {
-      const q = kickOf(o), b0 = barState(bar), Et = MASS * G * b0.R * (1 - Math.cos(amp * (0.55 + 0.45 * q)));
+      const q = kickOf(o), b0 = barState(bar), Et = MASS * G * b0.R * (1 - Math.cos(amp * (0.53 + 0.53 * q)));
       const b = swingTick(bar, sg, Et, mode.assist / 1.8); kickCue(b, sg);
       if (Math.abs(b.w) > 0.2 && Math.sign(b.w) !== last) { if (last && Math.abs(b.psi) > 0.2) { n--; peak = Math.max(peak, Math.abs(b.psi)); } last = Math.sign(b.w); } // one count per real turning point
       yield;
@@ -1536,7 +1548,7 @@ export function createGymnast(R, world, opts = {}) {
   function* pbSwing(def, o) {
     st.phase = 'swing'; let n = o.swings ?? def.swings ?? 4, last = 0, peak = 0;
     while (n > 0) {
-      const sw = supportTick((o.amp ?? def.amp ?? 1.1) * (0.55 + 0.45 * kickOf(o))); pbCue(sw);
+      const sw = supportTick((o.amp ?? def.amp ?? 1.1) * (0.53 + 0.53 * kickOf(o))); pbCue(sw);
       const sgn = Math.sign(sw.cs); if (last && sgn !== last && pb.A > 0.3) n--; last = sgn; peak = Math.max(peak, Math.abs(pb.th));
       yield;
     }
@@ -1728,6 +1740,7 @@ export function createGymnast(R, world, opts = {}) {
     const num = x => clamp(typeof x === 'function' ? x() : x ?? 1, 0, 1), pw = num(o.power); // board timing 0..1
     // board punch into the first flight: rise to the table while turning over onto the hands
     st.phase = 'punch'; setPose('punch', { gain: 2.4, blend: 0.05 }); ground(0.6, 0);
+    st.boardHit = st.t;
     // aim the centre of mass at where it must be when the hands meet the table, body about 20 degrees above flat
     const c0 = com(), z0 = toLane(c0.p)[2] * d, vz1 = Math.min(speed, def.vz1 ?? 4.7);
     const D = (v.tableZ + 0.45 - 1.0) - z0, t1 = clamp(D / vz1, 0.16, 0.45), rise = v.tableY + 0.55 - c0.p[1];
@@ -1746,7 +1759,7 @@ export function createGymnast(R, world, opts = {}) {
     const bl = num(o.block); // table block timing 0..1, read as the hands arrive
     const loss = ((1 - pw) * 0.2 + (1 - bl) * 0.3) * (mode.tol > 1 ? 0.5 : 0.7) * (def.saltos > 1 ? 0.5 : 1); // poor timing = a lower, shorter second flight
     const lowTable = def.saltos > 1 ? clamp((1.15 - (v.tableY - v.matY)) * 2, 0, 0.6) : 0; // a low table leaves less height for the salto: block harder
-    const vy2 = ((def.vy ?? 3.3) + lowTable) * (0.9 + 0.1 * mode.power) * (1 - loss), T2 = (vy2 + Math.sqrt(vy2 * vy2 + 2 * G * Math.max(0.2, com().p[1] - (groundY + LAND_H)))) / G;
+    const vy2 = ((def.vy ?? 3.3) + lowTable + 0.16 * bl * pw) * (0.9 + 0.1 * mode.power) * (1 - loss), T2 = (vy2 + Math.sqrt(vy2 * vy2 + 2 * G * Math.max(0.2, com().p[1] - (groundY + LAND_H)))) / G;
     const target = th0 + d * TAU * def.saltos, need = target + (def.aim ?? -0.1) * d - st.theta;
     const L = planSpin({ need, T: T2, shape, I0: poseInertia('handstand') });
     yield* launch({ vy: vy2, vz: Math.min(speed, 3.6) * d, L }, 0.09);

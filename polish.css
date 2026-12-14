@@ -35,3 +35,47 @@ canvas.confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:n
   #results .go{height:58px;font-size:26px}
   #results .bar .btn{min-height:46px}
 }
+
+/* Keep progress visible without crowding the controls on small phones. */
+#tourCount,#tourResult,.eventStars{background:#081a52;color:#ffda58;border-radius:16px;font-size:16px;font-weight:700;padding:5px 12px;white-space:nowrap}
+#tourCount,#tourResult{margin-left:auto}
+.eventStars{position:absolute;top:4px;right:5px;padding:1px 6px;letter-spacing:1px;font-size:14px}
+#resDE span{font-size:16px;padding:5px 10px}
+#resSide .tip small{display:block;font-size:14px;margin-top:5px}
+#results .res{align-content:safe center;align-items:safe center}
+#results .top h2,#pick .top h2{font-size:clamp(19px,4.7vw,36px)}
+@media(max-height:480px),(max-width:520px){
+ .eventStars{font-size:11px;padding:0 4px;top:1px;right:2px}
+ #tourCount,#tourResult{font-size:13px;padding:4px 8px}
+ #results .res{gap:12px}
+ #results #resSide{max-width:min(310px,100%)!important}
+ #results .bar .go{min-width:100px}
+ #resDE span{font-size:13px}
+}
+#results .bar{display:grid;grid-template-columns:auto auto minmax(110px,1fr);width:min(100%,480px);align-self:center;gap:10px}
+#results .bar button{min-width:0;padding-inline:clamp(12px,3vw,22px)}
+@media(max-width:480px){
+ #results .bar{grid-template-columns:1fr 1fr 1.35fr;gap:7px}
+ #results .bar button{padding-inline:6px;font-size:18px;height:52px}
+ #results .bar .go{font-size:23px}
+ #pick .apps{gap:9px}
+ #pick .app svg{max-height:clamp(60px,12vh,104px)}
+ #results .res{align-content:safe center}
+}
+#tourResult,#tourCount{font-variant-numeric:tabular-nums}
+#tourResult{display:flex;align-items:center;gap:6px}
+#tourResult strong{color:#fff}
+#results .tip{order:-1}
+#results .dailyRes{order:0}
+#results #rplBtn{order:1}
+#results #judges{order:2}
+#results .res{padding-bottom:10px}
+#results .tip span{width:100%}
+#results .tip b{font-size:1.06em}
+#tourList{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#tourList div{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:clamp(14px,3.4vw,20px);font-weight:600;background:#edf3ff;color:#10275a;border-radius:14px;padding:12px}
+#tourList b{background:#10275a;color:#ffd23f;border-radius:10px;padding:2px 7px;white-space:nowrap}
+#tourGoal{text-align:center;font-weight:500}
+#tourNext{color:#0d1b3d;font-size:clamp(23px,5vw,36px)}
+#tourSheet .btn{align-self:center;background:#edf3ff}
+@media(max-width:410px){#tourList div{flex-direction:column;padding:6px}}

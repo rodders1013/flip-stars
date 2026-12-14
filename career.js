@@ -12,25 +12,25 @@ const CLUB3 = ['floor', 'vault', 'rings'];
 const ALL6 = ['floor', 'pommel', 'rings', 'vault', 'pbars', 'highbar'];   // Olympic order
 const SEASONS = [
   { n: 'Under 8', lvl: 'l1', age: 'sw2', kit: 'u8', short: 'U8',
-    news: ['Your first season!', 'Set routines, judged from 10.', 'Smaller rings and bars for little gymnasts.'],
+    news: ['Your first season!', 'Set routines start at 10.', 'Start on low rings and bars.'],
     comps: [['Club competition', 'club', CLUB3], ['South West Level 1', 'region', ALL6], ['Level 1 Final', 'final', ALL6]] },
   { n: 'Under 10', lvl: 'l2', age: 'sw2', kit: 'sw2', short: 'U10',
-    news: ['Level 2 set routines.', 'Rings and bars go up a bit.', 'Pommel on the floor mushroom.'],
+    news: ['Level 2 set routines.', 'The rings and bars just got higher!', 'Try circles on the mushroom.'],
     comps: [['Club competition', 'club', CLUB3], ['South West Setworks', 'region', ALL6], ['National Setworks Final', 'final', ALL6]] },
   { n: 'Under 12', lvl: 'u12', age: 'u12', kit: 'u12', short: 'U12',
-    news: ['Now you make up your own routines!', 'Harder skills score more.', 'New: the real pommel horse.'],
+    news: ['Now you choose the moves!', 'Harder skills score more.', 'New: the real pommel horse.'],
     comps: [['South West Championships', 'region', ALL6], ['English Championships', 'nat', ALL6], ['British Championships', 'nat', ALL6]] },
   { n: 'Under 14', lvl: 'u14', age: 'u14', kit: 'u14', short: 'U14',
     news: ['Under 14 rules.', 'Vault table goes up to 1.25 m.', 'Bigger skills, bigger scores.'],
     comps: [['South West Championships', 'region', ALL6], ['British Championships', 'nat', ALL6], ['Junior International', 'intl', ALL6]] },
   { n: 'Under 16', lvl: 'u16', age: 'junior', kit: 'junior', short: 'U16',
-    news: ['Junior rules, like the big competitions.', 'Full size apparatus now.', 'You need every kind of skill.'],
+    news: ['Time for junior rules!', 'Full-size equipment!', 'Show off a mix of skills.'],
     comps: [['English Championships', 'nat', ALL6], ['British Championships', 'nat', ALL6], ['Junior European Championships', 'intl', ALL6]] },
   { n: 'Under 18', lvl: 'u18', age: 'junior', kit: 'junior', short: 'U18',
-    news: ['Last junior year.', 'The best juniors in the world are waiting.', 'Win here and you go senior!'],
+    news: ['Last junior year.', 'Face the world’s best juniors.', 'Win to reach seniors!'],
     comps: [['British Championships', 'nat', ALL6], ['Junior European Championships', 'intl', ALL6], ['Junior World Championships', 'world', ALL6]] },
   { n: 'Senior', lvl: 'sen', age: 'senior', kit: 'senior', short: 'SEN',
-    news: ['You are a senior!', 'Full FIG rules, like the Olympics.', 'Vault 1.35 m. No more help.'],
+    news: ['Welcome to seniors!', 'Full FIG rules, like the Olympics.', 'Vault 1.35 m. No more help.'],
     comps: [['British Championships', 'nat', ALL6], ['European Championships', 'intl', ALL6], ['World Championships', 'world', ALL6]] },
   { n: 'Olympic year', lvl: 'sen', age: 'senior', kit: 'senior', short: 'OLY',
     news: ['This is it: the Olympic year!', 'Qualify, then go for gold.', 'The whole world is watching.'],
@@ -150,7 +150,7 @@ function drawCareer() {
   if (!C) {
     $('#crAge').style.display = 'none'; $('#crMChip').style.display = 'none';
     $('#crBody').innerHTML = `<div class="cr-intro"><div class="cr-hero">${gym(S, 'arena')}</div>
-      <div class="cr-introtxt"><b>From Under 8 to Olympic gold!</b><span>Compete every season. Win to go through. Each birthday brings new rules and bigger apparatus.</span>
+      <div class="cr-introtxt"><b>Chase Olympic gold!</b><span>Start in Under 8. Win to move up. Each birthday brings a new challenge!</span>
       <div class="cr-mode" id="crMode"></div></div></div>${seasonsStrip()}`;
     $('#crNext').textContent = 'Start in Under 8'; $('#crGoalsBtn').style.display = 'none';
     $('#careerGo').textContent = 'START';
@@ -189,7 +189,7 @@ function medalRow() {
   return `<div class="cr-medals">${[[1, m.g], [2, m.s], [3, m.b]].map(([p, n]) => `<span>${medal(p, 34)}<b>${n}</b></span>`).join('')}</div>`;
 }
 $('#crMChip').onclick = () => {
-  if (C.run) { toast('Finish this competition first'); return; }
+  if (C.run) { toast('Finish this meet first'); return; }
   C.mode = C.mode === 'real' ? 'fun' : 'real'; save(); drawCareer(); toast(C.mode === 'real' ? 'Real: harder, like a real competition' : 'Fun: easier controls');
 };
 function drawMode() {
@@ -200,7 +200,7 @@ function drawMode() {
   box.innerHTML = [['fun', 'Fun', 'Easier'], ['real', 'Real', 'Harder']].map(([k, n, d]) => `<button class="cr-mb${mode === k ? ' sel' : ''}" data-k="${k}"${locked ? ' disabled' : ''}><b>${n}</b><small>${d}</small></button>`).join('');
   $$('#crMode .cr-mb').forEach(b => b.onclick = () => {
     if (!C) { S.mode = b.dataset.k; SH.saveS(); drawCareer(); return; }
-    if (C.run) { toast('Finish this competition first'); return; }
+    if (C.run) { toast('Finish this meet first'); return; }
     C.mode = b.dataset.k; save(); drawCareer();
   });
 }
@@ -216,7 +216,7 @@ $('#careerGo').onclick = () => {
 /* season start news */
 function news(first) {
   const sd = season();
-  $('#nwTitle').textContent = first ? 'Your career starts!' : C.season === SEASONS.length - 1 ? 'Olympic year!' : 'Happy birthday!';
+  $('#nwTitle').textContent = first ? 'Your first meet awaits!' : C.season === SEASONS.length - 1 ? 'Olympic year!' : 'Happy birthday!';
   $('.cr-cake').textContent = first ? '🤸' : C.season === SEASONS.length - 1 ? '🏅' : '🎂';
   $('#nwBody').innerHTML = `<div class="cr-newage"><span class="chip">${esc(sd.n)}</span></div><ul>${sd.news.map(t => `<li>${esc(t)}</li>`).join('')}</ul><div class="cr-newsk"><b>New skills to learn:</b> ${GOALS[C.season].skills.map(k => esc(k.n)).join(' and ')}</div>`;
   sheet('crNews');
@@ -285,7 +285,7 @@ function finishComp() {
   const beatRival = rows.indexOf(rival) > p - 1;
   let msg, next;
   if (olympic && p === 1) { msg = 'OLYMPIC CHAMPION!'; C.won = true; C.run = null; }
-  else if (olympic) { msg = p <= 3 ? `An Olympic ${MEDAL[p][2].toLowerCase()} medal! Go again for gold?` : 'So close! Have another go for gold.'; C.tries++; C.run = null; }
+  else if (olympic) { msg = p <= 3 ? `An Olympic ${MEDAL[p][2].toLowerCase()} medal! Go again for gold?` : 'So close! Go for gold again.'; C.tries++; C.run = null; }
   else if (!through) { msg = `You needed top ${QUAL} to go through. Have another go!`; C.tries++; C.run = null; }
   else if (lastOfSeason) { msg = C.season + 1 < SEASONS.length ? `Season done! Next: ${SEASONS[C.season + 1].n}.` : ''; C.season++; C.comp = 0; C.tries = 0; C.run = null; next = 'season'; }
   else { msg = `Through to the ${sd.comps[C.comp + 1][0]}!`; C.comp++; C.tries = 0; C.run = null; next = 'comp'; }
@@ -360,7 +360,7 @@ function openGoals() {
   $('#glRows').innerHTML = list.map((g, i) => `<div class="cr-goal${g.done ? ' done' : ''}"><span class="gi">${g.k === 'skill' ? appSvg(g.app) : ICON[g.k]()}</span>
     <span class="gt"><b>${esc(g.n)}</b>${g.prog && !g.done ? `<small>${esc(g.prog)}</small>` : g.k === 'skill' && !g.done ? `<small>${APP[g.app].n} · in a competition or practice</small>` : ''}</span>
     ${g.done ? '<span class="gd" aria-label="Done">✓</span>' : g.k === 'medal' ? '' : `<button class="btn gtry" data-i="${i}">${g.k === 'endless' ? 'Play' : 'Try'}</button>`}</div>`).join('')
-    + `<p class="lbl cr-goalnote">${C.stars?.[si] ? 'All done! You got the season star.' : 'Finish all 4 to win the season star ⭐'}</p>`;
+    + `<p class="lbl cr-goalnote">${C.stars?.[si] ? 'Season star earned!' : 'Complete all 4 for a season star ⭐'}</p>`;
   $$('#glRows .gtry').forEach(b => b.onclick = () => tryGoal(list[+b.dataset.i]));
   sheet('crGoals');
 }

@@ -20,7 +20,7 @@
 .tpad{width:130px;height:130px;border-radius:50%;background:#2f6bff;color:#fff;font-weight:700;font-size:20px;box-shadow:0 7px 0 #1640b8;position:relative;z-index:1;touch-action:none}
 .tpad:active{transform:translateY(4px);box-shadow:none}
 .tring{position:absolute;width:130px;height:130px;border-radius:50%;border:6px solid #7aa2ff;left:50%;top:50%;margin:-65px 0 0 -65px;pointer-events:none}
-.tring.hot{border-color:#ffd23f}
+.tring.hot{border-color:#56f5ac}
 .tbar,.tbal{width:min(260px,90%);height:22px;border-radius:11px;background:#fff;position:relative;overflow:hidden;box-shadow:inset 0 0 0 3px #b9c6e8}
 .tbar .zone{position:absolute;left:60%;width:25%;top:0;bottom:0;background:#9be7c4}
 .tbar .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(23,71,201,.55)}

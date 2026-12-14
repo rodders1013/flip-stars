@@ -92,10 +92,10 @@ export function installApparatus(gym, cfg = {}) {
     const setHab = lo => { for (const n of ['habL', 'habR']) { JN[n].lim[0] = lo; JN[n].j.setLimits(lo, JN[n].lim[1]); } };
     setHab(-0.6); // both legs may swing to one side together
     const SOFT = { el: 5, sh: 3, ab: 3, hip: cfg.circleHip ?? 0.8, hab: cfg.circleHip ?? 0.8, spine: 0.7, neck: 0.6 };
-    const lagA = cfg.circleLag ?? 0.26, sagA = cfg.circleSag ?? 0.2, armT = { L: 0, R: 0 }, hipShare = cfg.circleShare ?? 0.75;
+    const lagA = cfg.circleLag ?? 0.26, sagA = cfg.circleSag ?? 0.15, armT = { L: 0, R: 0 }, hipShare = cfg.circleShare ?? 0.75;
     const dropMax = clamp(a1 - (Math.acos(clamp((M.height - K.groundY + 0.36) / 1.4, 0, 1)) + 0.14), 0.04, 0.35); // on a low mushroom poor timing may not put the feet on the floor
     const coneQ = (p, a) => qmul(qF, qaxis(-Math.cos(p), 0, Math.sin(p), a));
-    const strad = (o.legs ?? def.legs) === 'straddle' ? cfg.flairStraddle ?? 0.5 : 0, RO = strad ? 0.3 : 0.42; // flairs: the same circle with the legs wide apart, so each hand lifts a little sooner
+    const strad = (o.legs ?? def.legs) === 'straddle' ? cfg.flairStraddle ?? 0.66 : 0, RO = strad ? 0.3 : 0.42; // flairs: the same circle with the legs wide apart, so each hand lifts a little sooner
     const sciss = M.horse && !!(o.scissors ?? def.scissors); let pelG = null;
     try {
     if (sciss) {
@@ -164,7 +164,7 @@ export function installApparatus(gym, cfg = {}) {
       const dv = qrot(qconj(qr), dw); // in the trunk's frame: z = to his front, x = to his left
       as.wRef = qPrev ? rotvec(qmul(qr, qconj(qPrev))).map(c => c / dt) : null; qPrev = qr; as.qRef = qr;
       const fw = qrot(qF, [Math.sin(ph), 0, Math.cos(ph)]), be = beMax * k; // shoulders lean away from the legs
-      const bob = 0.035 * k * Math.cos(2 * (phi - Math.PI));                   // the shoulders ride up over the front and back, sink as the weight goes onto one arm
+      const bob = 0.046 * k * Math.cos(2 * (phi - Math.PI));                   // the shoulders ride up over the front and back, sink as the weight goes onto one arm
       as.hold = { p: [mid[0] - hS * Math.sin(be) * fw[0], mid[1] + hS * Math.cos(be) + bob, mid[2] - hS * Math.sin(be) * fw[2]], ff: ffH * k };
       const sx = Math.sin(ph); // +1: legs passing his left hand
       for (const [sd, sg, other] of [['L', 1, 'R'], ['R', -1, 'L']]) {
@@ -181,6 +181,8 @@ export function installApparatus(gym, cfg = {}) {
         pose['hip' + sd] = clamp(-0.06 * k - dv[2] - lead * Math.cos(ph) - strad * (cfg.flairLift ?? 1) * Math.cos(ph) * k, -1.2, 0.6); // flairs: legs carried higher in front (piked) and behind (arched), where they cross the horse
         pose['hab' + sd] = clamp(sg * dv[0] + 0.02 + strad * k * (1 - (cfg.flairLow ?? 1) * Math.max(0, (cfg.flairSign ?? -1) * sg * Math.sin(ph))) - lead * sg * Math.sin(ph) * 0.5, -0.55, strad ? 1.1 : 0.7); // straddled: at the sides the legs are one above the other, and the lower one stays in so it clears the horse
       }
+      pose.anL = pose.anR = 0.3 + 0.88 * k;
+      pose.knL = pose.knR = 0;
       pose.spine = clamp(0.04 * k - 0.45 * dv[2], -0.3, 0.4); pose.neck = -0.35 + 0.25 * dv[2];
       usePose(); stiffen(SOFT);
       const e = rotvec(qmul(qr, qconj(parts.pelvis.body.rotation()))); err += Math.hypot(...e); cnt++; st.track = Math.hypot(...e); st.circlePhi = phi;
@@ -251,14 +253,14 @@ export function installApparatus(gym, cfg = {}) {
     const up = clamp(th, 0, 1), fr = clamp(-th, 0, 1), top = clamp((th - 2) / 1, 0, 1);
     const vn = clamp(sw.v / 3.2, -1.2, 1.2), low = 1 - clamp(Math.abs(th) / 2.2, 0, 1);          // speed (+ = legs going back), 1 near the bottom of the swing
     const whip = (cfg.pbWhip ?? 0.34) * vn * (0.35 + 0.65 * low) * (1 - top);                        // + = hollow (feet trail while going back), - = arch
-    const drive = (cfg.pbDrive ?? 0.16) * clamp(sw.a / 9, -1, 1) * (1 - low) * (1 - top);           // at the ends the heels (back) or toes (front) lead the turn-round
+    const drive = (cfg.pbDrive ?? 0.2) * clamp(sw.a / 9, -1, 1) * (1 - low) * (1 - top);           // at the ends the heels (back) or toes (front) lead the turn-round
     const bend = whip - drive;                                                                     // + = hips flexed
-    const lean = (cfg.pbLean ?? 0.45) * Math.sin(clamp(th, -1.2, 1.57)) * (1 - top);                  // shoulders ahead of the hands when the legs are behind
+    const lean = (cfg.pbLean ?? 0.51) * Math.sin(clamp(th, -1.2, 1.57)) * (1 - top);                  // shoulders ahead of the hands when the legs are behind
     const give = 0.14 * vn * vn * low;                                                             // elbows and shoulders sink under the load at the bottom
     as.thetaRef = pb.th0 + face() * (th - 0.35 * bend);
     const p = expandPose({ sh: clamp(-th + lean + 0.35 * bend, -3.1, 1.15), ab: 0.04, el: -0.03 - give,
       spine: 0.1 * fr - 0.12 * up * (1 - top) + 0.45 * bend, neck: -0.25 * up + 0.1 * fr - 0.3 * bend,
-      hip: hip + 0.1 * up * (1 - top) - 0.8 * bend, kn: kn + 0.12 * Math.max(0, bend) * low, an: 1.2 });
+      hip: hip + 0.1 * up * (1 - top) - 0.8 * bend, kn: kn + 0.045 * Math.max(0, bend) * low, an: 1.2 });
     const split = 0.05 * vn * (1 - top); p.hipL -= split; p.hipR += split;                         // one leg a touch ahead: never glued together
     cmd.pose = p; cmd.gain = 1.7; cmd.w = 6 / 0.08; st.pose = 'support';
     stiffen({ ...ARMS, el: 3.2, hip: 0.8, spine: 0.8 });
@@ -281,8 +283,8 @@ export function installApparatus(gym, cfg = {}) {
     const xi = (x > Math.PI ? x - TAU : x) - 0.22 * dirn * sg * clamp(Math.abs(b.w) / 4, 0, 1); // the feet come through late
     const arch = swAmp * bump((xi + 0.42) / 0.62), kick = swAmp * (bump((xi - 1.05) / 1.35) + (big ? 0.15 : 0.4) * bump((xi + 1.75) / 0.85)); // also a little hollow at the top of the back swing
     const rings = !!bar.rings, split = 0.04 * swAmp * Math.sin(xi);
-    const p = expandPose({ neck: -0.1 - 0.18 * arch + 0.22 * kick, sh: -3.05 - 0.05 * arch + (rings ? 0.3 : 0.42) * kick, ab: rings ? 0.02 + 0.1 * kick : 0,
-      spine: -0.36 * arch + 0.3 * kick, hip: 0.36 * arch - 0.55 * kick, kn: 0.1 * arch, an: 1.2 });
+    const p = expandPose({ neck: -0.1 - 0.18 * arch + 0.22 * kick, sh: -3.05 - 0.05 * arch + (rings ? 0.33 : 0.49) * kick, ab: rings ? 0.02 + 0.1 * kick : 0,
+      spine: -0.41 * arch + 0.36 * kick, hip: 0.41 * arch - 0.63 * kick, kn: 0.035 * arch, an: 1.2 });
     p.hipL += split; p.hipR -= split;
     cmd.pose = p; cmd.gain = 1.6; cmd.w = 6 / 0.1; st.pose = 'swing'; stiffen({});
     let push = clamp(1.4 * (Et - b.E), -380, 380) * k;
