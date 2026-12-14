@@ -24,6 +24,14 @@ HOOK = """window.__game = {embed, test(app, id, capture) {
     training:{kind:'skill', id, title:id}, sound:false});
   const frames = [], click = () => { press('main',false); press('main',true); };
   let seen = false, maxFootSpan = 0;
+  const pike = id==='hbFlyawayPike', fullIn = id==='hbFullIn' || id==='rgFullIn';
+  let foldedFrames = 0;
+  // Compare segment rotations, independent of the direction of the somersault.
+  function bend(parent, child) {
+    const a = GY.parts[parent].body.rotation(), b = GY.parts[child].body.rotation();
+    const dot = Math.abs(a.x*b.x + a.y*b.y + a.z*b.z + a.w*b.w);
+    return 2 * Math.acos(Math.min(1, dot)) * 180 / Math.PI;
+  }
   for (let i=0; i<30/DT && !paused && !G.retry; i++) {
     const cue = $('mainTxt').textContent;
     if (G.onPress || G.onTap) click();
@@ -37,6 +45,14 @@ HOOK = """window.__game = {embed, test(app, id, capture) {
     if ((id==='jumpDoubleTurn' || id==='splitJump') && GY.st.phase==='air') {
       const a=GY.parts.footL.body.translation(), b=GY.parts.footR.body.translation();
       maxFootSpan=Math.max(maxFootSpan,Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z));
+    }
+    if ((pike || fullIn) && GY.st.skill===id && GY.st.phase==='air') {
+      const folded = ['L','R'].every(side => {
+        const hip = bend('pelvis', 'thigh'+side), knee = bend('thigh'+side, 'shin'+side);
+        return hip>100 && (pike ? knee<15 : knee>100);
+      });
+      // A full-in finishes the twist before the second flip's deep tuck.
+      if (folded && (pike || Math.abs(GY.st.phi-2*Math.PI)<0.5)) foldedFrames++;
     }
     const parts = {};
     for (const [name,{body}] of Object.entries(GY.parts)) {
@@ -59,6 +75,7 @@ HOOK = """window.__game = {embed, test(app, id, capture) {
   // A credited landing can still hide a failed shape in the air.
   if (id==='jumpDoubleTurn' && maxFootSpan>0.3) throw Error('Legs separated in the double turn');
   if (id==='splitJump' && maxFootSpan<1.65) throw Error('Split leap never reached extension');
+  if ((pike || fullIn) && foldedFrames<3) throw Error(id+' did not hold the dismount shape');
   const target=G.landed.find(x=>x.id===id);
   // Check the saved medal independently of earlier exercises and setup moves.
   Journey.state.mastery = {};
