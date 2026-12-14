@@ -200,12 +200,26 @@
   }
   function personal(){
     if(Career.active())return [];
-    const d=Journey.state,log=d.playLog||[],last=log.at(-1);
-    if(!last)return [];
+    const d=Journey.state,log=Array.isArray(d.playLog)?d.playLog:[];
+    let last=log.at(-1);
+    // Infer an interest for established players whose save predates activity history.
+    if(!last){
+      if(Career.state)return [];
+      const fav=Object.keys(__shell.APP).filter(a=>d.freestyle?.[a]?.score)
+        .sort((a,b)=>d.freestyle[b].score-d.freestyle[a].score)[0];
+      if(d.coins>=500 && window.Club?.suggest())last={mode:'build'};
+      else if(Venues.medals(d)>20)last={mode:'training'};
+      else if(fav)last={mode:'free',app:fav};
+      else if(window.RushTour?.suggest?.())last={mode:'rush'};
+      else if(Venues.medals(d))last={mode:'training'};
+      else return [];
+    }
     const {day}=Journey.calendar(),app=last.app, label=__shell.APP[app]?.n;
     const n=Venues.medals(d),venue=Venues.list.find(v=>v.need>n);
     const skill=venue ? action('medal',venue.name,(venue.need-n===1?'1 more move':(venue.need-n)+' more moves')+' · Training',learn)
       :action('trophy','Hall of Legends','Chase the crown',()=>Legacy.open());
+    const earned=topVenue(n);
+    const unlock=earned.need>(state().seen||0) && action('gym',earned.name,'New venue · Visit now',venues);
     const floor=d.freestyle?.[app];
     const play=label && floor?.score ? action('play',label+' · Beat '+floor.score.toLocaleString(),
       last.step?'Stick your '+last.step.toLowerCase():'Best combo ×'+floor.combo+' · Free Play',()=>Hub.train(app)):null;
@@ -213,19 +227,19 @@
     const race=rush && action('endless',rush.title,rush.tip,()=>location.href='build.html#endless');
     const club=window.Club?.suggest(),cup=window.Worlds?.suggest(),sets=window.Sets?.suggest();
     const career=Career.state && action('career','Continue career',Career.goal(),()=>Career.openMap());
-    const primary=last.mode==='rush'?race:last.mode==='training'?skill:last.mode==='career'?career:play;
-    const alternatives=[cup,club,sets,skill,race,career,play].filter(Boolean);
+    const primary=last.mode==='build'?club:last.mode==='rush'?race:last.mode==='training'?(n>=75 && cup || skill):last.mode==='career'?career:play;
+    const alternatives=[unlock,cup,club,sets,skill,race,career,play].filter(Boolean);
     const featured=alternatives[day%alternatives.length];
     const first=last.mode==='rush'||last.mode==='training'||last.mode==='career'||day===last.day||log.length<5||day%2===0;
     return [...new Set([window.Rivals?.suggest(),Legacy.suggest(),d.club?.target&&club,
-      first && primary,featured,primary,...alternatives].filter(Boolean))];
+      last.mode==='training' && unlock,first && primary,featured,primary,...alternatives].filter(Boolean))];
   }
   let offset=0,identity='';
   function home(){
     const invite=invitation(), list=invite?[invite]:personal();
     const key=list.map(x=>x.title).join('|');
     if(identity!==key){identity=key;offset=0}
-    const next=list[offset%list.length],hero=$('pathGo'),career=$('careerGo'),row=$('playBtn').parentElement;
+    const next=list.length?list[offset%list.length]:null,hero=$('pathGo'),career=$('careerGo'),row=$('playBtn').parentElement;
     let tile=$('pathTile');
     if(!tile){
       tile=document.createElement('div');tile.id='pathTile';hero.before(tile);tile.append(hero);
