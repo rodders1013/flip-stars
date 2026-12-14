@@ -31,6 +31,17 @@
     return b;
   }
 
+  function makeIRChunked(sec, decay, done) {
+    const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate);
+    const ch = [b.getChannelData(0), b.getChannelData(1)], STEP = 12000; let i = 0;
+    const work = () => {
+      const end = Math.min(n, i + STEP);
+      for (; i < end; i++) { const e = (1 - i / n) ** decay; ch[0][i] = (Math.random() * 2 - 1) * e; ch[1][i] = (Math.random() * 2 - 1) * e; }
+      if (i < n) setTimeout(work, 0); else done(b);
+    };
+    setTimeout(work, 30);
+  }
+
   function init() {
     if (ctx) return ctx;
     const AC = root.AudioContext || root.webkitAudioContext;
@@ -42,7 +53,9 @@
     outComp = comp;
     master = gainNode(vols.master, comp);
     // Arena reverb: a short synthetic hall that every bus sends a little into.
-    const conv = ctx.createConvolver(); conv.buffer = makeIR(2.4, 3);
+    // QA thread: build the reverb tail in small chunks after the first tap, so unlocking sound
+    // doesn't freeze a frame (it cost ~45 ms in one go; ~180 ms on an old iPad).
+    const conv = ctx.createConvolver(); makeIRChunked(2.4, 3, b => { conv.buffer = b; });
     revIn = gainNode(0.22, conv); conv.connect(master);
     sfx = gainNode(vols.sfx, master); sfx.connect(gainNode(0.6, revIn));
     music = gainNode(vols.music, master);
@@ -152,10 +165,18 @@
   // ---------- crowd ----------
   function applause(t, dur = 3, density = 32, peak = 0.35) {
     const n = Math.floor(dur * density);
-    for (let i = 0; i < n; i++) {
-      const x = Math.random() ** 1.6, tt = t + x * dur;       // claps thin out towards the end
-      noise(tt, rnd(0.03, 0.07), { f: rnd(900, 2600), q: rnd(0.8, 2), peak: peak * rnd(0.3, 1) * (1 - x * 0.7), dest: crowd, pan: rnd(-0.8, 0.8) });
-    }
+    // QA thread: make the clap nodes in 0.4 s batches just ahead of time, not all ~120 at once (frame spike)
+    const claps = [];
+    for (let i = 0; i < n; i++) { const x = Math.random() ** 1.6; claps.push([t + x * dur, x]); }       // claps thin out towards the end
+    claps.sort((a, b) => a[0] - b[0]);
+    let k = 0; const quit = Date.now() + (dur + 6) * 1000;
+    const batch = () => {
+      if (Date.now() > quit) return;
+      const until = ctx.currentTime + 0.6;
+      for (; k < claps.length && claps[k][0] < until; k++) { const [tt, x] = claps[k]; noise(Math.max(tt, ctx.currentTime), rnd(0.03, 0.07), { f: rnd(900, 2600), q: rnd(0.8, 2), peak: peak * rnd(0.3, 1) * (1 - x * 0.7), dest: crowd, pan: rnd(-0.8, 0.8) }); }
+      if (k < claps.length) setTimeout(batch, 400);
+    };
+    batch();
   }
   function voices(t, dur, o = {}) {
     // A crowd "wooo" or "ohhh": many detuned voices through vowel formants.

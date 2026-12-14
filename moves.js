@@ -10,7 +10,7 @@
 // wip: true = not passing every mode yet; installed only with { wip: true }.
 // Values are working values from the FIG MAG Code of Points 2025-2028 element tables as far as we could verify them;
 // floor and vault saltos are valued by judge.js from the result itself (saltos, shape, twists), so a value here is display only.
-export const MOVES_VERSION = '1.8.3';
+export const MOVES_VERSION = '1.11.0';
 
 export const MOVE_POSES = {
   mv_split:   { sh: -2.6, ab: 0.75, el: -0.15, hipL: -1.45, knL: 0, hipR: 0.62, knR: 0, an: 1.2, spine: -0.05 },
@@ -84,9 +84,17 @@ export const MOVES = [
   S('vaultFrontTuckFull', 'vault', { aim: -0.3, base: 'vaultFrontTuck', twists: 1, vy: 4.1, name: 'Handspring front tuck full', fig: 'Handspring forward and salto forward tucked with 1/1 twist', v: '4.0', min: 'junior', how: 'Handspring, then a tucked front flip with a full twist.' }),
   S('vaultFrontLayoutHalf', 'vault', { base: 'vaultFrontPike', shape: 'layout', twists: 0.5, vy: 4.5, name: 'Handspring front layout ½', fig: 'Handspring forward and salto forward stretched with 1/2 twist', v: '4.2', min: 'junior', how: 'Handspring, then a straight front flip with a half twist.' }),
   S('vaultPike', 'vault', { base: 'vaultFrontPike', saltos: 1, shape: 'pike', vy: 3.6, name: 'Handspring piked', fig: 'Handspring forward, piked second flight', v: '2.0', min: 'sw2', how: 'A handspring over the table, folding to a pike before landing.' }),
+  S('vaultDoubleFrontPike', 'vault', { base: 'vaultFrontPike', saltos: 3, vy: 5.4, name: 'Handspring double front pike', fig: 'Handspring forward and double salto forward piked', v: '5.6', min: 'senior', how: 'A handspring onto the table and two piked front flips off it.' }),
+  S('vaultRocheHalf', 'vault', { base: 'vaultFrontTuck', saltos: 3, twists: 0.5, vy: 5.2, name: 'Double front ½ tucked', fig: 'Handspring forward and double salto forward tucked with 1/2 twist', v: '5.6', min: 'senior', how: 'Two tucked front flips off the table, turning half way on the second one.' }),
+  S('vaultDragulescu', 'vault', { wip: true, base: 'vaultFrontPike', saltos: 3, twists: 0.5, vy: 5.5, name: 'Dragulescu', fig: 'Handspring forward and double salto forward piked with 1/2 twist', v: '6.0', named: 'Marian Drăgulescu (ROU)', min: 'senior', how: 'Two piked front flips off the table, turning half way on the second one.' }),
+  S('vaultYurchenkoPike', 'vault', { base: 'vaultYurchenkoTuck', family: 'yur', shape: 'pike', vy: 4.2, name: 'Yurchenko piked', fig: 'Round-off onto the board, back handspring onto the table, salto backward piked', v: '3.0', named: 'Natalia Yurchenko (URS)', min: 'u14', how: 'A round-off onto the board, back handspring onto the table, then a piked back flip.' }),
+  S('vaultYurchenkoFull', 'vault', { base: 'vaultYurchenkoLayout', family: 'yur', twists: 1, vy: 4.7, name: 'Yurchenko full', fig: 'Round-off, back handspring onto the table, salto backward stretched with 1/1 twist', v: '4.0', named: 'Natalia Yurchenko (URS)', min: 'junior', how: 'A Yurchenko layout with a full twist.' }),
+  S('vaultYurchenko1_5', 'vault', { base: 'vaultYurchenkoLayout', family: 'yur', twists: 1.5, vy: 4.8, name: 'Yurchenko 1½', fig: 'Round-off, back handspring onto the table, salto backward stretched with 3/2 twist', v: '4.4', min: 'senior', how: 'A Yurchenko layout with one and a half twists, landing facing away.' }),
+  S('vaultYurchenkoDouble', 'vault', { base: 'vaultYurchenkoLayout', family: 'yur', twists: 2, vy: 4.9, name: 'Yurchenko double full', fig: 'Round-off, back handspring onto the table, salto backward stretched with 2/1 twist', v: '4.8', min: 'senior', how: 'A Yurchenko layout with two full twists.' }),
   S('vaultTsuk', 'vault', { make: 'tsuk', base: 'vaultFrontTuck', inner: 'vaultFrontTuck', family: 'tsuk', name: 'Tsukahara tucked', fig: 'Round-off onto the table, salto backward tucked', v: '3.2', named: 'Mitsuo Tsukahara (JPN)', min: 'u14', how: 'Turn half way onto the table like a round-off, then push off into a tucked back flip.' }),
   S('vaultTsukPike', 'vault', { make: 'tsuk', base: 'vaultFrontPike', inner: 'vaultFrontPike', family: 'tsuk', name: 'Tsukahara piked', fig: 'Round-off onto the table, salto backward piked', v: '3.6', named: 'Mitsuo Tsukahara (JPN)', min: 'u14', how: 'A Tsukahara with a piked back flip off the table.' }),
   S('vaultTsukLayout', 'vault', { make: 'tsuk', base: 'vaultFrontPike', inner: 'vaultFrontPike', family: 'tsuk', shape: 'layout', vy: 4.5, name: 'Tsukahara layout', fig: 'Round-off onto the table, salto backward stretched', v: '4.0', named: 'Mitsuo Tsukahara (JPN)', min: 'junior', how: 'A Tsukahara with a straight back flip off the table.' }),
+  S('vaultKasamatsu', 'vault', { make: 'tsuk', base: 'vaultFrontPike', inner: 'vaultFrontPike', family: 'tsuk', on: 0.5, shape: 'layout', twists: 1, vy: 4.7, name: 'Kasamatsu', fig: 'Handspring forward with 1/4 turn on, 3/4 turn off, salto backward stretched with 1/1 twist', v: '4.8', named: 'Shigeru Kasamatsu (JPN)', min: 'senior', how: 'A quarter turn onto the table, push round the rest of the way, then a straight back flip with a full twist.' }),
   S('vaultTsukFull', 'vault', { make: 'tsuk', base: 'vaultFrontPike', inner: 'vaultFrontPike', family: 'tsuk', shape: 'layout', twists: 1, vy: 4.6, name: 'Tsukahara full', fig: 'Round-off onto the table, salto backward stretched with 1/1 twist', v: '4.4', min: 'senior', how: 'A layout Tsukahara with a full twist before landing.' }),
   // ---------- rings dismounts ----------
   S('rgFrontLever', 'rings', { make: 'ringHold', base: 'rgInverted', u: 0.5, hold: 2, holdName: 'front lever', name: 'Front lever', fig: 'Front lever (2 s)', v: 'A', g: 2, min: 'u14', lib: 'frontLever', how: 'From a still hang, lift your straight body up until it is flat, face up, and hold it.' }),
@@ -118,6 +126,10 @@ export const MOVES = [
   S('hbFlyawayHalf', 'hbar', { base: 'hbFlyawayLayout', twists: 0.5, name: 'Half twist flyaway', fig: 'Salto backward stretched with 1/2 twist dismount', v: 'A', g: 4, dis: true, min: 'u12', lib: 'flyHalf', how: 'A layout flyaway turning half way to land facing the bar.' }),
   S('hbFull1_5', 'hbar', { base: 'hbFullTwist', twists: 1.5, energy: 0.85, name: '1½ twist flyaway', fig: 'Salto backward stretched with 3/2 twist dismount', v: 'B', g: 4, dis: true, min: 'u14', lib: 'fly1_5', how: 'A layout flyaway with one and a half twists.' }),
   // ---------- parallel bars ----------
+  S('pbDiamidov', 'pbars', { make: 'pbTurn', base: 'pbHandstand', turn: 1, hold: 1, name: 'Diamidov', fig: 'Swing forward to handstand with 1/1 turn on one arm', v: 'C', g: 1, min: 'junior', lib: 'diamidov', named: 'Sergei Diamidov (URS)', how: 'Swing up to handstand, let go with one hand and spin all the way round on the other arm.' }),
+  S('pbHealy', 'pbars', { make: 'pbTurn', base: 'pbHandstand', turn: 1, healy: true, turnT: 1.0, name: 'Healy', fig: 'From handstand swing forward with 1/1 turn on one arm to support', v: 'D', g: 1, min: 'senior', lib: 'healy', named: 'Tim Healy (USA)', how: 'From handstand, swing down forward while spinning all the way round on one arm.' }),
+  S('pbDoubleBack', 'pbars', { make: 'pbSalto', base: 'pbBackSalto', saltos: 2, shape: 'tuck', vy: 4.6, more: 0.7, name: 'Double back dismount', fig: 'Double salto backward tucked dismount', v: 'B', g: 4, dis: true, min: 'u14', lib: 'disTuck', how: 'Swing forward high and do two tucked back flips off the side.' }),
+  S('pbDoublePike', 'pbars', { make: 'pbSalto', base: 'pbBackSalto', saltos: 2, shape: 'pike', vy: 5.0, more: 0.7, name: 'Double pike dismount', fig: 'Double salto backward piked dismount', v: 'C', g: 4, dis: true, min: 'junior', lib: 'disPike', how: 'Swing forward high and do two piked back flips off the side.' }),
   S('pbBackPike', 'pbars', { base: 'pbBackSalto', shape: 'pike', name: 'Back pike dismount', fig: 'Salto backward piked dismount', v: 'A', g: 4, dis: true, min: 'u12', lib: 'pbPikeDis', how: 'Swing forward and flip backward off the bars in a pike.' }),
   S('pbBackLayout', 'pbars', { base: 'pbBackSalto', shape: 'layout', name: 'Back layout dismount', fig: 'Salto backward stretched dismount', v: 'A', g: 4, dis: true, min: 'u14', lib: 'pbLayoutDis', how: 'Swing forward and do a straight back flip off the bars.' }),
   S('pbHandstandLong', 'pbars', { base: 'pbHandstand', hold: 3, name: 'Handstand (3 s)', fig: 'Swing to handstand (3 s)', v: 'A', g: 1, min: 'sw2', lib: 'swingHs', how: 'Swing up to a handstand on the bars and hold it still.' }),
@@ -164,12 +176,12 @@ export const MAKERS = {
   // (the same world rotation as a handspring front salto) and he lands facing the table.
   tsuk: K => function* tsuk(def, o, ctx) {
     const { as, st, math: { smooth } } = K, dt = K.dt, ph0 = as.phiRef;
-    const it = K.SKILLS[def.inner].run(def, o, ctx);
+    const it = K.SKILLS[def.inner].run(def, o, ctx), on = def.on ?? 0.6;
     let t = 0, tb = 0, stage = 0; // 0 board, 1 first flight (most of the turn, side-on to the table like a round-off), 2 block (rest of the half turn), 3 done
     while (true) {
       const r = it.next(); if (r.done) return r.value;
-      if (stage < 2 && st.phase === 'air') { stage = 1; t += dt; as.phiRef = ph0 + Math.PI * 0.6 * smooth(t / 0.24); }
-      else if (stage >= 1 && stage < 3 && st.phase !== 'air') { stage = 2; tb += dt; as.phiRef = ph0 + Math.PI * (0.6 + 0.4 * smooth(tb / 0.08)); if (tb >= 0.08) stage = 3; }
+      if (stage < 2 && st.phase === 'air') { stage = 1; t += dt; as.phiRef = ph0 + Math.PI * on * smooth(t / 0.24); }
+      else if (stage >= 1 && stage < 3 && st.phase !== 'air') { stage = 2; tb += dt; as.phiRef = ph0 + Math.PI * (on + (1 - on) * smooth(tb / 0.08)); if (tb >= 0.08) stage = 3; }
       else if (stage === 2) stage = 3;
       st.allowBody = stage === 1 || stage === 2; // the upper arm may brush the table while turning onto it
       yield;
@@ -354,6 +366,55 @@ export const MAKERS = {
     finish(def, res);
     return 'hang';
   },
+  // Parallel bars pirouette in handstand (Diamidov = def.turn 1, full turn): swing up to handstand, let go with one hand, turn round the
+  // supporting arm, put the hand back on its rail, hold, swing down.
+  pbTurn: K => function* pbTurn(def, o) {
+    const { as, st, cmd, pb, supportTick, supportShape, pbCue, balanceHold, holdResult, finish, quality, release, grab, handPos, emit, armsCollide, math: { smooth, TAU } } = K, dt = K.dt, PI = Math.PI;
+    const B = st.pbars; st.phase = 'swing'; let t = 0;
+    while (t < 9) { const sw = supportTick(2.3); pbCue(sw); t += dt; if (pb.A > 2.2 && sw.sn > 0.995) break; yield; }
+    st.phase = 'press'; const a0 = pb.th;
+    for (t = 0; t < 0.55; t += dt) { supportShape(a0 + (PI - a0) * smooth(t / 0.5)); yield; }
+    for (t = 0; t < 0.3; t += dt) { supportShape(PI); yield; }
+    const free = def.hand || 'R', ph0 = as.phiRef, turn = TAU * (def.turn ?? 1), T = def.turnT ?? 1.1, sd = free === 'R' ? 1 : -1;
+    st.phase = 'turn'; armsCollide(false); release(free); emit('cue', { what: 'turn', in: 0 });
+    let dev = 0;
+    for (t = 0; t < T; t += dt) {
+      const k = smooth(t / T), out = Math.sin(PI * Math.min(1, t / T)); supportShape(def.healy ? PI - (PI - (def.healyTo ?? 2.2)) * k : PI);
+      if (def.healy) { const sp = handPos(free === 'R' ? 'L' : 'R'); as.hold = { p: [sp[0] + (free === 'R' ? -1 : 1) * 0.08, B.height + 0.52, sp[2]], k: 1.2, ff: 0.7 }; }
+      as.phiRef = ph0 + turn * k * (def.dir ?? 1);
+      cmd.pose['ab' + free] = 0.04 + 1.1 * out; cmd.pose['sh' + free] = -3.05 + 0.5 * out;
+      dev = Math.max(dev, Math.abs(st.tilt));
+      yield;
+    }
+    as.phiRef = ph0 + turn * (def.dir ?? 1);
+    const rail = free === 'L' ? B.L : B.R;
+    for (t = 0; t < 0.5; t += dt) { supportShape(def.healy ? (def.healyTo ?? 2.2) : PI); const h = handPos(free); if (Math.abs(h[1] - B.height) < 0.12 || t > 0.3) break; yield; }
+    grab(free, rail); armsCollide(true); emit('catch', {});
+    as.hold = null;
+    if (def.healy) { pb.A = def.healyTo ?? 2.2; pb.phi = PI / 2 + 0.6; finish(def, quality({ shape: 'healy', turns: def.turn ?? 1 }, dev * 0.6)); return 'support'; }
+    st.phase = 'hold';
+    const bal = yield* balanceHold(o.hold ?? def.hold ?? 1, o, w => { supportShape(PI + 0.2 * w); dev = Math.max(dev, Math.abs(st.tilt)); });
+    pb.A = PI; pb.phi = PI / 2;
+    finish(def, holdResult({ shape: 'pirouette', turns: def.turn ?? 1, hold: o.hold ?? def.hold ?? 1 }, bal, dev));
+    return 'support';
+  },
+  // Parallel bars salto dismount off the front swing to the side, any number of saltos (built-in pbDismount does one).
+  pbSalto: K => function* pbSalto(def, o) {
+    const { as, st, pb, supportTick, pbCue, releaseAll, launch, flight, land, finish, recover, com, face, planSpin, poseInertia, math: { TAU } } = K, dt = K.dt, G = K.G;
+    const d = face(), side = o.side ?? 1, shape = o.shape || def.shape || 'tuck', n = def.saltos || 2; let t = 0;
+    st.phase = 'swing';
+    while (t < 9) { const sw = supportTick(def.amp ?? 1.6); pbCue(sw); t += dt; if (pb.A > (def.amp ?? 1.6) - 0.1 && sw.cs < 0 && pb.th < -0.25) break; yield; }
+    releaseAll();
+    const vy = (def.vy ?? 4.6) * Math.min(Math.max(K.mode.power, 1), 1.15), T = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(0.05, com().p[1] - K.groundY - K.LAND_H))) / G;
+    const need = pb.th0 - d * (TAU * n + 0.2 + (def.more ?? 0)) - st.theta;
+    yield* launch({ vy, vx: (def.vx ?? 0.95) * side, vz: 0.5 * d, L: planSpin({ need, T, shape, I0: poseInertia('layout') }) }, 0.08);
+    const res = yield* flight({ saltos: -d * n, twists: def.twists || 0, shape, aim: (def.aim ?? -0.2) * d, input: o.input, from: pb.th0 });
+    res.saltos = -n;
+    yield* land(res); finish(def, res);
+    if (res.landing === 'fall') return 'fall';
+    yield* recover('salute', 0.6);
+    return 'stand';
+  },
   // Floor holds sitting on the floor: front splits ('split') or straddle sit ('straddle'). Lower slowly, hold, come back up.
   floorSit: K => function* floorSit(def, o) {
     const { as, st, setPose, wait, ground, finish, quality, recover, upright, math: { smooth } } = K, dt = K.dt;
@@ -445,7 +506,28 @@ export const MAKERS = {
   },
 };
 
-const COPY = ['dir', 'aimR', 'wdir', 'make', 'bridge', 'sit', 'inner', 'family', 'name', 'fig', 'shape', 'saltos', 'twists', 'vy', 'vz', 'vyR', 'vzR', 'aim', 'energy', 'hold', 'rollOut', 'pose', 'n', 'u', 'holdName', 'pre', 'sup', 'relAt', 'tf', 'rc', 'catchAt', 'flip', 'cast', 'legs'];
+// Floor passes and series that chain cleanly in every mode (moves.mjs-tested), for pass cards and Free Play suggestions.
+// min = youngest age group; the run-up is left to the game.
+export const FLOOR_COMBOS = [
+  { name: 'Round-off, 2 flicks, full twist', ids: ['roundoff', 'backHandspring', 'backHandspring', 'backFull'], min: 'u12' },
+  { name: 'Round-off, whip, flick, double back', ids: ['roundoff', 'whip', 'backHandspring', 'doubleBack'], min: 'u14' },
+  { name: 'Round-off, flick, double layout', ids: ['roundoff', 'backHandspring', 'doubleLayout'], min: 'junior' },
+  { name: 'Round-off, 2 whips, flick, triple full', ids: ['roundoff', 'whip', 'whip', 'backHandspring', 'tripleFull'], min: 'senior' },
+  { name: 'Round-off, flick, layout, layout', ids: ['roundoff', 'backHandspring', 'backLayout', 'backLayout'], min: 'u12' },
+  { name: 'Round-off, flick, 1½ twist, punch front', ids: ['roundoff', 'backHandspring', 'back1_5', 'frontTuck'], min: 'u14' },
+  { name: 'Round-off, flick, ½ twist, punch front', ids: ['roundoff', 'backHandspring', 'backHalf', 'frontTuck'], min: 'u12' },
+  { name: 'Round-off, flick, 1½ twist, front layout', ids: ['roundoff', 'backHandspring', 'back1_5', 'frontLayout'], min: 'junior' },
+  { name: 'Handspring, front tuck, front tuck', ids: ['frontHandspring', 'frontTuck', 'frontTuck'], min: 'sw2' },
+  { name: 'Handspring, front tuck, front layout', ids: ['frontHandspring', 'frontTuck', 'frontLayout'], min: 'u12' },
+  { name: 'Handspring, front layout, front full', ids: ['frontHandspring', 'frontLayout', 'frontFull'], min: 'u14' },
+  { name: 'Handspring, barani', ids: ['frontHandspring', 'barani'], min: 'u12' },
+  { name: 'Handspring, rudi', ids: ['frontHandspring', 'rudi'], min: 'junior' },
+  { name: 'Leaps: split, sissone, ring', ids: ['splitJump', 'sissone', 'ringJump'], min: 'sw2' },
+  { name: 'Front walkover, back walkover', ids: ['frontWalkover', 'backWalkover'], min: 'sw2' },
+  { name: 'Aerial, front walkover', ids: ['aerial', 'frontWalkover'], min: 'u12' },
+];
+
+const COPY = ['dir', 'aimR', 'wdir', 'make', 'bridge', 'sit', 'inner', 'family', 'name', 'fig', 'shape', 'saltos', 'twists', 'vy', 'vz', 'vyR', 'vzR', 'aim', 'energy', 'hold', 'rollOut', 'pose', 'n', 'u', 'holdName', 'pre', 'sup', 'relAt', 'tf', 'rc', 'catchAt', 'flip', 'cast', 'legs', 'turn', 'turnT', 'hand', 'amp', 'healy', 'more', 'on', 'healyTo'];
 /** Add every move to this gymnast. Call installApparatus(gym) (physics/apparatus.js) first, or moves marked needs: 'apparatus' are left out. POSES: the POSES export of gymnast.js (new mv_ poses are added to it once). */
 export function installMoves(gym, POSES, { wip = false } = {}) {
   if (POSES) for (const k in MOVE_POSES) if (!POSES[k]) POSES[k] = MOVE_POSES[k];

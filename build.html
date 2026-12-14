@@ -200,7 +200,8 @@ html.lefty #play .top{flex-direction:row-reverse}
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import RAPIER from 'rapier';
-import { createWorld, createGymnast, createBar, createRings, createMushroom, GROUP_WORLD, POSES } from './gymnast.js';
+import { createWorld, createGymnast, createBar, createRings, createMushroom, createPBars, GROUP_WORLD, POSES } from './gymnast.js';
+import { installApparatus } from './apparatus.js';
 import { installMoves } from './moves.js';
 import { createGymnastView } from './gymnast-view.js';
 import { ARENAS, arenaById, createArena } from './arenas.js';
@@ -226,6 +227,7 @@ const TYPES = {
   rings: { w: 3, name: 'Rings', H: 2.6 },
   vault: { w: 6, name: 'Vault', H: 1.15 },
   mush:  { w: 2, name: 'Mushroom', H: 0.5 },
+  pbars: { w: 4, name: 'P-bars', H: 1.55, L: 2.0 },
 };
 const PRESETS = [
   { arena: 'gym', pieces: [{ t: 'block', c: 4, h: 1 }, { t: 'block', c: 5, h: 2 }, { t: 'block', c: 6, h: 2 }, { t: 'bar', c: 9 }, { t: 'tramp', c: 14 }, { t: 'block', c: 17, h: 1 }, { t: 'block', c: 18, h: 1 }, { t: 'vault', c: 24 }],
@@ -345,6 +347,14 @@ function drawPiece(p) {
     add(g, new THREE.CylinderGeometry(0.1, 0.12, v.H - 0.2, 12), metal, 0, (v.H - 0.2) / 2, v.tableZ + 0.6);
     add(g, new THREE.BoxGeometry(1.2, 0.05, 0.9), metal, 0, 0.025, v.tableZ + 0.6);
     add(g, new RoundedBoxGeometry(2.2, 0.2, v.matZ1 - v.matZ0, 2, 0.04), mat('m', pal.mats[1], { roughness: 0.9 }), 0, 0.1, (v.matZ0 + v.matZ1) / 2);
+  } else if (p.t === 'pbars') { // two rails along the lane, he runs in between, jumps to support and flies off the far end
+    const T = TYPES.pbars, H = T.H, zc = z0 + 2, wood = mat('wood', 0xc8935a, { roughness: 0.5 });
+    for (const sx of [-1, 1]) {
+      const r = add(g, geo.rail, wood, sx * 0.25, H, zc); r.rotation.x = Math.PI / 2; r.scale.set(1.6, T.L / 2.6, 1.6);
+      for (const e of [-1, 1]) { const po = add(g, geo.post, metal, sx * 0.25, H / 2, zc + e * (T.L / 2 - 0.25)); po.scale.y = H; }
+    }
+    for (const e of [-1, 1]) add(g, new THREE.BoxGeometry(0.62, 0.05, 0.12), metal, 0, 0.025, zc + e * (T.L / 2 - 0.25));
+    add(g, new THREE.BoxGeometry(2, 0.06, 2.4), mat('m', pal.mats[1], { roughness: 0.9 }), 0, 0.03, z0 + 3.4, false);
   } else if (p.t === 'mush') {
     const H = TYPES.mush.H, z = z0 + 0.9;
     add(g, new THREE.CylinderGeometry(0.16, 0.42, H - 0.18, 16), mat('m', pal.mats[0], { roughness: 0.8 }), 0, (H - 0.18) / 2, z);
@@ -378,7 +388,7 @@ function drawCourse() {
 // ====================================================================================
 // Physics world: course colliders + gymnast
 // ====================================================================================
-let world = null, gym = null, view = null, rings = null, bars = {}, ringsOf = {}, mushOf = {};
+let world = null, gym = null, view = null, rings = null, bars = {}, ringsOf = {}, mushOf = {}, pbOf = {};
 const S = {}; // game-side skills, added to every gymnast
 function addSkills(g) {
   const K = g.SKILLS;
@@ -431,6 +441,7 @@ function addPhys(p) {
   else if (p.t === 'tramp') box(0.8, TYPES.tramp.top / 2, 0.5, 0, TYPES.tramp.top / 2, p.c + 0.5);
   else if (p.t === 'bar') bars[p.c] = createBar(RAPIER, world, { height: TYPES.bar.H, z: p.c + 0.8 });
   else if (p.t === 'rings') ringsOf[p.c] = createRings(RAPIER, world, { height: TYPES.rings.H, z: p.c + 0.8 });
+  else if (p.t === 'pbars') pbOf[p.c] = createPBars(RAPIER, world, { height: TYPES.pbars.H, length: TYPES.pbars.L, width: 0.5, z: p.c + 2 });
   else if (p.t === 'mush') mushOf[p.c] = createMushroom(RAPIER, world, { height: TYPES.mush.H, z: p.c + 0.9, collider: false });
   else if (p.t === 'vault') {
     const v = vaultGeo(p);
@@ -446,10 +457,11 @@ function buildWorld() {
     const fb = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.1, 0));
     world.createCollider(RAPIER.ColliderDesc.cuboid(40, 0.1, 5000).setFriction(1.2).setCollisionGroups(GROUP_WORLD), fb);
   }
-  bars = {}; ringsOf = {}; mushOf = {};
+  bars = {}; ringsOf = {}; mushOf = {}; pbOf = {};
   for (const p of course.pieces) addPhys(p);
   gym = createGymnast(RAPIER, world, { mode: GMODE, position: [0, 0, 0.9] });
   addSkills(gym);
+  try { installApparatus(gym); } catch (e) { console.warn('apparatus', e); }
   try { installMoves(gym, POSES); } catch (e) { console.warn('moves', e); }
   addEndlessSkills(gym);
   gym.kit.opts.autoLink = !course.endless; // Endless: never turn round or round-off by himself, always straight on
@@ -493,6 +505,7 @@ function nextStop(z) {
     if (p.c < z - 0.5) continue; // already past its start (e.g. landed off the bar onto its mat)
     if (p.t === 'bar' || p.t === 'rings') return { kind: 'mount', at: p.c + 0.8, p };
     if (p.t === 'vault') return { kind: 'vault', at: vaultGeo(p).boardZ, p };
+    if (p.t === 'pbars') return { kind: 'pbars', at: p.c + 2 - TYPES.pbars.L / 2 - 0.5, p };
     if (p.t === 'mush') return { kind: 'mush', at: p.c + 0.9 - mushOf[p.c].standBack, p };
     h = 0;
   }
@@ -524,10 +537,15 @@ function go(withFlip) {
     P.station = { p: s.p, phase: 'vault', t: performance.now() };
     queue({ id: 'run', opts: { to: v.boardZ, speed: 6.2 } }, withFlip ? 'vaultFrontTuck' : 'vaultHandspring');
     say(withFlip ? 'Vault + flip!' : 'Vault!');
-  } else if (s.kind === 'mush') {
+  } else if (s.kind === 'pbars') { // run in, jump to support, one swing, fly off the far end and run on
+    gym.usePBars(pbOf[s.p.c]);
+    P.station = { p: s.p, phase: 'pbars', t: performance.now() };
+    queue(...(s.at - z > 0.3 ? [run(s.at)] : []), 'pbRunOn', 'pbRunOff', ...(course.endless ? [{ id: 'run', opts: { dist: 6, speed: RUN } }] : []));
+    say('P-bars!');
+  } else if (s.kind === 'mush') { // hands on, half a circle and over, lands beyond it (Endless runs straight on)
     gym.useMushroom(mushOf[s.p.c]);
-    P.station = { p: s.p, phase: 'mush' };
-    queue(...(Math.abs(s.at - z) > 0.2 ? [run(s.at)] : []), { id: 'mrCircles', opts: { n: course.endless ? 1 : 2 } });
+    P.station = { p: s.p, phase: 'mush', t: performance.now() };
+    queue(...(Math.abs(s.at - z) > 0.2 ? [run(s.at)] : []), 'mrPass', ...(course.endless ? [{ id: 'run', opts: { dist: 6, speed: RUN } }] : []));
   } else if (course.endless) queue(run(z + 4));
   else {
     queue(run(s.at));
@@ -541,7 +559,7 @@ function act(kind, a = {}) {
   if (course.endless) return swipeTrick(kind, a);
   const st = P.station;
   if (st && (st.phase === 'hang')) return appAct(kind, a);
-  if (st && (st.phase === 'mush' || st.phase === 'dismount')) { if (kind === 'go') { P.after = 'go'; gzFlash('➡', 'Run'); } else gzFlash('…', 'Wait till he lands', 'hint'); return; }
+  if (st && (st.phase === 'mush' || st.phase === 'pbars' || st.phase === 'dismount')) { if (kind === 'go') { P.after = 'go'; gzFlash('➡', 'Run'); } else gzFlash('…', 'Wait till he lands', 'hint'); return; }
   if (st && st.phase === 'vault' && kind === 'flip' && P.q && P.q.includes('vaultHandspring')) { // circle during the run-up: flip off the table
     gzFlash('⟲', 'Vault + flip!'); go(true); return;
   }
@@ -588,6 +606,7 @@ function handle(ev) {
       const K = gym.SKILLS.leapS, z = comZ(), to = P.hopTo ?? z + 1.6, h = surf(to) - surf(z), vy = K.vy, T = (vy + Math.sqrt(Math.max(0.1, vy * vy - 2 * 9.81 * h))) / 9.81;
       K.vz = Math.max(0.4, Math.min(3.2, (to - z) / T)); P.hopTo = null;
     }
+    if (ev.id === 'run' && /^(mrPass|pbRunOff)$/.test(P.cur || '') && P.station && (P.station.phase === 'pbars' || P.station.phase === 'mush')) { P.station = null; P.pendingGo = course.endless; if (!course.endless && P.after === 'go') setTimeout(() => go(false), 50); P.after = null; }
     P.cur = ev.id; if (P.q?.[0] === ev.id) P.q.shift();
     if (ev.id === 'run' && P.pendingGo && course.endless) { P.pendingGo = false; CONT = runOpts; go(false); CONT = null; } // the run out of a landing becomes the run-up to the next thing
     if (ev.id !== 'run' && !/Swing$/.test(ev.id)) { P.chain++; say(ev.name); combo(); }
@@ -602,6 +621,7 @@ function handle(ev) {
     if (r.landing === 'fall') grade('Oops!', 'var(--red)');
     const st = P.station;
     if (st && (st.phase === 'dismount' || (st.phase === 'vault' && P.cur === r.id)) && /Flyaway|Double(Back|Pike)|FullTwist|^vault/.test(r.id)) { P.station = null; P.chain = 0; if (P.after === 'go') setTimeout(() => go(false), 350); P.after = null; }
+    if (st && !course.endless && /^(mrPass|pbRunOff)$/.test(r.id)) { P.station = null; if (P.after === 'go') setTimeout(() => go(false), 200); P.after = null; }
     if (st && r.id === 'mrCircles') { P.station = null; P.after = null; P.hopTo = st.p.c + 2.6; queue('leapS'); }
     if (r.landing !== 'rebound' && !gym.busy) P.chain = 0;
   } else if (ev.type === 'fall') { gym.clearQueue(); P.q = null; P.pendingGo = false; if (course.endless) { breakStreak(); const z = comZ(), t = performance.now(); E.falls = [...(E.falls || []).filter(f => t - f.t < 12000 && Math.abs(f.z - z) < 3), { t, z }]; if (E.falls.length >= 3) { E.falls = []; E.unstick = true; } } /* the same spot keeps tripping him: hop him past it */ say('Oops! Up you get'); P.chain = 0; if (P.station && P.station.phase !== 'finish') P.station = null; }
@@ -687,7 +707,7 @@ const E = { seed: 0, rnd: null, genTo: 4, gates: [], nextGate: 26, time: 30, dis
 try { E.best = +localStorage.getItem('fs-endless-best') || 0; } catch {}
 const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const THEME = { // segment weights per arena (missing = 1)
-  gym: {}, beach: { bounce: 2, vault: 0.6, stars: 0.75 }, space: { bounce: 2.3, stairs: 1.3, bar: 0.7 },
+  gym: { pbars: 1.4, mush: 1.3 }, beach: { bounce: 2, vault: 0.6, stars: 0.75 }, space: { bounce: 2.3, stairs: 1.3, bar: 0.7 },
   jungle: { bar: 1.8, rings: 1.6, bounce: 0.7 }, snow: { vault: 1.9, stairs: 1.3, bounce: 0.7 }, candy: { bounce: 1.6, stars: 0.95, stairs: 1.2 },
 };
 function genSeg() {
@@ -695,10 +715,11 @@ function genSeg() {
   const put = p => { course.pieces.push(p); E.newP.push(p); }, star = (z, y) => { const st = { z, y }; course.stars.push(st); E.newS.push(st); };
   if (c >= E.nextGate) { const g = { z: c + 0.5, bonus: Math.max(10, Math.round(16 - 6 * d)), hit: false }; E.gates.push(g); E.newG.push(g); E.nextGate = c + 26 + Math.floor(r() * 8); E.genTo = c + 2; return; }
   const th = THEME[course.arena] || {}; // each arena leans toward its own kind of course
-  const W = [['flat', 2.4 - d], ['stairs', 2 + d], ['bounce', 1.3], ['bar', 0.8 + d], ['rings', 0.7 + d], ['vault', 0.5 + 0.3 * d], ['mush', 0]].map(([k, w]) => [k, w * (th[k] ?? 1)]);
+  const W = [['flat', 2.4 - d], ['stairs', 2 + d], ['bounce', 1.3], ['bar', 0.8 + d], ['rings', 0.7 + d], ['vault', 0.5 + 0.3 * d], ['pbars', 0.55 + 0.3 * d], ['mush', 0.45]].map(([k, w]) => [k, w * (th[k] ?? 1)]);
   let x = r() * W.reduce((a, w) => a + w[1], 0), kind = 'flat';
   for (const [k, w] of W) if ((x -= w) <= 0) { kind = k; break; }
   if (kind === E.last && kind !== 'stairs') kind = 'flat';
+  if (window.__forceSeg) kind = window.__forceSeg(kind); // tests only
   E.last = kind;
   if (kind === 'flat') { const w = 2 + Math.floor(r() * 3); if (r() < (th.stars ?? 0.6)) star(c + w / 2, 1.5 + r() * 0.6); E.genTo = c + w; }
   else if (kind === 'stairs') {
@@ -714,7 +735,8 @@ function genSeg() {
     E.genTo = c + 2 + 3 * (n - 1) + 5;
   } else if (kind === 'bar' || kind === 'rings') { put({ t: kind, c: c + 2 }); star(c + 4.3, 2.0 + r() * 0.5); E.genTo = c + 7; }
   else if (kind === 'vault') { put({ t: 'vault', c: c + 5 }); star(c + 9.6, 2.4); E.genTo = c + 13; }
-  else if (kind === 'mush') { put({ t: 'mush', c: c + 2 }); E.genTo = c + 7; }
+  else if (kind === 'mush') { put({ t: 'mush', c: c + 2 }); star(c + 4.6, 1.7); E.genTo = c + 7; }
+  else if (kind === 'pbars') { put({ t: 'pbars', c: c + 2 }); star(c + 6.2, 2.0 + r() * 0.4); E.genTo = c + 9; }
 }
 // keep the course 60 m ahead of him; draw and add physics for the new bits only
 function extendEndless(z) {
@@ -888,7 +910,7 @@ function playRunCode(code) {
 // ====================================================================================
 // Share codes: a course packed into ~30 letters (no 0/O/1/I), last letter is a check letter
 // ====================================================================================
-const ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', TCODE = ['block', 'tramp', 'bar', 'rings', 'vault', 'mush'];
+const ALPH = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ', TCODE = ['block', 'tramp', 'bar', 'rings', 'vault', 'mush', 'pbars'];
 const csum = (bits, n) => { let s = 7; for (let i = 0; i < n; i++) s = (s * 5 + bits[i] * (i % 11 + 1)) % 32; return s; };
 function encodeCourse(cr) {
   const bits = [], put = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >> i) & 1); };
@@ -955,6 +977,7 @@ const T_BAR = [['hbGiant', 'Giant swing', 800, 1], ['hbFlyaway', 'Flyaway', 1000
 const T_RINGS = [['rgSwing', 'Big swing', 400, 0], ['rgFlyaway', 'Flyaway', 1000, 1], ['rgFlyawayPike', 'Pike flyaway', 1200, 1], ['rgDoubleBack', 'Double back off', 2200, 2]];
 const T_VAULT = [['vaultHandspring', 'Handspring vault', 800, 0], ['vaultPike', 'Piked handspring', 1000, 0], ['vaultFrontTuck', 'Front tuck vault', 1500, 1], ['vaultFrontLayout', 'Layout vault', 1700, 1], ['vaultFull', 'Full twist vault', 1800, 1], ['vaultFrontTuckFull', 'Tuck full vault', 2200, 2], ['vaultRoche', 'Double front vault!', 3200, 2]];
 const PTS = Object.fromEntries([...T_JUMP, ...T_FLIP, ...T_TRAMP, ...T_BAR, ...T_RINGS, ...T_VAULT].map(t => [t[0], t[2]]));
+PTS.mrPass = 600; PTS.pbRunOff = 700; // flowing over the pommel and off the p-bars score too
 Object.assign(PTS, { mrCircles: 400, frontTuck: 500, backTuck: 500, doubleBack: 1500, frontPike: 600, hbMount: 100, rgMount: 100 });
 const fmt = n => n.toLocaleString();
 function updScore() { $('scoreN').textContent = fmt(TR.score); const m = $('mult'); const x = mult(); m.textContent = 'x' + x; if (x > 1 && !m.classList.contains('on')) m.classList.add('on'); else if (x <= 1) m.classList.remove('on'); }
@@ -997,11 +1020,11 @@ function trickCtx() {
   if (st && st.p) return st.p.t; // bar, rings, vault, mush
   const s = nextStop(z);
   if ((s.kind === 'mount' || s.kind === 'vault') && s.at - z < 5) return s.p.t;
-  if (s.kind === 'mush' && s.at - z < 4) return 'mush';
+  if ((s.kind === 'mush' || s.kind === 'pbars') && s.at - z < 4) return 'busy';
   if (trampNear(z) || (s.kind === 'hop' && s.p.t === 'tramp' && s.p.c - z < 3.5) || (gym.st.phase === 'air' && trampNear(P.zLand ?? z))) return 'tramp';
   return 'floor';
 }
-const poolFor = ctx => ctx === 'bar' ? T_BAR : ctx === 'rings' ? T_RINGS : ctx === 'vault' ? T_VAULT : ctx === 'tramp' ? T_TRAMP : ctx === 'mush' || ctx === 'busy' ? [] : [...T_JUMP, ...T_FLIP];
+const poolFor = ctx => ctx === 'bar' ? T_BAR : ctx === 'rings' ? T_RINGS : ctx === 'vault' ? T_VAULT : ctx === 'tramp' ? T_TRAMP : ctx === 'mush' || ctx === 'pbars' || ctx === 'busy' ? [] : [...T_JUMP, ...T_FLIP];
 // do a chosen trick now (or as soon as it can be done)
 function doTrick(t) {
   const [id, name] = t, ctx = trickCtx(), st = P.station;
@@ -1044,7 +1067,7 @@ function straighten() {
 let landT = 0, lastPh = '';
 function director() {
   const ph = gym.st.phase, now = performance.now(), st0 = P.station;
-  const onApp = gym.kit.grips.L || gym.kit.grips.R || (st0 && (st0.phase === 'hang' || st0.phase === 'dismount')) || (st0 && st0.phase === 'vault' && /^vault/.test(P.cur || ''));
+  const onApp = gym.kit.grips.L || gym.kit.grips.R || (st0 && (st0.phase === 'hang' || st0.phase === 'dismount' || st0.phase === 'pbars' || (st0.phase === 'mush' && /^mr/.test(P.cur || '')))) || (st0 && st0.phase === 'vault' && /^vault/.test(P.cur || ''));
   if (gym.facing < 0 && !onApp && ph !== 'air' && ph !== 'block' && !gym.st.ragdoll && ph !== 'getup' && ph !== 'fall') { if ((backT += DT) > 0.05) { backT = 0; straighten(); return; } } else backT = 0;
   // off the bar, rings or vault and flying to the mat: plan the run out now, so he lands and runs on (no salute, no stop)
   if (st0 && ph === 'air' && !gym.kit.queue.length && ((st0.phase === 'dismount' && /Flyaway|Double(Back|Pike)/.test(P.cur || '')) || (st0.phase === 'vault' && /^vault/.test(P.cur || '') && comZ() > vaultGeo(st0.p).tableZ + 0.3))) {
@@ -1221,6 +1244,7 @@ const KIT = [
   { id: 'bar', label: 'High bar', svg: '<svg viewBox="0 0 36 36"><path d="M6 34V6M30 34V6M6 7h24" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>' },
   { id: 'rings', label: 'Rings', svg: '<svg viewBox="0 0 36 36"><path d="M12 2v18M24 2v18" stroke="currentColor" stroke-width="2.5"/><circle cx="12" cy="25" r="5" stroke="#c8935a" stroke-width="3.5" fill="none"/><circle cx="24" cy="25" r="5" stroke="#c8935a" stroke-width="3.5" fill="none"/></svg>' },
   { id: 'vault', label: 'Vault', svg: '<svg viewBox="0 0 36 36"><rect x="13" y="8" width="17" height="6" rx="3" fill="#ffcf3a"/><path d="M21 14v18M15 33h12" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/><path d="M2 33l9-4v4z" fill="currentColor"/></svg>' },
+  { id: 'pbars', label: 'P-bars', svg: '<svg viewBox="0 0 36 36"><path d="M3 14h30M3 20h30" stroke="#c8935a" stroke-width="3.5" stroke-linecap="round"/><path d="M8 14v19M28 14v19M12 20v13M24 20v13" stroke="currentColor" stroke-width="2.5"/></svg>' },
   { id: 'mush', label: 'Mushroom', svg: '<svg viewBox="0 0 36 36"><path d="M6 18a12 8 0 0 1 24 0z" fill="#7a4a2a"/><path d="M14 18h8l4 15H10z" fill="#3d7bff"/></svg>' },
 ];
 let tool = store.tool || 'block', kitTool = store.kitTool || 'bar';

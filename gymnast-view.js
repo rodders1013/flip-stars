@@ -299,7 +299,7 @@ void main() {`)
       else if (lastRes.landing !== 'fall' && lastRes.ded > 0.05) { faceName = 'oops'; faceUntil = now + 1300; fxSweat(1.3); }
     }
     if (st.ragdoll || st.phase === 'fall' || st.phase === 'getup') { faceName = 'wince'; faceUntil = now + 900; return; }
-    if (Math.abs(st.wobble || 0) > 0.45) { faceName = 'oops'; faceUntil = now + 500; return; }
+    if (Math.abs(st.wobble || 0) > 0.45 || st.stumble) { faceName = 'oops'; faceUntil = now + 500; return; }
     if (now < faceUntil) return;
     faceName = BUSY.test(st.phase || '') ? 'focus' : 'happy';
   }
@@ -491,7 +491,8 @@ void main() {`)
     }
     const dizzy = now < fx.starsUntil && !(st && /^(air|flight|run)$/.test(st.phase || ''));
     fx.stars.forEach((s, i) => { s.visible = dizzy; if (dizzy) { const a = now / 260 + i * Math.PI * 2 / 3; s.position.set(hp.x + Math.cos(a) * 0.17, hp.y + 0.17 + Math.sin(a * 2) * 0.015, hp.z + Math.sin(a) * 0.17); } });
-    const w = Math.abs((st && st.wobble) || 0);
+    // st.stumble (physics: windmill / stumble steps after a bad landing) reads like a big wobble
+    const w = Math.max(Math.abs((st && st.wobble) || 0), st && st.stumble ? 0.8 : 0);
     fx.sweat.visible = !rag && (w > 0.45 || now < fx.sweatUntil);
     if (fx.sweat.visible) { const b = (now / 400) % 1; fx.sweat.position.set(hp.x + 0.13, hp.y + 0.1 - b * 0.06, hp.z + 0.04); fx.sweat.material.opacity = 1 - b * 0.6; }
     fx.bang.visible = !rag && w > 0.75; if (fx.bang.visible) { fx.bang.position.set(hp.x, hp.y + 0.33, hp.z); fx.bang.scale.setScalar(0.2 * (1 + 0.15 * Math.sin(now / 60))); }

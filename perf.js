@@ -18,8 +18,10 @@
     function setShadow(s) {
       if (!sun) return;
       shadow = s;
-      if (s === 0) { sun.castShadow = false; }
-      else { sun.castShadow = true; const m = s === 2 ? 1024 : 512; if (sun.shadow.mapSize.x !== m) { sun.shadow.mapSize.set(m, m); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
+      // Shadows off without flipping castShadow: flipping it makes three.js rebuild every lit shader mid-run (a
+      // 150-250 ms freeze, QA #12). Fade the shadow to 0 and stop drawing the shadow map instead.
+      if (s === 0) { sun.shadow.intensity = 0; renderer.shadowMap.autoUpdate = false; }
+      else { sun.shadow.intensity = 1; renderer.shadowMap.autoUpdate = true; const m = s === 2 ? 1024 : 512; if (sun.shadow.mapSize.x !== m) { sun.shadow.mapSize.set(m, m); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
     }
     function down() {
       if (lvl < steps.length - 1) { lvl++; renderer.setPixelRatio(steps[lvl]); }
