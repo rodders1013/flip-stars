@@ -166,9 +166,9 @@
         if(starting){arrow('right');return stick+(app==='pommel'?' · Push to start':' · Push to swing')}
         PadCoach.point();
         if(app==='pommel')return manual?'Circle the stick with the glow':Math.hypot(x,y)>.3?'Keep circling the stick':'Circle the stick or hold a side';
-        if(lesson.id==='hbGiant')return 'Keep swinging · Go all the way around';
+        if(lesson.id==='hbGiant')return manual?'Follow the arrows on the stick':'Hold either side through the giant';
         if(p?.elKicks>0 && p.choice?.dis)return 'Get ready to hold for the flip';
-        if(manual||Math.abs(x)<.3)return 'Follow the glow · Left and right';
+        if(manual)return 'Follow the arrows on the stick';
         return p?.elKicks>0?'Higher! Follow the glow':'Hold or rock side to side';
       }
     }

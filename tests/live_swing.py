@@ -14,6 +14,30 @@ HOOK = """window.__game = {test(app, difficulty, style) {
   GamePadUI.motion = () => ({x, y:0});
   embed.start({apparatus:app, mode:expert?'realistic':'arcade',
     difficulty, play:'free', sound:false});
+  if(style==='giant'){
+    const tips=[],wheel=new Set();
+    let bubbles=0, ready=0, borders=0;
+    for(let i=0;i<20/DT;i++){
+      if(i===Math.round(15/DT)) {
+        eventPad.action(0,'',true);
+        eventPad.action(0,'',false);
+      }
+      tick();
+      if(G.phase!=='swing')continue;
+      if(expert)x=eventPad.guide()?.dir==='left'?-1:1;
+      const text=eventPad.hint();
+      if(text!==tips.at(-1))tips.push(text);
+      wheel.add(eventPad.labels().join('/'));
+      if(eventPad.guide()?.release)ready++;
+      if(document.body.classList.contains('kicknow'))borders++;
+      if(beat && !beat.done){
+        drawCue();
+        if(!timingCue.hidden)bubbles++;
+      }
+    }
+    return {tips,wheels:wheel.size,bubbles,ready,borders,
+      landed:G.landed.some(l=>l.id==='hbGiant' && l.success)};
+  }
   let top=0, pumps=0, mounted=false;
   for(let i=0;i<13/DT && !G.landed?.length;i++){
     if(GY.st.phase==='liveSwing'){
@@ -51,6 +75,12 @@ def run(url):
                 print(app, difficulty, style, result)
                 return result
 
+            if app=='hbar':
+                for difficulty in ('easy','normal','expert'):
+                    giant=test(difficulty,'giant')
+                    assert giant['landed'] and giant['ready']>0
+                    assert giant['bubbles']==giant['borders']==0 and giant['wheels']==1
+                    assert len(giant['tips'])<=4 and any('Giant' in s for s in giant['tips'])
             assert test('normal', 'idle')['pumps'] == 0
             manual = test('expert', 'hold')
             assert manual['mounted'] and not manual['top']

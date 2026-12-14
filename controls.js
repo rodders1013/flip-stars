@@ -197,6 +197,8 @@
   let lastPulse=false;
   function light(){
     const guide=api.guide?.();
+    const release=!!(prefs.hints && guide?.release);
+    if(wheel.classList.contains('releaseReady')!==release)wheel.classList.toggle('releaseReady',release);
     const direction=prefs.hints && guide?.dir || '';
     if(pad.dataset.glow!==direction)pad.dataset.glow=direction;
     const power=Math.max(0,Math.min(100,Math.round((guide?.power||0)*100)));
@@ -213,6 +215,7 @@
     if(!visible)return;
     light();
     const names=api.labels(dir);
+    const locked=api.locked?.();
     const next=api.queued?.() || '';
     if(queue.textContent!==next)queue.textContent=next;
     const slow=!!api.slow?.();
@@ -236,7 +239,8 @@
         const icon=label==='Switch'?window.icon('next',26):/hold|grip|balance|tap|start|salute|kick|board|table|sprint/i.test(label) ? window.icon('tap',26) : poseSVG(poses[art(label)]);
         btn.querySelector(':scope > svg').outerHTML=icon;
       }
-      if(btn.disabled!==!label)btn.disabled=!label;
+      const disabled=!label || (!!locked && i!==3);
+      if(btn.disabled!==disabled)btn.disabled=disabled;
     });
     for(const b of directions){
       const on=b.dataset.dir===(motion().value??dir);

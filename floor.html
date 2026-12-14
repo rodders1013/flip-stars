@@ -2726,13 +2726,17 @@ function barMotionTick(){
     return;
   }
   if(!beat || beat.done || P.salto===P.cur)return;
-  if(!beat.swingSide)beat.swingSide=APP==='pbars'?-1:Math.sign(GY.com().v[2])||1;
+  if(!beat.swingSide){
+    beat.swingSide=APP==='pbars'?-1:Math.sign(GY.com().v[2])||1;
+    beat.shownAt=G.time;
+  }
   const dt=G.time-beat.at;
   if(dt<0)return;
-  // Keep early pushes until the bottom, even when the thumb has already
-  // returned to neutral. A held direction can only earn assisted power.
+  // A short push uses the timing buffer. A push made in response to this
+  // arrow and held through the bottom also counts, once for this cue.
   const edge=r.edge-beat.at;
-  const active=edge>=-buffer && edge<=beatWin()[2];
+  const followed=r.edge>=beat.shownAt && side===beat.swingSide;
+  const active=followed || (edge>=-buffer && edge<=beatWin()[2]);
   if(!active && (expert || !side))return;
   const q=!active ? .65 : r.intent!==beat.swingSide ? .6 :
     Math.abs(edge)<=beatWin()[0] ? 1 : Math.abs(edge)<=beatWin()[1] ? .85 : .6;
@@ -3275,11 +3279,18 @@ const eventPad = window.eventPad = (() => {
   // that thumb through reversals, and return to the first page on a new turn.
   const pages=['','up','left','right','down'];
   let page=0;
+  // Between a swing and a connected skill the rig can spend a frame in
+  // hang. Keep the same wheel throughout, including on manual difficulty.
+  function barTransition(){
+    const p=G?.pass2;
+    return (APP==='hbar'||APP==='rings') && p?.live && p.padCards &&
+      !p.salto && !p.holding && safe(p) && (!swinging() || LB.transfer);
+  }
   function canCycle(){
     const P=G?.pass2;
     return G?.phase==='choose' ? APP==='vault'||APP==='pommel' :
       !!(barIDs[APP] && P?.live && P.padCards && !P.salto && !P.holding &&
-        !GY.st.ragdoll && (APP==='pbars' || swinging() && !LB.transfer && assist()));
+        !GY.st.ragdoll && (APP==='pbars' || assist() && (swinging() || barTransition())));
   }
   function choices(cards){
     // Keep the entire library one tap away even without the Trick Book.
@@ -3350,7 +3361,12 @@ const eventPad = window.eventPad = (() => {
     if(swinging() && !assist() && !LB.latched){flash('Tap Grip first');return;}
     pending=null;
     // Pass the existing hand grips and angular momentum to the queued runner.
-    if(swinging()){LB.transfer=true;P.liveBar=false;}
+    if(swinging()){
+      LB.transfer=true;
+      P.liveBar=false;
+      P.padSkill=o.id;
+      P.motion=null;
+    }
     if(o.d){
       P.salto=P.choice.dis=o.id;P.judged=false;P.inSalto=false;P.tookOff=false;
       GY.perform({id:o.id,opts:{input:()=>({live:true,open:!input.main,shape:input.main?undefined:'layout'})}});
@@ -3361,7 +3377,7 @@ const eventPad = window.eventPad = (() => {
       GY.perform({id:o.id,opts});
       choices(Object.values(P.padCards));
     }
-    flash(o.label);
+    if(!quietSwing())flash(o.label);
   }
   function drive(){
     if(!active())return;
@@ -3381,7 +3397,11 @@ const eventPad = window.eventPad = (() => {
     if(G.phase==='choose' || G.phase==='waitTap')return {dir:'right'};
     if(swinging() && !LB.transfer){
       const s=LB.rel;
-      return {...s,dir:s?.dir<0?'left':'right'};
+      // At full height the gymnast changes screen direction twice per turn.
+      // Assisted players can hold steady. Keep manual rhythm cues for Expert.
+      const steady=LB.high && modeKey!=='realistic' && !competition;
+      return {dir:steady?'':s?.dir<0?'left':'right',power:s?.power,
+        pulse:steady?0:s?.pulse,quality:s?.quality,release:!page && s?.release};
     }
     return barGuide();
   }
@@ -3432,6 +3452,7 @@ const eventPad = window.eventPad = (() => {
       if(!P.tookOff)picks[2]='';
       return picks;
     }
+    if(barTransition())return ids(dir);
     if(!P.padCards || P.salto || (swinging()?!LB.transfer:!GY.busy))return;
     return ids(dir);
   }
@@ -3440,6 +3461,11 @@ const eventPad = window.eventPad = (() => {
     const now=direct(dir), picks=future(dir);
     const cards=G.pass2?.padCards||G.padCards;
     const names=picks?now.map((label,i)=>label || cardName(picks[i],cards[picks[i]])):now.slice();
+    if(barTransition()){
+      ids(dir).forEach((id,i)=>{
+        if(cards[id])names[i]=!dir && i===2?'Fly off':nick(id)||cards[id].label;
+      });
+    }
     if(canCycle())names[3]='Switch';
     return names;
   }
@@ -3504,11 +3530,17 @@ const eventPad = window.eventPad = (() => {
     }
     if(P.holding)return 'Hold centre · Slide to balance';
     if(P.salto)return P.tookOff?'Release to land':'Hold to spin';
-    if(swinging())return LB.rel?.release?'Fly off now!':swingTip();
-    if(beat&&!beat.done || APP==='pbars')return swingTip();
+    if(P.padSkill==='hbGiant' && (barTransition() || swinging() && !LB.rel))
+      return modeKey==='realistic'?'Giant · Follow the stick arrows':'Giant · Hold either side';
+    if(swinging()){
+      if(!LB.high)return swingTip();
+      return page?'Choose a trick':'Keep swinging or fly off on green';
+    }
+    if(quietSwing() || beat&&!beat.done || APP==='pbars')return swingTip();
     return GY.busy?(canQueue(P)?'Pick your next move':''):'Switch for more tricks';
   }
-  return {active,action,labels,hint,reset,setup,bars,wanted,assist,queued,tick,drive,guide};
+  const locked=()=>barTransition() && !canQueue(G.pass2);
+  return {active,action,labels,hint,reset,setup,bars,wanted,assist,queued,tick,drive,guide,locked};
 })();
 
 // the 'free' step: offer the tray, then insert what was picked and come back here afterwards
@@ -3988,16 +4020,22 @@ function liveTick() {
     LT.was = held;
     if (modeKey !== 'realistic' && held && canOpen(pe) && !LT.said) { LT.said = 1; if (typeof gzFlash === 'function' && GZ.on) gzFlash(window.icon('tap',28), 'Let go!'); }
   } else if (LT.air) { LT.air = false; LT.last = { ever: LT.ever, stillHeld: held, openPe: LT.openPe }; LT.lastT = G.time; }
-  // bar / rings swing: glow the button green on the good part of the swing to let go, flash KICK hints
-  if (LB && G.pass2 === LB.P && GY.st.phase === 'liveSwing') { const s = GY.liveSwing(); if (s) { document.body.classList.toggle('kicknow', s.sweet); if (modeKey !== 'realistic') $('main').classList.toggle('letgo', !!s.release && input.main); LB.rel = s; } }
-  else document.body.classList.remove('kicknow');
+  const live=LB && G.pass2===LB.P && GY.st.phase==='liveSwing' && GY.liveSwing();
+  if(live){
+    LB.rel=live;
+    // A wide gap between thresholds keeps guidance stable through a revolution.
+    if(live.power>=.9)LB.high=true;
+    else if(live.power<.45)LB.high=false;
+    if(!LB.pad && modeKey!=='realistic')$('main').classList.toggle('letgo',live.release && input.main);
+  }
+  document.body.classList.toggle('kicknow',!!live && !LB.pad && live.sweet);
   if ((GY.st.ragdoll || GY.st.phase === 'fall') && LT.last && G.time - LT.lastT < 1.2) {
     const L = LT.last; LT.last = null;
     const why = !L.ever ? 'You didn\'t tuck! Hold to spin' : L.openPe === null || L.stillHeld ? 'Held too long! Let go to land' : L.openPe < releaseWindow()[0] ? 'Let go too early!' : L.openPe > releaseWindow()[1] ? 'Let go too late!' : 'Wobbly landing';
     flash(why, 'bad'); if (typeof gzFlash === 'function' && typeof GZ !== 'undefined' && GZ.on) gzFlash('!', why, 'bad');
   }
 }
-{ const c = document.createElement('style'); c.textContent = 'body.kicknow #approach{opacity:1!important;transform:scale(1)!important;border-color:#ffcf3a!important}body.kicknow::after{content:"";position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 0 6px #ffcf3a88;z-index:20}'; document.head.appendChild(c); }
+{ const c = document.createElement('style'); c.textContent = 'body.kicknow #approach{opacity:1!important;transform:scale(1)!important;border-color:#ffcf3a!important}'; document.head.appendChild(c); }
 
 // Free Play gestures on the floor (controls thread). The player drives the physics gymnast directly:
 //   swipe up = jump (keep holding = tuck jump) · draw a circle = flip (2 circles = double, 3 = triple)
@@ -5820,7 +5858,7 @@ function beatPress(override) {
   /* live-play: mashing doesn't pay. A press in the 0.6 s before this ring appeared makes this one TOO EARLY */
   if (G.spamT !== undefined && G.time - G.spamT < 0.6 + beat.lead && modeKey !== 'crazy' && gr.q > 0.15) gr = { q: 0.15, label: 'TOO EARLY', cls: 'bad' };
   (G.grades = G.grades || []).push(gr.label); (G.qs = G.qs || []).push(gr.q);
-  flash(gr.label, gr.cls);
+  if(!beat.swingSide || gr.q<.3 || !quietSwing())flash(gr.label, gr.cls);
   if (APP === 'pommel') {
     G.rhythm = gr.q >= 0.8 ? (G.rhythm || 0) + 1 : 0;
     if (G.rhythm >= 2) $('flash').dataset.streak = G.rhythm + ' in rhythm';
@@ -5876,6 +5914,8 @@ function drawCue() {
   if (G.free && !Training.active && !eventPad.active() && !guidedFloor()) return;
   const flight = flightCue();
   if (!flight && (!beat || beat.done || ringEl.style.opacity !== '1')) return;
+  // The stick already points to the next side. Avoid a second moving cue.
+  if (!flight && quietSwing())return;
   if (CAM.box.isEmpty()) return;
   CAM.box.getCenter(cuePoint).project(camera);
   const x = (cuePoint.x + 1) * innerWidth / 2, y = (1 - cuePoint.y) * innerHeight / 2;
@@ -6696,6 +6736,10 @@ const embed = {
 // Scripted drills use the same wheel as open floor lessons. Only the
 // actions used by the current phase are available.
 const drillBalance=()=>!!(G.hold2?.on && !G.hold2.done || G.pass2?.holding);
+function quietSwing(){
+  return (APP==='hbar'||APP==='rings') && GamePadUI.prefs().mode==='buttons' &&
+    G?.phase==='swing' && !G.pass2?.inSalto && !G.pass2?.holding;
+}
 function swingTip(){
   return modeKey==='realistic' || competition ? 'Switch sides with the glow' : 'Hold a side · Follow the glow for power';
 }
@@ -6729,8 +6773,9 @@ GamePadUI.mount({
   moving:dir=>APP!=='floor' || (!floorPad.air() && (dir==='left'||dir==='right')),
   flick:()=>APP==='floor' || APP==='vault' && G.phase==='choose',
   guide:eventPad.guide,
+  locked:eventPad.locked,
   queued:queuedMove,
-  slow:()=>AirTime.slow() || Training.scale<1,
+  slow:()=>Training.scale<1 || (AirTime.slow() && !quietSwing()),
   balancing:()=>scriptedPad() ? drillBalance() : APP==='floor' ? floorPad.balancing() : !!G?.pass2?.holding && !G.pass2.salto,
   active(){
     if (paused || Training.finished || !G) return false;
