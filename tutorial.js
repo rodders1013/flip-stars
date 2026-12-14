@@ -30,7 +30,7 @@ const TRICKS = [
   { k: 'swipe', t: 'Swipe and draw', s: 'In Free Play, swipe up to jump. Draw a circle to flip. Two circles = a double!' },
   { k: 'air', t: 'Shapes in the air', s: 'Hold to tuck. Slide up to pike. Let go for a layout.' },
   { k: 'balloon', t: 'Pop a balloon', s: 'Tap a balloon to do its trick. Go for gold!' },
-  { k: 'crazy', t: 'The Crazy button', s: 'In Crazy mode, clean moves fill the ⚡. When it glows, tap it for a crazy trick!' },
+  { k: 'crazy', t: 'The Crazy button', s: 'In Crazy mode, clean moves fill the meter. When it glows, tap it for a crazy trick!' },
   { k: 'lefty', t: 'Left-handed?', s: 'Move the button to the left. Change it anytime in Options.' },
 ];
 STEPS['tricks-y'] = STEPS['tricks-o'] = TRICKS;
@@ -40,7 +40,7 @@ const FIG = {
   tuck: '<circle cx="34" cy="30" r="9"/><path d="M42 40L56 66M56 66L72 40L80 64M44 44L70 52"/>',
 };
 const figSvg = (sh, cls = '') => `<svg class="tfig ${cls}" viewBox="0 0 100 100" aria-hidden="true"><g>${FIG[sh]}</g></svg>`;
-const TAPP = { n: 'Tricks', svg: '<span class="tstar">⭐</span>' };
+const TAPP = { n: 'Tricks', svg: `<span class="tstar">${window.icon('star',30)}</span>` };
 /* end controls thread */
 
 const css = document.createElement('div');
@@ -104,13 +104,13 @@ const WIDGET = {
     return () => cancelAnimationFrame(raf);
   },
   pick(el) {
-    el.innerHTML = `<div class="tpicks">${(steps[i].cards || FLIPS).map(([n, d]) => `<button class="tpick" data-n="${n}"><b>${n}</b><span>${'★'.repeat(d)}</span></button>`).join('')}</div>`;
+    el.innerHTML = `<div class="tpicks">${(steps[i].cards || FLIPS).map(([n, d]) => `<button class="tpick" data-n="${n}"><b>${n}</b><span>${window.icon('star',15).repeat(d)}</span></button>`).join('')}</div>`;
     el.querySelectorAll('.tpick').forEach(b => b.onclick = () => { el.querySelectorAll('.tpick').forEach(x => x.classList.toggle('sel', x === b)); win(`Nice pick: ${b.dataset.n}!`); });
   },
 
   /* controls thread: Free Play tricks widgets */
   swipe(el) {
-    el.innerHTML = `<div class="tzone" id="tzone">${figSvg('layout')}<span class="tchip" id="tchip">Swipe ⬆ or draw ⟳ here</span></div>`;
+    el.innerHTML = `<div class="tzone" id="tzone">${figSvg('layout')}<span class="tchip" id="tchip">Swipe up or draw a circle</span></div>`;
     const z = $('#tzone'), fig = z.querySelector('.tfig'); let pts = null, turn = 0, fired = '', jumped = false, flipped = false;
     const play = (cls, name) => { fig.classList.remove('jump', 'spin', 'spin2'); void fig.getBoundingClientRect(); fig.classList.add(cls); $('#tchip').textContent = name; $('#tchip').classList.add('on'); };
     z.onpointerdown = e => { e.preventDefault(); z.setPointerCapture?.(e.pointerId); pts = [[e.clientX, e.clientY]]; turn = 0; fired = ''; };
@@ -118,9 +118,9 @@ const WIDGET = {
       if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 8) return; pts.push(p);
       if (pts.length > 2) { const a = pts[pts.length - 3], b = pts[pts.length - 2]; let d = Math.atan2(p[1] - b[1], p[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]); d = (d + 3 * Math.PI) % (2 * Math.PI) - Math.PI; turn += d; }
       const o = pts[0], dy = o[1] - p[1];
-      if (Math.abs(turn) > 8.5 && fired !== 'double') { fired = 'double'; flipped = true; play('spin2', '🔄🔄 Double back!'); }
-      else if (Math.abs(turn) > 2.6 && !fired) { fired = 'flip'; flipped = true; play('spin', '🔄 Back flip!'); }
-      else if (!fired && dy > 70 && Math.abs(turn) < 0.5 && Math.abs(p[0] - o[0]) < dy * 0.6) { fired = 'jump'; jumped = true; play('jump', '⬆ Jump!'); }
+      if (Math.abs(turn) > 8.5 && fired !== 'double') { fired = 'double'; flipped = true; play('spin2', 'Double back!'); }
+      else if (Math.abs(turn) > 2.6 && !fired) { fired = 'flip'; flipped = true; play('spin', 'Back flip!'); }
+      else if (!fired && dy > 70 && Math.abs(turn) < 0.5 && Math.abs(p[0] - o[0]) < dy * 0.6) { fired = 'jump'; jumped = true; play('jump', 'Jump!'); }
       if (fired && fired !== 'jump') win(fired === 'double' ? 'Double back! Two circles = two flips.' : jumped ? 'Jump and flip: you have got it!' : 'Flip! Now try a swipe up, or two circles.');
       else if (fired === 'jump') { if (flipped) win('Jump and flip: you have got it!'); else miss('Jump! Now draw a circle to flip.'); } };
     z.onpointerup = z.onpointercancel = () => { pts = null; };
@@ -128,7 +128,7 @@ const WIDGET = {
   air(el) {
     el.innerHTML = `<div class="tzone" id="tzone">${figSvg('layout', 'turn')}<span class="tchip" id="tchip">Press and hold here</span><div class="tshapes"><i data-s="tuck">Tuck</i><i data-s="pike">Pike</i><i data-s="layout">Layout</i></div></div>`;
     const z = $('#tzone'), seen = {}; let sy = null, cur = 'layout';
-    const set = sh => { if (sh === cur) return; cur = sh; z.querySelector('.tfig g').innerHTML = FIG[sh]; $('#tchip').textContent = { tuck: '✊ Tuck!', pike: '⬆ Pike!', layout: '✋ Layout!' }[sh]; $('#tchip').classList.add('on');
+    const set = sh => { if (sh === cur) return; cur = sh; z.querySelector('.tfig g').innerHTML = FIG[sh]; $('#tchip').textContent = { tuck: 'Tuck!', pike: 'Pike!', layout: 'Layout!' }[sh]; $('#tchip').classList.add('on');
       seen[sh] = true; z.querySelector(`[data-s="${sh}"]`).classList.add('ok');
       if (seen.tuck && seen.pike && seen.layout) win('Tuck, pike, layout: all three!');
       else miss(sh === 'tuck' ? 'Tucked! Now slide up to pike.' : sh === 'pike' ? 'Pike! Now let go for a layout.' : seen.pike ? 'Layout!' : 'Layout! Hold again, then slide up to pike.'); };
@@ -147,7 +147,7 @@ const WIDGET = {
         b.innerHTML = `<b>${n}</b>`; b.onpointerdown = e => { e.preventDefault(); pops++;
           z.querySelectorAll('.tbln').forEach(x => x.classList.add(x === b ? 'pop' : 'gone'));
           fig.classList.remove('spin', 'spin2', 'jump'); void fig.getBoundingClientRect(); fig.classList.add(t === 2 ? 'spin2' : t === 1 ? 'spin' : 'jump');
-          $('#tchip').textContent = (t === 2 ? '🥇 ' : '🎈 ') + n + '!'; $('#tchip').classList.add('on');
+          $('#tchip').textContent = (t === 2 ? 'Gold! ' : '') + n + '!'; $('#tchip').classList.add('on');
           win(t === 2 ? 'Gold balloon: big points!' : 'Pop! Gold balloons are worth the most.');
           clearTimeout(tm); tm = setTimeout(wave, 1300); };
         z.append(b); });
@@ -156,17 +156,17 @@ const WIDGET = {
     return () => clearTimeout(tm);
   },
   crazy(el) {
-    el.innerHTML = `<div class="tzone tneon" id="tzone">${figSvg('layout')}<span class="tchip" id="tchip">Clean moves fill it…</span><button class="tcz" id="tcz" style="--m:0"><i>⚡</i><b>CRAZY</b></button></div>`;
+    el.innerHTML = `<div class="tzone tneon" id="tzone">${figSvg('layout')}<span class="tchip" id="tchip">Clean moves fill it…</span><button class="tcz" id="tcz" style="--m:0"><i>${window.icon('power',30)}</i><b>CRAZY</b></button></div>`;
     const z = $('#tzone'), fig = z.querySelector('.tfig'), btn = $('#tcz'); let m = 0, tm, used = false;
     const NAMES = ['Rocket Salto!', 'Tornado Twister!', 'Comet Triple!', 'Moon Bounce!'];
     const fill = () => { if (m >= 4) return; m++; btn.style.setProperty('--m', m * 25); fig.classList.remove('jump'); void fig.getBoundingClientRect(); fig.classList.add('jump');
-      $('#tchip').textContent = m < 4 ? `Clean landing! ⚡ ${m}/4` : '⚡ CRAZY READY! Tap it!'; $('#tchip').classList.add('on');
+      $('#tchip').textContent = m < 4 ? `Clean landing! ${m}/4` : 'CRAZY READY! Tap it!'; $('#tchip').classList.add('on');
       if (m >= 4) btn.classList.add('full'); else tm = setTimeout(fill, 650); };
     tm = setTimeout(fill, 500);
     btn.onpointerdown = e => { e.preventDefault();
       if (m < 4) { miss('Not yet! Wait for it to glow.'); return; }
       fig.classList.remove('jump', 'spin2', 'rocket'); void fig.getBoundingClientRect(); fig.classList.add('rocket');
-      $('#tchip').textContent = '⚡ ' + NAMES[(used ? 1 + Math.floor(Math.random() * 3) : 0)]; used = true;
+      $('#tchip').textContent = '' + NAMES[(used ? 1 + Math.floor(Math.random() * 3) : 0)]; used = true;
       m = 0; btn.classList.remove('full'); btn.style.setProperty('--m', 0); win('Crazy trick! Only in Crazy mode.');
       clearTimeout(tm); tm = setTimeout(fill, 1400); };
     return () => clearTimeout(tm);
@@ -206,7 +206,7 @@ const grp = document.querySelector('#options .grp:has(#tgFull)') || document.que
 if (grp) {
   const b = document.createElement('button'); b.className = 'btn'; b.id = 'howBtn'; b.textContent = 'How to play'; grp.append(b);
   const sh = document.createElement('div'); sh.className = 'sheet'; sh.id = 'howSheet';
-  sh.innerHTML = `<div><h3>How to play</h3><span class="lbl">Pick an event to practise</span><div class="howApps"><button class="opt howTricks" data-a="tricks"><span class="tstar">⭐</span>Free Play tricks</button>${Object.keys(SH.APP).map(k => `<button class="opt" data-a="${k}">${SH.appSvg(k)}${SH.APP[k].n}</button>`).join('')}</div><button class="btn" data-close>Close</button></div>`;
+  sh.innerHTML = `<div><h3>How to play</h3><span class="lbl">Pick an event to practise</span><div class="howApps"><button class="opt howTricks" data-a="tricks"><span class="tstar">${window.icon('star',32)}</span>Free Play tricks</button>${Object.keys(SH.APP).map(k => `<button class="opt" data-a="${k}">${SH.appSvg(k)}${SH.APP[k].n}</button>`).join('')}</div><button class="btn" data-close>Close</button></div>`;
   document.body.append(sh);
   sh.addEventListener('click', e => { if (e.target === sh) sh.classList.remove('on'); });
   sh.querySelector('[data-close]').onclick = () => sh.classList.remove('on');

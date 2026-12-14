@@ -1,0 +1,146 @@
+/* The club lobby */
+#home.on{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(10px,2.6vh,32px);max-width:1500px;margin:auto;padding-inline:max(3vw,env(safe-area-inset-left),env(safe-area-inset-right),13px)}
+#app:has(#home.on){background:radial-gradient(ellipse at 30% 14%,#398dff 0%,transparent 63%),linear-gradient(147deg,#1250d7,#123597 58%,#081b5f);isolation:isolate}
+#app:has(#home.on):before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(123deg,transparent 0 8vw,#ffffff06 8vw 11vw)}
+.hubBar,.dock,.hubAction,.questAction,#wallet,#gymTag,#modes,#modes button,#diffHome,#pickDiff,#tourCount,#evtGear,.gameTile,.questCard h3,.questCard button,#difficulties button,#earned div,#earned button,.cupMarks,.days,.cupMarks span{display:flex;align-items:center;gap:10px}
+.hubBar{width:100%;gap:clamp(6px,1.1vw,18px);padding:6px 8px 6px 6px;border-radius:60px;background:#081c60cd;box-shadow:0 2px 0 #679aff77,inset 0 1px 0 #fff2}
+.hubBar #faceBtn,.cog{width:clamp(44px,7.8vh,72px);height:clamp(44px,7.8vh,72px);border-radius:50%;overflow:hidden;flex:none;background:linear-gradient(#b2efff,#4a87ec);border:3px solid #fff}
+#faceBtn img,#faceBtn svg{width:100%;height:100%;object-fit:cover}
+#profile{text-align:left;display:grid;grid-template-columns:1fr auto;gap:2px 14px;align-items:center;margin-right:auto;width:min(38vw,380px);font-size:clamp(17px,2.5vw,25px)}
+#meName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#xpText{font-size:clamp(12px,1.5vw,16px);font-weight:600;color:#ceebff}
+.xpTrack{display:block;grid-column:1/-1;background:#051647;border-radius:20px;padding:2px;height:13px}
+.xpTrack i{display:block;height:100%;border-radius:20px;background:linear-gradient(#83ffe9,#13d4af);transition:width .5s}
+#diffHome,#wallet,#evtGear,#pickDiff{border-radius:22px;background:#ffffff21;font-size:clamp(15px,2.2vw,21px);font-weight:600;min-height:42px;padding:7px 16px;justify-content:center;text-transform:capitalize}
+#wallet{background:#071548;color:#ffdc59;gap:6px}.cog{display:grid;place-items:center;background:white;border:0}
+#homeMain{display:grid;grid-template-columns:1.22fr 1fr;align-items:center;gap:clamp(20px,4vw,74px);min-height:0}
+.arena{height:100%;max-height:50vw;width:100%;isolation:isolate;border:4px solid #ffffffbd;position:relative;border-radius:clamp(24px,4vw,50px);box-shadow:0 8px 0 #07175080,0 14px 28px #030f5138;overflow:hidden;background:#aadeff}
+#gymScene{position:absolute;inset:0;overflow:hidden}
+.arena #homeGym{position:absolute;inset:11% 12% 9%;width:76%;height:80%;touch-action:none}
+#homeGym>svg{height:95%;max-width:100%}
+#gymTag,#bagTag{position:absolute;color:#fff;font-size:16px;font-weight:600;background:#071b59e8;box-shadow:0 3px 0 #04144177;border-radius:25px;gap:5px;left:12px;top:12px;padding:7px 13px}
+#bagTag{left:auto;right:12px;display:grid;justify-items:center;top:auto;bottom:12px;padding:7px 12px;border-radius:20px;font-size:15px;gap:1px}
+#bagTag.ready{background:#ffce32;color:#14285d;box-shadow:0 4px 0 #bc690f}
+.actions{display:grid;grid-template-rows:auto 1.15fr 1fr .8fr;align-content:center;gap:clamp(12px,2.5vh,30px);height:100%;max-height:590px;padding-bottom:7px}
+.wordmark{font-size:clamp(42px,min(7vw,10vh),102px);line-height:1.08;letter-spacing:-.04em;transform:rotate(-3deg);color:#fff;text-align:center;text-shadow:0 .06em 0 #0a1e6d,0 .1em 0 #0b2165}
+.wordmark em{color:#ffda45;font-style:normal;text-shadow:0 .055em #ff7252,0 .1em #101e61}
+.hubAction,.questAction,.gameTile{justify-content:center;gap:clamp(5px,1.2vw,18px);border-radius:clamp(18px,2.8vw,32px);box-shadow:inset 0 3px 0 #ffffff80,0 6px 0 var(--edge,#bac8ee),0 13px 24px #04124930;background:#fff;color:#10265b;padding:8px 12px;font-size:clamp(18px,2.25vw,32px);font-weight:700;line-height:1.06}
+.hubAction small,.questAction small,.gameTile small,#difficulties small{display:block;color:#243d75;font-size:clamp(14px,1.55vw,20px);font-weight:500;margin-top:3px}
+.heroAction{background:linear-gradient(#ffe878,#ffbf25);--edge:#e48a08;font-size:clamp(23px,3.1vw,44px);text-align:left;justify-content:space-between;padding-inline:5%}
+.heroAction span,.questAction span,.gameTile span,#difficulties span{flex:1}
+.heroAction small{color:#563b09}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:clamp(10px,1.6vw,21px)}
+.duo .hubAction{flex-direction:column;gap:4px}
+.trainAction{background:linear-gradient(#a1ffeb,#44e2be);--edge:#14a699}
+.arcadeAction{background:linear-gradient(#ffbbeb,#ff8dcc);--edge:#cb4d99}
+.questAction{text-align:left;font-size:clamp(17px,2.25vw,28px);padding-inline:5%}
+.dots{display:flex;gap:4px}.dots i{display:block;width:12px;height:12px;background:#cad8eb;border-radius:100%}.dots i.done{background:#10c49b}
+.dock{align-self:end;justify-self:center;width:min(100%,900px);background:#07194ebd;border-radius:28px;padding:5px;gap:4px;border:1px solid #92c4ff66}
+.dock button{flex:1;display:flex;justify-content:center;align-items:center;gap:9px;min-height:clamp(44px,7vh,72px);font-size:clamp(15px,2.4vw,22px);font-weight:600;border-radius:21px}
+.dock button:hover,.dock button:focus-visible{background:#ffffff21}
+.hubAction:active,.questAction:active,.gameTile:active{transform:translateY(4px);box-shadow:0 2px 0 var(--edge,#bac8ee)}
+#pick .body{display:flex;align-items:safe center;justify-content:center}
+#pick .apps{width:min(100%,1100px);margin:auto}
+#pick .app .eventStars svg{height:14px;width:14px;aspect-ratio:auto}
+#pick .eventStars,#tourList b{display:flex;gap:1px;align-items:center}
+#modes{justify-content:center;flex-wrap:wrap}
+#modes button{min-height:43px;padding:7px 15px;background:#11286c99;font-weight:600;border-radius:23px;gap:6px}
+#pickDiff,#tourCount{background:#0b236e;gap:6px}
+#pick[data-route=crazy] #pickDiff,#pick[data-route=lab] #pickDiff,#pick:not([data-route=lab]) #labBtn,#partyBtn,#pick:not([data-route=training]) #modes button:not(#ageChip),#pick[data-route=lab] #tourCount,#tourCount[hidden]{display:none!important}
+#pick .bar{width:min(100%,1100px);margin-inline:auto;justify-content:center}
+#pick #goBtn{margin-left:auto}
+#difficulties{display:grid;gap:10px}#difficulties button{padding:12px;border:3px solid transparent;border-radius:18px;background:#edf3ff;text-align:left;font-size:22px;font-weight:700}
+#difficulties button[aria-pressed=true]{border-color:#114eca;background:#d5e8ff}
+#difficulty .btn{background:#ffdb58;align-self:center}
+#arcade .top,#events .top{width:min(100%,1080px);margin-inline:auto}
+.arcadeGrid,#eventFeed{display:grid;gap:18px;grid-template-columns:repeat(2,1fr);width:min(100%,1080px);margin-inline:auto;align-content:safe center;padding:6px 3px 12px}
+.gameTile{min-height:112px;text-align:left;padding-inline:18px}.gameTile:first-child{grid-column:1/-1;background:linear-gradient(140deg,#ffc6f8,#ff9dcf);--edge:#ce4e94}
+.questCard{background:#fff;color:var(--ink);border-radius:24px;box-shadow:0 5px #a1b6eb;padding:17px;font-weight:500}
+.questCard h3{font-size:24px}.questCard p{margin:7px 0 10px;font-size:16px}
+.questCard button{background:#eaf2ff;color:#122f75;min-height:45px;font-size:16px;text-align:left;width:100%;padding:7px 12px;border-radius:16px;margin-top:6px;font-weight:600}
+.questCard button span{flex:1}.questCard button:disabled{background:#d5ffef;color:#0b6955}
+#eventFeed{align-content:start}.todayCard{grid-row:span 2}
+.cupMarks,.days{justify-content:space-evenly;gap:6px}.days b,.cupMarks span{display:flex;border-radius:15px;align-items:center;justify-content:center;background:#e7f1ff;height:34px;flex:1}
+.cupCard{background:#ffe078;--edge:#af7400}.cupCard button,.seasonCard button{background:#184cd4;color:#fff;justify-content:center}
+.seasonCard{grid-column:1/-1}.seasonCard>div{width:95px;height:90px;float:right}.seasonCard>div svg{width:100%;height:100%}.seasonCard button{width:auto}
+#earned{font-weight:600;margin:10px auto 0;display:grid;gap:4px;max-width:290px;font-size:16px}
+#earned div,#earned button{justify-content:center}
+#earned button{border-radius:14px;background:#ffdf6a;color:#112656;font-size:15px;padding:6px 10px}
+#earned .xpTrack{background:#d5e3fe;height:10px}
+#earned small{font-size:14px}
+#results #resNext{order:3;background:#72f5d4;box-shadow:0 4px 0 #1fb9ac}
+#results .res{align-items:safe center;align-content:safe center}
+@media(max-width:700px) and (orientation:portrait),(max-aspect-ratio: 4/5){
+ #home.on{gap:13px}
+ #homeMain{display:flex;flex-direction:column;gap:14px}
+ .arena{max-height:none;flex:1;min-height:110px}
+ .actions{width:100%;height:auto;flex:none;grid-template-rows:1.1fr 1fr .82fr;gap:12px}
+ .wordmark{position:absolute;left:50%;top:clamp(76px,11vh,120px);translate:-50% 0;font-size:clamp(32px,5vh,55px);pointer-events:none;white-space:nowrap}
+ .heroAction{min-height:clamp(55px,9vh,96px)}
+ .duo .hubAction{flex-direction:row;gap:5px}
+ .duo .hubAction svg{width:30px;height:30px}
+ .questAction{padding-block:5px}
+ .dock button{flex-direction:column;gap:2px;font-size:14px}
+ .hubBar{gap:6px}.hubBar #faceBtn,.cog{width:40px;height:40px}
+ #wallet,#diffHome{padding:6px;min-height:36px;font-size:14px;gap:3px}
+ #profile{display:flex;flex:1;flex-direction:column;gap:1px;align-items:stretch;text-align:left}
+ #xpText{font-size:11px}.xpTrack{height:8px;padding:1px}
+ #gymTag,#bagTag{font-size:12px;padding:6px;left:5px;top:6px}#bagTag{left:auto;right:6px;top:auto;bottom:6px}
+ #gymTag svg,#wallet svg{width:18px;height:18px}
+ .arcadeGrid,#eventFeed{display:flex;flex-direction:column;gap:12px}
+ .gameTile{min-height:85px}.gameTile svg:first-child{width:45px}
+ #modes{gap:5px}#modes button{font-size:13px;padding:4px 8px;gap:3px;min-height:38px}
+ #modes svg{width:18px;height:18px}
+ #pick .top{gap:6px}#pick .top h2{min-width:0;font-size:20px}
+ #pickDiff,#tourCount{padding:6px;font-size:13px}
+ #pick .bar{gap:7px;justify-content:space-between}
+ #pick .bar #goBtn{min-width:100px;height:58px;font-size:24px;margin:0;padding:0 18px}
+ #pick .bar #sizeBtn{order:2}
+ #pickSum{display:none}
+}
+@media(max-height:550px) and (orientation:landscape){
+ #home.on{gap:9px;padding-block:6px}
+ .wordmark{display:none}
+ .hubBar{padding-block:3px}.hubBar #faceBtn,.cog{height:37px;width:37px}
+ #diffHome,#wallet{min-height:34px;padding:4px 10px;font-size:15px}
+ .dock{padding:2px}.dock button{min-height:37px;font-size:14px;gap:4px}.dock svg{width:24px;height:24px}
+ .actions{grid-template-rows:1.2fr 1fr 1fr;gap:10px}
+ .heroAction,.questAction,.duo .hubAction{padding:4px 9px;gap:6px}
+ .heroAction{font-size:20px}.heroAction small,.questAction small{font-size:13px}
+ .heroAction svg{width:34px;height:34px}.duo .hubAction{flex-direction:row;font-size:16px}
+ .duo .hubAction svg{width:24px;height:24px}
+ #modes button{min-height:32px;padding:4px 12px;font-size:15px}
+ #modes svg{width:19px;height:19px}
+ #pick .bar #goBtn{height:51px;min-width:96px}
+ #pick .body{padding-top:0}
+ #pick .app svg{max-height:12vh}
+ #pick .app .eventStars svg{width:10px;height:10px}
+ #pick .app .eventStars{top:0}
+ #results #earned{margin-top:4px;font-size:13px;gap:1px}
+ #results #earned small{font-size:12px}
+ #results #resSide{max-width:47%!important}
+ #results #resSide .btn{min-height:38px}
+ #results #resSide{gap:6px!important}
+ #results #resSide .info{font-size:14px;padding:6px 9px}
+ #results .res{align-items:safe flex-start}
+}
+@media(max-width:360px){#profile #xpText{font-size:10px}#profile #meName{font-size:14px}.heroAction svg{width:33px;height:33px}.heroAction{font-size:20px}.duo .hubAction{font-size:15px}.dock button{font-size:12px}#pick .top h2{font-size:16px}.wordmark{font-size:29px}.actions{gap:9px}.hubBar #faceBtn{width:33px;height:33px}}
+#labTricks[aria-pressed=true]{background:#ffcf48}
+@media(orientation:portrait) {
+ #pick .body{display:flex;flex-direction:column;justify-content:flex-start}
+ #apps{flex:1;min-height:0;width:100%;grid-template-rows:repeat(3,minmax(75px,1fr));padding-bottom:6px}
+ #apps .app{min-height:0;justify-content:center;padding:3px}
+ #apps .app>svg{height:calc(100% - 23px);max-height:130px;min-height:0}
+ #apps .app b{font-size:clamp(15px,4.5vw,24px)}
+}
+@media(max-width:390px) {
+ #modes{gap:5px}
+ #pick #modes button{padding:0 7px;font-size:13px}
+ #pick .playkind button{font-size:14px;padding:0 7px}
+ #pick .bar #goBtn{min-width:86px;padding:0 10px}
+}
+@media(max-height:660px) and (orientation:portrait){
+ #pick #apps{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(78px,1fr))}
+ #apps .app>svg{padding-top:14px;width:100%;max-height:95px}
+ #apps .app{border-radius:18px}
+ #pick .app.sel:after{transform:scale(.7)}
+}

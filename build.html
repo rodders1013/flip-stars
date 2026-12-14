@@ -132,7 +132,7 @@ html.lefty #play .top{flex-direction:row-reverse}
 </script>
 </head>
 <body>
-<div id="load"><div><h2>🛠️ Build a course</h2><p id="lmsg">Loading the gym…</p></div></div>
+<div id="load"><div><h2><span data-pictogram="build"></span> Build a course</h2><p id="lmsg">Loading the gym…</p></div></div>
 <svg id="trail"><polyline id="trailL" fill="none" stroke="#ffcf3a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/></svg>
 <div id="toast"><span></span></div>
 <div id="gzFlash"></div>
@@ -140,16 +140,16 @@ html.lefty #play .top{flex-direction:row-reverse}
 <!-- BUILD HUD -->
 <div class="hud" id="build">
   <div class="top">
-    <button class="round" id="bBack" aria-label="Back">⬅</button>
+    <button class="round" id="bBack" aria-label="Back"><span data-pictogram="back"></span></button>
     <div class="slots" id="slots" role="group" aria-label="My courses"></div>
     <div class="grow"></div>
-    <button class="pill" id="bArena" aria-label="Choose arena"><span class="ic" id="arenaIc">🏟️</span><span class="lbl" id="arenaName">Club Gym</span></button>
-    <button class="round" id="bShare" aria-label="Share a course">📤</button>
-    <button class="round" id="bNew" aria-label="Start a new course">🧹</button>
+    <button class="pill" id="bArena" aria-label="Choose arena"><span class="ic" id="arenaIc"><span data-pictogram="gym"></span></span><span class="lbl" id="arenaName">Club Gym</span></button>
+    <button class="round" id="bShare" aria-label="Share a course"><span data-pictogram="share"></span></button>
+    <button class="round" id="bNew" aria-label="Start a new course"><span data-pictogram="erase"></span></button>
   </div>
   <div class="bottom">
     <div class="tools" id="tools" role="group" aria-label="Pieces"></div>
-    <button class="go" id="bPlay">▶ Play</button>
+    <button class="go" id="bPlay"><span data-pictogram="play"></span> Play</button>
   </div>
 </div>
 <div id="kit" role="group" aria-label="Gym kit"></div>
@@ -157,16 +157,16 @@ html.lefty #play .top{flex-direction:row-reverse}
 <!-- PLAY HUD -->
 <div class="hud" id="play">
   <div class="top">
-    <button class="round" id="pEdit" aria-label="Back to building">✏️</button>
-    <div class="pill score" id="pStars">⭐ 0/0</div>
-    <div class="pill score" id="pTime" hidden>⏱ 30</div>
+    <button class="round" id="pEdit" aria-label="Back to building"><span data-pictogram="build"></span></button>
+    <div class="pill score" id="pStars"><span data-pictogram="star"></span> 0/0</div>
+    <div class="pill score" id="pTime" hidden><span><span data-pictogram="time" data-size="20"></span> <span id="timerSeconds">30</span></span><span id="timerMetres" class="m">0 m</span></div>
     <div class="grow"></div>
-    <button class="round" id="pCtl" aria-label="Switch controls" hidden><span data-c="pop">🎈</span><span data-c="swipe">👆</span></button>
-    <button class="round" id="pAgain" aria-label="Start again">↺</button>
+    <button class="round" id="pCtl" aria-label="Switch controls" hidden><span data-c="pop"><span data-pictogram="balloon"></span></span><span data-c="swipe"><span data-pictogram="tap"></span></span></button>
+    <button class="round" id="pAgain" aria-label="Start again"><span data-pictogram="spin"></span></button>
   </div>
   <div class="bottom"><div id="hint"></div></div>
 </div>
-<div id="score"><b id="scoreN">0</b><span id="streak" title="Clean tricks in a row">🔥<i id="streakN">0</i></span><span id="mult">x2</span></div>
+<div id="score"><b id="scoreN">0</b><span id="streak" title="Clean tricks in a row"><span data-pictogram="fire"></span><i id="streakN">0</i></span><span id="mult">x2</span></div>
 <div id="race"></div>
 <div id="mile"><b>100 m!</b><i></i></div><div id="confetti"></div>
 <div id="pts"></div>
@@ -174,28 +174,28 @@ html.lefty #play .top{flex-direction:row-reverse}
 <div id="call"><div id="skill"></div><div id="combo"></div></div>
 
 <div class="sheet" id="arenaSheet"><div class="card"><h2>Pick an arena</h2><div class="grid" id="arenaGrid"></div><div class="row"><button class="btn" id="arenaClose">Done</button></div></div></div>
-<div class="sheet" id="doneSheet"><div class="card"><div class="big" id="dStars">⭐⭐⭐</div><h2 id="dTitle">Course complete!</h2><p id="dInfo" style="font-size:20px;margin:0;color:var(--dim)"></p>
-  <div class="row"><button class="btn" id="dEdit">✏️ Build</button><button class="btn" id="dSame" hidden>👻 Same course</button><button class="btn" id="dShare" hidden>📤 Code</button><button class="btn y" id="dAgain">↺ Again</button></div></div></div>
+<div class="sheet" id="doneSheet"><div class="card"><div class="big" id="dStars"><span data-pictogram="star"></span><span data-pictogram="star"></span><span data-pictogram="star"></span></div><h2 id="dTitle">Course complete!</h2><p id="dInfo" style="font-size:20px;margin:0;color:var(--dim)"></p>
+  <div class="row"><button class="btn" id="dEdit"><span data-pictogram="build"></span> Build</button><button class="btn" id="dSame" hidden><span data-pictogram="gymnast"></span> Same course</button><button class="btn" id="dShare" hidden><span data-pictogram="share"></span> Code</button><button class="btn y" id="dAgain"><span data-pictogram="spin"></span> Again</button></div></div></div>
 <div class="sheet" id="shareSheet"><div class="card"><h2>Share your course</h2>
   <p style="margin:0;color:var(--dim);font-size:18px">Course <span id="shN">1</span> as a code. Send it to a friend!</p>
   <div id="shCode" style="font:700 clamp(22px,5vw,34px)/1.3 ui-monospace,Menlo,monospace;letter-spacing:2px;margin:12px 0;user-select:text;-webkit-user-select:text;word-break:normal"></div>
-  <div class="row" style="margin-top:4px"><button class="btn y" id="shCopy">📋 Copy code</button></div>
+  <div class="row" style="margin-top:4px"><button class="btn y" id="shCopy"><span data-pictogram="copy"></span> Copy code</button></div>
   <h2 style="margin-top:22px;font-size:24px">Got a code from a friend?</h2>
   <input id="shIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Type the code here" style="width:100%;font:600 22px ui-monospace,Menlo,monospace;padding:12px 14px;border-radius:16px;border:3px solid #ffffff44;background:#0b1238;color:#fff;text-transform:uppercase">
   <p id="shMsg" style="margin:8px 0 0;color:var(--dim);font-size:17px;min-height:1.3em"></p>
-  <div class="row"><button class="btn" id="shClose">Close</button><button class="btn y" id="shLoad">⬇ Put it in course <span id="shN2">1</span></button></div></div></div>
-<div class="sheet" id="ctlSheet"><div class="card"><h2>♾️ Trick Run</h2><p style="margin:0 0 12px;color:var(--dim);font-size:18px">Your gymnast runs. You pick the tricks! <span id="ctlBest"></span></p>
-  <div class="grid"><button id="ctlPop" data-c="pop"><span class="em">🎈</span>Pop balloons<small>Tap a balloon to do its trick</small></button><button id="ctlSwipe" data-c="swipe"><span class="em">👆</span>Swipe &amp; spin<small>Swipe ⬆ to jump, draw ⟲ to flip</small></button></div>
-  <div class="row"><button class="btn" id="ctlHome">🏠 Home</button></div><button id="ctlCode">🔑 Got a friend's run code?</button></div></div>
+  <div class="row"><button class="btn" id="shClose">Close</button><button class="btn y" id="shLoad"><span data-pictogram="down"></span> Put it in course <span id="shN2">1</span></button></div></div></div>
+<div class="sheet" id="ctlSheet"><div class="card"><h2><span data-pictogram="endless"></span> Trick Run</h2><p style="margin:0 0 12px;color:var(--dim);font-size:18px">Your gymnast runs. You pick the tricks! <span id="ctlBest"></span></p>
+  <div class="grid"><button id="ctlPop" data-c="pop"><span class="em"><span data-pictogram="balloon"></span></span>Pop balloons<small>Tap a balloon to do its trick</small></button><button id="ctlSwipe" data-c="swipe"><span class="em"><span data-pictogram="tap"></span></span>Swipe &amp; spin<small>Swipe up to jump, draw a circle to flip</small></button></div>
+  <div class="row"><button class="btn" id="ctlHome"><span data-pictogram="home"></span> Home</button></div><button id="ctlCode"><span data-pictogram="lock"></span> Got a friend's run code?</button></div></div>
 <div class="sheet" id="runSheet"><div class="card"><h2 id="rsTitle">Race a friend</h2><p id="rsInfo" style="margin:0;color:var(--dim);font-size:18px">Enter their code to race on their course.</p>
   <div id="rsCode" style="font:700 clamp(26px,6vw,40px)/1.3 ui-monospace,Menlo,monospace;letter-spacing:3px;margin:12px 0;user-select:text;-webkit-user-select:text"></div>
   <input id="rsIn" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH" style="font:700 28px ui-monospace,Menlo,monospace;letter-spacing:3px;text-align:center;width:min(100%,320px);padding:10px;border-radius:14px;border:2px solid #fff4;background:#0006;color:#fff;margin:10px 0">
   <p id="rsMsg" style="margin:0;color:#ffb0b0;font-size:17px;min-height:22px"></p>
-  <div class="row"><button class="btn" id="rsBack">Back</button><button class="btn y" id="rsGo">▶ Go!</button></div></div></div>
+  <div class="row"><button class="btn" id="rsBack">Back</button><button class="btn y" id="rsGo"><span data-pictogram="play"></span> Go!</button></div></div></div>
 <div class="sheet" id="newSheet"><div class="card"><h2>Start a new course?</h2><p style="font-size:19px;color:var(--dim);margin:0">This clears course <span id="newN">1</span>.</p>
-  <div class="row"><button class="btn" id="newNo">Keep it</button><button class="btn y" id="newYes">🧹 Clear it</button></div></div></div>
+  <div class="row"><button class="btn" id="newNo">Keep it</button><button class="btn y" id="newYes"><span data-pictogram="erase"></span> Clear it</button></div></div></div>
 
-<script src="gymsound.js"></script><script src="buildsound.js"></script><!-- sound thread: Build/Endless sounds watch window.__build -->
+<script src="journey.js"></script><script src="icons.js"></script><script src="gymsound.js"></script><script src="buildsound.js"></script><!-- sound thread: Build/Endless sounds watch window.__build -->
 <script src="celebrate.js"></script><script src="perf.js"></script><!-- polish thread: gold cards, Endless records, frame rate -->
 <script type="module">
 import * as THREE from 'three';
@@ -277,7 +277,7 @@ let ringsVis = null, trampVis = [], starVis = [];
 function setArena(id) {
   if (arena) arena.dispose();
   arena = createArena(THREE, scene, id, { from: -15, to: course.endless ? 1200 : Math.max(60, courseEnd() + 20) });
-  $('arenaIc').textContent = arena.A.icon; $('arenaName').textContent = arena.A.name;
+  $('arenaIc').innerHTML = window.icon(arena.A.icon); $('arenaName').textContent = arena.A.name;
   drawCourse();
 }
 
@@ -560,41 +560,41 @@ function act(kind, a = {}) {
   if (course.endless) return swipeTrick(kind, a);
   const st = P.station;
   if (st && (st.phase === 'hang')) return appAct(kind, a);
-  if (st && (st.phase === 'mush' || st.phase === 'pbars' || st.phase === 'dismount')) { if (kind === 'go') { P.after = 'go'; gzFlash('➡', 'Run'); } else gzFlash('…', 'Land first!', 'hint'); return; }
+  if (st && (st.phase === 'mush' || st.phase === 'pbars' || st.phase === 'dismount')) { if (kind === 'go') { P.after = 'go'; gzFlash(window.icon('next',28), 'Run'); } else gzFlash('…', 'Land first!', 'hint'); return; }
   if (st && st.phase === 'vault' && kind === 'flip' && P.q && P.q.includes('vaultHandspring')) { // circle during the run-up: flip off the table
-    gzFlash('⟲', 'Vault + flip!'); go(true); return;
+    gzFlash(window.icon('spin',28), 'Vault + flip!'); go(true); return;
   }
   const z = comZ(), entry = exitOf(P.q?.length ? P.q[P.q.length - 1] : gym.busy ? P.cur : null);
   const onTramp = trampAt(z) && !gym.busy;
   if (st && (st.phase === 'vault' || st.phase === 'approach')) { // let the run-up finish (unless it is stuck)
     if (performance.now() - st.t < 7000) { gzFlash('…', 'Running up', 'hint'); return; } P.station = null;
   }
-  if (kind === 'go') { gzFlash('➡', 'Run'); go(false); return; }
+  if (kind === 'go') { gzFlash(window.icon('next',28), 'Run'); go(false); return; }
   if (kind === 'flip') {
     const back = course.endless ? false : entry === 'rebound' ? true : entry === 'punchF' ? false : Math.sign(a.turn) < 0; // Endless: always forward
     let id = back ? (a.loops > 1 ? 'doubleBack' : 'backTuck') : (a.loops > 1 ? 'frontPike' : 'frontTuck');
     if (onTramp) id = back ? (a.loops > 1 ? 'trampDouble' : 'trampBack') : 'trampFront';
     if (P.cur === 'run' && gym.busy) shortenRun();
     queue({ id, opts: { input: INP() } }); say(a.loops > 1 ? 'Double!' : 'Flip!');
-    gzFlash(a.loops > 1 ? '⟲⟲' : '⟲', a.loops > 1 ? 'Double!' : NAME(id));
-  } else if (kind === 'jump') { queue({ id: onTramp ? 'boing' : 'leap', opts: { input: INP() } }); gzFlash('⬆', onTramp ? 'Boing!' : 'Jump'); }
-  else if (kind === 'tap') { queue({ id: onTramp ? 'boing' : 'tuckJump', opts: { input: INP() } }); gzFlash('⬆', onTramp ? 'Boing!' : 'Tuck jump'); }
-  else if (kind === 'back' && course.endless) gzFlash('➡', 'Keep going forward!', 'bad');
-  else if (kind === 'back') { queue('backHandspring'); gzFlash('⬅', 'Back handspring'); }
-  else if (kind === 'handstand') { if (entry === 'stand') { queue({ id: 'handstand', opts: { hold: 1.2 } }); gzFlash('⬇', 'Handstand'); } else gzFlash('⬇', 'Land first!', 'bad'); }
+    gzFlash(a.loops > 1 ? window.icon('spin',20).repeat(2) : window.icon('spin',28), a.loops > 1 ? 'Double!' : NAME(id));
+  } else if (kind === 'jump') { queue({ id: onTramp ? 'boing' : 'leap', opts: { input: INP() } }); gzFlash(window.icon('up',28), onTramp ? 'Boing!' : 'Jump'); }
+  else if (kind === 'tap') { queue({ id: onTramp ? 'boing' : 'tuckJump', opts: { input: INP() } }); gzFlash(window.icon('up',28), onTramp ? 'Boing!' : 'Tuck jump'); }
+  else if (kind === 'back' && course.endless) gzFlash(window.icon('next',28), 'Keep going forward!', 'bad');
+  else if (kind === 'back') { queue('backHandspring'); gzFlash(window.icon('back',28), 'Back handspring'); }
+  else if (kind === 'handstand') { if (entry === 'stand') { queue({ id: 'handstand', opts: { hold: 1.2 } }); gzFlash(window.icon('down',28), 'Handstand'); } else gzFlash(window.icon('down',28), 'Land first!', 'bad'); }
 }
 let runOpts = null;
 function shortenRun() { if (runOpts) runOpts.to = Math.min(runOpts.to, comZ() + 0.7); }
 // on the bar or rings
 function appAct(kind, a) {
   const st = P.station, bar = st.p.t === 'bar';
-  if (kind === 'tap' || kind === 'jump') { queue(bar ? { id: 'hbGiant', opts: { n: 1 } } : { id: 'rgSwing', opts: { swings: 2, amp: 1.3 } }); say(bar ? 'Giant!' : 'Big swing!'); gzFlash('⬆', bar ? 'Giant!' : 'Big swing!'); st.idle = 0; }
+  if (kind === 'tap' || kind === 'jump') { queue(bar ? { id: 'hbGiant', opts: { n: 1 } } : { id: 'rgSwing', opts: { swings: 2, amp: 1.3 } }); say(bar ? 'Giant!' : 'Big swing!'); gzFlash(window.icon('up',28), bar ? 'Giant!' : 'Big swing!'); st.idle = 0; }
   else if (kind === 'flip' || kind === 'go') {
     // (layout flyaways do not let go from these kid-height bars yet, so: tuck, or double on the bar)
     const big = a.loops > 1 || (course.endless && P.armed === 'big');
     const id = a.id || (bar ? (big ? 'hbDoubleBack' : 'hbFlyaway') : 'rgFlyaway'); if (course.endless) P.armed = null;
     queue({ id, opts: { input: INP() } }); st.phase = 'dismount'; say(a.loops > 1 ? 'Double!' : 'Let go!');
-    if (!a.auto) gzFlash(a.loops > 1 && bar ? '⟲⟲' : kind === 'go' ? '➡' : '⟲', a.loops > 1 && bar ? 'Double!' : 'Let go!');
+    if (!a.auto) gzFlash(a.loops > 1 && bar ? window.icon('spin',20).repeat(2) : kind === 'go' ? window.icon('next',28) : window.icon('spin',28), a.loops > 1 && bar ? 'Double!' : 'Let go!');
   }
 }
 const trampAt = z => { const p = pieceAt(Math.floor(z)); return p && p.t === 'tramp' ? p : null; };
@@ -685,17 +685,18 @@ function starsTick() {
   for (const m of starVis) {
     const s = m.userData.star; if (P.got.has(s)) continue;
     const d = Math.min(Math.hypot(c[1] - s.y, c[2] - s.z), Math.hypot(hd.y - s.y, hd.z - s.z));
-    if (d < 0.65) { P.got.add(s); m.userData.pop = 0; grade('⭐', 'var(--acc)'); updStars(); if (course.endless) { E.time += 2; addPoints(250, '⭐ +2 s'); } }
+    if (d < 0.65) { P.got.add(s); m.userData.pop = 0; grade('Star!', 'var(--acc)'); updStars(); if (course.endless) { E.time += 2; addPoints(250, 'Star +2 s'); } }
   }
 }
-const updStars = () => { $('pStars').textContent = course.endless ? `⭐ ${P.got.size}` : `⭐ ${P.got.size}/${course.stars.length}`; };
+const updStars = () => { $('pStars').innerHTML = course.endless ? `${window.icon('star',22)} ${P.got.size}` : `${window.icon('star',22)} ${P.got.size}/${course.stars.length}`; };
 function finish() {
   if (P.done) return; P.done = true; P.station = null;
   const n = P.got.size, N = course.stars.length, t = (performance.now() - P.t0) / 1000;
-  $('dStars').textContent = N ? '⭐'.repeat(n) + '☆'.repeat(N - n) : '🏁';
+  $('dStars').innerHTML = N ? window.icon('star',28).repeat(n) + window.icon('empty',28).repeat(N - n) : window.icon('check',44);
   $('dTitle').textContent = N && n === N ? 'All the stars!' : 'Course complete!';
   $('dInfo').textContent = `${P.flips} flip${P.flips === 1 ? '' : 's'} · ${t.toFixed(1)} seconds`;
   $('dSame').hidden = $('dShare').hidden = true;
+  $("dInfo").textContent+=Journey.course(P.flips,P.flips*100);
   setTimeout(() => $('doneSheet').classList.add('on'), 900);
 }
 
@@ -761,7 +762,7 @@ for (const b of document.querySelectorAll('#ctlSheet .grid button')) b.onclick =
 $('ctlHome').onclick = () => goHome();
 $('ctlCode').onclick = () => openRunSheet(false);
 function setCtl(c) { CTL = c; try { localStorage.setItem('fs-endless-ctl', c); } catch {} for (const sp of $('pCtl').children) sp.classList.toggle('on', sp.dataset.c === c); $('pCtl').setAttribute('aria-label', c === 'pop' ? 'Balloons on (tap for swipe)' : 'Swipe on (tap for balloons)'); if (c === 'pop') TR.waveT = Math.min(TR.waveT, 0.2); if (c !== 'pop') { for (const o of TR.wave) o.remove(); TR.wave = []; } }
-$('pCtl').onclick = () => { setCtl(CTL === 'pop' ? 'swipe' : 'pop'); gzFlash(CTL === 'pop' ? '🎈' : '👆', CTL === 'pop' ? 'Pop balloons' : 'Swipe & spin'); };
+$('pCtl').onclick = () => { setCtl(CTL === 'pop' ? 'swipe' : 'pop'); gzFlash(CTL === 'pop' ? window.icon('balloon',28) : window.icon('tap',28), CTL === 'pop' ? 'Pop balloons' : 'Swipe & spin'); };
 $('rsBack').onclick = () => $('runSheet').classList.remove('on');
 $('rsGo').onclick = () => { if (!playRunCode($('rsIn').value)) $('rsMsg').textContent = 'Check the code and try again.'; };
 $('rsIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('rsGo').onclick(); });
@@ -779,10 +780,13 @@ function beginEndless(seed) {
   $('pTime').hidden = false; updTime();
   Object.assign(TR, { score: 0, combo: 0, lastT: 0, wave: [], waveT: 0.8, ctx: '', moreT: 0, tricks: 0, mpts: 0 }); P.armed = null; clearBalloons(); updScore(); updStreak(); EIN.reset();
   GH.start(); $('pCtl').hidden = false; setCtl(CTL);
-  $('hint').innerHTML = CTL === 'pop' ? '<b>Tap a balloon</b> to do its trick! Gold ones are worth the most.<br>Pop them before they float away!' : '<b>Swipe ⬆</b> to jump · <b>draw ⟲</b> to flip · draw again in the air for <b>MORE!</b><br>Tricks in a row get cooler and score more';
-  $('hint').classList.remove('off'); clearTimeout(beginEndless.h); beginEndless.h = setTimeout(() => $('hint').classList.add('off'), 4000); cam.z = cam.tz = 3; gzFlash('♾️', arenaById(ar).name + '!');
+  $('hint').innerHTML = CTL === 'pop' ? '<b>Tap a balloon</b> to do its trick! Gold ones are worth the most.<br>Pop them before they float away!' : '<b>Swipe up</b> to jump · <b>draw a circle</b> to flip · draw again in the air for <b>MORE!</b><br>Tricks in a row get cooler and score more';
+  $('hint').classList.remove('off'); clearTimeout(beginEndless.h); beginEndless.h = setTimeout(() => $('hint').classList.add('off'), 4000); cam.z = cam.tz = 3; gzFlash(window.icon('endless',28), arenaById(ar).name + '!');
 }
-const updTime = () => { $('pTime').innerHTML = `<span>⏱ ${Math.max(0, Math.ceil(E.time))}</span><span class="m">${Math.floor(E.dist)} m</span>`; $('pTime').classList.toggle('low', E.time < 6); };
+const updTime = () => { const seconds = String(Math.max(0, Math.ceil(E.time))), metres = Math.floor(E.dist) + ' m';
+  if ($('timerSeconds').textContent !== seconds) $('timerSeconds').textContent = seconds;
+  if ($('timerMetres').textContent !== metres) $('timerMetres').textContent = metres;
+  $('pTime').classList.toggle('low', E.time < 6); };
 function endlessTick(dt) {
   const z = comZ(), d0 = E.dist;
   E.dist = Math.max(E.dist, z - 0.9);
@@ -794,10 +798,10 @@ function endlessTick(dt) {
   if (E.unstick && up) { E.unstick = false; E.stall = 99; }
   if (E.stall !== 99 && (E.dist > d0 + 0.01 || !up)) E.stall = 0; else if ((E.stall = (E.stall || 0) + dt) > 7) {
     let z2 = Math.ceil(E.dist + 2); while (course.pieces.some(p => z2 > p.c - 0.5 && z2 < p.c + TYPES[p.t].w + 0.3)) z2++;
-    E.stall = 0; gym.reset([0, 0, z2 + 0.5]); gym.setGround(surf(z2 + 0.5)); P.station = null; P.q = null; gzFlash('✨', 'Back on track!');
+    E.stall = 0; gym.reset([0, 0, z2 + 0.5]); gym.setGround(surf(z2 + 0.5)); P.station = null; P.q = null; gzFlash(window.icon('star',28), 'Back on track!');
   }
   E.time -= dt;
-  for (const g of E.gates) if (!g.hit && z > g.z) { g.hit = true; E.time += g.bonus; gzFlash('⏱', `+${g.bonus} seconds!`); addPoints(500, 'Gate'); }
+  for (const g of E.gates) if (!g.hit && z > g.z) { g.hit = true; E.time += g.bonus; gzFlash(window.icon('time',26), `+${g.bonus} seconds!`); addPoints(500, 'Gate'); }
   if (z > E.genTo - 60) extendEndless(z);
   if ((E.cullT += dt) > 1) { E.cullT = 0; for (const o of courseG.children) { const pz = o.userData.piece ? o.userData.piece.c : o.userData.gate ? o.userData.gate.z : o.userData.star ? o.userData.star.z : null; if (pz !== null) o.visible = pz > z - 25; } }
   updTime();
@@ -810,7 +814,7 @@ function milestone(k) {
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const box = $('confetti'); box.replaceChildren();
-    for (let i = 0; i < 46; i++) { const c = document.createElement('span'); c.textContent = ['🎉', '⭐', '✨', '🎊', '🏅'][i % 5]; c.style.left = (Math.random() * 100) + '%'; c.style.animationDelay = (Math.random() * 0.5) + 's'; c.style.animationDuration = (1.6 + Math.random() * 1.2) + 's'; c.style.fontSize = (18 + Math.random() * 22) + 'px'; box.appendChild(c); }
+    for (let i = 0; i < 46; i++) { const c = document.createElement('span'); c.innerHTML = window.icon(['power','star','diamond','coin','medal'][i % 5],22); c.style.left = (Math.random() * 100) + '%'; c.style.animationDelay = (Math.random() * 0.5) + 's'; c.style.animationDuration = (1.6 + Math.random() * 1.2) + 's'; c.style.fontSize = (18 + Math.random() * 22) + 'px'; box.appendChild(c); }
     setTimeout(() => box.replaceChildren(), 3400);
   }
 }
@@ -820,12 +824,13 @@ function endEndless() {
   if (m > E.best) { E.best = m; try { localStorage.setItem('fs-endless-best', String(m)); } catch {} }
   if (isBest) { TR.best = TR.score; try { localStorage.setItem('fs-trick-best', String(TR.score)); } catch {} }
   clearBalloons(); const ghostBest = GH.save(m);
-  $('dStars').textContent = isBest ? '🏆' : '🤸';
+  $('dStars').innerHTML = isBest ? window.icon('trophy',48) : window.icon('gymnast',48);
   $('dTitle').textContent = `${TR.score.toLocaleString()} points!`;
-  $('dInfo').textContent = (isBest ? 'New best! · ' : `Best: ${TR.best.toLocaleString()} · `) + `${m} m · ${P.got.size} ⭐ · ${TR.tricks} tricks` +
-    (E.friend ? (m > E.friend ? ` · You beat your friend's ${E.friend} m! 🎉` : ` · Friend: ${E.friend} m`) : '') + (ghostBest ? ' · 👻 saved: race it!' : '');
-  gzFlash('⏱', 'Time!', 'bad');
+  $('dInfo').textContent = (isBest ? 'New best! · ' : `Best: ${TR.best.toLocaleString()} · `) + `${m} m · ${P.got.size} stars · ${TR.tricks} tricks` +
+    (E.friend ? (m > E.friend ? ` · You beat your friend's ${E.friend} m!` : ` · Friend: ${E.friend} m`) : '') + (ghostBest ? ' · Ghost saved!' : '');
+  gzFlash(window.icon('time',26), 'Time!', 'bad');
   $('dSame').hidden = $('dShare').hidden = false;
+  $("dInfo").textContent+=Journey.course(TR.tricks,TR.score);
   setTimeout(() => $('doneSheet').classList.add('on'), 1100);
 }
 
@@ -864,8 +869,8 @@ const GH = {
   hud(gz) {
     const el = $('race'); if (!el.classList.contains('on')) return;
     const parts = [];
-    if (GH.data) { if (gz === undefined) parts.push(`👻 Race your best: ${GH.m} m`); else { const d = Math.round(comZ() - gz); parts.push(d >= 0 ? `👻 You're ${d} m ahead` : `👻 ${-d} m behind`); } }
-    if (E.friend) parts.push(E.dist > E.friend ? '🎉 Beat your friend!' : `Friend: ${E.friend} m`);
+    if (GH.data) { if (gz === undefined) parts.push(`Ghost · Race your best: ${GH.m} m`); else { const d = Math.round(comZ() - gz); parts.push(d >= 0 ? `Ghost · You're ${d} m ahead` : `Ghost · ${-d} m behind`); } }
+    if (E.friend) parts.push(E.dist > E.friend ? 'Beat your friend!' : `Friend: ${E.friend} m`);
     el.textContent = parts.join(' · ');
   },
   tick(dt) {
@@ -1012,7 +1017,7 @@ function trickResult(r) {
   pts = Math.round(pts * mult() * (stuck ? 1.25 : 1) / 10) * 10;
   addPoints(pts, nm.name + (stuck ? ', stuck!' : '') + (mult() > 1 ? ` x${mult()}` : ''));
 }
-function trickMorph(ev) { gzFlash('✨', 'MORE!'); TR.moreT = 0; }
+function trickMorph(ev) { gzFlash(window.icon('star',28), 'MORE!'); TR.moreT = 0; }
 // what the course around him calls for
 function trickCtx() {
   const st = P.station, z = comZ();
@@ -1029,7 +1034,7 @@ const poolFor = ctx => ctx === 'bar' ? T_BAR : ctx === 'rings' ? T_RINGS : ctx =
 // do a chosen trick now (or as soon as it can be done)
 function doTrick(t) {
   const [id, name] = t, ctx = trickCtx(), st = P.station;
-  hintSeen(); gzFlash(t[3] === 2 ? '⭐' : t[0].includes('Jump') || t[0].includes('jump') ? '⬆' : '⟲', name);
+  hintSeen(); gzFlash(t[3] === 2 ? window.icon('star',28) : t[0].includes('Jump') || t[0].includes('jump') ? window.icon('up',28) : window.icon('spin',28), name);
   if (ctx === 'bar' || ctx === 'rings') {
     const dis = /Flyaway|Double(Back|Pike)/.test(id);
     if (st && st.phase === 'hang') { if (dis) appAct('flip', { id }); else { queue(id === 'hbGiant' ? { id, opts: { n: 1 } } : { id, opts: { swings: 2, amp: 1.3 } }); st.idle = 0; } }
@@ -1050,8 +1055,8 @@ function doTrick(t) {
 // swipe & spin: same gestures as Free Play, tricks climb a ladder while the combo lasts
 function swipeTrick(kind, a) {
   const ctx = trickCtx(), lv = Math.min(TR.combo, 8);
-  if (kind === 'back') { gzFlash('➡', 'Keep going forward!', 'bad'); return; }
-  if (kind === 'go' || kind === 'handstand') { gzFlash('…', 'Swipe ⬆ to jump or draw ⟲ to flip', 'hint'); return; }
+  if (kind === 'back') { gzFlash(window.icon('next',28), 'Keep going forward!', 'bad'); return; }
+  if (kind === 'go' || kind === 'handstand') { gzFlash('…', 'Swipe up to jump or draw a circle to flip', 'hint'); return; }
   if (kind === 'flip' && gym.st.phase === 'air' && gym.canMorph && /Tuck|Pike|Layout|Full|rudi|Front|double|Double|tramp/.test(P.cur || '')) { if (gym.interrupt(P.cur)) return; }
   const pool = poolFor(ctx); if (!pool.length) return;
   let t;
@@ -1081,7 +1086,7 @@ function director() {
   if ((gym.busy && !rec) || gym.st.ragdoll || gym.st.phase === 'getup' || P.station) return;
   if (!gym.busy) { // got up beside a vault table after a fall: pop him out the far side so the run carries on
     const z = comZ(), vp = course.pieces.find(p => p.t === 'vault' && z > vaultGeo(p).tableZ - 1.0 && z < p.c + TYPES.vault.w);
-    if (vp) { const z2 = vp.c + TYPES.vault.w + 0.4; gym.reset([0, 0, z2]); gym.setGround(surf(z2)); gzFlash('✨', 'Back on track!'); return; }
+    if (vp) { const z2 = vp.c + TYPES.vault.w + 0.4; gym.reset([0, 0, z2]); gym.setGround(surf(z2)); gzFlash(window.icon('star',28), 'Back on track!'); return; }
   } // a twist left him facing back: turn round, never run backwards
   go(false);
   if (P.station && P.armed) { // a trick picked on the way: vault picks its vault now; bar/rings use it once he hangs
@@ -1092,7 +1097,7 @@ function director() {
 function clearBalloons() { $('balloons').replaceChildren(); TR.wave = []; }
 const BCOL = [['#ff8a3d', '#c45a12'], ['#3d9bff', '#1b5fc4'], ['#ffd23f', '#c99400']];
 // see-through soap bubbles (tier colour on the rim): you can always see the gymnast through them
-function balloonSVG(tier) { const c = BCOL[tier][0]; return `<svg viewBox="0 0 100 100"><defs><radialGradient id="bub${tier}" cx="38%" cy="32%" r="72%"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="${c}" stop-opacity=".08"/><stop offset=".86" stop-color="${c}" stop-opacity=".28"/><stop offset="1" stop-color="${c}" stop-opacity=".7"/></radialGradient></defs><circle cx="50" cy="50" r="46" fill="url(#bub${tier})" stroke="${c}" stroke-opacity=".9" stroke-width="2.5"/><ellipse cx="33" cy="27" rx="13" ry="7" fill="#fff" opacity=".75" transform="rotate(-32 33 27)"/><circle cx="70" cy="72" r="3.5" fill="#fff" opacity=".5"/>${tier === 2 ? '<text x="50" y="30" font-size="16" text-anchor="middle">⭐</text>' : ''}</svg>`; }
+function balloonSVG(tier) { const c = BCOL[tier][0]; return `<svg viewBox="0 0 100 100"><defs><radialGradient id="bub${tier}" cx="38%" cy="32%" r="72%"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="${c}" stop-opacity=".08"/><stop offset=".86" stop-color="${c}" stop-opacity=".28"/><stop offset="1" stop-color="${c}" stop-opacity=".7"/></radialGradient></defs><circle cx="50" cy="50" r="46" fill="url(#bub${tier})" stroke="${c}" stroke-opacity=".9" stroke-width="2.5"/><ellipse cx="33" cy="27" rx="13" ry="7" fill="#fff" opacity=".75" transform="rotate(-32 33 27)"/><circle cx="70" cy="72" r="3.5" fill="#fff" opacity=".5"/>${tier === 2 ? '<path data-gold="1" fill="#fff" stroke="#ce7600" d="M50 14l3 6 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z"/>' : ''}</svg>`; }
 // the gymnast's box on screen (head to feet, plus room for a jump)
 function gymBox() {
   const W = innerWidth, H = innerHeight, pr = v => { const p = new THREE.Vector3(v.x, v.y, v.z).project(camera); return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H }; };
@@ -1162,7 +1167,7 @@ function say(t) { if (course.endless || performance.now() - flashAt < 1000) retu
 function combo() { $('combo').textContent = P.chain >= 3 ? `${P.chain} in a row!` : ''; }
 function grade(text, color) { const el = $('combo'); el.textContent = text; el.style.color = color; setTimeout(() => { el.style.color = ''; }, 900); }
 function toast(t) { const el = $('toast'); el.firstElementChild.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1600); }
-const HINT = '<b>Swipe ➡</b> to run · <b>Swipe ⬆</b> to jump · <b>Draw a circle ⟲</b> to flip<br>On a bar or rings: <b>tap</b> for a trick, <b>circle</b> to let go';
+const HINT = '<b>Swipe right</b> to run · <b>Swipe up</b> to jump · <b>Draw a circle</b> to flip<br>On a bar or rings: <b>tap</b> for a trick, <b>circle</b> to let go';
 function hintSeen() { if (!$('hint').classList.contains('off')) setTimeout(() => $('hint').classList.add('off'), 2500); }
 
 // ====================================================================================
@@ -1244,9 +1249,9 @@ cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 const TOOLS = [
   { id: 'block', label: 'Block', svg: '<svg viewBox="0 0 36 36"><rect x="4" y="22" width="28" height="9" rx="3" fill="#3d7bff"/><rect x="4" y="12" width="28" height="9" rx="3" fill="#ff5a6a"/><rect x="4" y="2" width="28" height="9" rx="3" fill="#ffcf3a"/></svg>' },
   { id: 'tramp', label: 'Bouncer', svg: '<svg viewBox="0 0 36 36"><path d="M4 16h28" stroke="#2fd2b0" stroke-width="5" stroke-linecap="round"/><path d="M7 17q11 8 22 0" stroke="#111" stroke-width="3" fill="none"/><path d="M8 18v14M28 18v14" stroke="currentColor" stroke-width="3"/><path d="M14 9l4-6 4 6" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/></svg>' },
-  { id: 'kit', label: 'Gym kit', em: '🤸' },
-  { id: 'star', label: 'Star', em: '⭐' },
-  { id: 'rubber', label: 'Rubber', em: '🧽' },
+  { id: 'kit', label: 'Gym kit', em: window.icon('gymnast',28) },
+  { id: 'star', label: 'Star', em: window.icon('star',28) },
+  { id: 'rubber', label: 'Rubber', em: window.icon('erase',28) },
 ];
 const KIT = [
   { id: 'bar', label: 'High bar', svg: '<svg viewBox="0 0 36 36"><path d="M6 34V6M30 34V6M6 7h24" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>' },
@@ -1317,7 +1322,7 @@ function buildUp(e) {
     else if (pc) { toast('No room there'); return; }
     else course.pieces.push({ t: 'block', c, h: 1 });
   } else {
-    if (b.piece) { toast('Drag it to move it. The 🧽 takes it away.'); return; }
+    if (b.piece) { toast('Drag it to move it. Tap the rubber to erase it.'); return; }
     let at = null; for (const d of [0, -1, 1, -2, 2, -3, 3]) if (fits(tool, c + d)) { at = c + d; break; }
     if (at === null) { toast('No room there'); return; }
     course.pieces.push({ t: tool, c: at });
@@ -1353,12 +1358,12 @@ $('bPlay').onclick = enterPlay;
 // Endless is its own game mode (build.html#endless from the home screen): its buttons go home, not to Build
 const ENDLESS_ONLY = location.hash === '#endless' || /^#e-/.test(location.hash);
 const goHome = () => { if (IN_GAME) location.href = 'index.html'; else enterBuild(); };
-if (ENDLESS_ONLY) { $('pEdit').textContent = '🏠'; $('pEdit').setAttribute('aria-label', 'Home'); $('dEdit').textContent = '🏠 Home'; }
+if (ENDLESS_ONLY) { $('pEdit').innerHTML = window.icon('home'); $('pEdit').setAttribute('aria-label', 'Home'); $('dEdit').innerHTML = window.icon('home')+' Home'; }
 $('pEdit').onclick = () => ENDLESS_ONLY ? goHome() : enterBuild(); $('dEdit').onclick = () => ENDLESS_ONLY ? goHome() : enterBuild();
 $('pAgain').onclick = enterPlay; $('dAgain').onclick = enterPlay;
 $('bBack').onclick = () => { if (IN_GAME) location.href = 'index.html'; else if (history.length > 1) history.back(); else toast('This is the whole test page'); };
 $('bArena').onclick = () => {
-  $('arenaGrid').replaceChildren(...ARENAS.map(A => { const b = document.createElement('button'); b.setAttribute('aria-pressed', A.id === course.arena); b.innerHTML = `<span class="em">${A.icon}</span>${A.name}`; b.onclick = () => { course.arena = A.id; save(); setArena(A.id); $('arenaSheet').classList.remove('on'); }; return b; }));
+  $('arenaGrid').replaceChildren(...ARENAS.map(A => { const b = document.createElement('button'); b.setAttribute('aria-pressed', A.id === course.arena); b.innerHTML = `<span class="em">${window.icon(A.icon,40)}</span>${A.name}`; b.onclick = () => { course.arena = A.id; save(); setArena(A.id); $('arenaSheet').classList.remove('on'); }; return b; }));
   $('arenaSheet').classList.add('on');
 };
 $('arenaClose').onclick = () => $('arenaSheet').classList.remove('on');

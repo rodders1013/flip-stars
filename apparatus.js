@@ -147,9 +147,10 @@ export function installApparatus(gym, cfg = {}) {
       if (!going && roll) { onward = true; carry = { w, sciss: false }; break; }
       if (!going && pass && !sciss) break;
       const k = Math.min(smooth(tc / 0.3), 1 - smooth(tEnd / 0.35));           // legs lift into the circle plane first, come back down after the last circle
-      const al = a0 + (a1 - (M.horse ? cfg.horseDrop ?? 0.1 : dropMax) * (1 - q) - a0) * k; // poor timing lowers the legs, but on the horse never so far that they catch the leather
+      const support = 1 - 2 * ((mode.swing ?? 1) - 1); // trained swing recovers leg height on an imperfect circle
+      const al = a0 + (a1 - (M.horse ? cfg.horseDrop ?? 0.1 : dropMax) * (1 - q) * support - a0) * k; // poor timing lowers the legs, but on the horse never so far that they catch the leather
       const surge = 1 + 0.16 * Math.cos(2 * (phi - Math.PI) - 1.0) * k;        // quicker as each hand pushes off, coasting over the front and back
-      const wt = !going || tc < 0.22 ? 0 : Math.min(w0 * (0.75 + 0.25 * q) * surge, roll ? 99 : pass ? 3.5 + 9 * (n - turns) : 1.2 + 9 * (n - turns)); // slow into the last front support
+      const wt = !going || tc < 0.22 ? 0 : Math.min(w0 * (0.75 + 0.25 * q * (mode.swing ?? 1)) * surge, roll ? 99 : pass ? 3.5 + 9 * (n - turns) : 1.2 + 9 * (n - turns)); // slow into the last front support
       w += clamp(wt - w, -30 * dt, 12 * dt); if (going) { phi = Math.min(phi + w * dt, Math.PI + n * TAU); turns = (phi - Math.PI) / TAU; } else w = 0;
       const ph = phi * dirn;
       const qc = coneQ(ph, al); // where the legs point

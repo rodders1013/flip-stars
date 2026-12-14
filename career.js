@@ -4,7 +4,7 @@
 (() => {
 const SH = window.__shell;
 if (!SH) return;
-const { $, $$, S, store, show, sheet, toast, esc, star, appSvg, gym, APP } = SH;
+const { $, $$, S, store, show, sheet, toast, esc, star, appSvg, APP } = SH;
 
 /* ---------- the career ladder ---------- */
 // lvl = shell level key, age = game rules id, kit = apparatus.js LEVELS id (apparatus locked to the age group)
@@ -35,6 +35,9 @@ const SEASONS = [
   { n: 'Olympic year', lvl: 'sen', age: 'senior', kit: 'senior', short: 'OLY',
     news: ['This is it: the Olympic year!', 'Qualify, then go for gold.', 'The whole world is watching.'],
     comps: [['British Championships', 'nat', ALL6], ['World Cup', 'world', ALL6], ['Olympic Games', 'olympic', ALL6]] },
+  { n: 'Champions League', lvl:'sen', age:'senior', kit:'senior', short:'PRO',
+    news: ['You won Olympic gold!', 'Beat seven champions.', 'Win the league, then defend your title.'],
+    comps: [['Champions League Final', 'league', ALL6]] },
 ];
 const NCOMP = SEASONS.reduce((a, s) => a + s.comps.length, 0);
 const QUAL = 4;          // top 4 go through to the next competition of the season
@@ -62,7 +65,7 @@ const TOWNS = ['Exeter', 'Plymouth', 'Truro', 'Bristol', 'Bath', 'Taunton', 'Tor
 const UKX = ['Leeds', 'Liverpool', 'Glasgow', 'Cardiff', 'Belfast', 'London', 'Manchester', 'Norwich', 'Sheffield', 'Aberdeen', 'Swansea', 'Derby'];
 const WORLD = [['Kenta', 'JPN'], ['Zhang', 'CHN'], ['Luca', 'ITA'], ['Mateo', 'ESP'], ['Lukas', 'GER'], ['Ilia', 'UKR'], ['Diego', 'BRA'], ['Jake', 'USA'], ['Hugo', 'FRA'], ['Arthur', 'NED'], ['Minho', 'KOR'], ['Oskar', 'SUI'], ['Noel', 'HUN'], ['Elias', 'TUR'], ['Yuto', 'JPN'], ['Wei', 'CHN'], ['Sam', 'CAN'], ['Tom', 'AUS']];
 const EURO = WORLD.filter(w => !['JPN', 'CHN', 'BRA', 'USA', 'KOR', 'CAN', 'AUS'].includes(w[1]));
-const RIVAL = 'Max';     // the rival who turns up every season
+
 
 /* ---------- state ---------- */
 const blank = () => ({ v: 1, mode: S.mode === 'real' ? 'real' : 'fun', season: 0, comp: 0, tries: 0, run: null, medals: { g: 0, s: 0, b: 0 }, log: [], won: false, seenNews: -1, landed: {}, stars: {}, crazy: 0 });
@@ -78,28 +81,31 @@ function rng(seed) { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 
 
 function makeField() {
   const sd = season(), [, tier, apps] = compDef();
+  const stage = stageAt(compNo());
+  const RIVAL = stage.rival;
   const r = rng(compNo() * 7919 + C.tries * 104729 + 17);
   const pick = (arr) => arr.splice(Math.floor(r() * arr.length), 1)[0];
   let names;
   if (tier === 'club') { const p = UK.filter(n => n !== RIVAL).slice(); names = Array.from({ length: FIELD - 1 }, () => [pick(p), 'Club']); }
   else if (tier === 'region') { const p = UK.filter(n => n !== RIVAL).slice(), t = TOWNS.slice(); names = Array.from({ length: FIELD - 1 }, () => [pick(p), pick(t)]); }
   else if (tier === 'nat' || tier === 'final') { const p = UK.filter(n => n !== RIVAL).slice(), t = UKX.slice(); names = Array.from({ length: FIELD - 1 }, () => [pick(p), pick(t)]); }
-  else { const p = (tier === 'intl' ? EURO : WORLD).slice(); names = Array.from({ length: FIELD - 1 }, () => pick(p)); }
-  names.splice(Math.floor(r() * 3), 0, [RIVAL, tier === 'club' ? 'Club' : tier === 'region' || tier === 'nat' || tier === 'final' ? 'Your club' : 'GBR']);
+  else { const p = (tier === 'intl' ? EURO : WORLD).filter(w=>w[0]!==RIVAL); names = Array.from({ length: FIELD - 1 }, () => pick(p)); }
+  names.splice(Math.floor(r() * 3), 0, [RIVAL, tier === 'club' ? 'Club' : tier === 'region' || tier === 'nat' || tier === 'final' ? 'Your club' : WORLD.find(w=>w[0]===RIVAL)?.[1] || 'GBR']);
   // strength: the winner reaches lead x par; the field spreads below; kinder after each failed try
   const k = compNo() / (NCOMP - 1);
-  const lead = Math.max(0.3, 0.55 + 0.4 * k - 0.05 * Math.min(C.tries, 4));   // winner's share of the way from no-skill to par
+  const lead = Math.max(0.3, 0.55 + 0.4 * k + (S.difficulty === 'easy' ? -0.09 : 0) - 0.05 * Math.min(C.tries, 4));   // winner's share of the way from no-skill to par
   return names.map(([n, from], i) => {
     const str = lead * (1 - 0.09 * i - 0.02 * r());
     const scores = {};
-    for (const a of apps) { const p = par(gmode(), sd.age, a), lo = low(gmode(), sd.age, a); scores[a] = Math.max(0, Math.round((lo + (p - lo) * Math.min(1, str * (1 + (r() - 0.5) * 0.1))) * 1000) / 1000); }
+    for (const a of apps) { const p = par(gmode(), sd.age, a), lo = low(gmode(), sd.age, a); scores[a] = Math.max(0, Math.round((lo + (p - lo) * Math.min(1, str * (1 + (r() - 0.5) * 0.1 + (n === RIVAL && a === stage.skill ? 0.08 : 0)))) * 1000) / 1000); }
     return { n, from, rival: n === RIVAL, scores };
   });
 }
 
 function startComp() {
+  C.mode = careerMode(); S.mode = C.mode;
   const [, , apps] = compDef();
-  C.run = { apps: apps.slice(), i: 0, mine: {}, field: makeField(), last: null };
+  C.run = { difficulty:S.difficulty, apps: apps.slice(), i: 0, mine: {}, field: makeField(), last: null };
   save();
 }
 
@@ -114,20 +120,19 @@ function table(run, all) {
 }
 const place = (rows) => rows.findIndex(r => r.me) + 1;
 const nth = (n) => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 20) % 10] || ['th', 'st', 'nd', 'rd'][n % 100] || 'th');
-const fmt = (v) => (season().age === 'sw2' ? v.toFixed(2) : v.toFixed(3));
+const fmt = (v,sd=season()) => (sd.age === 'sw2' ? v.toFixed(2) : v.toFixed(3));
 
 /* ---------- drawings ---------- */
 const MEDAL = { 1: ['#ffd23f', '#d99a00', 'Gold'], 2: ['#dfe5f2', '#9aa6bf', 'Silver'], 3: ['#f0a868', '#b5662b', 'Bronze'] };
 const medal = (p, sz = 64) => { const m = MEDAL[p]; if (!m) return ''; return `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}" aria-hidden="true"><path d="M20 2l12 22L44 2" fill="none" stroke="#e63946" stroke-width="7"/><circle cx="32" cy="40" r="20" fill="${m[0]}" stroke="${m[1]}" stroke-width="4"/><text x="32" y="48" text-anchor="middle" font-size="22" font-weight="700" fill="${m[1]}" font-family="Fredoka,sans-serif">${p}</text></svg>`; };
-const cup = `<svg viewBox="0 0 40 40" width="30" height="30" aria-hidden="true"><path d="M12 6h16v8a8 8 0 0 1-16 0zM20 22v6M13 34h14M15 28h10" stroke="#d99a00" stroke-width="3.5" fill="#ffd23f" stroke-linecap="round"/></svg>`;
 const ring5 = `<svg viewBox="0 0 64 30" width="64" height="30" aria-hidden="true" fill="none" stroke-width="3"><circle cx="12" cy="11" r="8" stroke="#2f7de1"/><circle cx="32" cy="11" r="8" stroke="#111"/><circle cx="52" cy="11" r="8" stroke="#e63946"/><circle cx="22" cy="19" r="8" stroke="#ffd23f"/><circle cx="42" cy="19" r="8" stroke="#38d39f"/></svg>`;
 
 /* ---------- screens ---------- */
 const scr = (id, label, inner) => { if ($('#' + id)) return; const s = document.createElement('section'); s.className = 'scr'; s.id = id; s.setAttribute('aria-label', label); s.innerHTML = inner; $('#app').append(s); };
 const backBtn = '<button class="back" aria-label="Back"><svg viewBox="0 0 30 30"><path d="M18 6l-9 9 9 9" stroke="#0d1b3d" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
-$('#career').innerHTML = `<div class="top">${backBtn}<h2>Career</h2><button class="chip cr-mchip" id="crMChip"></button><span class="chip cr-age" id="crAge"></span></div>
+$('#career').innerHTML = `<div class="top">${backBtn}<h2>Career</h2><button class="chip cr-mchip" id="crMChip" aria-label="Change difficulty"></button><span class="chip cr-age" id="crAge"></span></div>
   <div class="body cr-body" id="crBody"></div>
-  <div class="bar"><span class="chip" id="crNext"></span><button class="btn cr-gbtn" id="crGoalsBtn"></button><button class="go" id="careerGo">GO!</button></div>`;
+  <div class="bar"><span class="chip" id="crNext"></span><button class="btn cr-gbtn" id="crGoalsBtn"></button><button class="go" id="crStart">GO!</button></div>`;
 scr('comp', 'Competition', `<div class="top">${backBtn}<h2 id="cpTitle">Competition</h2><span class="chip cr-place" id="cpPlace"></span></div>
   <div class="body cr-body"><div class="cp-apps" id="cpApps"></div><div class="cp-last" id="cpLast"></div></div>
   <div class="bar"><button class="btn" id="cpTable">Scores</button><button class="go" id="cpGo">GO!</button></div>`);
@@ -137,50 +142,132 @@ scr('podium', 'Competition result', `<div class="top"><h2 id="pdTitle">Finished!
 // standings sheet and birthday sheet
 const sh = (id, inner) => { const d = document.createElement('div'); d.className = 'sheet'; d.id = id; d.innerHTML = `<div>${inner}</div>`; document.body.append(d); d.addEventListener('click', e => { if (e.target === d) sheet(id, false); }); };
 sh('crTable', `<h3 id="tbTitle">Scores</h3><div class="cr-rows" id="tbRows"></div><button class="go" data-close-cr>OK</button>`);
-sh('crNews', `<div class="cr-news-top"><span class="cr-cake" aria-hidden="true">🎂</span><h3 id="nwTitle">Happy birthday!</h3></div><div id="nwBody" class="cr-news"></div><button class="go" id="nwGo">Let's go!</button>`);
+sh('crNews', `<div class="cr-news-top"><span class="cr-cake" aria-hidden="true"></span><h3 id="nwTitle">Happy birthday!</h3></div><div id="nwBody" class="cr-news"></div><button class="go" id="nwGo">Let's go!</button>`);
 $$('[data-close-cr]').forEach(b => b.onclick = () => b.closest('.sheet').classList.remove('on'));
 $$('#career .back,#comp .back').forEach(b => b.onclick = () => { SH.setHist([]); show(b.closest('#comp') ? 'career' : 'home', false); });
 
-function seasonsStrip() {
-  const at = C ? C.season : 0;
-  return `<div class="cr-ladder" aria-label="Seasons">${SEASONS.map((s, i) => `<div class="cr-step${i < at ? ' done' : i === at ? ' now' : ''}${i === SEASONS.length - 1 ? ' oly' : ''}"><span>${i < at ? '✓' : i === SEASONS.length - 1 ? ring5 : s.short}</span><small>${s.n}</small>${C && C.stars?.[i] ? '<em class="cr-star" aria-label="Season star">⭐</em>' : ''}</div>`).join('')}</div>`;
-}
+// Keep the original (season, competition) coordinates for every saved meet.
+const STAGES = [
+  [0, 'First Day at the Gym', 'Max', 'floor'],
+  [1, 'Club Championships', 'Max', 'floor'],
+  [3, 'Local Invitational', 'Leo', 'vault'],
+  [5, 'County Championships', 'Leo', 'vault'],
+  [6, 'Regional Championships', 'Theo', 'pommel'],
+  [7, 'National Qualifiers', 'Theo', 'pommel'],
+  [8, 'National Championships', 'Kai', 'rings'],
+  [11, 'International Cup', 'Luca', 'pbars'],
+  [14, 'European Championships', 'Lukas', 'highbar'],
+  [17, 'World Championships', 'Kenta', 'pommel'],
+  [21, 'Olympic-style Games', 'Max', 'floor'],
+  [24, 'Champions League', 'Max', 'floor']
+].map(([start,name,rival,skill],i) => ({id:i+1,start,name,rival,skill}));
+const meets = SEASONS.flatMap((s,season) => s.comps.map(([name,tier,apps],comp) => ({season,comp,name,tier,apps})));
+const stageAt = n => STAGES.filter(s => s.start <= n).pop();
+const bagTier = tier => ['olympic','league','world'].includes(tier) ? 'legendary' : 'gold';
+const current = () => C ? compNo() : 0;
+const careerMode = () => S.difficulty ? (S.difficulty === 'expert' ? 'real' : 'fun') : (S.mode === 'real' ? 'real' : 'fun');
+const ico = (name,size=22) => window.icon?.(name,size) || '';
+let selected = null;
 
+function migrateChampion() {
+  // A gold medal in the former final now opens the new league.
+  if (C?.won && C.season === 7) {
+    Object.assign(C, {season:8,comp:0,tries:0,won:false,run:null});
+    save();
+  }
+}
+function recordVs(n) {
+  const bouts = (C?.log || []).filter(l => l.opponent === n);
+  const wins = bouts.filter(l => l.beat).length;
+  return bouts.length ? 'You ' + wins + '–' + (bouts.length - wins) + ' ' + n : 'First match';
+}
 function drawCareer() {
-  if (!C) {
-    $('#crAge').style.display = 'none'; $('#crMChip').style.display = 'none';
-    $('#crBody').innerHTML = `<div class="cr-intro"><div class="cr-hero">${gym(S, 'arena')}</div>
-      <div class="cr-introtxt"><b>Chase Olympic gold!</b><span>Start in Under 8. Win to move up. Each birthday brings a new challenge!</span>
-      <div class="cr-mode" id="crMode"></div></div></div>${seasonsStrip()}`;
-    $('#crNext').textContent = 'Start in Under 8'; $('#crGoalsBtn').style.display = 'none';
-    $('#careerGo').textContent = 'START';
-    drawMode();
-    return;
+  SH.setRoute?.('career');
+  migrateChampion();
+  const n = current(), stage = stageAt(n);
+  if (!selected) selected = stage.id;
+  const view = STAGES[selected-1];
+  const rival = C?.run && selected === stage.id ? C.run.field.find(f=>f.rival)?.n || stage.rival : view.rival;
+  const max = STAGES[selected]?.start || meets.length;
+  const done = !!C?.won;
+  const preview = selected !== stage.id;
+  const lockedStage = selected > stage.id;
+  const nextMeet = meets[preview ? view.start : n];
+  const cap = stage.id === 12 ? 'Defend your league title' : STAGES[stage.id].name;
+  const targetText = lockedStage ? 'Finish Stage '+(view.id-1)+' to unlock' : preview ? 'Choose a rematch' :
+    done ? 'League champion' : nextMeet.tier === 'olympic' || nextMeet.tier === 'league' ? 'Win gold' :
+    nextMeet.comp === SEASONS[nextMeet.season].comps.length-1 ? 'Finish the season' : 'Place in the top four';
+  $('#crAge').textContent = (done ? 12 : stage.id-1) + ' / 12';
+  $('#crMChip').innerHTML = C?.run ? ico('lock',17)+(C.mode === 'real' ? 'Expert' : (C.run.difficulty==='easy'?'Easy':'Normal')) : ({expert:'Expert',easy:'Easy',normal:'Normal'}[S.difficulty] || (careerMode()==='real'?'Expert':'Normal')) + ico('next',17);
+  $('#crNext').textContent = C?.run ? C.run.i + ' / ' + C.run.apps.length + ' events' : done ? 'Champion' : seasonName(n);
+  $('#crStart').textContent = preview ? 'My stage' : C?.run ? 'Resume' : done ? 'Defend title' : !C ? 'Start' : C.tries ? 'Try again' : 'Compete';
+  $('#crGoalsBtn').hidden = !C;
+  if (C) drawGoalsBtn();
+  const route = STAGES.map((s,i) => {
+    const locked = s.id > stage.id, clear = s.id < stage.id || done;
+    const cls = locked ? 'locked' : clear ? 'clear' : 'active';
+    return `<button type="button" class="cr-node ${cls}" data-stage="${s.id}" aria-label="Stage ${s.id} · ${esc(s.name)}" aria-pressed="${s.id===selected}" ${locked||clear?'':'aria-current="step"'}>
+      <span class="cr-pin">${ico(locked?'lock':clear?'check':s.id===12?'trophy':'play',20) || s.id}</span>
+      <span><small>Stage ${s.id}</small><b>${esc(s.name)}</b></span></button>`;
+  }).join('');
+  const panel = meets.slice(view.start,max).map((m,i) => {
+    const k = view.start+i;
+    const best = (C?.log || []).filter(l=>l.s===m.season && l.c===m.comp).sort((a,b)=>a.p-b.p)[0];
+    const title = k>n ? 'Locked' : k===n && C?.run ? 'Resume' : best ? nth(best.p) : 'Play';
+    const locked = k>n || (k!==n && !!C?.run);
+    return `<button class="cr-meet" data-meet="${k}" ${locked?'disabled':''}>
+       <span><b>${esc(m.name)}</b><small>${seasonName(k)} · ${m.apps.length} events</small></span>
+       ${best?.p<=3 ? medal(best.p,32) : ''}<span>${title}</span></button>`;
+  }).join('');
+  const prevScroll = $('#crRoute')?.scrollTop;
+  $('#crBody').innerHTML = `<nav id="crRoute" aria-label="Career stages">${route}</nav>
+    <section class="cr-panel"><div class="cr-banner"><div><small>Stage ${view.id}</small><h3>${esc(view.name)}</h3></div>${ico('trophy',58)}</div>
+    <div class="cr-rival">${appSvg(view.skill)}<div><b>Rival · ${esc(rival)}</b><span>Best at ${APP[view.skill].n} · ${esc(recordVs(rival))}</span></div></div>
+    <div class="cr-meets">${panel}</div>
+    <div class="cr-preview">
+      <div class="cr-eventstrip">${nextMeet.apps.map(a=>`<span>${appSvg(a)}<small>${esc(APP[a].n)}</small></span>`).join('')}</div>
+      <b>${targetText}</b>
+      ${preview || done || stage.id===12 ? '' : `<small>Up next · ${esc(cap)}</small>`}
+    </div>
+    ${C?.backTo && !preview ? '<button class="btn" id="crStopReplay">Leave rematch</button>':''}
+    ${medalRow()}</section>`;
+  $$('#crRoute [data-stage]').forEach(btn => btn.onclick = () => {
+    selected = +btn.dataset.stage;
+    drawCareer();
+    $('#crRoute [aria-pressed=true]').focus({preventScroll:true});
+  });
+  $$('.cr-meet').forEach(btn => btn.onclick = () => playMeet(+btn.dataset.meet));
+  if ($('#crStopReplay')) $('#crStopReplay').onclick = () => {
+    restoreLadder(); selected = null; save(); drawCareer();
+  };
+  const list = $('#crRoute'), target = $('#crRoute [aria-pressed=true]');
+  list.scrollTop = prevScroll || 0;
+  if (list.scrollWidth > list.clientWidth) list.scrollLeft = target.offsetLeft - (list.clientWidth-target.offsetWidth)/2;
+  if (target.offsetTop < list.scrollTop || target.offsetTop+target.offsetHeight > list.scrollTop+list.clientHeight)
+    list.scrollTop = target.offsetTop - (list.clientHeight-target.offsetHeight)/2;
+}
+const seasonName = n => SEASONS[meets[n].season].n;
+function restoreLadder() {
+  Object.assign(C,C.backTo);
+  delete C.backTo;
+  C.run = null;
+}
+function playMeet(k) {
+  if (!C) C = blank();
+  if (k > current() || (k !== current() && C.run)) return;
+  if (k < current()) {
+    C.backTo = {season:C.season,comp:C.comp,tries:C.tries,won:C.won,seenNews:C.seenNews};
+    Object.assign(C,{season:meets[k].season,comp:meets[k].comp,tries:0,won:false,seenNews:meets[k].season});
   }
-  const sd = season();
-  $('#crAge').style.display = ''; $('#crMChip').style.display = C.won ? 'none' : '';
-  $('#crAge').textContent = sd.n;
-  if (C.won) {
-    $('#crBody').innerHTML = `<div class="cr-champ">${ring5}<b>Olympic champion!</b><span>${esc(S.name)} won Olympic gold.</span>${medalRow()}</div>${seasonsStrip()}`;
-    $('#crNext').textContent = 'You did it!'; drawGoalsBtn();
-    $('#careerGo').textContent = 'NEW CAREER';
-    return;
-  }
-  const cs = sd.comps.map(([n, tier, apps], i) => `<div class="cr-comp${i < C.comp ? ' done' : i === C.comp ? ' now' : ''}${tier === 'olympic' ? ' oly' : ''}">
-      <span class="cr-dot">${i < C.comp ? (C.log.find(l => l.s === C.season && l.c === i)?.p <= 3 ? medal(C.log.find(l => l.s === C.season && l.c === i).p, 44) : '✓') : tier === 'olympic' ? ring5 : i + 1}</span>
-      <b>${esc(n)}</b><small>${apps.length} apparatus</small></div>`).join('');
-  $('#crBody').innerHTML = `<div class="cr-season"><div class="cr-comps">${cs}</div>${medalRow()}</div>${seasonsStrip()}`;
-  const run = C.run;
-  $('#crNext').textContent = run ? `${run.i} of ${run.apps.length} done` : (C.tries ? 'Have another go' : `${compDef()[2].length} apparatus`);
-  $('#careerGo').textContent = run ? 'KEEP GOING' : 'GO!';
-  drawMode(); drawGoalsBtn();
-  requestAnimationFrame(() => { $('#crBody .cr-step.now')?.scrollIntoView({ inline: 'center', block: 'nearest' }); });
+  if (!C.run) startComp();
+  selected = null;
+  show('comp');
 }
 function drawGoalsBtn() {
   const b = $('#crGoalsBtn'); b.style.display = '';
   checkStars(true);
   const si = C.season, n = goalCount(si);
-  b.innerHTML = `${C.stars?.[si] ? '⭐' : '☆'} Goals ${n}/4`;
+  b.innerHTML = `${ico('star',18)} Goals ${n}/4`;
   b.classList.toggle('all', !!C.stars?.[si]);
 }
 function medalRow() {
@@ -189,35 +276,20 @@ function medalRow() {
   return `<div class="cr-medals">${[[1, m.g], [2, m.s], [3, m.b]].map(([p, n]) => `<span>${medal(p, 34)}<b>${n}</b></span>`).join('')}</div>`;
 }
 $('#crMChip').onclick = () => {
-  if (C.run) { toast('Finish this meet first'); return; }
-  C.mode = C.mode === 'real' ? 'fun' : 'real'; save(); drawCareer(); toast(C.mode === 'real' ? 'Real: harder, like a real competition' : 'Fun: easier controls');
+  if (C?.run) { toast('Finish this meet to change difficulty.'); return; }
+  window.Hub.difficulty();
 };
-function drawMode() {
-  const mc = $('#crMChip'); if (C) mc.innerHTML = `${C.mode === 'real' ? 'Real' : 'Fun'} <span aria-hidden="true">⇄</span>`;
-  const box = $('#crMode'); if (!box) return;
-  const mode = C ? C.mode : (S.mode === 'real' ? 'real' : 'fun');
-  const locked = C && C.run;
-  box.innerHTML = [['fun', 'Fun', 'Easier'], ['real', 'Real', 'Harder']].map(([k, n, d]) => `<button class="cr-mb${mode === k ? ' sel' : ''}" data-k="${k}"${locked ? ' disabled' : ''}><b>${n}</b><small>${d}</small></button>`).join('');
-  $$('#crMode .cr-mb').forEach(b => b.onclick = () => {
-    if (!C) { S.mode = b.dataset.k; SH.saveS(); drawCareer(); return; }
-    if (C.run) { toast('Finish this meet first'); return; }
-    C.mode = b.dataset.k; save(); drawCareer();
-  });
-}
-
 $('#crGoalsBtn').onclick = () => openGoals();
-$('#careerGo').onclick = () => {
-  if (!C || C.won) { C = blank(); save(); news(true); return; }
-  if (C.seenNews !== C.season) { news(); return; }
-  if (!C.run) startComp();
-  drawComp(); show('comp');
+$('#crStart').onclick = () => {
+  if (selected !== stageAt(current()).id) { selected = null; drawCareer(); return; }
+  playMeet(current());
 };
 
 /* season start news */
 function news(first) {
   const sd = season();
-  $('#nwTitle').textContent = first ? 'Your first meet awaits!' : C.season === SEASONS.length - 1 ? 'Olympic year!' : 'Happy birthday!';
-  $('.cr-cake').textContent = first ? '🤸' : C.season === SEASONS.length - 1 ? '🏅' : '🎂';
+  $('#nwTitle').textContent = first ? 'Your first meet awaits!' : C.season === 8 ? 'Champions League!' : C.season === 7 ? 'Olympic year!' : 'Level up!';
+  $('.cr-cake').innerHTML = ico('medal',46);
   $('#nwBody').innerHTML = `<div class="cr-newage"><span class="chip">${esc(sd.n)}</span></div><ul>${sd.news.map(t => `<li>${esc(t)}</li>`).join('')}</ul><div class="cr-newsk"><b>New skills to learn:</b> ${GOALS[C.season].skills.map(k => esc(k.n)).join(' and ')}</div>`;
   sheet('crNews');
 }
@@ -227,6 +299,7 @@ $('#nwGo').onclick = () => { C.seenNews = C.season; save(); sheet('crNews', fals
 function drawComp() {
   const run = C.run; if (!run) { show('career', false); return; }
   $('#cpTitle').textContent = compDef()[0];
+  const opponent = run.field.find(f=>f.rival);
   $('#cpApps').innerHTML = run.apps.map((a, i) => {
     const v = run.mine[a];
     return `<div class="cp-app${v != null ? ' done' : i === run.i ? ' now' : ''}">${appSvg(a)}<b>${APP[a].n}</b><span>${v != null ? fmt(v) : i === run.i ? 'Next' : ''}</span></div>`;
@@ -236,34 +309,42 @@ function drawComp() {
   $('#cpPlace').textContent = started ? `You're ${nth(p)}` : '';
   const l = run.last;
   if (l) {
-    const pp = par(gmode(), season().age, l.a), n = Math.max(1, Math.min(5, Math.round(5 * l.v / pp - 0.4)));
-    $('#cpLast').innerHTML = `<div class="cp-pop"><span class="lbl">${APP[l.a].n}</span><b>${fmt(l.v)}</b><div class="stars">${[1, 2, 3, 4, 5].map(i => star(i <= n)).join('')}</div></div>`;
+    const pp = par(gmode(), season().age, l.a), n = Math.max(0, Math.min(5, Math.round(5 * l.v / pp - 0.4)));
+    $('#cpLast').innerHTML = `<div class="cp-pop"><span class="lbl">${APP[l.a].n}</span><b>${fmt(l.v)}</b>${l.reward ? `<span class="cr-prize">+${l.reward.xp} XP · +${l.reward.coins} coins</span>` : ''}<div class="stars">${[1, 2, 3, 4, 5].map(i => star(i <= n)).join('')}</div></div>`;
   } else {
-    $('#cpLast').innerHTML = `<div class="cp-pop cp-hint"><b>${run.apps.length} apparatus.</b><span>Your scores add up. Finish in the top ${QUAL} to go through${C.comp === season().comps.length - 1 ? ', or win a medal' : ''}!</span></div>`;
+    const rule = ['olympic','league'].includes(compDef()[1]) ? 'Win gold to take the title!' : C.comp === season().comps.length-1 ? 'Finish to reach the next season.' : 'Top four go through!';
+    $('#cpLast').innerHTML = `<div class="cp-pop cp-hint"><b>${rule}</b><span>All ${run.apps.length} scores count.</span></div>`;
+  }
+  if (opponent) {
+    const next = run.apps[run.i];
+    const diff = rows[place(rows)-1].t - rows.find(r=>r.rival).t;
+    const gap = Math.abs(diff)<.0005 ? 'Level' : 'You’re '+fmt(Math.abs(diff))+(diff>0?' ahead':' behind');
+    $('#cpLast .cp-pop').insertAdjacentHTML('beforeend',`<div class="cr-duel"><b>${esc(opponent.n)}</b> · ${started?gap:esc(recordVs(opponent.n))}${next?`<small>Beat ${fmt(opponent.scores[next])} on ${APP[next].n}</small>`:''}</div>`);
   }
   $('#cpGo').innerHTML = run.i < run.apps.length ? `GO! <small>${APP[run.apps[run.i]].n}</small>` : 'RESULTS';
 }
 $('#cpGo').onclick = () => {
-  const run = C.run;
+  const run = C?.run; if (!run) return;
   if (run.i >= run.apps.length) { finishComp(); return; }
+  S.mode = C.mode;
   const a = run.apps[run.i], sd = season();
-  SH.setRun({ app: a, mode: gmode(), age: sd.age, appLevel: sd.kit, career: true, banner: `${compDef()[0]} · ${run.i + 1} of ${run.apps.length}` });
+  SH.setRun({ app: a, difficulty:run.difficulty || (C.mode==='real'?'expert':'easy'), mode: gmode(), age: sd.age, appLevel: sd.kit, career: true, banner: `${compDef()[0]} · ${run.i + 1} of ${run.apps.length}` });
   SH.startGame();
 };
 $('#cpTable').onclick = () => { showTable(table(C.run), compDef()[0]); };
 function showTable(rows, title) {
   $('#tbTitle').textContent = title;
-  $('#tbRows').innerHTML = rows.map((r, i) => `<div class="${r.me ? 'me' : ''}"><i>${i + 1}</i><span class="nm">${esc(r.n)}<small>${esc(r.from)}</small></span><b>${fmt(r.t)}</b></div>`).join('');
+  $('#tbRows').innerHTML = rows.map((r, i) => `<div class="${r.me ? 'me' : r.rival ? 'is-rival' : ''}"><i>${i + 1}</i><span class="nm">${esc(r.n)}<small>${r.rival ? 'Rival · ' : ''}${esc(r.from)}</small></span><b>${fmt(r.t)}</b></div>`).join('');
   sheet('crTable');
 }
 
 /* a routine finished in the game */
 function onResult(m) {
   if (practice) { endPractice(); return true; }
-  const run = C && C.run; if (!run) return false;
+  const run = C && C.run; if (!run || run.i >= run.apps.length) return false;
   const a = run.apps[run.i];
   run.mine[a] = Math.round((+m.final || 0) * 1000) / 1000;
-  run.last = { a, v: run.mine[a] };
+  run.last = { a, v: run.mine[a], reward:m.reward && {xp:+m.reward.xp || 0, coins:+m.reward.coins || 0} };
   run.i++;
   save();
   SH.setRun(null);
@@ -278,30 +359,46 @@ function onQuit() { if (practice) { endPractice(); return; }
 function finishComp() {
   const run = C.run, rows = table(run, true), p = place(rows), sd = season(), [name, tier] = compDef();
   const lastOfSeason = C.comp === sd.comps.length - 1, olympic = tier === 'olympic';
-  const through = olympic ? p === 1 : lastOfSeason || p <= QUAL;
+  const league = tier === 'league', replay = !!C.backTo;
+  const through = (olympic || league) ? p === 1 : lastOfSeason || p <= QUAL;
+  const stage = stageAt(current());
+  const tierReward = bagTier(tier);
   C.log.push({ s: C.season, c: C.comp, p, t: Math.round(rows[p - 1].t * 1000) / 1000 });
   if (p === 1) C.medals.g++; else if (p === 2) C.medals.s++; else if (p === 3) C.medals.b++;
   const rival = rows.find(r => r.rival);
   const beatRival = rows.indexOf(rival) > p - 1;
+  Object.assign(C.log[C.log.length-1], {opponent:rival?.n,beat:beatRival});
   let msg, next;
-  if (olympic && p === 1) { msg = 'OLYMPIC CHAMPION!'; C.won = true; C.run = null; }
+  if (replay) {
+    msg = p === 1 ? 'Gold on the rematch!' : 'Rematch complete!';
+    restoreLadder();
+  }
+  else if (league) {
+    msg = p === 1 ? (C.won ? 'Title defended!' : 'Champions League winner!') : 'Try again for the league title.';
+    if (p === 1) { C.won = true; C.tries = 0; } else C.tries++;
+    C.run = null;
+  }
+  else if (olympic && p === 1) { msg = 'Olympic gold! League unlocked.'; C.season++; C.comp = 0; C.tries = 0; C.run = null; next = 'season'; }
   else if (olympic) { msg = p <= 3 ? `An Olympic ${MEDAL[p][2].toLowerCase()} medal! Go again for gold?` : 'So close! Go for gold again.'; C.tries++; C.run = null; }
   else if (!through) { msg = `You needed top ${QUAL} to go through. Have another go!`; C.tries++; C.run = null; }
   else if (lastOfSeason) { msg = C.season + 1 < SEASONS.length ? `Season done! Next: ${SEASONS[C.season + 1].n}.` : ''; C.season++; C.comp = 0; C.tries = 0; C.run = null; next = 'season'; }
   else { msg = `Through to the ${sd.comps[C.comp + 1][0]}!`; C.comp++; C.tries = 0; C.run = null; next = 'comp'; }
+  const unlocked = !replay && stageAt(current()).id !== stage.id;
+  if (unlocked && !olympic) msg = stageAt(current()).name + ' unlocked!';
   save();
+  if (p === 1) window.Journey?.win?.(stage.id, tierReward);
   $('#pdTitle').textContent = name;
   const top = rows.slice(0, 5); if (p > 5) top.push(rows[p - 1]);
-  $('#pdBody').innerHTML = `<div class="pd-main${C.won ? ' gold' : ''}">${C.won ? `<div class="cr-confetti" aria-hidden="true">${Array.from({length:24},(_,i)=>`<i style="left:${(i*41)%100}%;animation-delay:-${(i*0.37)%2.6}s"></i>`).join('')}</div>` : ''}
-      <div class="pd-place">${p <= 3 ? medal(p, 96) : `<span class="pd-num">${nth(p)}</span>`}<b>${p <= 3 ? MEDAL[p][2] + '!' : nth(p) + ' place'}</b><span class="pd-tot">${fmt(rows[p - 1].t)}</span></div>
-      <div class="pd-msg">${C.won ? ring5 : ''}<b>${esc(msg)}</b>${rival && !rival.me ? `<span>${beatRival ? `You beat your rival ${RIVAL}!` : `${RIVAL} beat you this time.`}</span>` : ''}</div></div>
-    <div class="cr-rows pd-rows">${top.map(r => `<div class="${r.me ? 'me' : ''}"><i>${rows.indexOf(r) + 1}</i><span class="nm">${esc(r.n)}<small>${esc(r.from)}</small></span><b>${fmt(r.t)}</b></div>`).join('')}</div>`;
-  $('#pdBar').innerHTML = C.won ? `<button class="btn" id="pdHome">Home</button><button class="go" id="pdNext">YAY!</button>`
+  $('#pdBody').innerHTML = `<div class="pd-main${p === 1 ? ' gold' : ''}">${p === 1 ? `<div class="cr-confetti" aria-hidden="true">${Array.from({length:24},(_,i)=>`<i style="left:${(i*41)%100}%;animation-delay:-${(i*0.37)%2.6}s"></i>`).join('')}</div>` : ''}
+      <div class="pd-place">${p <= 3 ? medal(p, 96) : `<span class="pd-num">${nth(p)}</span>`}<b>${p <= 3 ? MEDAL[p][2] + '!' : nth(p) + ' place'}</b><span class="pd-tot">${fmt(rows[p - 1].t,sd)}</span></div>
+      <div class="pd-msg">${olympic && p===1 ? ring5 : ''}<b>${esc(msg)}</b>${p===1?`<span class="cr-prize-bag">${ico('bag',24)} ${tierReward==='gold'?'Gold bag':'Legendary bag'}</span>`:''}${rival && !rival.me ? `<span>${beatRival ? `You beat your rival ${esc(rival.n)}!` : `${esc(rival.n)} beat you this time.`}</span>` : ''}</div></div>
+    <div class="cr-rows pd-rows">${top.map(r => `<div class="${r.me ? 'me' : r.rival ? 'is-rival' : ''}"><i>${rows.indexOf(r) + 1}</i><span class="nm">${esc(r.n)}<small>${r.rival ? 'Rival · ' : ''}${esc(r.from)}</small></span><b>${fmt(r.t,sd)}</b></div>`).join('')}</div>`;
+  $('#pdBar').innerHTML = C.won || replay || unlocked ? `<button class="btn" id="pdHome">Home</button><button class="go" id="pdNext">Career map</button>`
     : next ? `<button class="btn" id="pdHome">Home</button><button class="go" id="pdNext">NEXT</button>`
     : `<button class="btn" id="pdHome">Home</button><button class="go" id="pdNext">TRY AGAIN</button>`;
   $('#pdHome').onclick = () => { SH.setHist([]); show('home', false); };
   $('#pdNext').onclick = () => {
-    if (C.won) { SH.setHist(['home']); show('career', false); return; }
+    if (C.won || replay || unlocked) { SH.setHist(['home']); show('career', false); return; }
     if (next === 'season') { SH.setHist(['home']); show('career', false); news(); return; }
     startComp(); drawComp(); SH.setHist(['home', 'career']); show('comp', false);
   };
@@ -309,7 +406,7 @@ function finishComp() {
 }
 
 // grown-up reset also clears the career
-$('#yesReset')?.addEventListener('click', () => { C = null; try { localStorage.removeItem('gymui-career'); } catch (e) {} });
+$('#yesReset')?.addEventListener('click', () => { C = null; selected = null; try { localStorage.removeItem('gymui-career'); } catch (e) {} });
 
 /* ---------- season goals (round 2): a medal, 2 new skills, 1 Crazy or Endless challenge ----------
    Skills count when the game posts gym:landed clean (any mode, Career, practice or free play; never Lab or party).
@@ -324,6 +421,7 @@ const GOALS = [
   { skills: [SKILL('Tkatchev', 'highbar', /tkatchev/i), SKILL('Front lever', 'rings', /front lever/i)], bonus: ['crazy', CRAZY_T[2]] },
   { skills: [SKILL('Iron cross', 'rings', /cross/i), SKILL('Tsukahara layout', 'vault', /tsukahara (layout|full)/i)], bonus: ['endless', 500] },
   { skills: [SKILL('5 flairs on the horse', 'pommel', /5 flairs/i), SKILL('Tsukahara full', 'vault', /tsukahara full/i)], bonus: ['crazy', CRAZY_T[3]] },
+  { skills: [SKILL('Full twist', 'floor', /full twist/i), SKILL('Iron cross', 'rings', /iron cross/i)], bonus: ['endless', 600] },
 ];
 const endlessBest = () => { try { return +localStorage.getItem('fs-endless-best') || 0; } catch (e) { return 0; } };
 const crazyBest = () => { let b = (C && C.crazy) || 0; const B = store.get('best', {}); for (const a in B) b = Math.max(b, +B[a]?.crazy || 0); return b; };
@@ -343,7 +441,7 @@ function checkStars(silent) {
   if (!C) return;
   C.stars = C.stars || {};
   for (let si = 0; si <= Math.min(C.season, SEASONS.length - 1); si++) {
-    if (!C.stars[si] && goals(si).every(g => g.done)) { C.stars[si] = 1; save(); if (!silent) toast(`Season star for ${SEASONS[si].n}! ⭐`); }
+    if (!C.stars[si] && goals(si).every(g => g.done)) { C.stars[si] = 1; save(); if (!silent) toast(`Season star for ${SEASONS[si].n}!`); }
   }
 }
 const ICON = {
@@ -356,11 +454,11 @@ $$('#crGoals [data-close-cr]').forEach(b => b.onclick = () => b.closest('.sheet'
 function openGoals() {
   checkStars(true);
   const si = C.season, list = goals(si);
-  $('#glTitle').textContent = `${SEASONS[si].n} goals ${'⭐'.repeat(C.stars?.[si] ? 1 : 0)}`;
+  $('#glTitle').textContent = `${SEASONS[si].n} goals`;
   $('#glRows').innerHTML = list.map((g, i) => `<div class="cr-goal${g.done ? ' done' : ''}"><span class="gi">${g.k === 'skill' ? appSvg(g.app) : ICON[g.k]()}</span>
     <span class="gt"><b>${esc(g.n)}</b>${g.prog && !g.done ? `<small>${esc(g.prog)}</small>` : g.k === 'skill' && !g.done ? `<small>${APP[g.app].n} · in a competition or practice</small>` : ''}</span>
-    ${g.done ? '<span class="gd" aria-label="Done">✓</span>' : g.k === 'medal' ? '' : `<button class="btn gtry" data-i="${i}">${g.k === 'endless' ? 'Play' : 'Try'}</button>`}</div>`).join('')
-    + `<p class="lbl cr-goalnote">${C.stars?.[si] ? 'Season star earned!' : 'Complete all 4 for a season star ⭐'}</p>`;
+    ${g.done ? '<span class="gd" aria-label="Done">Done</span>' : g.k === 'medal' ? '' : `<button class="btn gtry" data-i="${i}">${g.k === 'endless' ? 'Play' : 'Try'}</button>`}</div>`).join('')
+    + `<p class="lbl cr-goalnote">${C.stars?.[si] ? 'Season star earned!' : 'Complete all 4 for a season star'}</p>`;
   $$('#glRows .gtry').forEach(b => b.onclick = () => tryGoal(list[+b.dataset.i]));
   sheet('crGoals');
 }
@@ -371,7 +469,7 @@ function tryGoal(g) {
   const sd = season();
   practice = true;
   if (g.k === 'crazy') SH.setRun({ app: 'floor', mode: 'crazy', age: sd.age, appLevel: sd.kit, play: 'routine', practice: true, banner: 'Crazy challenge' });
-  else SH.setRun({ app: g.app, mode: 'arcade', age: sd.age, appLevel: sd.kit, play: 'free', practice: true, banner: `Practice: ${g.sk.n}` });
+  else SH.setRun({ app: g.app, mode: careerMode()==='real'?'realistic':'arcade', age: sd.age, appLevel: sd.kit, play: 'free', practice: true, banner: `Practice: ${g.sk.n}` });
   SH.startGame();
 }
 function endPractice() { practice = false; SH.setRun(null); SH.setHist(['home']); show('career', false); setTimeout(() => { checkStars(); drawCareer(); }, 50); }
@@ -384,20 +482,21 @@ addEventListener('message', ev => {
     if (!(C.landed ||= {})[k]) {
       C.landed[k] = 1; save();
       const g = goals().find(x => x.k === 'skill' && x.sk.re.test(k));
-      if (g) toast(`Goal done: ${g.sk.n}! ✓`);
+      if (g) toast(`Goal done: ${g.sk.n}!`);
     }
   } else if (m.type === 'gym:result' && m.modeKey === 'crazy') {
     const v = +m.final || 0; if (v > (C.crazy || 0)) { C.crazy = v; save(); }
   }
 });
 
-SH.draw.career = drawCareer;
+SH.draw.career = () => { selected = null; drawCareer(); };
 SH.draw.comp = drawComp;
 // test hook: rival scores per apparatus for any competition (career thread input test)
 function fieldFor(si, ci, mode) {
   const keep = C; C = { ...blank(), season: si, comp: ci, mode: mode === 'realistic' || mode === 'real' ? 'real' : 'fun' };
   try { return { apps: compDef()[2], age: season().age, kit: season().kit, name: compDef()[0], field: makeField() }; } finally { C = keep; }
 }
-window.Career = { _par: par, _low: low, fieldFor, onResult, onQuit, active: () => !!(C && C.run), get state() { return C; }, SEASONS, setPar: (m, a, app, v) => { ((PAR_APP[m] ||= {})[a] ||= {})[app] = v; } };
+window.Career = { STAGES, openMap: () => { selected=null; show('career'); }, _par: par, _low: low, fieldFor, onResult, onQuit, active: () => !!(C && C.run), get state() { return C; }, SEASONS, setPar: (m, a, app, v) => { ((PAR_APP[m] ||= {})[a] ||= {})[app] = v; } };
+migrateChampion();
 if ($('#career').classList.contains('on')) drawCareer();
 })();

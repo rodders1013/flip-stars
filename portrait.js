@@ -75,10 +75,15 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
     comic: { hemi: [0xffffff, 0x8aa0d0, 1.5], key: [0xffffff, 2.2], fill: [0xffffff, 0.4], rim: [0xffffff, 0.6] },
     neon: { hemi: [0x9a8cff, 0x140630, 0.8], key: [0xffffff, 1.4], fill: [0xff3df2, 0.5], rim: [0x29f3ff, 3.0] },
   };
+  function withGear(kit) {
+    let gear;
+    try { gear = JSON.parse(localStorage.getItem('gymui-journey'))?.equipped; } catch {}
+    return { ...kit, gear: kit.gear || gear };
+  }
   function dress(S, kit, look) {
-    const k = JSON.stringify([kit.skin, kit.top, kit.shorts, kit.hair, kit.hs, kit.design, look]);
+    const k = JSON.stringify([kit.skin, kit.top, kit.shorts, kit.hair, kit.hs, kit.design, kit.gear, look]);
     if (k === S.kitKey) return; S.kitKey = k;
-    S.view.setLook?.(look);
+    S.view.setLook?.(look); S.view.setGear?.(kit.gear);
     const neon = look === 'neon';
     S.view.setColors({ skin: hex(kit.skin), top: neon ? 0xff2bd6 : hex(kit.top), shorts: neon ? 0x2b1a8a : hex(kit.shorts), hair: hex(kit.hair), sock: neon ? 0x29f3ff : 0xf4f4f4 });
     S.view.setHair?.(kit.hs || 'short'); S.view.setDesign?.(kit.design || 'classic');
@@ -118,8 +123,9 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
     return (still = { r, S: makeScene() });
   }
   function picture(kit, o = {}) {
+    kit = withGear(kit);
     const look = o.look || 'arena', w = o.w || 300, h = o.h || 420, pose = o.pose || 'victory', fr = o.frame || 'full';
-    const key = JSON.stringify([kit.skin, kit.top, kit.shorts, kit.hair, kit.hs, kit.design, look, w, h, pose, fr, o.yaw, o.face]);
+    const key = JSON.stringify([kit.skin, kit.top, kit.shorts, kit.hair, kit.hs, kit.design, kit.gear, look, w, h, pose, fr, o.yaw, o.face]);
     if (cache.has(key)) return cache.get(key);
     try {
       const { r, S } = stillR();
@@ -155,7 +161,7 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
     for (const n of [...el.children]) if (n !== R.r.domElement) n.remove();   // the old drawing, if any
     if (R.r.domElement.parentNode !== el) el.appendChild(R.r.domElement);
     if (R.el !== el) { R.el = el; R.clock = 0; R.yaw = o.yaw ?? 0.3; R.target = null; }
-    R.kit = kit; R.opts = o;
+    R.kit = withGear(kit); R.opts = o;
     if (o.restart) R.clock = 0;
     if (!R.raf) R.raf = requestAnimationFrame(tick);
   }

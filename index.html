@@ -312,36 +312,71 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 <style>/* build thread: six home tiles, two rows on narrow phones */@media (max-width:480px) and (orientation:portrait){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}</style>
 <link rel="stylesheet" href="polish.css"><!-- polish thread -->
 <link rel="stylesheet" href="tutorial.css"><link rel="stylesheet" href="lab.css"><link rel="stylesheet" href="daily.css"><link rel="stylesheet" href="party.css"><!-- menus thread -->
+<link rel="stylesheet" href="hub.css">
+<link rel="stylesheet" href="gear.css">
+<link rel="stylesheet" href="mastery.css">
+<link rel="stylesheet" href="gym.css">
+<script src="icons.js"></script>
+<script src="journey.js"></script>
 </head>
 <body>
 <div id="app">
 
 <!-- HOME -->
 <section class="scr" id="home" aria-label="Home">
-  <div class="stage"><div class="spot"></div><div class="pod"><div id="homeGym"></div><div class="plinth" id="plinthName">Albert</div></div></div>
-  <div class="side">
-    <h1 class="logo">Flip Stars</h1>
-    <div class="me">
-      <button class="face" id="faceBtn" aria-label="Change my gymnast"></button>
-      <div style="flex:1"><b id="meName">Albert</b><span class="lbl">Tap to change your look</span></div>
-      <button class="chip" id="ageChip" style="background:var(--sun);color:var(--ink)">Level 2</button>
+  <header class="hubBar">
+   <button id="faceBtn" aria-label="Change my look"></button>
+   <button id="profile" data-hub="stats"><b id="meName"></b><span id="xpText"></span><i class="xpTrack"><i></i></i></button>
+   <button id="wallet" data-hub="gear" aria-label="Coins and gear"></button>
+   <button data-hub="difficulty" id="diffHome"></button>
+   <button class="cog" data-go="options" data-icon="settings" aria-label="Settings"></button>
+  </header>
+  <div id="homeMain">
+    <div class="arena">
+      <div id="gymScene"></div>
+      <div id="homeGym"></div>
+      <button id="gymTag" data-hub="gym"></button>
+      <button id="bagTag" data-hub="bags"></button>
     </div>
-    <button class="go" id="playBtn">PLAY</button>
-    <div class="tiles">
-      <button class="tile" data-go="career"><svg viewBox="0 0 40 40"><path d="M6 34h28M10 34V22h6v12M17 34V14h6v20M24 34V6h6v28" stroke="#1747c9" stroke-width="3.5" fill="none" stroke-linejoin="round"/></svg>Career</button>
-      <button class="tile" id="buildTile" onclick="location.href='build.html'"><svg viewBox="0 0 40 40"><rect x="5" y="26" width="30" height="9" rx="3" fill="#2f6bff"/><rect x="5" y="16" width="19" height="9" rx="3" fill="#ff5a6a"/><rect x="5" y="6" width="10" height="9" rx="3" fill="#ffd23f"/><path d="M29 22V8M27 8h6" stroke="#0d1b3d" stroke-width="3" stroke-linecap="round"/></svg>Build</button><!-- build thread -->
-      <button class="tile" data-go="skills"><svg viewBox="0 0 40 40"><rect x="5" y="7" width="30" height="26" rx="5" fill="#ff5a5f"/><path d="M17 14l9 6-9 6z" fill="#fff"/></svg>Skills</button>
-      <button class="tile" data-go="trophies"><svg viewBox="0 0 40 40"><path d="M12 6h16v8a8 8 0 0 1-16 0zM20 22v6M13 34h14M15 28h10" stroke="#d99a00" stroke-width="3.5" fill="#ffd23f" stroke-linecap="round"/></svg>Trophies</button>
-      <button class="tile" id="endlessTile" onclick="location.href='build.html#endless'"><svg viewBox="0 0 40 40"><path d="M20 20c-3-4-5.5-6-8.5-6a6 6 0 0 0 0 12c3 0 5.5-2 8.5-6s5.5-6 8.5-6a6 6 0 0 1 0 12c-3 0-5.5-2-8.5-6z" stroke="#38b07f" stroke-width="4" fill="none" stroke-linejoin="round"/></svg>Endless</button><!-- menus thread: Learn moved to Options > How to play -->
-      <button class="tile" data-go="options"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="6" fill="none" stroke="#0d1b3d" stroke-width="3.5"/><path d="M20 4v6M20 30v6M4 20h6M30 20h6M8.7 8.7l4.2 4.2M27.1 27.1l4.2 4.2M8.7 31.3l4.2-4.2M27.1 12.9l4.2-4.2" stroke="#0d1b3d" stroke-width="3.5" stroke-linecap="round"/></svg>Options</button>
+    <div class="actions">
+      <h1 class="wordmark">Flip <em>Stars</em></h1>
+      <button class="hubAction heroAction" id="careerGo" data-hub="career"></button>
+      <div class="duo">
+        <button class="hubAction trainAction" id="playBtn"></button>
+        <button class="hubAction arcadeAction" data-hub="arcade"></button>
+      </div>
+      <button class="questAction" id="questsBtn" data-hub="events"></button>
     </div>
   </div>
+  <nav class="dock" aria-label="My progress">
+    <button data-hub="stats" data-icon="gymnast">Gymnast</button>
+    <button data-hub="gear" data-icon="gear">Gear</button>
+    <button data-hub="gym" data-icon="gym">My gym</button>
+    <button data-hub="trophies" data-icon="trophy">Trophies</button>
+  </nav>
 </section>
+<section class="scr" id="arcade" aria-label="Arcade">
+  <div class="top"><button class="back" aria-label="Back"></button><h2>Arcade</h2></div>
+  <div class="body arcadeGrid" id="games"></div>
+</section>
+<section class="scr" id="events" aria-label="Events">
+  <div class="top"><button class="back" aria-label="Back"></button><h2>Challenges</h2><button id="evtGear" data-hub="bags"></button></div>
+  <div class="body" id="eventFeed"></div>
+</section>
+<div class="sheet" id="difficulty"><div><h3>How do you want to play?</h3>
+  <div id="difficulties"></div>
+  <button class="btn" data-close>Done</button>
+</div></div>
 
 <!-- PICK -->
 <section class="scr" id="pick" aria-label="Pick apparatus">
-  <div class="top"><button class="back" aria-label="Back"></button><h2>Pick your event</h2><button id="tourCount" aria-label="All-around stars"></button></div>
-  <div class="modes" id="modes"></div>
+  <div class="top"><button class="back" aria-label="Back"></button><h2 id="pickTitle">Training</h2><button id="pickDiff" data-hub="difficulty"></button><button id="tourCount" aria-label="All-around stars"></button></div>
+  <div id="modes">
+    <button id="ageChip"></button>
+    <button data-hub="skills" data-icon="skills">Skills</button>
+    <button data-hub="builder" data-icon="build">Builder</button>
+    <button data-hub="first" id="quickFlip" data-icon="play">First flip</button>
+  </div>
   <div class="body"><div class="apps" id="apps"></div></div>
   <div class="bar"><div class="playkind" id="playKind" role="group" aria-label="How to play"><button data-p="routine">Routine</button><button data-p="free">Free play</button></div><button id="labBtn" aria-label="Lab: change gravity and more"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><path d="M7.5 15h9" stroke="currentColor" stroke-width="2"/></svg><span>Lab</span></button><span class="chip" id="pickSum">Floor · Fun</span><button class="go" id="goBtn">GO!</button></div>
 </section>
@@ -407,7 +442,7 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 <!-- TROPHIES -->
 <section class="scr" id="trophies" aria-label="Trophies">
   <div class="top"><button class="back" aria-label="Back"></button><h2>Trophies</h2>
-    <div class="tabs" id="trTabs"><button class="tab" data-t="arcade">Fun</button><button class="tab sel" data-t="realistic">Real</button><button class="tab" data-t="crazy">Crazy</button></div></div>
+    <div class="tabs" id="trTabs"><button class="tab" data-t="arcade">Easy</button><button class="tab" data-t="normal">Normal</button><button class="tab sel" data-t="realistic">Expert</button><button class="tab" data-t="crazy">Crazy</button></div></div>
   <div class="body">
     <div class="boards" id="pbs"></div>
     <p class="lbl" id="trNote"></p>
@@ -484,6 +519,10 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const store={get(k,d){try{const v=localStorage.getItem('gymui-'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('gymui-'+k,JSON.stringify(v))}catch(e){}}};
 
 const S=Object.assign({name:'Albert',skin:'#e0ac69',hair:'#3b2412',hs:'short',top:'#e63946',pants:'#ffffff',mode:'fun',app:'floor',level:'l2',look:'comic',auto:true,full:false,seen:false},store.get('s',{}));
+if(!['easy','normal','expert'].includes(S.difficulty))S.difficulty=S.mode==='real'?'expert':'easy';
+const baseMode=()=>S.difficulty==='expert'?'real':'fun';
+S.mode=baseMode();
+let route='training', intro=false;
 if(S.name==='Alex')S.name='Albert'; /* old default name */
 const save=()=>store.set('s',S);
 
@@ -541,6 +580,7 @@ let hist=[];
 const DRAW={}; /* career thread: extra screens register draw functions here */
 function show(id,push=true){
   const cur=$('.scr.on');
+  if(id==='home'){route='training';S.mode=baseMode();intro=false;}
   if(cur&&cur.id===id)return;
   if(push&&cur)hist.push(cur.id);
   $$('.scr').forEach(s=>s.classList.toggle('on',s.id===id));
@@ -564,15 +604,11 @@ function drawHome(){
   if(window.GP){GP.live($('#homeGym'),S,{look:'arena',anim:'idle',pad:1.16});$('#faceBtn').innerHTML=GP.img(S,{frame:'face',w:200,h:200})} /* gymnast look thread */
   else{$('#homeGym').innerHTML=gym(S,'arena');
   $('#faceBtn').innerHTML=gym(S,'arena').replace('viewBox="0 0 100 160"','viewBox="30 14 40 40"');}
-  $('#meName').textContent=S.name;$('#plinthName').textContent=S.name;
+  $('#meName').textContent=S.name;
   $('#ageChip').textContent=lv().n;
-  $('#playBtn').innerHTML=`PLAY`;
-  try{window.__daily?.home()}catch(e){} /* menus thread: daily challenge */
+  window.Hub?.refresh();
 }
-/* menus thread: a brand-new player's first PLAY goes straight into the game: Fun floor, one tap = a back flip, then Free Play */
-let firstRun=!store.get('ff',false)&&!Object.keys(store.get('best',{})).length;
-if(firstRun)setTimeout(()=>{try{ensureFrame()}catch(e){}},0);
-$('#playBtn').onclick=()=>{if(firstRun){RUN=null;startGame();return}show('pick')};
+$('#playBtn').onclick=()=>Hub.pick('training');
 $('#faceBtn').onclick=()=>show('my-gymnast');
 $('#ageChip').onclick=()=>show('age');
 
@@ -581,13 +617,19 @@ const AVAIL={floor:true,vault:true,highbar:true,pbars:true,rings:true,pommel:tru
 const APPID={floor:'floor',pommel:'pommel',rings:'rings',vault:'vault',pbars:'pbars',highbar:'hbar'};
 if(!AVAIL[S.app])S.app='floor';
 function drawPick(){
+  if(route==='weekly')route='training';
+  if(route==='training'||route==='party')S.mode=baseMode();
+  $('#goBtn').textContent=route==='party'?'Players':'GO!';
+
   $('#tourCount').hidden=S.play==='free';
-  $('#tourCount').textContent=starCount()===18?'★ Champion!':'★ '+starCount()+' / 18';
-  $('#modes').innerHTML=MODES.map(m=>`<button class="mode${S.mode===m.k?' sel':''}" data-m="${m.k}">${ico[m.k]}<div><b>${m.n}</b><span>${m.d}</span></div></button>`).join('');
-  $('#apps').innerHTML=Object.keys(APP).map(k=>`<button class="app${S.app===k?' sel':''}${AVAIL[k]?'':' soon'}" data-a="${k}">${appSvg(k)}<b>${APP[k].n}</b>${S.play==='free'?'':`<span class="eventStars" aria-label="${card()[k]||0} stars">${'★'.repeat(card()[k]||0)}${'☆'.repeat(3-(card()[k]||0))}</span>`}${AVAIL[k]?'':'<span class="soonTag">Soon</span>'}</button>`).join('');
-  $$('#modes .mode').forEach(b=>b.onclick=()=>{S.mode=b.dataset.m;save();drawPick()});
+  $('#tourCount').innerHTML=icon('star',18)+(starCount()===18?'Champion!':starCount()+' / 18');
+  $('#pickTitle').textContent={training:'Training',party:'Friends',lab:'Playground',crazy:'Crazy',weekly:'Weekly cup'}[route]||'Training';
+  $('#pick').dataset.route=route;
+  $('#pickDiff').textContent=S.difficulty;
+  $('#ageChip').textContent=lv().n;
+  $('#apps').innerHTML=Object.keys(APP).map(k=>`<button class="app${S.app===k?' sel':''}${AVAIL[k]?'':' soon'}" data-a="${k}">${appSvg(k)}<b>${APP[k].n}</b>${S.play==='free'?'':`<span class="eventStars" aria-label="${card()[k]||0} stars">${icon('star',14).repeat(card()[k]||0)}${icon('empty',14).repeat(3-(card()[k]||0))}</span>`}${AVAIL[k]?'':'<span class="soonTag">Soon</span>'}</button>`).join('');
   $$('#apps .app').forEach(b=>b.onclick=()=>{const k=b.dataset.a;if(!AVAIL[k]){toast(APP[k].n+' is coming soon!');return}S.app=k;save();drawPick()});
-  $('#pickSum').textContent=`${APP[S.app].n} · ${MODES.find(m=>m.k===S.mode).n}`;
+  $('#pickSum').textContent=APP[S.app].n;
   /* menus thread: Routine or Free play; Lab only in Fun and Crazy */
   $$('#playKind button').forEach(b=>{b.classList.toggle('sel',(S.play||'routine')===b.dataset.p);b.onclick=()=>{S.play=b.dataset.p;save();drawPick()}});
   {const lb=$('#labBtn');if(lb){lb.style.display=(!window.__lab?.ready||S.mode==='real')?'none':'';lb.onclick=()=>window.__lab?.open()}}
@@ -596,7 +638,7 @@ function drawPick(){
    sb.style.display=S.app==='floor'?'none':'';sb.onclick=()=>openTweak(S.app);
    sb.innerHTML=`<svg viewBox="0 0 24 24"><path d="M4 20V8M10 20V4M16 20v-9M22 20H2" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><span>Size: ${tw[S.app]==null?'Auto':['Small','Medium','Full'][tw[S.app]]}</span>`;sb.setAttribute('aria-label','Apparatus size')}
 }
-$('#goBtn').onclick=()=>startGame();
+$('#goBtn').onclick=()=>route==='party'?$('#partyBtn').click():startGame();
 
 /* tweak equipment */
 const TW={floor:['Small','Medium','Full size'],pommel:['Small','Medium','Full size'],rings:['Small','Medium','Full size'],vault:['Small','Medium','Full size'],pbars:['Small','Medium','Full size'],highbar:['Small','Medium','Full size']}; /* menus thread: maps to embed cfg.size small/medium/full */
@@ -623,15 +665,20 @@ function cfg(){const c={mode:MODE_MAP[S.mode],age:AGE_MAP[S.level]||'sw2',look:S
   /* menus thread: Lab sandbox, Fun and Crazy only, never Real or Career */
   c.play=RUN?(RUN.play||'routine'):(S.play||'routine'); /* career thread: practice runs can be free play */
   if(!RUN&&tw[S.app]!=null)c.size=TWK[tw[S.app]]; /* menus thread: apparatus size (Career always uses its own) */
-  if(firstRun&&!RUN)Object.assign(c,{first:true,play:'free',apparatus:'floor',mode:'arcade'});
+  if(intro&&!RUN)Object.assign(c,{first:true,play:'free',apparatus:'floor',mode:'arcade'});
   {const pp=!RUN&&window.__party?.cur();if(pp)c.kit.top=hex(pp.col)} /* menus thread: party, each player's own colour */
-  labRun=!RUN&&!firstRun&&!window.__party?.on()&&S.mode!=='real'&&!!window.__lab?.active();if(labRun)c.sandbox=window.__lab.values();
+  c.difficulty=RUN?.difficulty||S.difficulty;
+  c.competition=!!(RUN&&!RUN.practice)||route==='weekly'||!!window.__party?.on();
+  if(route==='weekly'){delete c.size;c.banner='Weekly cup';}
+  labRun=!RUN&&route==='lab';if(labRun)c.sandbox=window.__lab.values();
   return c}
 let labRun=false;
 function startGame(){
+  if(!RUN&&route!=='crazy'&&route!=='lab')S.mode=baseMode();
+
   hist=RUN?['home','career']:['home','pick'];show('play',false);
   $('#play').classList.remove('ready');
-  $('#ldT').textContent='Warming up…';$('#ldS').textContent='Getting the '+(firstRun&&!RUN?'floor':APP[RUN?RUN.app:S.app].n.toLowerCase())+' ready';
+  $('#ldT').textContent='Warming up…';$('#ldS').textContent='Getting the '+(intro&&!RUN?'floor':APP[RUN?RUN.app:S.app].n.toLowerCase())+' ready';
   ensureFrame();
   clearTimeout(loadT);loadT=setTimeout(()=>{if(!ready)$('#ldS').textContent='Still warming up! Your first game can take a minute.'},12000);
   if(ready)launch();else pending=true;
@@ -642,14 +689,24 @@ function launch(){
   pending=false;
   const e=E();
   if(!e){$('#ldT').textContent='Oops';$('#ldS').textContent='Couldn’t start the game. Go back and try again.';return}
-  try{e.start(cfg());if(firstRun){firstRun=false;store.set('ff',true)}$('#play').classList.add('ready');frame.focus()}catch(err){$('#ldT').textContent='Oops';$('#ldS').textContent='The game did not start: '+err.message}
+  try{e.start(cfg());intro=false;store.set('ff',true);$('#play').classList.add('ready');frame.focus()}catch(err){$('#ldT').textContent='Oops';$('#ldS').textContent='The game did not start: '+err.message}
 }
 addEventListener('message',ev=>{
   if(!frame||ev.source!==frame.contentWindow||!ev.data||typeof ev.data!=='object')return;
   const m=ev.data;
   if(m.type==='gym:ready'){ready=true;if(pending)launch()}
   else if(m.type==='gym:pause')sheet('pause');
-  else if(m.type==='gym:result'){if(RUN&&window.Career){E()?.pause?.();window.Career.onResult(m);return}if(window.__party?.on()){E()?.pause?.();window.__party.onResult(m);return} /* menus thread: party */lastRes=m;saveBest(m);bankStars(m);show('results',false)}
+  else if(m.type==='gym:result'){
+    if(window.__party?.on()){E()?.pause?.();window.__party.onResult(m);return}
+    if(!RUN){saveBest(m);bankStars(m);}
+    window.__daily?.process(m);
+    const tour=!RUN&&!m.free&&m.gain&&starCount(scoreMode(m))===18?cardKey(scoreMode(m)):null;
+    Journey.record(m,{competition:!!(RUN&&!RUN.practice)||route==='weekly',weekly:route==='weekly'&&!RUN,tour});
+    if(RUN&&m.reward?.bags.length)toast('Gym bag earned!');
+    if(RUN&&window.Career){E()?.pause?.();window.Career.onResult(m);return}
+    lastRes=m;show('results',false);
+    document.dispatchEvent(new CustomEvent('journey-result',{detail:m}));
+  }
   else if(m.type==='gym:menu'){E()?.hideSheet?.();if(RUN&&window.Career){E()?.pause?.();window.Career.onQuit();return}if(window.__party?.on()){E()?.pause?.();window.__party.onQuit();return} /* menus thread: party */show('results',false)}
 });
 $('#ldBack').onclick=()=>{pending=false;if(RUN&&window.Career){window.Career.onQuit();return}if(window.__party?.on()){window.__party.onQuit();return} /* menus thread: party */show('pick',false)};
@@ -662,7 +719,11 @@ function drawPlay(){}
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const BEST=store.get('best',{});
 function resApp(r){const a=Object.keys(APPID).find(k=>APPID[k]===r.apparatus);return a||S.app}
-function saveBest(r){if(labRun||r.sandbox){r.lab=true;r.mine=false;r.best=false;return}const a=resApp(r),k=(r.free?'free-':'')+(r.modeKey||MODE_MAP[S.mode]);BEST[a]=BEST[a]||{};const v=+r.final||0;r.mine=v>(BEST[a][k]||0);if(r.mine){BEST[a][k]=v;store.set('best',BEST)}}
+function scoreMode(r={}){
+  const key=r.modeKey||MODE_MAP[S.mode];
+  return key==='arcade'&&(r.difficulty||S.difficulty)==='normal'?'normal':key;
+}
+function saveBest(r){if(labRun||r.sandbox){r.lab=true;r.mine=false;r.best=false;return}const a=resApp(r),k=(r.free?'free-':'')+scoreMode(r);BEST[a]=BEST[a]||{};const v=+r.final||0;r.mine=v>(BEST[a][k]||0);if(r.mine){BEST[a][k]=v;store.set('best',BEST)}}
 /* menus thread: 1 to 3 stars and one tip (research report rec 3) */
 function resStarsN(r){
   if(r.invalid || !(r.final>0))return 0;
@@ -671,7 +732,7 @@ function resStarsN(r){
   return neat>=9?3:neat>=7?2:1;
 }
 const medals=store.get('allAround',{});
-const cardKey=(mode=MODE_MAP[S.mode])=>S.level+'-'+mode;
+const cardKey=(mode=scoreMode())=>S.level+'-'+mode;
 const card=(mode)=>medals[cardKey(mode)]||{};
 function starCount(mode){
   return Object.keys(APP).reduce((sum,k)=>sum+(card(mode)[k]||0),0);
@@ -681,7 +742,7 @@ function openTour(){
   const next=keys.reduce((a,b)=>(best[a]||0)<=(best[b]||0)?a:b);
   const won=starCount()===18;
   $('#tourHeading').textContent=won?'All-around champion!':'All-around · '+starCount()+' / 18';
-  $('#tourList').innerHTML=keys.map(k=>`<div>${APP[k].n} <b>${'★'.repeat(best[k]||0)}${'☆'.repeat(3-(best[k]||0))}</b></div>`).join('');
+  $('#tourList').innerHTML=keys.map(k=>`<div>${APP[k].n} <b>${icon('star',16).repeat(best[k]||0)}${icon('empty',16).repeat(3-(best[k]||0))}</b></div>`).join('');
   $('#tourGoal').textContent=won?'Your Champion kit is ready!':'Score 9+ for both form and total. Earn 3 stars on all six events for the Champion kit!';
   $('#tourNext').textContent=won?'Wear Champion':'Play '+APP[next].n;
   $('#tourNext').onclick=()=>{
@@ -694,7 +755,7 @@ function openTour(){
 $('#tourCount').onclick=openTour;
 function bankStars(r){
   if(r.free||r.lab||r.sandbox||r.invalid||!r.final)return;
-  const k=cardKey(r.modeKey),a=resApp(r),stars=resStarsN(r);
+  const k=cardKey(scoreMode(r)),a=resApp(r),stars=resStarsN(r);
   const best=medals[k]||(medals[k]={});
   r.gain=Math.max(0,stars-(best[a]||0));
   if(r.gain){best[a]=stars;store.set('allAround',medals)}
@@ -749,7 +810,7 @@ function scoreLine(r){
   const base='Skills '+fmt(r.d)+' + Form '+fmt(r.e)+(n?' − '+fmt(n):'')+(r.bonus?' + '+fmt(r.bonus):'');
   return r.hype?'('+base+') × '+fmt(r.hype)+' + '+fmt(r.wow):base;
 }
-function drawRes(){drawRes0();try{window.__daily?.res(lastRes)}catch(e){}} /* menus thread: daily challenge line */
+function drawRes(){drawRes0();try{window.__daily?.res(lastRes)}catch(e){} window.Hub?.result(lastRes)} /* menus thread: daily challenge line */
 function drawRes0(){
   $('#tourSheet').classList.remove('on');
   const toastBox=$('#toast');
@@ -760,10 +821,10 @@ function drawRes0(){
   $('#resTitle').textContent=APP[resApp(r)].n+(r.free?' free play!':r.invalid?' · No score':' complete');
   $('#tourResult')?.remove();
   if(!r.free&&!r.lab){
-    const n=starCount(r.modeKey), badge=document.createElement('button');
+    const n=starCount(scoreMode(r)), badge=document.createElement('button');
     badge.onclick=openTour; badge.setAttribute('aria-label','All-around stars');
     badge.id='tourResult';
-    badge.innerHTML=n===18?'★ Champion!':(r.gain?'<strong>+'+r.gain+'</strong>':'')+'★ '+n+' / 18';
+    badge.innerHTML=n===18?icon('star',18)+'Champion!':(r.gain?'<strong>+'+r.gain+'</strong>':'')+icon('star',18)+n+' / 18';
     $('#resTitle').after(badge);
     if(n===18 && r.gain)$('#resTitle').textContent='Champion kit unlocked!';
   }
@@ -788,7 +849,7 @@ function drawRes0(){
 }
 $('#againBtn').onclick=()=>{show('play',false);$('#play').classList.add('ready');E()?.restart()};
 $('#resHome').onclick=()=>{hist=[];show('home',false)};
-$('#resChange').onclick=()=>{hist=['home'];show('pick',false)};
+$('#resChange').onclick=()=>{hist=['home'];show(route==='weekly'?'events':'pick',false)};
 
 /* ---------- gymnast maker ---------- */
 const MK={
@@ -860,7 +921,7 @@ function openSkill([n,d,how,v]){
 }
 $('#slow').onclick=()=>$('#demo').classList.toggle('slow');
 $('#spin').onclick=()=>{if(window.GP)return GP.spin(); /* gymnast look thread */const s=$('#demo svg');s.style.scale=s.style.scale==='-1 1'?'1 1':'-1 1'};
-$('#tryBtn').onclick=()=>{sheet('skill',false);S.app=skApp;save();startGame()};
+$('#tryBtn').onclick=()=>{sheet('skill',false);Hub.train(skApp)};
 
 /* ---------- trophies ---------- */
 let trT='realistic';
@@ -893,10 +954,13 @@ $('#yesReset').onclick=()=>{sheet('confirm',false);try{for(const k of Object.key
 
 /* career thread: what career.js needs from the shell */
 window.__shell={$,$$,S,store,show,sheet,toast,esc,star,appSvg,gym,APP,draw:DRAW,saveS:save,startGame,setRun:r=>{RUN=r},setHist:h=>{hist=h}};
-Object.assign(window.__shell,{E,ensureFrame}); /* polish thread */
+Object.assign(window.__shell,{E,ensureFrame,drawHome,drawPick,scoreMode,route:()=>route,
+  setRoute:r=>{route=r;RUN=null;S.mode=r==='crazy'?'crazy':r==='lab'?'fun':baseMode();},
+  firstFlip:()=>{intro=true;startGame();}
+}); /* polish thread */
 Object.assign(window.__shell,{resStarsN,isLab:()=>labRun}); /* menus thread */
 /* boot */
-const valid=['home','pick','my-gymnast','age','skills','trophies','career','options'];
+const valid=['home','arcade','events','pick','my-gymnast','age','skills','trophies','career','options'];
 const start=valid.includes(location.hash.slice(1))?location.hash.slice(1):'home';
 show(start,false);
 if(start!=='home')hist=['home'];
@@ -922,7 +986,8 @@ try {
   if (on) { const id = on.id; on.classList.remove('on'); window.__shell?.show ? window.__shell.show(id, false) : document.dispatchEvent(new CustomEvent('gp-ready', { detail: id })); }
 } catch (e) { console.warn('3D gymnast pictures off:', e); }
 </script>
-<script src="designs.js"></script><!-- gymnast look thread: leotard designs to unlock -->
+<script src="designs.js"></script>
+<script src="gym.js"></script><script src="gear.js"></script><script src="mastery.js"></script><script src="hub.js"></script><!-- gymnast look thread: leotard designs to unlock -->
 <script>/* release build: offline cache + update */
 if('serviceWorker' in navigator&&location.protocol!=='file:'){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(r=>{r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){const t=document.getElementById('toast');if(t){t.textContent='Update ready! Play it next time.';t.classList.add('on');setTimeout(()=>t.classList.remove('on'),4000)}}})})}).catch(()=>{})})}
 </script>

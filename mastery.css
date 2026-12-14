@@ -1,0 +1,76 @@
+#mastery{width:100%;height:100%;max-width:none;max-height:none;inset:0;position:fixed;background:radial-gradient(100% 90% at 45% 0,#326afa,#11378e 69%,#07194d);padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));margin:0;border:none;color:white;overflow:hidden}
+#mastery .ms-shell{height:100%;display:flex;flex-direction:column;gap:12px;max-width:850px;margin:auto}
+#mastery header,#mastery nav,#mastery footer,#mastery .ms-goal,#mastery button{display:flex;align-items:center;gap:10px}
+#mastery button{justify-content:center;font-weight:600;min-height:44px;border-radius:18px;line-height:1.1}
+#mastery button:active{transform:translateY(2px)}
+#mastery header button,#mastery footer button{color:#102359;background:#fff;box-shadow:0 4px #b8cbed;padding:0 17px}
+#mastery header button{width:48px;height:48px;border-radius:50%;padding:0}
+#mastery h2{font-size:clamp(23px,5vw,35px)}
+#mastery header strong{margin-left:auto;border-radius:20px;color:#ffe54b;background:#092063;padding:6px 12px;white-space:nowrap}
+#mastery nav{gap:4px;background:#0b2769;padding:4px;border-radius:21px}
+#mastery nav button{flex:1;font-size:clamp(14px,3.8vw,18px)}
+#mastery nav button[aria-pressed=true],#mastery footer .ms-primary{background:#ffda43;color:#0c2456}
+#mastery .ms-body{flex:1;overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:4px 4px 12px}
+#mastery h3,#mastery p{text-align:center;margin:16px auto}
+#mastery h3{font-size:clamp(22px,4.5vw,30px)}
+#mastery p{font-size:16px;max-width:36ch}
+#mastery .ms-attributes,#mastery .ms-extra{display:grid;grid-template-columns:repeat(2,1fr);gap:15px}
+#mastery .ms-stat{display:flex;gap:14px;align-items:center;background:white;color:#081a52;border-radius:20px;padding:18px 16px;box-shadow:0 4px #b7d1ff}
+#mastery .ms-stat div{flex:1}
+#mastery .ms-stat b{display:flex;align-items:baseline;text-transform:capitalize;font-size:21px;line-height:1}
+#mastery .ms-stat span{margin-left:auto;font-size:15px;color:#1747c9}
+#mastery .ms-stat small{display:block;line-height:1.2;color:#27447b;font-size:15px}
+#mastery progress{appearance:none;display:block;border:none;height:11px;background:#dae6ff;border-radius:9px;overflow:hidden;margin:8px 0;width:100%}
+#mastery progress::-webkit-progress-bar{background:#dae6ff}
+#mastery progress::-webkit-progress-value{background:linear-gradient(90deg,#0e91ff,#07c694);border-radius:9px}
+#mastery progress::-moz-progress-bar{background:#07c694}
+#mastery .ms-events{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+#mastery .ms-events button{flex-direction:column;font-size:clamp(12px,2.8vw,16px);padding:6px 1px;border-radius:16px;color:#132b62;background:#ebf4ff;gap:2px}
+#mastery .ms-events button[aria-pressed=true]{background:#ffdb40;box-shadow:0 4px #f1900d}
+#mastery .ms-events svg{width:100%;height:clamp(24px,6vw,52px)}
+#mastery .ms-goal{font-weight:600;font-size:clamp(14px,3.8vw,18px);margin:16px auto 12px;justify-content:center}
+#mastery .ms-goal b{background:#092061;color:#ffdc40;padding:3px 10px;border-radius:16px;white-space:nowrap}
+#mastery .ms-track{position:relative;isolation:isolate}
+#mastery .ms-track:before{content:'';position:absolute;background:#82b5ff;width:6px;left:calc(50% - 3px);top:30px;bottom:30px;z-index:-1}
+#mastery .ms-branch{display:flex;justify-content:center;position:relative;gap:20px;margin:0 auto 19px;max-width:580px}
+#mastery .ms-branch:before{content:'';height:6px;position:absolute;background:#82b5ff;left:25%;right:25%;top:calc(50% - 3px);z-index:-1}
+#mastery .ms-node{width:calc(50% - 10px);padding:10px 12px;background:white;color:#0e2450;box-shadow:0 4px #9dbdf1;text-align:left;justify-content:flex-start;min-height:66px}
+#mastery .ms-node[aria-pressed=true]{background:#fff6cd;box-shadow:inset 0 0 0 3px #ffda43,0 4px #eea114}
+#mastery .ms-node span{display:grid;place-items:center;background:#e0edff;border-radius:50%;width:36px;height:36px;flex:none}
+#mastery .ms-node small{display:block;font-size:14px;color:#284c89;margin-top:3px}
+#mastery .ms-tier1 span{background:#ffcea0}
+#mastery .ms-tier2 span{background:#bcc8e1}
+#mastery .ms-tier3 span{background:#ffe056}
+#mastery .ms-tier4 span{background:#8df5fc}
+#mastery .ms-extra .ms-node{width:auto}
+#mastery footer{background:#0a2260;border-radius:22px;padding:12px 14px 16px;justify-content:center}
+#mastery .ms-tip{flex:1;font-size:16px;display:flex;flex-direction:column;line-height:1.2}
+#mastery .ms-tip b{color:#ffda43}
+#mastery footer .ms-primary{box-shadow:0 4px #ee9e15;font-size:19px}
+@media(max-width:570px){
+ #mastery .ms-attributes{grid-template-columns:1fr;gap:11px}
+ #mastery .ms-stat{padding:11px 12px;gap:10px}
+ #mastery .ms-events{grid-template-columns:repeat(3,1fr)}
+ #mastery .ms-events button{flex-direction:row;font-size:13px}
+ #mastery .ms-events svg{width:30px}
+ #mastery .ms-branch{gap:10px}
+ #mastery .ms-node{width:calc(50% - 5px);padding:8px;gap:5px;font-size:15px}
+ #mastery .ms-node small{font-size:13px}
+ #mastery .ms-node span{width:27px;height:27px}
+ #mastery footer{flex-wrap:wrap;padding:10px 10px 14px}
+ #mastery footer button{padding:0 12px}
+ #mastery .ms-tip{flex:1 0 100%;text-align:center}
+ #mastery footer .ms-primary{font-size:17px;flex:1}
+}
+@media(max-height:490px) and (min-width:571px){
+ #mastery .ms-shell{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr auto;gap:6px 12px}
+ #mastery header{gap:6px}
+ #mastery header h2{font-size:20px}
+ #mastery header button{width:44px;height:44px}
+ #mastery header strong{font-size:14px}
+ #mastery .ms-body,#mastery footer{grid-column:1/-1}
+ #mastery .ms-events button{flex-direction:row;font-size:13px}
+ #mastery .ms-events svg{width:30px}
+ #mastery footer{padding:6px 12px 10px}
+ #mastery .ms-tip{font-size:14px}
+}

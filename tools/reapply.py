@@ -7,7 +7,7 @@ from cache import update
 
 HERE=Path(__file__).resolve().parent
 BASE='a03a32623d44b99dcdca78e5c60756439ba3eca0'
-GAME='8c8d0e33574e3c5f66ba5e7bb3600206ca6542da'
+GAME='9bbbdd4a64808f494060c407f73f218d81597e4e'
 
 def changes():
     # The downloadable kit ships the same diff for use without Git history.

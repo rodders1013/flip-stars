@@ -1,0 +1,69 @@
+#gearBook{background:radial-gradient(100% 90% at 50% -12%,#388dff,#194cc8 54%,#0a2364);color:white;position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;margin:0;padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));overflow:hidden}
+#gearBook::backdrop{background:#081a52}
+.gbShell{max-width:1000px;height:100%;margin:auto;display:flex;flex-direction:column;gap:12px}
+.gbShell header,.gbShell header b,.gbShell nav,.gbShell .gbFilter,.gbShell .gbFilter span,.gbShell .gbBack,.gbShell .gbGo,.gbCard span,.gbShell label{display:flex;gap:8px;align-items:center;justify-content:center}
+.gbShell header,.gbShell .gbFilter{justify-content:space-between}
+.gbShell header b,.gbShell nav,.gbFilter label{border-radius:26px;background:#081e64;padding:8px 12px}
+.gbShell .gbBack{background:white;width:46px;height:46px;box-shadow:0 4px #a8caff;border-radius:50%}
+.gbShell nav{padding:4px}
+.gbShell nav button{flex:1;min-height:44px;border-radius:25px;font-weight:600}
+.gbShell .selected,.gbShell .gbGo,.gbBags .gbCard span{background:#ffd543;color:#102555}
+.gbFilter select{background:white;color:#102555;padding:4px 6px;font:inherit;border-radius:15px;border:0;font-weight:600}
+.gbFilter label{padding:5px 5px 5px 13px}
+.gbFilter span{font-size:14px}
+.gbBody,.gbShell article,.gbReveal{overflow:auto;overscroll-behavior:contain;flex:1;min-height:0;text-align:center;padding:4px 4px 14px}
+.gbGrid,.gbBags,.gbChoice{display:grid;grid-template-columns:repeat(auto-fill,minmax(139px,1fr));gap:16px 12px}
+.gbCard{display:flex;align-items:center;flex-direction:column;background:white;border-radius:22px;padding:8px 6px;color:#122556;box-shadow:0 6px #9cb8ff;font-weight:600;position:relative;border:3px solid white}
+.gbCard:active,.gbShell .gbGo:active{transform:translateY(3px);box-shadow:none}
+.gbCard.worn{border-color:#ffd543;box-shadow:0 6px #d79800}
+.gbCard b{font-size:17px;line-height:1.1;margin-top:6px}
+.gbCard small{font-size:14px;color:#49608e;margin-bottom:6px}
+.gbCard span{margin-top:auto;background:#e9efff;font-size:15px;min-height:30px;border-radius:16px;min-width:78%;padding:3px 7px;gap:4px;line-height:1.1}
+.gbCard.worn span{background:#abf6dd}
+.gbArt{display:grid;place-items:center;background:linear-gradient(145deg,#eeeaff,#b5dbff);width:100%;border-radius:14px}
+.gbArt svg{width:min(100%,104px);height:90px;filter:drop-shadow(0 4px 0 #11439a40)}
+.gbCard.locked .gbArt svg{filter:brightness(.2) sepia(.8) hue-rotate(155deg) opacity(.65)}
+.gbShell article,.gbReveal,.gbEmpty{display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:16px}
+.gbEmpty{margin:auto;padding-top:min(7vh,40px);gap:10px}
+.gbShell .gbHero,.gbBurst{display:grid;place-items:center;border-radius:50%;background:repeating-conic-gradient(#ffffff20 0deg 16deg,transparent 16deg 30deg);width:min(38vh,68vw,310px);aspect-ratio:1;flex:none}
+.gbHero svg{width:80%;filter:drop-shadow(0 9px #121b6944);animation:gbPop .42s ease-out}
+.gbShell article small{color:#ffe571;font-weight:600;font-size:19px}
+.gbShell article h2{margin-top:6px;font-size:clamp(26px,5vw,40px)}
+.gbShell p{margin:8px 0 16px}
+.gbShell .gbGo{font-size:23px;font-weight:700;min-height:58px;min-width:210px;border-radius:30px;box-shadow:0 6px #d79800;margin:0 auto 8px;padding:8px 24px}
+.gbGo:disabled{background:#d3ddfa;box-shadow:none}
+.gbBags{display:flex;flex-wrap:wrap;justify-content:center}
+.gbBags .gbCard{min-width:140px;gap:10px;padding:14px}
+.gbBurst{width:min(125px,25vh);animation:gbPop .54s ease-out}
+.gbChoice{width:min(100%,600px);grid-template-columns:repeat(auto-fit,minmax(min(27vw,156px),1fr))}
+.gbChoice .gbCard{animation:gbPop .38s .34s backwards ease-out}
+.gbChoice .gbCard:nth-child(2){animation-delay:.48s}
+.gbChoice .gbCard:nth-child(3){animation-delay:.62s}
+.gbChoice .gbCard span{background:#ffd543}
+@keyframes gbPop{0%{transform:scale(.3) rotate(-9deg);opacity:0}65%{transform:scale(1.08) rotate(3deg)}100%{transform:scale(1)}}
+.gbFx{position:fixed;pointer-events:none;z-index:50;left:50%;top:35%}
+.gbFx i{position:absolute;opacity:0;background:currentColor;padding:4px;line-height:0;border-radius:50%}
+@media(max-width:520px){
+ .gbGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .gbFilter span{font-size:12px}
+ .gbFilter label{font-size:14px}
+ .gbShell header h2{font-size:22px}
+ .gbChoice{gap:8px;grid-template-columns:repeat(auto-fit,minmax(26%,1fr))}
+ .gbChoice .gbCard{padding:4px 2px;border-radius:16px}
+ .gbChoice b{font-size:14px}
+ .gbChoice .gbArt svg{height:64px}
+ .gbChoice small{font-size:12px}
+}
+@media(max-height:500px){
+ .gbShell{gap:6px}
+ .gbShell article,.gbReveal{flex-direction:row}
+ .gbShell .gbHero{width:27vw}
+ .gbShell nav button{min-height:36px}
+ .gbCard .gbArt svg{height:56px}
+ .gbShell header h2{font-size:22px}
+ .gbShell .gbBack{width:38px;height:38px}
+ .gbCard b{font-size:15px}
+ .gbShell .gbFilter label{font-size:14px;padding-block:3px}
+ .gbShell .gbBody{padding-top:0}
+}
+@media(prefers-reduced-motion:reduce){#gearBook *{animation:none}}

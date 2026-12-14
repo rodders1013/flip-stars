@@ -21,7 +21,7 @@
     const C = cards(), k = appOf(app) + '|' + key(name);
     const c = C[k] || { n: 0, name: String(name), app: appOf(app) };
     c.n++; C[k] = c; put('cards', C);
-    if (c.n === 3) SH().toast(`Gold card: ${c.name}!`);
+    if (c.n === 3) SH().toast(`Gallery card: ${c.name}!`);
     daily.onLand(appOf(app), name);
     return c;
   }
@@ -56,7 +56,7 @@
   function pick(n, li) {
     const L = LVL[li], h = hash(n * 7 + li + 1), apps = Object.keys(NAMES);
     const kinds = L.stars ? ['stars', 'land', 'combo'] : ['any', 'land', 'combo'];
-    const k = kinds[(hash(n) + li) % 3], app = apps[(h >>> 4) % apps.length]; // the three levels always get three different kinds
+    const k = kinds[((hash(n) >>> 0) + li) % 3], app = apps[(h >>> 4) % apps.length]; // the three levels always get three different kinds
     if (k === 'stars') return { k, app, need: L.stars, txt: `Get ${L.stars} stars on ${NAMES[app]}`, play: 'routine' };
     if (k === 'any') return { k, app, need: 1, txt: `Finish a routine on ${NAMES[app]}`, play: 'routine' };
     if (k === 'land') { const nm = L.land[(h >>> 8) % L.land.length]; return { k, app: 'floor', name: nm, need: 3, txt: `Land 3 ${plural(nm.toLowerCase())}`, play: 'free' }; }
@@ -93,7 +93,7 @@
         if (x.done) continue; const c = x.c;
         if (c.k === 'stars' && app === c.app && !r.free) progress(D, x, resStars(r) >= c.need ? c.need : x.prog);
         else if (c.k === 'combo' && r.free) progress(D, x, +r.bestCombo || 0);
-        else if (c.k === 'any' && app === c.app && !r.free) progress(D, x, 1);
+        else if (c.k === 'any' && app === c.app && !r.free && !r.invalid) progress(D, x, 1);
       }
     },
   };
@@ -108,15 +108,15 @@
     const D = cur(), k = nDone(D), all = k === 3;
     const dots = D.list.map(x => `<i class="${x.done ? 'on' : ''}" style="--c:${COL[x.lvl]}"></i>`).join('');
     b.classList.toggle('done', all);
-    b.innerHTML = `<span class="di">${all ? '✓' : '★'}</span><span class="dt"><small>Today's challenges</small>${all ? `All done! ${D.streak > 1 ? `🔥 ${D.streak} days in a row` : 'More tomorrow!'}` : `${k} of 3 done`}</span><span class="dd">${dots}</span><span class="dg">▶</span>`;
+    b.innerHTML = `<span class="di">${all ? window.icon('check',23) : window.icon('star',23)}</span><span class="dt"><small>Today's challenges</small>${all ? `All done! ${D.streak > 1 ? `${window.icon('fire',18)} ${D.streak} days in a row` : 'More tomorrow!'}` : `${k} of 3 done`}</span><span class="dd">${dots}</span><span class="dg">${window.icon('play',18)}</span>`;
     b.setAttribute('aria-label', `Today's challenges: ${k} of 3 done`);
   }
   function openSheet() {
     let sh = document.getElementById('dailySheet');
     if (!sh) { sh = document.createElement('div'); sh.className = 'sheet'; sh.id = 'dailySheet'; document.body.append(sh); sh.onclick = e => { if (e.target === sh) SH().sheet('dailySheet', false); }; }
     const D = cur(), esc = SH().esc;
-    sh.innerHTML = `<div class="dbox"><h3>Today's challenges</h3>${D.list.map((x, i) => `<button class="dch ${x.lvl}${x.done ? ' done' : ''}" data-i="${i}" style="--c:${COL[x.lvl]}"><span class="dl">${LVL[i].n}</span><span class="dt">${esc(x.c.txt)}</span><span class="dp">${x.done ? '✓' : x.c.need > 1 ? `${x.prog}/${x.c.need}` : '▶'}</span></button>`).join('')}
-      ${D.streak > 1 ? `<p class="lbl" style="text-align:center">🔥 ${D.streak} days in a row</p>` : ''}<button class="btn" id="dClose">Back</button></div>`;
+    sh.innerHTML = `<div class="dbox"><h3>Today's challenges</h3>${D.list.map((x, i) => `<button class="dch ${x.lvl}${x.done ? ' done' : ''}" data-i="${i}" style="--c:${COL[x.lvl]}"><span class="dl">${LVL[i].n}</span><span class="dt">${esc(x.c.txt)}</span><span class="dp">${x.done ? window.icon('check',20) : x.c.need > 1 ? `${x.prog}/${x.c.need}` : window.icon('play',18)}</span></button>`).join('')}
+      ${D.streak > 1 ? `<p class="lbl" style="text-align:center">${window.icon('fire',18)} ${D.streak} days in a row</p>` : ''}<button class="btn" id="dClose">Back</button></div>`;
     sh.querySelectorAll('.dch').forEach(b => b.onclick = () => go(+b.dataset.i));
     sh.querySelector('#dClose').onclick = () => SH().sheet('dailySheet', false);
     SH().sheet('dailySheet');
@@ -136,7 +136,7 @@
     if (just.length) {
       just.forEach(x => delete x.just); put('daily', D);
       const nm = just.map(x => LVL.find(l => l.k === x.lvl).n).join(' and ');
-      side.insertAdjacentHTML('afterbegin', `<div class="info dailyRes done"><span><b>${nm} challenge done!</b> ${nDone(D) === 3 ? 'Clean sweep! ' : ''}${D.streak > 1 ? `🔥 ${D.streak} days in a row.` : ''}</span></div>`);
+      side.insertAdjacentHTML('afterbegin', `<div class="info dailyRes done"><span><b>${nm} challenge done!</b> ${nDone(D) === 3 ? 'Clean sweep! ' : ''}${D.streak > 1 ? `${window.icon('fire',18)} ${D.streak} days in a row.` : ''}</span></div>`);
       return;
     }
     const x = D.list.find(x => !x.done && x.c.need > 1 && x.prog > 0);
@@ -156,18 +156,18 @@
       if (c.app !== app || seen.has(k)) continue;
       const b = document.createElement('button'); b.className = 'sk mine';
       b.innerHTML = `<span class="tag" style="background:#d6e6ff">Your move</span><b>${SH().esc(c.name)}</b>`;
-      b.onclick = () => SH().toast(c.n >= 3 ? `${c.name}: gold card!` : `${c.name}: land it ${3 - c.n} more time${3 - c.n > 1 ? 's' : ''} for gold`);
+      b.onclick = () => SH().toast(c.n >= 3 ? `${c.name}: card complete!` : `${c.name}: land it ${3 - c.n} more time${3 - c.n > 1 ? 's' : ''} for your card`);
       paint(b, c.n); if (c.n >= 3) gold++; grid.append(b);
     }
-    const cnt = document.getElementById('skCount'); if (cnt && gold) cnt.textContent += ` · ${gold} gold`;
+    const cnt = document.getElementById('skCount'); if (cnt && gold) cnt.textContent += ` · ${gold} collected`;
   }
   function paint(b, n) {
     b.classList.toggle('gold', n >= 3); b.querySelector('.cardP')?.remove();
     if (n <= 0) return;
-    b.insertAdjacentHTML('beforeend', n >= 3 ? '<span class="cardP g">GOLD</span>' : `<span class="cardP">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`);
+    b.insertAdjacentHTML('beforeend', n >= 3 ? '<span class="cardP g">COLLECTED</span>' : `<span class="cardP">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`);
   }
 
-  window.__daily = { ready: true, home, res, skills, cur, cards, land, process };
+  window.__daily = { ready: true, home, go, openSheet, res, skills, cur, cards, land, process };
   const boot = () => { if (SH()) { if (document.getElementById('home')?.classList.contains('on')) home(); } else setTimeout(boot, 50); };
   boot();
 })();

@@ -12,17 +12,19 @@
 export function createGymnastView(THREE, gymnast, opts = {}) {
   const col = { skin: 0xe2b08a, top: 0xd8263a, shorts: 0x1a2350, sock: 0xf4f4f4, hair: 0x3a2618, trim: null, eyes: 0x4a2e1a, ...(opts.colors || {}) };
   const P = gymnast.parts, HEAD = opts.headScale ?? 1.16;
+  const gearColors = data => Object.fromEntries(['wrist','guards','shoes'].filter(k => /^#[\da-f]{6}$/i.test(data?.[k])).map(k => [k,data[k]]));
+  let gear = gearColors(opts.gear);
   const group = new THREE.Group(), items = [];
   let look = opts.look || 'arena', hairStyle = opts.hair || 'short', legwear = opts.legwear || 'shorts';
   const M = {};           // materials by key (game code sets M.top.color etc. directly; that keeps working)
   const C = {};           // the colour objects the materials share
-  for (const k of ['skin', 'top', 'shorts', 'sock', 'hair', 'trim', 'eyes']) C[k] = new THREE.Color();
+  for (const k of ['skin', 'top', 'shorts', 'sock', 'hair', 'trim', 'eyes', 'wrist', 'guards', 'shoes']) C[k] = new THREE.Color();
   const autoTrim = () => { const t = C.top, l = 0.299 * t.r + 0.587 * t.g + 0.114 * t.b; return l > 0.72 ? new THREE.Color(0x1a2350) : new THREE.Color(0xffffff); };
   function readColors(c) {
     for (const k in c) if (C[k] && c[k] != null) C[k].set(c[k]);
     if (c.top != null && !col.trim) C.trim.copy(autoTrim());
   }
-  readColors(col);
+  readColors(col); readColors(gear);
 
   // ---------------- materials ----------------
   const toonGrad = (() => { const d = new Uint8Array([96, 96, 96, 255, 176, 176, 176, 255, 236, 236, 236, 255, 255, 255, 255, 255]); const t = new THREE.DataTexture(d, 4, 1); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
@@ -116,7 +118,7 @@ void main() {`)
       side: THREE.BackSide, transparent: neon, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 4, depthWrite: !neon, blending: neon ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
   }
-  const MAT_KEYS = ['skin', 'top', 'shorts', 'sock', 'hair', 'trim', 'eyeWhite', 'iris', 'mouth', 'ink', 'shine', 'trunk', 'outline'];
+  const MAT_KEYS = ['skin', 'top', 'shorts', 'sock', 'hair', 'trim', 'eyeWhite', 'iris', 'mouth', 'ink', 'shine', 'trunk', 'outline', 'wrist', 'guards', 'shoes'];
   function buildMaterials() {
     for (const k of MAT_KEYS) { if (M[k]) M[k].dispose(); M[k] = makeMat(k); }
     M.eye = M.iris; // old key
@@ -211,6 +213,10 @@ void main() {`)
       piece(ft, limb([[0.1, 0.022], [0.07, 0.034], [0.0, 0.041], [-0.06, 0.038], [-0.095, 0.03]], 16), 'sock', [0, 0.006, 0.0], [Math.PI / 2, 0, 0], [1, 1, 0.72]);
       piece(ft, ball(0.026, 12, 8), 'sock', [0, 0.008, 0.1], [0, 0, 0], [1, 0.72, 1]);
       piece(ft, ball(0.031, 12, 8), 'sock', [0, 0.01, -0.092], [0, 0, 0], [1, 0.8, 1]);
+      if (gear.shoes) {
+        for (const p of ft) p.mat = 'shoes';
+        piece(ft, ball(0.028, 12, 8), 'trim', [0, -0.018, 0], [0,0,0], [1.45,0.23,4]);
+      }
       setPieces('foot' + sd, ft);
     }
   }
@@ -233,6 +239,15 @@ void main() {`)
       piece(fa, ball(0.042, 14, 10), 'skin', [0, -0.168, 0.002], [0, 0, 0], [0.52, 1.05, 1.0]);      // palm
       piece(fa, ball(0.036, 14, 10), 'skin', [-sx * 0.003, -0.21, 0.004], [0.12, 0, 0], [0.46, 1.05, 0.95]); // fingers
       piece(fa, new THREE.CapsuleGeometry(0.0115, 0.03, 4, 8), 'skin', [-sx * 0.012, -0.172, 0.036], [0.55, 0, -sx * 0.2]); // thumb
+      if (gear.wrist) {
+        piece(fa, limb([[-0.024,0.044],[-0.028,0.047],[-0.076,0.043],[-0.081,0.039]]), 'wrist');
+        piece(fa, new THREE.CylinderGeometry(0.047,0.046,0.009,16), 'trim', [0,-0.041,0]);
+      }
+      if (gear.guards) {
+        piece(fa, limb([[-0.08,0.038],[-0.085,0.042],[-0.127,0.039],[-0.137,0.035]]), 'guards');
+        piece(fa, ball(0.034,12,8), 'guards', [-sx * 0.018,-0.165,0], [0,0,0], [0.26,1.4,0.91]);
+        piece(fa, new THREE.CylinderGeometry(0.042,0.042,0.01,16), 'trim', [0,-0.102,0]);
+      }
       setPieces('farm' + sd, fa);
     }
   }
@@ -528,12 +543,22 @@ void main() {`)
     if (c.eyes != null && M.iris) M.iris.color.copy(C.eyes);
     for (const k of ['skin', 'top', 'shorts', 'sock', 'hair', 'trim']) if (M[k]) { if (M[k].color !== C[k]) M[k].color.copy(C[k]); if (look === 'neon') M[k].emissive.copy(C[k]); }
   }
+  function setGear(data) {
+    const next = gearColors(data);
+    if (opts.style === 'blocks' || JSON.stringify(next) === JSON.stringify(gear)) return;
+    const old = gear;
+    gear = next;
+    readColors(next);
+    for (const k in next) if (look === 'neon') M[k].emissive.copy(C[k]);
+    if (!!old.wrist !== !!gear.wrist || !!old.guards !== !!gear.guards) buildArms();
+    if (!!old.shoes !== !!gear.shoes) buildLegs();
+  }
   function setDesign(d) { const i = DESIGNS.indexOf(d); if (i < 0) return; design = i; trunkU.uDesign.value = i; }
   function setLook(l) { if (!RIM[l] || l === look) return; look = l; buildMaterials(); relink(); api.look = look; }
   function rebuild() { if (opts.style === 'blocks') return; buildLegs(); buildHead(); for (const n in holders) holders[n].g.updateMatrixWorld(); update(); }
   function setHair(s) { if (!s || s === hairStyle) return; hairStyle = s; if (opts.style !== 'blocks') { buildHead(); update(); } }
   function setLegwear(w) { if (!w || w === legwear) return; legwear = w; if (opts.style !== 'blocks') { buildLegs(); update(); } }
   update();
-  const api = { group, update, setColors, setLook, setHair, setLegwear, setFace, setDesign, puff, materials: M, look, rebuild, DESIGNS };
+  const api = { group, update, setColors, setLook, setHair, setLegwear, setGear, setFace, setDesign, puff, materials: M, look, rebuild, DESIGNS };
   return api;
 }

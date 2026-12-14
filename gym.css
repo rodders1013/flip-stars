@@ -1,0 +1,37 @@
+#gymHall{margin:auto;width:min(94vw,940px);max-height:94dvh;border:2px solid #93ceff55;border-radius:28px;color:#fff;background:linear-gradient(155deg,#2568ed,#122a83 73%);padding:0;box-shadow:0 18px 62px #030e48aa;overflow:auto;overscroll-behavior:contain}
+#gymHall::backdrop{background:#04113bcc}
+#gymHall .hallInner{padding:clamp(12px,2vw,24px)}
+#gymHall header,#gymHall .hallLadder button,#gymHall .hallMedals,#gymHall .hallMedals span{display:flex;align-items:center;gap:12px}
+#gymHall header{margin-bottom:16px}
+#gymHall header h2{flex:1;font-size:clamp(24px,4vw,36px)}
+#gymHall header b{background:#081a52;color:#ffd23f;border-radius:22px;padding:7px 16px}
+#gymHall .hallExit{background:white;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;box-shadow:0 4px 0 #b9c6e8}
+#gymHall .hallMain{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}
+#gymHall .hallPreview{text-align:center;align-self:center}
+#gymHall .hallImage{aspect-ratio:5 / 4;position:relative;isolation:isolate;overflow:hidden;border-radius:21px;background:#074497;box-shadow:0 4px 0 #061b58}
+#gymHall h3{font-size:clamp(22px,3vw,30px);margin:14px 0 5px}
+#gymHall p{margin:0 0 10px;font-size:16px;color:#e0efff}
+#gymHall .hallMedals{justify-content:center}
+#gymHall .hallMedals span{background:#122461;font-weight:600;border-radius:24px;gap:6px;padding:5px 14px}
+#gymHall .hallLadder{display:flex;flex-direction:column;gap:9px;overflow:auto;padding:4px 5px 8px;max-height:min(550px,69dvh);overscroll-behavior:contain}
+#gymHall .hallLadder button{background:#102769;border-radius:18px;padding:9px 12px;box-shadow:0 3px 0 #061b58;text-align:left;font-weight:600;flex:1 0 auto}
+#gymHall .hallLadder button span{flex:1}
+#gymHall .hallLadder button[aria-pressed=true]{background:#ffda46;color:#122461;box-shadow:0 4px 0 #d69219}
+#gymHall .hallLadder strong{background:#fff;color:#123281;border-radius:50%;min-width:34px;height:34px;line-height:34px;text-align:center}
+#gymHall .hallLadder button:active{transform:translateY(2px)}
+@media(max-width:650px) and (orientation:portrait){
+ #gymHall .hallMain{grid-template-columns:1fr;gap:10px}
+ #gymHall .hallImage{margin:auto;max-height:28dvh;width:auto}
+ #gymHall .hallLadder{max-height:32dvh}
+ #gymHall .hallMedals span{font-size:15px}
+ #gymHall .hallLadder button{padding:6px 10px}
+}
+@media(max-height:620px) and (orientation:landscape){
+ #gymHall .hallImage{max-height:39dvh;margin:auto}
+ #gymHall .hallLadder{max-height:64dvh}
+ #gymHall .hallMain{grid-template-columns:1fr 1fr;gap:8px}
+ #gymHall header{margin-bottom:7px}
+ #gymHall p{font-size:14px;line-height:1.1;margin-bottom:5px}
+ #gymHall .hallMedals span{padding:3px 10px;font-size:14px}
+ #gymHall .hallLadder button{font-size:15px;padding:7px}
+}

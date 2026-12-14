@@ -233,7 +233,7 @@
       wasDone = true;
       if (endless) {
         play('bs.timeup');
-        setTimeout(() => { const tro = ($('dStars') || {}).textContent === '🏆'; play(tro ? 'bs.trophy' : 'bs.end'); }, 900);
+        setTimeout(() => { const tro = $('dStars')?.querySelector('[data-fs-icon="trophy"]'); play(tro ? 'bs.trophy' : 'bs.end'); }, 900);
       } else {
         const all = ($('dTitle') || {}).textContent === 'All the stars!';
         play('bs.finish', { all });
@@ -249,7 +249,7 @@
     watch('pts', el => {
       if (!/\bgo\b/.test(el.className)) return;
       const txt = el.textContent; if (txt === lastPts && el.__bsSeen === el.className) return; lastPts = txt; el.__bsSeen = el.className;
-      if (/⭐|Gate/.test(txt)) return; // star and gate have their own sounds
+      if (/Star \+2 s|Gate/.test(txt)) return; // star and gate have their own sounds
       const n = +(txt.match(/[\d,]+/) || ['0'])[0].replace(/,/g, '');
       play('bs.points', { n });
     }, { attributes: true, attributeFilter: ['class'] });
@@ -260,7 +260,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupDom); else setupDom();
   document.addEventListener('pointerdown', e => {
     const b = e.target.closest && e.target.closest('#balloons > *');
-    if (b && !b.classList.contains('out') && !b.classList.contains('popped')) play('bs.pop', { gold: /⭐/.test(b.innerHTML) });
+    if (b && !b.classList.contains('out') && !b.classList.contains('popped')) play('bs.pop', { gold: !!b.querySelector('[data-gold]') });
   }, true);
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('button');

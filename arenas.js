@@ -11,17 +11,17 @@
 const rand = seed => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
 
 export const ARENAS = [
-  { id: 'gym', name: 'Club Gym', icon: '🏟️', sky: ['#1b2a6b', '#0a1230'], fog: 0x0a1230, ground: 0x2a3150, track: 0x2457c8, line: 0xffffff,
+  { id: 'gym', name: 'Club Gym', icon: 'gym', sky: ['#1b2a6b', '#0a1230'], fog: 0x0a1230, ground: 0x2a3150, track: 0x2457c8, line: 0xffffff,
     hemi: [0xc9d6ff, 0x1a2040, 1.1], sun: [0xffffff, 2.4], mats: [0x3d7bff, 0xff5a6a, 0xffcf3a], accent: 0xffcf3a, bar: 0xd9dee8 },
-  { id: 'beach', name: 'Sunny Beach', icon: '🏝️', sky: ['#4fb8ff', '#ffe7a8'], fog: 0xbfe6ff, ground: 0xf2d79b, track: 0x27b3c9, line: 0xffffff,
+  { id: 'beach', name: 'Sunny Beach', icon: 'beach', sky: ['#4fb8ff', '#ffe7a8'], fog: 0xbfe6ff, ground: 0xf2d79b, track: 0x27b3c9, line: 0xffffff,
     hemi: [0xffffff, 0xd8b678, 1.3], sun: [0xfff1d0, 2.8], mats: [0xff7a59, 0x2fd2b0, 0xffd23f], accent: 0xff7a59, bar: 0xffffff },
-  { id: 'space', name: 'Space Station', icon: '🚀', sky: ['#06021a', '#1d0b45'], fog: 0x0b0524, ground: 0x1a1538, track: 0x6b3cff, line: 0x38f0ff,
+  { id: 'space', name: 'Space Station', icon: 'space', sky: ['#06021a', '#1d0b45'], fog: 0x0b0524, ground: 0x1a1538, track: 0x6b3cff, line: 0x38f0ff,
     hemi: [0x9a8cff, 0x120a30, 1.0], sun: [0xd6e4ff, 2.2], mats: [0x38f0ff, 0xff3df0, 0xa6ff3d], accent: 0x38f0ff, bar: 0xc8d2ff, glow: true },
-  { id: 'jungle', name: 'Jungle Ruins', icon: '🌴', sky: ['#7fd67a', '#e9ffd0'], fog: 0xb5e3a6, ground: 0x4c7a3a, track: 0x8a5a33, line: 0xf6e7b0,
+  { id: 'jungle', name: 'Jungle Ruins', icon: 'jungle', sky: ['#7fd67a', '#e9ffd0'], fog: 0xb5e3a6, ground: 0x4c7a3a, track: 0x8a5a33, line: 0xf6e7b0,
     hemi: [0xeaffd8, 0x2c4a1f, 1.2], sun: [0xfff4c8, 2.4], mats: [0xf2a33a, 0x5cc46b, 0xe0534a], accent: 0xf2a33a, bar: 0xe9d9b0 },
-  { id: 'snow', name: 'Snowy Peaks', icon: '🏔️', sky: ['#8fc6ff', '#f0f7ff'], fog: 0xdcecff, ground: 0xf4f8ff, track: 0x5b8def, line: 0xffffff,
+  { id: 'snow', name: 'Snowy Peaks', icon: 'snow', sky: ['#8fc6ff', '#f0f7ff'], fog: 0xdcecff, ground: 0xf4f8ff, track: 0x5b8def, line: 0xffffff,
     hemi: [0xffffff, 0xaac4e8, 1.3], sun: [0xffffff, 2.5], mats: [0x5b8def, 0xff6b8a, 0x8fe3ff], accent: 0xff6b8a, bar: 0xe8eef8, snow: true },
-  { id: 'candy', name: 'Candy Land', icon: '🍭', sky: ['#ff9ad5', '#ffe3f4'], fog: 0xffd1ec, ground: 0xfff0f8, track: 0xff5fa8, line: 0xffffff,
+  { id: 'candy', name: 'Candy Land', icon: 'candy', sky: ['#ff9ad5', '#ffe3f4'], fog: 0xffd1ec, ground: 0xfff0f8, track: 0xff5fa8, line: 0xffffff,
     hemi: [0xffffff, 0xffb3dc, 1.3], sun: [0xfff4fb, 2.4], mats: [0x7a5cff, 0x3fd7ff, 0xffd23f], accent: 0x7a5cff, bar: 0xffffff },
 ];
 export const arenaById = id => ARENAS.find(a => a.id === id) || ARENAS[0];

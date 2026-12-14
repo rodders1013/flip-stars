@@ -23,7 +23,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #steps span{font-size:15px;font-weight:700;padding:3px 9px;border-radius:999px;background:#0007;color:var(--dim)}
 #steps span.now{background:var(--acc);color:#1b1400}
 #steps span.done{background:#ffffff26;color:#fff}
-#steps span.done::before{content:"✓ "}
+#steps span.done::before{content:"";display:inline-block;width:.5em;height:.24em;border-left:2px solid;border-bottom:2px solid;transform:translateY(-.2em) rotate(-45deg);margin-right:.3em}
 #banner{font-size:12px;font-weight:700;color:#ffe27a;text-shadow:0 1px 4px #000,0 0 2px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
 #rulesTag{font-size:14px;font-weight:700;color:#fff;text-shadow:0 1px 4px #000,0 0 2px #000}
 #score{display:flex;gap:4px;background:#000a;border-radius:14px;padding:5px;flex:none}
@@ -193,7 +193,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 <div id="hud">
   <div id="top">
     <button id="menuBtn" aria-label="Menu">≡</button>
-    <button id="camBtn" aria-label="Camera">🎥</button>
+    <button id="camBtn" aria-label="Camera"><span data-pictogram="camera"></span></button>
     <div id="left"><div id="steps"></div><div id="rulesTag"></div><div id="banner" hidden></div></div>
     <div id="score" aria-live="polite"><div id="sa"></div><div id="sb"></div><div id="st"></div></div>
   </div>
@@ -222,9 +222,9 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
     <div id="ageNote"></div>
     <div class="lbl">Mode</div>
     <div id="modes">
-      <button class="modecard m-arcade" data-m="arcade"><span class="ic">★</span>Arcade<small>Easy to land</small><em id="best-arcade"></em></button>
-      <button class="modecard m-realistic" data-m="realistic"><span class="ic">◎</span>Realistic<small>Real judges</small><em id="best-realistic"></em></button>
-      <button class="modecard m-crazy" data-m="crazy"><span class="ic">✸</span>Crazy<small>Go huge</small><em id="best-crazy"></em></button>
+      <button class="modecard m-arcade" data-m="arcade"><span class="ic"><span data-pictogram="arcade"></span></span>Easy<small>Gentler landings</small><em id="best-arcade"></em></button>
+      <button class="modecard m-realistic" data-m="realistic"><span class="ic">◎</span>Expert<small>Full judging</small><em id="best-realistic"></em></button>
+      <button class="modecard m-crazy" data-m="crazy"><span class="ic"><span data-pictogram="crazy"></span></span>Crazy<small>Go huge</small><em id="best-crazy"></em></button>
     </div>
     <div id="menuFoot"><button class="chip" id="lookBtn"></button><button class="chip" id="sndBtn"></button></div>
     <div class="help">Blue button: hold to run, let go to tumble, tap when the ring closes. In the air: hold blue to tuck, PIKE to pike, TWIST to twist. Keyboard: Space, K, L.</div>
@@ -696,7 +696,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 })(window);
 
 </script>
-<script type="module">
+<script src="icons.js"></script><script type="module">
 import * as THREE from './vendor/three.module.js';
 import RAPIER from './vendor/rapier.mjs';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
@@ -706,9 +706,9 @@ import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 // Body pitch: + = leaning forward (head toward +z). Back saltos turn pitch negative.
 
 const MODES = {
-  realistic: { name: 'Real', vy: [3.8, 5.2], w: [2.6, 4.0], layoutBoost: 2.4, assist: 1.3, air: 0, tol: 1, fall: 0.62, gravity: 9.81, eHalf: false,
+  realistic: { name: 'Expert', vy: [3.8, 5.2], w: [2.6, 4.0], layoutBoost: 2.4, assist: 1.3, air: 0, tol: 1, fall: 0.62, gravity: 9.81, eHalf: false,
     win: [0.07, 0.15], wobble: 1.0 },
-  arcade: { name: 'Fun', vy: [4.0, 5.6], w: [3.0, 4.4], layoutBoost: 1.8, assist: 1.8, air: 1.6, aim: -0.25, tol: 1.4, cap: 4.8, fall: 0.95, gravity: 9.81,
+  arcade: { name: 'Easy', vy: [4.0, 5.6], w: [3.0, 4.4], layoutBoost: 1.8, assist: 1.8, air: 1.6, aim: -0.25, tol: 1.4, cap: 4.8, fall: 0.95, gravity: 9.81,
     eHalf: true, win: [0.14, 0.3], wobble: 0.55 },
   crazy: { name: 'Crazy', vy: [6.0, 11.5], w: [3.0, 5.6], layoutBoost: 1.6, assist: 2.4, air: 1.4, aim: -0.35, tol: 1.4, cap: 4.5, fall: 1.25, gravity: 9.81,
     eHalf: true, win: [0.14, 0.3], wobble: 0.7 },
@@ -2402,17 +2402,19 @@ return { buildApparatus, createMaterials, settingFor, levelById, FIG, LEVELS };
 function createGymnastView(THREE, gymnast, opts = {}) {
   const col = { skin: 0xe2b08a, top: 0xd8263a, shorts: 0x1a2350, sock: 0xf4f4f4, hair: 0x3a2618, trim: null, eyes: 0x4a2e1a, ...(opts.colors || {}) };
   const P = gymnast.parts, HEAD = opts.headScale ?? 1.16;
+  const gearColors = data => Object.fromEntries(['wrist','guards','shoes'].filter(k => /^#[\da-f]{6}$/i.test(data?.[k])).map(k => [k,data[k]]));
+  let gear = gearColors(opts.gear);
   const group = new THREE.Group(), items = [];
   let look = opts.look || 'arena', hairStyle = opts.hair || 'short', legwear = opts.legwear || 'shorts';
   const M = {};           // materials by key (game code sets M.top.color etc. directly; that keeps working)
   const C = {};           // the colour objects the materials share
-  for (const k of ['skin', 'top', 'shorts', 'sock', 'hair', 'trim', 'eyes']) C[k] = new THREE.Color();
+  for (const k of ['skin', 'top', 'shorts', 'sock', 'hair', 'trim', 'eyes', 'wrist', 'guards', 'shoes']) C[k] = new THREE.Color();
   const autoTrim = () => { const t = C.top, l = 0.299 * t.r + 0.587 * t.g + 0.114 * t.b; return l > 0.72 ? new THREE.Color(0x1a2350) : new THREE.Color(0xffffff); };
   function readColors(c) {
     for (const k in c) if (C[k] && c[k] != null) C[k].set(c[k]);
     if (c.top != null && !col.trim) C.trim.copy(autoTrim());
   }
-  readColors(col);
+  readColors(col); readColors(gear);
 
   // ---------------- materials ----------------
   const toonGrad = (() => { const d = new Uint8Array([96, 96, 96, 255, 176, 176, 176, 255, 236, 236, 236, 255, 255, 255, 255, 255]); const t = new THREE.DataTexture(d, 4, 1); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
@@ -2506,7 +2508,7 @@ void main() {`)
       side: THREE.BackSide, transparent: neon, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 4, depthWrite: !neon, blending: neon ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
   }
-  const MAT_KEYS = ['skin', 'top', 'shorts', 'sock', 'hair', 'trim', 'eyeWhite', 'iris', 'mouth', 'ink', 'shine', 'trunk', 'outline'];
+  const MAT_KEYS = ['skin', 'top', 'shorts', 'sock', 'hair', 'trim', 'eyeWhite', 'iris', 'mouth', 'ink', 'shine', 'trunk', 'outline', 'wrist', 'guards', 'shoes'];
   function buildMaterials() {
     for (const k of MAT_KEYS) { if (M[k]) M[k].dispose(); M[k] = makeMat(k); }
     M.eye = M.iris; // old key
@@ -2601,6 +2603,10 @@ void main() {`)
       piece(ft, limb([[0.1, 0.022], [0.07, 0.034], [0.0, 0.041], [-0.06, 0.038], [-0.095, 0.03]], 16), 'sock', [0, 0.006, 0.0], [Math.PI / 2, 0, 0], [1, 1, 0.72]);
       piece(ft, ball(0.026, 12, 8), 'sock', [0, 0.008, 0.1], [0, 0, 0], [1, 0.72, 1]);
       piece(ft, ball(0.031, 12, 8), 'sock', [0, 0.01, -0.092], [0, 0, 0], [1, 0.8, 1]);
+      if (gear.shoes) {
+        for (const p of ft) p.mat = 'shoes';
+        piece(ft, ball(0.028, 12, 8), 'trim', [0, -0.018, 0], [0,0,0], [1.45,0.23,4]);
+      }
       setPieces('foot' + sd, ft);
     }
   }
@@ -2623,6 +2629,15 @@ void main() {`)
       piece(fa, ball(0.042, 14, 10), 'skin', [0, -0.168, 0.002], [0, 0, 0], [0.52, 1.05, 1.0]);      // palm
       piece(fa, ball(0.036, 14, 10), 'skin', [-sx * 0.003, -0.21, 0.004], [0.12, 0, 0], [0.46, 1.05, 0.95]); // fingers
       piece(fa, new THREE.CapsuleGeometry(0.0115, 0.03, 4, 8), 'skin', [-sx * 0.012, -0.172, 0.036], [0.55, 0, -sx * 0.2]); // thumb
+      if (gear.wrist) {
+        piece(fa, limb([[-0.024,0.044],[-0.028,0.047],[-0.076,0.043],[-0.081,0.039]]), 'wrist');
+        piece(fa, new THREE.CylinderGeometry(0.047,0.046,0.009,16), 'trim', [0,-0.041,0]);
+      }
+      if (gear.guards) {
+        piece(fa, limb([[-0.08,0.038],[-0.085,0.042],[-0.127,0.039],[-0.137,0.035]]), 'guards');
+        piece(fa, ball(0.034,12,8), 'guards', [-sx * 0.018,-0.165,0], [0,0,0], [0.26,1.4,0.91]);
+        piece(fa, new THREE.CylinderGeometry(0.042,0.042,0.01,16), 'trim', [0,-0.102,0]);
+      }
       setPieces('farm' + sd, fa);
     }
   }
@@ -2918,13 +2933,23 @@ void main() {`)
     if (c.eyes != null && M.iris) M.iris.color.copy(C.eyes);
     for (const k of ['skin', 'top', 'shorts', 'sock', 'hair', 'trim']) if (M[k]) { if (M[k].color !== C[k]) M[k].color.copy(C[k]); if (look === 'neon') M[k].emissive.copy(C[k]); }
   }
+  function setGear(data) {
+    const next = gearColors(data);
+    if (opts.style === 'blocks' || JSON.stringify(next) === JSON.stringify(gear)) return;
+    const old = gear;
+    gear = next;
+    readColors(next);
+    for (const k in next) if (look === 'neon') M[k].emissive.copy(C[k]);
+    if (!!old.wrist !== !!gear.wrist || !!old.guards !== !!gear.guards) buildArms();
+    if (!!old.shoes !== !!gear.shoes) buildLegs();
+  }
   function setDesign(d) { const i = DESIGNS.indexOf(d); if (i < 0) return; design = i; trunkU.uDesign.value = i; }
   function setLook(l) { if (!RIM[l] || l === look) return; look = l; buildMaterials(); relink(); api.look = look; }
   function rebuild() { if (opts.style === 'blocks') return; buildLegs(); buildHead(); for (const n in holders) holders[n].g.updateMatrixWorld(); update(); }
   function setHair(s) { if (!s || s === hairStyle) return; hairStyle = s; if (opts.style !== 'blocks') { buildHead(); update(); } }
   function setLegwear(w) { if (!w || w === legwear) return; legwear = w; if (opts.style !== 'blocks') { buildLegs(); update(); } }
   update();
-  const api = { group, update, setColors, setLook, setHair, setLegwear, setFace, setDesign, puff, materials: M, look, rebuild, DESIGNS };
+  const api = { group, update, setColors, setLook, setHair, setLegwear, setGear, setFace, setDesign, puff, materials: M, look, rebuild, DESIGNS };
   return api;
 }
 
@@ -3525,7 +3550,7 @@ function createGymnast(R, world, opts = {}) {
     const res = { saltos, twists, shape, T, shapeTime: 0, opened: null, peakY: 0 };
     let cued = false;
     // live play: the player's hold and let-go decide the somersault; help only near a good landing (fg 0..1, Fun ~1, Real ~0.3)
-    const LIVE = input ? input() : null, live = !!(LIVE && LIVE.live), fg = live ? (LIVE.forgive ?? (mode.tol > 1 ? 1 : 0.3)) : 1;
+    const LIVE = input ? input() : null, live = !!(LIVE && LIVE.live), fg = live ? (LIVE.forgive ?? mode.forgive ?? (mode.tol > 1 ? 1 : 0.3)) : 1;
     let t = 0, open = false, half = false, saved = false, cur = '', thB = st.theta; const shapeT = {}; // thB: whole-body angle (pelvis angle swings about when the shape changes)
     st.phase = 'air';
     // Changing the move in mid-air (gym.interrupt): another salto if the height allows, more twist, a new shape.
@@ -3811,7 +3836,7 @@ function createGymnast(R, world, opts = {}) {
   function* saltoSkill(def, o, ctx) {
     const back = def.saltos <= 0 && !def.front, shape = o.shape || def.shape;
     const pw = clamp(typeof o.power === 'function' ? o.power() : o.power ?? 1, 0, 1); // take-off quality from the player's timing
-    const P = mode.power * (0.84 + 0.16 * pw), d = face(), saltos = def.saltos * d, aim = ((ctx.entry === 'rebound' || ctx.entry === 'punchF' ? def.aimR : undefined) ?? def.aim ?? 0) * d;
+    const P = mode.power * (mode.lift ?? 1) * (0.84 + 0.16 * pw), d = face(), saltos = def.saltos * d, aim = ((ctx.entry === 'rebound' || ctx.entry === 'punchF' ? def.aimR : undefined) ?? def.aim ?? 0) * d;
     let vy, vz, T;
     if (ctx.entry === 'rebound' || ctx.entry === 'punchF') {
       st.phase = 'punch'; setPose('punch', { gain: 2.4, blend: 0.05 }); ground(0.6, 0);
@@ -3974,7 +3999,7 @@ function createGymnast(R, world, opts = {}) {
     emit('cue', { what: 'hold', in: 0, hold });
     for (; t < hold; t += dt) {
       const u0 = o.input ? o.input().balance : undefined, player = u0 !== undefined;
-      const hard = (o.wobble ?? (player ? 1 : 0.45)) / mode.tol;
+      const hard = (o.wobble ?? (player ? 1 : 0.45)) * (mode.balanceLoad ?? 1) / mode.tol;
       const n = 0.6 * Math.sin(3.1 * t + ph) + 0.4 * Math.sin(7.3 * t + 2.3 * ph);
       const u = player ? clamp(u0, -1, 1) : clamp(-3 * w - 1.2 * vw, -1, 1);
       vw += (2.2 * w + 1.5 * hard * n + 5 * u - 1.0 * vw) * dt; w += vw * dt;
@@ -4016,7 +4041,7 @@ function createGymnast(R, world, opts = {}) {
       st.phase = 'set'; ground(1.6); emit('cue', { what: 'takeoff', in: 0.37 }); setPose('crouch', { blend: 0.2 }); yield* wait(0.26);
       st.phase = 'push'; setPose('pushF', { gain: 2.2, blend: 0.08 }); ground(1.0, 0); as.lean = 0.2;
     }
-    const vy = (2.3 + 1.0 * pw) * Math.min(mode.power, 1.2), vz = run ? 3.0 : 2.0 + 0.6 * pw;
+    const vy = (2.3 + 1.0 * pw) * Math.min(mode.power, 1.2) * (mode.lift ?? 1), vz = run ? 3.0 : 2.0 + 0.6 * pw;
     const T = (vy + Math.sqrt(vy * vy + 2 * G * 0.42)) / G;
     yield* launch({ vy, vz: vz * d, L: d * (def.need ?? 2.05) / T * poseInertia('dive') }, run ? 0.09 : 0.11);
     st.phase = 'flight'; as.att = 'air'; as.strength = 1; as.com = 0; as.lean = null; as.steer = null;
@@ -4373,7 +4398,7 @@ function createGymnast(R, world, opts = {}) {
     const bar = hangBar, sg = face() * (def.dir ?? 1); hangAssist(); st.phase = 'swing';
     const amp = o.amp ?? def.amp ?? 1.2; let n = o.swings ?? def.swings ?? 5, last = 0, peak = 0;
     while (n > 0) {
-      const q = kickOf(o), b0 = barState(bar), Et = MASS * G * b0.R * (1 - Math.cos(amp * (0.53 + 0.53 * q)));
+      const q = kickOf(o), b0 = barState(bar), Et = MASS * G * b0.R * (1 - Math.cos(amp * (0.53 + 0.53 * q * (mode.swing ?? 1))));
       const b = swingTick(bar, sg, Et, mode.assist / 1.8); kickCue(b, sg);
       if (Math.abs(b.w) > 0.2 && Math.sign(b.w) !== last) { if (last && Math.abs(b.psi) > 0.2) { n--; peak = Math.max(peak, Math.abs(b.psi)); } last = Math.sign(b.w); } // one count per real turning point
       yield;
@@ -4479,7 +4504,7 @@ function createGymnast(R, world, opts = {}) {
   function* pbSwing(def, o) {
     st.phase = 'swing'; let n = o.swings ?? def.swings ?? 4, last = 0, peak = 0;
     while (n > 0) {
-      const sw = supportTick((o.amp ?? def.amp ?? 1.1) * (0.53 + 0.53 * kickOf(o))); pbCue(sw);
+      const sw = supportTick((o.amp ?? def.amp ?? 1.1) * (0.53 + 0.53 * kickOf(o) * (mode.swing ?? 1))); pbCue(sw);
       const sgn = Math.sign(sw.cs); if (last && sgn !== last && pb.A > 0.3) n--; last = sgn; peak = Math.max(peak, Math.abs(pb.th));
       yield;
     }
@@ -4690,7 +4715,7 @@ function createGymnast(R, world, opts = {}) {
     const bl = num(o.block); // table block timing 0..1, read as the hands arrive
     const loss = ((1 - pw) * 0.2 + (1 - bl) * 0.3) * (mode.tol > 1 ? 0.5 : 0.7) * (def.saltos > 1 ? 0.5 : 1); // poor timing = a lower, shorter second flight
     const lowTable = def.saltos > 1 ? clamp((1.15 - (v.tableY - v.matY)) * 2, 0, 0.6) : 0; // a low table leaves less height for the salto: block harder
-    const vy2 = ((def.vy ?? 3.3) + lowTable + 0.16 * bl * pw) * (0.9 + 0.1 * mode.power) * (1 - loss), T2 = (vy2 + Math.sqrt(vy2 * vy2 + 2 * G * Math.max(0.2, com().p[1] - (groundY + LAND_H)))) / G;
+    const vy2 = ((def.vy ?? 3.3) + lowTable + 0.16 * bl * pw) * (mode.lift ?? 1) * (0.9 + 0.1 * mode.power) * (1 - loss), T2 = (vy2 + Math.sqrt(vy2 * vy2 + 2 * G * Math.max(0.2, com().p[1] - (groundY + LAND_H)))) / G;
     const target = th0 + d * TAU * def.saltos, need = target + (def.aim ?? -0.1) * d - st.theta;
     const L = planSpin({ need, T: T2, shape, I0: poseInertia('handstand') });
     yield* launch({ vy: vy2, vz: Math.min(speed, 3.6) * d, L }, 0.09);
@@ -5632,9 +5657,10 @@ function installApparatus(gym, cfg = {}) {
       if (!going && roll) { onward = true; carry = { w, sciss: false }; break; }
       if (!going && pass && !sciss) break;
       const k = Math.min(smooth(tc / 0.3), 1 - smooth(tEnd / 0.35));           // legs lift into the circle plane first, come back down after the last circle
-      const al = a0 + (a1 - (M.horse ? cfg.horseDrop ?? 0.1 : dropMax) * (1 - q) - a0) * k; // poor timing lowers the legs, but on the horse never so far that they catch the leather
+      const support = 1 - 2 * ((mode.swing ?? 1) - 1); // trained swing recovers leg height on an imperfect circle
+      const al = a0 + (a1 - (M.horse ? cfg.horseDrop ?? 0.1 : dropMax) * (1 - q) * support - a0) * k; // poor timing lowers the legs, but on the horse never so far that they catch the leather
       const surge = 1 + 0.16 * Math.cos(2 * (phi - Math.PI) - 1.0) * k;        // quicker as each hand pushes off, coasting over the front and back
-      const wt = !going || tc < 0.22 ? 0 : Math.min(w0 * (0.75 + 0.25 * q) * surge, roll ? 99 : pass ? 3.5 + 9 * (n - turns) : 1.2 + 9 * (n - turns)); // slow into the last front support
+      const wt = !going || tc < 0.22 ? 0 : Math.min(w0 * (0.75 + 0.25 * q * (mode.swing ?? 1)) * surge, roll ? 99 : pass ? 3.5 + 9 * (n - turns) : 1.2 + 9 * (n - turns)); // slow into the last front support
       w += clamp(wt - w, -30 * dt, 12 * dt); if (going) { phi = Math.min(phi + w * dt, Math.PI + n * TAU); turns = (phi - Math.PI) / TAU; } else w = 0;
       const ph = phi * dirn;
       const qc = coneQ(ph, al); // where the legs point
@@ -6349,7 +6375,7 @@ function newRun2() {
   AP = null;
   if (BARS_APPS.has(APP)) apSetup();      // apparatus first, so the gymnast is never created inside it
   if (APP === 'vault') v2VaultSetup();
-  GY = GYM2.createGymnast(RAPIER, W2, { mode: modeKey, position: AP ? AP.start : [0, 0, 0], heading: 0 });
+  GY = GYM2.createGymnast(RAPIER, W2, { mode: modeKey, modeOverrides: selection.physics, position: AP ? AP.start : [0, 0, 0], heading: 0 });
   if (AP && AP.use) GY[AP.use[0]](AP.use[1]);
   if (APPMOD && APPMOD.installApparatus) try { APPMOD.installApparatus(GY); } catch (e) { console.warn('apparatus.js', e); }
   if (MOVESMOD && MOVESMOD.installMoves) try { MOVESMOD.installMoves(GY, GYM2.POSES); } catch (e) { console.warn('moves.js', e); }
@@ -6370,6 +6396,7 @@ function holdInput() {
   if (modeKey === 'realistic') return { balance: input.main ? dragX : 0.7 * (GY.st.wobble || 0) }; /* live-play */
   /* live-play: Fun balances for him only while his finger is down; no finger = the wobble grows and he loses it */
   if (!input.main) { const w = GY.st.wobble || 0; return { balance: 1.5 * w + 0.35 * (Math.sign(w) || 1) }; } /* nobody balancing: the lean runs away (same sign as the wobble) */
+  if (selection.difficulty === 'normal') return { balance: Math.abs(dragX) > 0.08 ? dragX : -0.72 * (GY.st.wobble || 0) };
   return Math.abs(dragX) > 0.08 ? { balance: dragX } : {};
 }
 /* live-play: a take-off ring nobody tapped (q 0), or way off in Real, is a real failure, not a lower grade.
@@ -6432,6 +6459,7 @@ function tick2() {
 }
 
 function onGymEvent(ev) {
+  if (ev.type === 'touchdown' && !ev.bounce) startLandingWave();
   const P = G.pass2;
   if (ev.type === 'result' && ev.result && ev.result.link) return;   // physics-inserted link moves (round-off / turn between opposite moves) are not scored
   if (ev.type === 'result' && ev.result) G.lastResId = ev.result.id;   // id for gym:landed
@@ -6635,7 +6663,7 @@ function endPass2() {
       const label = mashed ? 'Extra taps' : P.kickMiss === P.kicks ? 'Missed every beat' : 'Missed most beats';
       const earned = G.elements.some(e => e.credited === true && e.kind !== 'dismount');
       // addDed applies the Fun multiplier to form faults. This is a single, fixed penalty.
-      const cost = modeKey === 'arcade' && earned && !mashed ? (P.kickMiss === P.kicks ? 2 : 1) : 9;
+      const cost = modeKey === 'arcade' && mode.eHalf && earned && !mashed ? (P.kickMiss === P.kicks ? 2 : 1) : 9;
       addDed(label, cost * (mode.eHalf ? 2 : 1));
     } else if (P.kickMiss) {
       addDed(`Swing rhythm: ${P.kickMiss} off beat`, Math.min(0.3, 0.1 * P.kickMiss));
@@ -7480,11 +7508,12 @@ function installLive(gym, cfg = {}) {
   const { mode, st, SKILLS, MASS, emit, setPose, com, spin, flight, land, recover, finish, face, upright, barState, releaseAll, hangAssist, timeTo, poseInertia, LAND_H, I_PREP, giantE } = K;
   const { TAU, clamp } = K.math;
   const fun = mode.tol > 1;
+  const normal = !!mode.normal;
   const L = { kick: 0, last: null };
   gym.liveKick = () => { L.kick = 1; };
   // what the swing is doing now, for the game's glow ring and feedback: x 0 = bottom, pi = top; rising in front when w*sg > 0
   gym.liveSwing = () => { const bar = K.hangBar; if (!bar || st.phase !== 'liveSwing') return null; const b = barState(bar), sg = face(), x = (((b.psi * sg) % TAU) + TAU) % TAU, xw = x > Math.PI ? x - TAU : x;
-    return { x: xw, w: b.w * sg, E: b.E / giantE(b), sweet: Math.abs(xw) < (fun ? 0.55 : 0.35), release: b.w * sg > 1.2 && xw > (fun ? 0.6 : 0.8) && xw < (fun ? 1.9 : 1.6) }; };
+    return { x: xw, w: b.w * sg, E: b.E / giantE(b), sweet: Math.abs(xw) < (normal ? 0.45 : fun ? 0.55 : 0.35), release: b.w * sg > 1.2 && xw > (fun ? 0.6 : 0.8) && xw < (fun ? 1.9 : 1.6) }; };
   function* liveSwing(def, o) {
     const bar = K.hangBar; if (!bar) return 'stand';
     const sg = face(); hangAssist(); st.phase = 'liveSwing';
@@ -7494,8 +7523,8 @@ function installLive(gym, cfg = {}) {
     while (grip()) {
       const b0 = barState(bar), x = (((b0.psi * sg) % TAU) + TAU) % TAU, xw = x > Math.PI ? x - TAU : x;
       if (L.kick) { L.kick = 0; kicks++;
-        const q = clamp(1 - Math.abs(xw) / (fun ? 0.7 : 0.45), 0, 1); // timed at the bottom = strong
-        if (q > 0) { good++; Et += unit * (0.25 + 0.55 * q) * (fun ? 1.25 : 1); emit('liveKick', { q }); }
+        const q = clamp(1 - Math.abs(xw) / (normal ? 0.575 : fun ? 0.7 : 0.45), 0, 1); // timed at the bottom = strong
+        if (q > 0) { good++; Et += unit * (0.25 + 0.55 * q) * (mode.swing ?? 1) * (fun ? 1.25 : 1); emit('liveKick', { q }); }
         else { Et -= unit * 0.15; emit('liveKick', { q: 0, early: xw < 0 }); }
       }
       Et = clamp(Et - Et * (fun ? 0.05 : 0.09) * K.dt, 0, giantE(b0) * (fun ? 1.12 : 1.18)); // a swing nobody pumps dies away
@@ -7570,7 +7599,7 @@ function liveTick() {
     if (held) { LT.ever = true; if (!LT.was) LT.openPe = null; }
     if (!held && LT.was) LT.openPe = pe;
     LT.was = held;
-    if (modeKey !== 'realistic' && held && canOpen(pe) && !LT.said) { LT.said = 1; if (typeof gzFlash === 'function' && GZ.on) gzFlash('✋', 'Let go!'); }
+    if (modeKey !== 'realistic' && held && canOpen(pe) && !LT.said) { LT.said = 1; if (typeof gzFlash === 'function' && GZ.on) gzFlash(window.icon('tap',28), 'Let go!'); }
   } else if (LT.air) { LT.air = false; LT.last = { ever: LT.ever, stillHeld: held, openPe: LT.openPe }; LT.lastT = G.time; }
   // bar / rings swing: glow the button green on the good part of the swing to let go, flash KICK hints
   if (LB && G.pass2 === LB.P && GY.st.phase === 'liveSwing') { const s = GY.liveSwing(); if (s) { document.body.classList.toggle('kicknow', s.sweet); if (modeKey !== 'realistic') $('main').classList.toggle('letgo', !!s.release && input.main); LB.rel = s; } }
@@ -7594,7 +7623,7 @@ function liveTick() {
 
 const GZ = { on: false, ptr: null, padId: null, held: false, padHeld: false, pike: false, padY: 0, kind: null, kind2: null, extra: 0,
   heldInAir: false, opened: false, twistTo: null, cur: null, pending: null, edgeT: 0, el: null };
-const GICON = { up: '⬆', down: '⬇', left: '⬅', right: '➡', circle: '⟲', circle2: '⟲⟲', circle3: '⟲⟲⟲', hold: '✊', slide: '↔', tap: '👆' };
+const GICON = { up: window.icon('up',28), down: window.icon('down',28), left: window.icon('back',28), right: window.icon('next',28), circle: window.icon('spin',28), circle2: window.icon('spin',20).repeat(2), circle3: window.icon('spin',20).repeat(3), hold: window.icon('tap',28), slide: window.icon('control',28), tap: window.icon('tap',28) };
 const GZ_BACK = new Set(['roundoff', 'backHandspring', 'backTuck', 'backPike', 'backLayout', 'backFull', 'backDoubleFull', 'doubleBack']);
 const GZ_FRONT = new Set(['frontHandspring', 'frontTuck', 'frontPike']);
 const GZ_SALTO = new Set(['backTuck', 'backPike', 'backLayout', 'backFull', 'backDoubleFull', 'doubleBack', 'frontTuck', 'frontPike']);
@@ -7649,7 +7678,7 @@ function gzInput() {
   // in the air the held thumb picks the shape: hold = tuck (spins faster), slide up = pike, let go = layout (spins slower,
   // travels further). Spin is conserved by the ragdoll itself; open stays undefined so he opens by himself to land.
   if (GZ.kind === 'jump') return { shape: held ? (GZ.pike ? 'pike' : 'tuck') : 'set' };
-  if (GZ.heldInAir && !held && !GZ.opened) { GZ.opened = true; if (st.phase === 'air') gzFlash('✋', 'Layout'); }
+  if (GZ.heldInAir && !held && !GZ.opened) { GZ.opened = true; if (st.phase === 'air') gzFlash(window.icon('tap',28), 'Layout'); }
   if (held) GZ.opened = false;
   // forgiving in Fun and Crazy: after an early let-go he stays tucked until the turn left fits a layout (about 55% round);
   // in Real he stretches at once, so letting go too early really under-rotates
@@ -7663,7 +7692,7 @@ function gzInput() {
 
 // ---------- do a move ----------
 // one short tip at a time (QA: a 4-line wall of text on phones); each tip moves on once he has done it, then they fade out
-const GZ_TIPS = [['jump', '<b>Swipe ⬆</b> to jump'], ['flip', '<b>Draw a circle ⟲</b> to flip'], ['tumble', '<b>Swipe ⬅ or ➡</b> to tumble'], ['handstand', '<b>Swipe ⬇</b> for a handstand'], [null, 'Flying: <b>hold</b> to tuck, <b>slide up</b> to pike']];
+const GZ_TIPS = [['jump', '<b>Swipe up</b> to jump'], ['flip', '<b>Draw a circle</b> to flip'], ['tumble', '<b>Swipe left or right</b> to tumble'], ['handstand', '<b>Swipe down</b> for a handstand'], [null, 'Flying: <b>hold</b> to tuck, <b>slide up</b> to pike']];
 function gzTip(kind) {
   if (kind !== undefined && GZ_TIPS[GZ.tip] && GZ_TIPS[GZ.tip][0] === kind) GZ.tip++;
   const t = GZ_TIPS[GZ.tip];
@@ -7717,7 +7746,7 @@ function gzDown(e) {
 function gzMove(e) {
   if (e.pointerId === GZ.padId) { // HOLD pad: slide the thumb up for pike, back down for tuck
     const d = e.clientY - GZ.padY;
-    if (GY.st.phase === 'air' && Math.abs(d) > 40 && (d < 0) !== !!GZ.pike) { GZ.pike = d < 0; GZ.padY = e.clientY; gzFlash(GZ.pike ? '⬆' : '⬇', GZ.pike ? 'Pike' : 'Tuck'); }
+    if (GY.st.phase === 'air' && Math.abs(d) > 40 && (d < 0) !== !!GZ.pike) { GZ.pike = d < 0; GZ.padY = e.clientY; gzFlash(GZ.pike ? window.icon('up',28) : window.icon('down',28), GZ.pike ? 'Pike' : 'Tuck'); }
     return;
   }
   const P = GZ.ptr; if (!P || e.pointerId !== P.id) return;
@@ -7740,7 +7769,7 @@ function gzMove(e) {
     }
     // a straight slide up while holding = pike, back down = tuck
     if (GY.st.phase === 'air' && Math.abs(sy) > 40 && Math.abs(sy) > 2 * Math.abs(sx) && bend < 0.5 && (sy < 0) !== !!GZ.pike) {
-      GZ.pike = sy < 0; gzFlash(GZ.pike ? '⬆' : '⬇', GZ.pike ? 'Pike' : 'Tuck');
+      GZ.pike = sy < 0; gzFlash(GZ.pike ? window.icon('up',28) : window.icon('down',28), GZ.pike ? 'Pike' : 'Tuck');
     }
     // each extra circle asks for one more somersault
     if (GZ.extra < 2 && at > 8.5 + 6.3 * GZ.extra) { GZ.extra++; gzAct('flip', { turn: P.turn, loops: GZ.extra + 1, upgrade: true }); }
@@ -7767,7 +7796,7 @@ function gzUp(e) {
     if (-dy > Math.abs(dx) * 1.2) return gzAct('jump');
     if (dy > Math.abs(dx) * 1.2) return gzAct('handstand');
   }
-  gzFlash('?', 'Swipe ⬆ ⬅ ➡ or draw a circle ⟲', 'hint'); // never a silent misread
+  gzFlash('?', 'Swipe up or sideways, or draw a circle', 'hint'); // never a silent misread
 }
 addEventListener('pointerdown', gzDown); addEventListener('pointermove', gzMove);
 addEventListener('pointerup', gzUp); addEventListener('pointercancel', gzUp);
@@ -7904,7 +7933,7 @@ body.blOn #gzPad{display:none!important}
 // see-through soap bubbles (same look as Endless): you can always see the gymnast through them
 function blSVG(tier) {
   const c = BL_COL[tier][0];
-  return `<svg viewBox="0 0 100 100"><defs><radialGradient id="blg${tier}" cx="38%" cy="32%" r="72%"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="${c}" stop-opacity=".08"/><stop offset=".86" stop-color="${c}" stop-opacity=".28"/><stop offset="1" stop-color="${c}" stop-opacity=".7"/></radialGradient></defs><circle cx="50" cy="50" r="46" fill="url(#blg${tier})" stroke="${c}" stroke-opacity=".9" stroke-width="2.5"/><ellipse cx="33" cy="27" rx="13" ry="7" fill="#fff" opacity=".75" transform="rotate(-32 33 27)"/><circle cx="70" cy="72" r="3.5" fill="#fff" opacity=".5"/>${tier === 2 ? '<text x="50" y="30" font-size="16" text-anchor="middle">⭐</text>' : ''}</svg>`;
+  return `<svg viewBox="0 0 100 100"><defs><radialGradient id="blg${tier}" cx="38%" cy="32%" r="72%"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="${c}" stop-opacity=".08"/><stop offset=".86" stop-color="${c}" stop-opacity=".28"/><stop offset="1" stop-color="${c}" stop-opacity=".7"/></radialGradient></defs><circle cx="50" cy="50" r="46" fill="url(#blg${tier})" stroke="${c}" stroke-opacity=".9" stroke-width="2.5"/><ellipse cx="33" cy="27" rx="13" ry="7" fill="#fff" opacity=".75" transform="rotate(-32 33 27)"/><circle cx="70" cy="72" r="3.5" fill="#fff" opacity=".5"/>${tier === 2 ? '<path data-gold="1" fill="#fff" stroke="#ce7600" d="M50 14l3 6 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z"/>' : ''}</svg>`;
 }
 // the tricks this age and mode can have: juniors in Real mode do not get doubles yet; everything goes in Fun and Crazy
 function blPool() {
@@ -8014,7 +8043,7 @@ function blRoom() {
 function blDo(t) {
   if (!GZ.on || GY.st.ragdoll || GY.st.phase === 'fall' || GY.st.phase === 'getup') { gzFlash('…', 'Getting up', 'hint'); return; }
   const { seq, travel } = blItems(t);
-  const icon = t[2] === 2 ? '⭐' : '🎈';
+  const icon = t[2] === 2 ? window.icon('star',28) : window.icon('balloon',28);
   const items = seq.map(id => ({ id, opts: { quick: true } }));
   BL.want = { name: (GY.SKILLS[seq[seq.length - 1]] || {}).name, tier: t[2] };
   const last = seq[seq.length - 1];
@@ -8060,8 +8089,8 @@ function blLetter(r) {
   const w = BL.want, bb = BL.on && w && rec && rec.name === w.name ? BL_PTS[w.tier] * m : 0;
   if (bb) BL.want = null;
   if (!fb && !bb) return;
-  e.pts += fb + bb; F.points += fb + bb; if (bb) e.how = (e.how || '') + ' 🎈';
-  flash(`+${e.pts}${m > 1 ? '  ×' + m : ''}${bb ? (w.tier === 2 ? '  ⭐ GOLD!' : '  🎈') : ''}`, 'good');
+  e.pts += fb + bb; F.points += fb + bb; if (bb) e.how = (e.how || '') + ' Pop';
+  flash(`+${e.pts}${m > 1 ? '  ×' + m : ''}${bb ? (w.tier === 2 ? '  GOLD!' : '  Pop') : ''}`, 'good');
   updateScore();
 }; }
 const GZ_SALTO_ANY = id => !!(GY.SKILLS[id] || {}).saltos;
@@ -8099,7 +8128,7 @@ function freeStart(then) {
     requestAnimationFrame(blLoop);
   } else blStop();
   // the swap chip next to End
-  trayShow([{ label: mode === 'balloons' ? '👆 Swipe' : '🎈 Balloons', cls: 'blTog', go: () => { const next = mode === 'balloons' ? 'gestures' : 'balloons'; blSave(next); FREE_INPUT = 'gestures'; blStop(); freeStart(then); } }]);
+  trayShow([{ label: mode === 'balloons' ? 'Swipe' : 'Balloons', cls: 'blTog', go: () => { const next = mode === 'balloons' ? 'gestures' : 'balloons'; blSave(next); FREE_INPUT = 'gestures'; blStop(); freeStart(then); } }]);
 }
 window.__bl = { BL, blDo, blItems, blPool, BL_TRICKS, room: () => blRoom(), u: () => fo + fs * GY.com().p[2], len: () => line.len }; // for tests
 
@@ -8463,7 +8492,7 @@ body.replaying #rpl{display:block}
 
 // Crazy mode play layer (menus thread). Kid-simple version of the Crazy design doc:
 //  - Crazy Meter: every clean move fills a quarter of it (falls never empty it).
-//  - ⚡ button (glows when full): on the floor in Free Play it fires a big crazy trick grown from a real one
+//  - Crazy button (glows when full): on the floor in Free Play it fires a big crazy trick grown from a real one
 //    (Rocket Salto, Tornado Twister, Comet Triple, Moon Bounce). Everywhere else it is a Hype Burst: +0.5 Hype, +1 Wow.
 //  - Power-ups: a floating token drifts in now and then; tap it to keep it in the slot, tap the slot to use it.
 //    Feather (float), Spring Shoes (higher take-offs), Spin Boost, Slow-Mo, Crowd Roar (fills the meter).
@@ -8477,11 +8506,11 @@ const CRAZY = (() => {
     { id: 'cz_moon', base: 'frontTuck', name: 'Moon Bounce', from: 'Front tuck', p: { vy: 7.4, saltos: 2 } },
   ];
   const PU = {
-    feather: { icon: '🪶', name: 'Feather', how: 'Everything floats', secs: 8, sb: { gravity: 0.35 } },
-    spring: { icon: '🦘', name: 'Spring Shoes', how: 'Super high jumps', secs: 8, sb: { air: 2 } },
-    spin: { icon: '🌀', name: 'Spin Boost', how: 'Extra fast spins', secs: 8, sb: { spin: 2 } },
-    slowmo: { icon: '🐢', name: 'Slow-Mo', how: 'Time slows down', secs: 6, sb: { slowmo: 0.5 } },
-    roar: { icon: '📣', name: 'Crowd Roar', how: 'Fills the Crazy Meter', secs: 0 },
+    feather: { icon: window.icon('flexibility',28), name: 'Feather', how: 'Everything floats', secs: 8, sb: { gravity: 0.35 } },
+    spring: { icon: window.icon('up',28), name: 'Spring Shoes', how: 'Super high jumps', secs: 8, sb: { air: 2 } },
+    spin: { icon: window.icon('spin',28), name: 'Spin Boost', how: 'Extra fast spins', secs: 8, sb: { spin: 2 } },
+    slowmo: { icon: window.icon('daily',28), name: 'Slow-Mo', how: 'Time slows down', secs: 6, sb: { slowmo: 0.5 } },
+    roar: { icon: window.icon('friends',28), name: 'Crowd Roar', how: 'Fills the Crazy Meter', secs: 0 },
   };
   const on = () => typeof modeKey !== 'undefined' && modeKey === 'crazy' && G && G.steps && G.steps.length && G.phase !== 'end';
   const now = () => performance.now() / 1000;
@@ -8511,7 +8540,7 @@ const CRAZY = (() => {
 @media (max-height:430px){#czBtn{width:68px;height:68px}#czBtn i{font-size:28px;inset:6px}#czSlot{width:54px;height:54px;font-size:26px}}
 @media (max-width:520px) and (orientation:portrait){#hype{top:calc(env(safe-area-inset-top) + 67px);font-size:15px;right:12px}} /* phones: HYPE pill below the skill callout (QA #13) */`;
     document.head.appendChild(css);
-    const b = document.createElement('button'); b.id = 'czBtn'; b.setAttribute('aria-label', 'Crazy button'); b.innerHTML = '<i>⚡</i><b>CRAZY</b>';
+    const b = document.createElement('button'); b.id = 'czBtn'; b.setAttribute('aria-label', 'Crazy button'); b.innerHTML = '<i>'+window.icon('power',30)+'</i><b>CRAZY</b>';
     const s = document.createElement('button'); s.id = 'czSlot'; s.setAttribute('aria-label', 'Power-up');
     const big = document.createElement('div'); big.id = 'czBig';
     for (const e of [b, s]) { e.addEventListener('pointerdown', ev => ev.stopPropagation()); e.addEventListener('touchstart', ev => ev.stopPropagation(), { passive: true }); }
@@ -8536,7 +8565,7 @@ const CRAZY = (() => {
     U.s.style.top = 'calc(env(safe-area-inset-top) + 160px)'; U.s.style.left = L ? '' : 'calc(env(safe-area-inset-left) + 16px)'; U.s.style.right = L ? 'calc(env(safe-area-inset-right) + 16px)' : '';
     U.b.style.setProperty('--m', Math.round(C.meter * 100)); U.b.classList.toggle('full', C.meter >= 1);
     U.s.classList.toggle('has', !!C.slot && !C.active); U.s.classList.toggle('act', !!C.active);
-    U.s.textContent = C.active ? PU[C.active].icon : C.slot ? PU[C.slot].icon : '';
+    U.s.innerHTML = C.active ? PU[C.active].icon : C.slot ? PU[C.slot].icon : '';
     if (C.active) U.s.style.setProperty('--t', Math.max(0, Math.round((C.until - now()) / PU[C.active].secs * 100)));
   }
 
@@ -8553,22 +8582,22 @@ const CRAZY = (() => {
       try { updateScore(); } catch {}
       return;
     }
-    if (clean) { const was = C.meter; C.meter = Math.min(1, C.meter + 0.25); if (C.meter >= 1 && was < 1) { big('⚡ CRAZY READY!', 'Tap the ⚡ button'); try { sfx('crazy.mega'); } catch {} } }
+    if (clean) { const was = C.meter; C.meter = Math.min(1, C.meter + 0.25); if (C.meter >= 1 && was < 1) { big('CRAZY READY!', 'Tap the Crazy button'); try { sfx('crazy.mega'); } catch {} } }
   }
-  // ---------- the ⚡ button ----------
+  // ---------- the Crazy button ----------
   function canTrick() {
     return typeof APP !== 'undefined' && APP === 'floor' && G.free && typeof GZ !== 'undefined' && GZ.on && GY && !GY.st.ragdoll &&
       !['air', 'fall', 'getup'].includes(GY.st.phase) && !GY.busy;
   }
   function burst() {
     if (!on()) return;
-    if (C.meter < 1) { big('Not yet!', 'Land clean moves to fill the ⚡'); return; }
+    if (C.meter < 1) { big('Not yet!', 'Land clean moves to fill the meter'); return; }
     if (canTrick()) {
       const t = TRICKS[C.n++ % TRICKS.length];
       if (!GY.SKILLS[t.id]) { const b = GY.SKILLS[t.base]; if (!b) return; GY.SKILLS[t.id] = { ...b, ...t.p, id: t.id, name: t.name, fig: 'Crazy ' + t.from }; }
       C.meter = 0;
       try { GY.clearQueue(); GY.perform({ id: t.id, opts: { quick: true, power: 1, input: typeof gzInput === 'function' ? gzInput : undefined } }); GZ.pending = t.id; GZ.pendingKind = 'flip'; } catch (e) { console.warn('crazy', e); return; }
-      try { gzFlash('⚡', t.name); } catch {}
+      try { gzFlash(window.icon('power',28), t.name); } catch {}
       big(t.name + '!', 'grows from a ' + t.from.toLowerCase());
       try { sfx('crazy.mega'); } catch {}
       return;
@@ -8591,13 +8620,13 @@ const CRAZY = (() => {
     if (C.active) { big(PU[C.active].icon + ' ' + PU[C.active].name, 'is on!'); return; }
     if (!C.slot) { big('Empty', 'Tap a floating power-up to grab it'); return; }
     const k = C.slot, P = PU[k]; C.slot = null;
-    if (k === 'roar') { C.meter = 1; big('📣 Crowd Roar!', 'Crazy Meter full'); try { sfx('crowd.cheer'); } catch {} return; }
+    if (k === 'roar') { C.meter = 1; big('Crowd Roar!', 'Crazy Meter full'); try { sfx('crowd.cheer'); } catch {} return; }
     C.active = k; C.until = now() + P.secs; applySB(P.sb);
     big(P.icon + ' ' + P.name + '!', P.how);
   }
   function spawnToken() {
     const keys = Object.keys(PU), k = keys[(Math.random() * keys.length) | 0];
-    const t = document.createElement('button'); t.id = 'czTok'; t.textContent = PU[k].icon; t.setAttribute('aria-label', 'Power-up: ' + PU[k].name);
+    const t = document.createElement('button'); t.id = 'czTok'; t.innerHTML = PU[k].icon; t.setAttribute('aria-label', 'Power-up: ' + PU[k].name);
     const L = lefty(), y = 18 + Math.random() * 22; t.style.top = y + '%';
     const from = L ? 105 : -12, to = L ? -12 : 105, life = 9, t0 = now();
     t.style.left = from + 'vw';
@@ -8717,6 +8746,7 @@ const $ = id => document.getElementById(id);
 const EMBED = /embed/.test(location.hash);
 const post = (m) => {
   if (m && (m.type === 'gym:result' || m.type === 'gym:landed') && sandboxOn()) m.sandbox = true;
+  if (m?.type === 'gym:result') m.difficulty = selection?.difficulty;
   if (m && m.type === 'gym:result' && !m.landed) m.landed = G && G.landed ? G.landed.slice() : [];
   // points actually lost per deduction (after Fun's halving), plus neutral deductions, for the shell's stars and tips
   if (m && m.type === 'gym:result' && !m.dedsV) m.dedsV = m.free || !G ? [] : [...G.deds.map(d => ({ label: d.label, v: +(d.v * (mode.eHalf ? 0.5 : 1)).toFixed(3) })), ...(m.neutral || G.neutral).map(n => ({ label: n.label, v: n.v, neutral: true }))]; if (EMBED) try { parent.postMessage(m, '*'); } catch {} };
@@ -8740,6 +8770,40 @@ let yOff = 0;                                   // render height offset (vault: 
 let lookPick = store.get('look', 'auto');
 let BANNER = '';
 let modeKey = store.get('mode', 'arcade');
+let competition = false, selection = null, runDifficulty = null;
+function readPlayer(key) {
+  try { return JSON.parse(localStorage.getItem('gymui-' + key)) || {}; } catch { return {}; }
+}
+// Copy the difficulty settings for each attempt. Never change the shared mode tables.
+function playerSetup(key, normal, competition, journey) {
+  const train = key === 'arcade' && !competition;
+  // Early progress is noticeable. Gains taper towards the 500 point cap.
+  const stat = name => Math.sqrt(Math.min(500, Math.max(0, Math.trunc(Number(journey.stats?.[name]) || 0))) / 500);
+  const difficulty = key === 'realistic' ? 'expert' : key === 'crazy' ? 'crazy' : normal ? 'normal' : 'easy';
+  const settings = { ...MODES[key], name: difficulty[0].toUpperCase() + difficulty.slice(1) };
+  const physics = { name: settings.name };
+  let timing = BEAT_WIN[key];
+  if (key === 'arcade') {
+    if (normal) {
+      Object.assign(settings, { eHalf: false, assist: 1.55, air: 0.75, tol: 1.18, cap: 5.4, fall: 0.78, win: [0.1, 0.22], wobble: 0.78 });
+      Object.assign(physics, { normal: true, assist: 1.55, air: 0.75, tol: 1.18, cap: 5.4, fall: 0.78, forgive: 0.7 });
+      timing = [0.065, 0.125, 0.215];
+    }
+    if (train) {
+      // Beat timing, hold stability and landing control help with execution only.
+      timing = timing.map(t => t * (1 + 0.12 * stat('technique')));
+      physics.balanceLoad = 1 - 0.2 * stat('strength');
+      settings.assist += 0.11 * stat('control');
+      settings.tol += 0.065 * stat('control');
+      physics.assist = settings.assist;
+      physics.tol = settings.tol;
+      physics.forgive = (physics.forgive ?? 1) + 0.12 * stat('flexibility');
+      physics.lift = 1 + 0.045 * stat('power');
+      physics.swing = 1 + 0.08 * stat('swing');
+    }
+  }
+  return { difficulty, settings, physics, timing, gear: journey.equipped || {} };
+}
 
 try { await RAPIER.init(); } catch (e) { $('lmsg').textContent = 'The physics engine could not start on this browser: ' + e.message; throw e; }
 
@@ -8753,6 +8817,40 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
+const landingWave = new THREE.Group();
+landingWave.name = 'Landing wave';
+landingWave.visible = false;
+scene.add(landingWave);
+function startLandingWave() {
+  const colour = selection?.gear.landing;
+  if (!/^#[\da-f]{6}$/i.test(colour) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!landingWave.children.length) {
+    for (const inside of [0.89, 0.95]) {
+      const wave = new THREE.Mesh(new THREE.RingGeometry(inside, 1, 48), new THREE.MeshBasicMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false
+      }));
+      wave.rotation.x = -Math.PI / 2;
+      landingWave.add(wave);
+    }
+  }
+  const a = GY.parts.footL.body.translation(), b = GY.parts.footR.body.translation();
+  landingWave.position.set((a.x + b.x)/2, Math.min(a.y, b.y) + 0.015, (a.z + b.z)/2);
+  rig.localToWorld(landingWave.position);
+  landingWave.children[0].material.color.set(colour);
+  landingWave.children[1].material.color.set(colour).lerp(new THREE.Color(0xffffff), 0.46);
+  landingWave.userData.start = G.time;
+  landingWave.visible = true;
+}
+function animateLandingWave() {
+  if (!landingWave.visible) return;
+  const t = (G.time - landingWave.userData.start) / 0.5;
+  if (t >= 1 || REPLAY.playing) { landingWave.visible = false; return; }
+  landingWave.children.forEach((wave,i) => {
+    const u = Math.max(0, t - 0.14 * i);
+    wave.scale.setScalar((0.17 + 0.94 * (1 - (1 - u) ** 3)) * SBR.drawScale);
+    wave.material.opacity = t < 0.14 * i ? 0 : (1 - t) ** 1.5;
+  });
+}
 const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 160);
 const hemi = new THREE.HemisphereLight(0xc9d6ff, 0x1a2040, 1.1);
 const sun = new THREE.DirectionalLight(0xffffff, 2.4);
@@ -8861,7 +8959,7 @@ function makeView2() {
   if (view2) { rig.remove(view2.group); view2.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   for (const p of parts3) rig.remove(p.group);   // off the rig, so camera framing only sees the new body
   parts3 = [];
-  view2 = createGymnastView(THREE, GY, {});
+  view2 = createGymnastView(THREE, GY, { gear: selection.gear });
   rig.add(view2.group);
   view2.skins = view2.group.children.filter(o => o.isMesh);   // deforming trunk: its bounding box must refresh each frame
   dressGymnast();
@@ -8970,7 +9068,7 @@ let beat = null; // { at: game time, win: [perfect, ok], cb(q, dt) , done }
 function setBeat(inSec, cb) { beat = { at: G.time + inSec, cb, done: false, lead: Math.max(0.35, inSec) }; }
 // timing windows in seconds either side of the ring closing: [perfect, good, early/late]. Outside = miss.
 const BEAT_WIN = { realistic: [0.045, 0.09, 0.16], arcade: [0.09, 0.17, 0.28], crazy: [0.07, 0.13, 0.24] };
-const beatWin = () => BEAT_WIN[modeKey] || BEAT_WIN.arcade;
+const beatWin = () => selection?.timing || BEAT_WIN[modeKey] || BEAT_WIN.arcade;
 function gradeBeat(dt) {
   const a = Math.abs(dt), w = beatWin();
   if (a <= w[0]) return { q: 1, label: 'PERFECT', cls: 'good' };
@@ -9075,17 +9173,20 @@ function setworksRoutine() {
 
 // ================= run control =================
 function newRun() {
+  landingWave.visible = false;
   beat = null; flashT = callT = 0; LT.air=false; LT.last=null;
   $('flash').textContent = ''; $('flash').className = '';
   $('call').classList.add('gone'); $('skill').textContent = $('fig').textContent = $('land').textContent = '';
   ringEl.style.opacity = 0; ringEl.classList.remove('hot');
   REPLAY.clear(); /* polish thread */
-  modeKey = store.get('mode', 'arcade'); mode = MODES[modeKey];
+  modeKey = store.get('mode', 'arcade');
+  selection = playerSetup(modeKey, EMBED && (runDifficulty || readPlayer('s').difficulty) === 'normal', competition, readPlayer('journey'));
+  mode = selection.settings;
   rules = modeKey === 'crazy' ? RULESETS.crazy : RULESETS[ageId];
   look = lookFor();
   setLine(rules);
   if (sim) sim.free();
-  sim = createSim(RAPIER, modeKey, APP === 'vault' && modeKey === 'realistic' ? { air: 0.6, aim: -0.2 } : {});
+  sim = createSim(RAPIER, modeKey, APP === 'vault' && modeKey === 'realistic' ? { air: 0.6, aim: -0.2 } : mode);
   makeGymnast(sim.list);
   buildEnv(rules);
   yOff = 0;
@@ -9471,8 +9572,9 @@ function landedPost(rec, r, landingTxt) {
   const fall = r ? r.kind === 'fall' : landingTxt === 'Fall';
   const clean = !fall && (r ? r.kind === 'ok' : cleanCall(landingTxt));
   const id = G.lastResId || '';
-  (G.landed = G.landed || []).push({ id, name: rec.name, clean });
-  post({ type: 'gym:landed', apparatus: APP, id, name: rec.name, clean, fall });
+  const success = !fall && !['Missed', 'Lost balance', 'Too short'].includes(landingTxt);
+  (G.landed = G.landed || []).push({ id, name: rec.name, clean, fall, success });
+  post({ type: 'gym:landed', apparatus: APP, id, name: rec.name, clean, fall, success });
   if (typeof CRAZY !== 'undefined') CRAZY.landed(rec, clean, fall); /* menus thread: crazy meter */
 }
 function showCall(rec, r, landingTxt) {
@@ -9569,7 +9671,7 @@ function dedTable(deds, half, title) {
   return `<h3>${title}</h3><table>` + deds.map(d => `<tr><td>${d.label}</td><td>−${(d.v * (half ? 0.5 : 1)).toFixed(2)}</td></tr>`).join('') + '</table>';
 }
 function saveBest(v) {
-  const k = 'best-' + (APP === 'floor' ? '' : APP + '-') + rules.id + '-' + modeKey; const b = store.get(k, 0);
+  const k = 'best-' + (APP === 'floor' ? '' : APP + '-') + rules.id + '-' + (selection?.difficulty === 'normal' ? 'normal' : modeKey); const b = store.get(k, 0);
   if (v > b) { store.set(k, v); $('sheetBody').insertAdjacentHTML('afterbegin', '<div class="pb">New personal best!</div>'); return true; }
   return false;
 }
@@ -9687,6 +9789,7 @@ function tick() {
   } else sim.st.events.length = 0;
 }
 function render(dt) {
+  animateLandingWave();
   if (APP === 'vault' && VAULT.spring) {
     const age = G?.v2 && GY && !REPLAY.playing ? GY.st.t - GY.st.boardHit : -1;
     // Compress from the runway, spring back and settle.
@@ -9765,7 +9868,7 @@ let camView = CAM_VIEWS.some(v => v[0] === store.get('cam', 'follow')) ? store.g
 function cycleCam() {
   const i = (CAM_VIEWS.findIndex(v => v[0] === camView) + 1) % CAM_VIEWS.length;
   camView = CAM_VIEWS[i][0]; store.set('cam', camView); camInit = true; camBtnLabel();
-  flash('🎥 ' + CAM_VIEWS[i][1], 'ok'); sfx('ui.select');
+  flash('Camera · ' + CAM_VIEWS[i][1], 'ok'); sfx('ui.select');
 }
 function camBtnLabel() { const b = $('camBtn'); if (b) b.setAttribute('aria-label', 'Camera: ' + CAM_VIEWS.find(v => v[0] === camView)[1]); }
 function placeCam(c, wc, side, dt) {
@@ -9921,6 +10024,8 @@ requestAnimationFrame(frame);
 // ---------- embed API ----------
 const embed = {
   start(cfg = {}) {
+    competition = !!cfg.competition;
+    runDifficulty = cfg.difficulty;
     if (cfg.apparatus && APPS[cfg.apparatus]) { APP = cfg.apparatus; store.set('app', APP); }
     if (cfg.mode && MODES[cfg.mode]) { modeKey = cfg.mode; store.set('mode', modeKey); }
     if (cfg.age && RULESETS[cfg.age]) { ageId = cfg.age; store.set('age', ageId); }
