@@ -33,7 +33,11 @@ def start(app):
   if down and not wobble and a not in ['FASTER','HOLD','TABLE','LET GO']:
    p.mouse.up();down=False
   if a=='LET GO' and down:
-   p.wait_for_timeout(425);p.mouse.up();down=False
+   if app=="vault":
+    try:f.wait_for_function("()=>document.querySelector('#timingCue:not([hidden])')?.textContent==='OPEN'",timeout=4000,polling=15)
+    except Exception:pass
+   else:p.wait_for_timeout(425)
+   p.mouse.up();down=False
   elif a=='HOLD' and not down:
    p.mouse.move(x,y);p.mouse.down();down=True
   elif scale and scale<1.38 and not down:

@@ -18,7 +18,7 @@ with sync_playwright() as w:
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.on('console',lambda m:errors.append(m.text) if 'Shader Error' in m.text else None)
     # Expose the real result handler in this isolated test response only.
-    test=Path('index.html').read_text().replace('window.__shell={',"""window.fixture=m=>{lastRes=m;bankStars(m);show('results',false)};window.__shell={""")
+    test=Path('index.html').read_text().replace('window.__shell={',"""window.fixture=m=>{lastRes=m;bankStars(m);Journey.record(m);show('results',false)};window.__shell={""")
     p.route(url,lambda route:route.fulfill(content_type='text/html',body=test))
     p.add_init_script("if(window===top)localStorage.setItem('gymui-ff','true')")
     p.goto(url,wait_until='domcontentloaded')
@@ -38,15 +38,17 @@ with sync_playwright() as w:
     for a in ['floor','vault','pommel','rings','pbars','hbar']:
         result(a,10)
     assert p.evaluate("starCount()===18 && __designs.unlocked().includes('champion')")
+    assert p.locator('#earned').is_visible() and p.locator('#resNext').is_visible()
+    assert p.evaluate('Journey.state.runs===8 && Journey.state.bags.length>=3')
     p.click('#tourResult')
     assert p.locator('#tourNext').inner_text()=='Wear Champion'
     p.click('#tourNext')
     p.reload(wait_until='domcontentloaded')
     assert p.evaluate("__shell.S.design==='champion' && starCount()===18")
     p.click('#playBtn')
-    p.click('[data-m=real]')
+    p.click('#pickDiff');p.click('[data-diff=expert]')
     assert p.evaluate('starCount()')==0
-    p.click('[data-m=fun]')
+    p.click('#pickDiff');p.click('[data-diff=easy]')
     assert p.evaluate('starCount()')==18
     for width,height in [(320,568),(390,844),(667,375),(1024,768)]:
         p.set_viewport_size(dict(width=width,height=height))

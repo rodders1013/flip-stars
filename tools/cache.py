@@ -9,6 +9,10 @@ def update(root):
     worker = Path(root) / "sw.js"
     code = worker.read_text()
     assets = json.loads(re.search(r'const ASSETS = (\[.*?\]);',code,re.S)[1])
+    for name in 'gear.css gear.js gym.css gym.js hub.css hub.js icons.js journey.js mastery.css mastery.js'.split():
+        if name not in assets and (worker.parent / name).is_file():
+            assets.append(name)
+    code = re.sub(r'const ASSETS = \[.*?\];','const ASSETS = '+json.dumps(assets,separators=(',',':'))+';',code,flags=re.S)
     digest = sha256()
     for asset in sorted(assets):
         if asset in ('./','sw.js'): continue
@@ -17,7 +21,7 @@ def update(root):
     key = digest.hexdigest()[:16]
     result,n = re.subn(r"const VERSION = '[^']+';",f"const VERSION = '{key}';",code)
     if n != 1: raise ValueError("Unrecognised offline worker")
-    if result != code: worker.write_text(result)
+    if result != worker.read_text(): worker.write_text(result)
     print("Offline cache",key)
 
 if __name__ == "__main__":
