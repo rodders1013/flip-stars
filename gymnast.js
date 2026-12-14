@@ -593,9 +593,9 @@ export function createGymnast(R, world, opts = {}) {
   const [LW0, LW1, LK0, LK1] = opts.liveK ?? [0.3, 1.2, 0.2, 1.2]; // live play: steer window (rad) = LW0 + LW1 * forgive, steer strength = LK0 + LK1 * forgive
   const LAND_H = 0.93; // COM height when the feet reach the floor in the landing-ready shape
   // Airborne phase: hold a shape, twist, open at the right moment. Ends when the feet touch.
-  function* flight({ saltos = 0, twists = 0, shape = 'layout', aim = 0, input = null, from = null, morphable = false, spring = 0 }) {
+  function* flight({ saltos = 0, twists = 0, shape = 'layout', aim = 0, input = null, from = null, morphable = false, spring = 0, fullIn = false }) {
     const T = timeTo(groundY + LAND_H), th0 = from ?? upright(st.theta); let target = th0 + TAU * saltos + aim;
-    const ph0 = as.phiRef; let ph1 = ph0 + TAU * twists, sg = Math.sign(saltos), phA = ph0, tw0 = 0, twT = T * 0.74;
+    const ph0 = as.phiRef; let ph1 = ph0 + TAU * twists, sg = Math.sign(saltos), phA = ph0, tw0 = 0, twT = T * (fullIn ? 0.4 : 0.74);
     as.att = 'air'; as.strength = 1; as.com = 0; as.lean = null;
     as.steer = { target, h: groundY + LAND_H, k: mode.air };
     const res = { saltos, twists, shape, T, shapeTime: 0, opened: null, peakY: 0 };
@@ -706,7 +706,10 @@ export function createGymnast(R, world, opts = {}) {
       // An early release can delay the opening. Keep straight-leg skills
       // recognisable during that wait rather than folding into a tuck.
       const pending = shape === 'pike' || shape === 'layout' ? shape : 'halfOpen';
-      const want = open ? (again ? shape : half ? pending : 'prep') : t < 0.07 ? 'set' : twisting && shape === 'layout' ? 'twist' : shape;
+      // In a full-in dismount, twist on a long axis during the first flip.
+      // Draw the knees in as that twist finishes to speed up the second flip.
+      const twistPose = fullIn ? t < T * 0.35 : twisting && shape === 'layout';
+      const want = open ? (again ? shape : half ? pending : 'prep') : t < 0.07 ? 'set' : twistPose ? 'twist' : shape;
       if (want !== cur) { cur = want; setPose(want, { gain: want === 'prep' ? 1.3 : 1.7, blend: want === 'prep' || want === 'halfOpen' ? 0.16 : want === 'set' ? 0.08 : 0.2 }); }
       if (!open) { res.shapeTime += dt; if (t > 0.07) shapeT[shape] = (shapeT[shape] || 0) + dt; }
       t += dt; yield;

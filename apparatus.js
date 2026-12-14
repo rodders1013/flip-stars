@@ -353,7 +353,8 @@ export function installApparatus(gym, cfg = {}) {
       t += dt; yield;
     }
     releaseAll(); emit('takeoff', { from: 'bar', energy: Ek, waited: t });
-    const res = yield* flight({ saltos: -saltos * sg, twists, shape, aim: (def.aim ?? -0.2) * sg, input: o.input });
+    const fullIn = saltos === 2 && twists === 1 && shape === 'tuck';
+    const res = yield* flight({ saltos: -saltos * sg, twists, shape, fullIn, aim: (def.aim ?? -0.2) * sg, input: o.input });
     res.saltos = -saltos; if (down) { res.twists = twists; res.shape = shape; res.downgraded = true; }
     yield* land(res);
     finish(def, res);
