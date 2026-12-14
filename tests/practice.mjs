@@ -20,6 +20,9 @@ vm.runInNewContext([
   source('mastery.js')
 ].join('\n'),env);
 const {Mastery,Journey}=env.window;
+const applause=[];
+env.Training={active:false};
+env.sfx=(name,o)=>{if(name==="crowd.combo")applause.push(o.level)};
 function start(){
   env.G={free:true,steps:[{kind:'free'}],i:0,fp:{points:0,best:0,combo:0,log:[]}};
   return env.G.fp;
@@ -43,6 +46,7 @@ for(let i=0;i<10;i++){
 assert.equal(f.combo,1);
 assert.equal(f.points,1050);
 assert.equal(f.scoredMoves,2);
+assert.deepEqual(applause,[1,0]);
 assert.equal(f.different.size,1);
 const drill={apparatus:'floor',free:true,landed:env.G.landed};
 assert.equal(Mastery.record(drill,true),'Gold · Back tuck');

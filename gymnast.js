@@ -696,7 +696,10 @@ export function createGymnast(R, world, opts = {}) {
         const short = sg * (target - (thB + sp.L / I_PREP * tr)); half = (!live || fg > 0.5) && short > (half ? 0.05 : 0.2);
         again = input && !live && mode.tol > 1 && sg * (target - (thB + sp.L / I_HALF * tr)) > 0.15; // Fun and Crazy: far too early, so he closes up again by himself
       } else half = false;
-      const want = open ? (again ? shape : half ? 'halfOpen' : 'prep') : t < 0.07 ? 'set' : twisting && shape === 'layout' ? 'twist' : shape;
+      // An early release can delay the opening. Keep straight-leg skills
+      // recognisable during that wait rather than folding into a tuck.
+      const pending = shape === 'pike' || shape === 'layout' ? shape : 'halfOpen';
+      const want = open ? (again ? shape : half ? pending : 'prep') : t < 0.07 ? 'set' : twisting && shape === 'layout' ? 'twist' : shape;
       if (want !== cur) { cur = want; setPose(want, { gain: want === 'prep' ? 1.3 : 1.7, blend: want === 'prep' || want === 'halfOpen' ? 0.16 : want === 'set' ? 0.08 : 0.2 }); }
       if (!open) { res.shapeTime += dt; if (t > 0.07) shapeT[shape] = (shapeT[shape] || 0) + dt; }
       t += dt; yield;
@@ -766,8 +769,9 @@ export function createGymnast(R, world, opts = {}) {
     st.phase = 'step'; st.stumble = s; emit('step', { big, dir: s }); // st.stumble: +1 stepping forward (over-rotated), -1 back (under-rotated), 0 otherwise; the view shows its oops cues while it is set
     const f = s * face(), v0 = big ? 1.5 : 1.0, T = big ? 0.62 : 0.5;
     legsCollide(true); as.att = 'full'; as.strength = 2.2; as.com = 0; as.steer = null; as.on = 'feet'; as.thetaRef = upright(st.theta);
-    as.hover = 0; as.lift = 0.25; // the stepping legs carry him: no hover, only a light hand on the hip height as.liftY = Math.max(0.78, parts.pelvis.body.translation().y - groundY);
-    const y0 = as.liftY, pose = { ...cmd.pose }; cmd.pose = pose; cmd.gain = 1.5; cmd.w = 6 / 0.08; st.pose = 'step';
+    // Catch the balance from the actual hip height after compression.
+    as.hover = 0; as.lift = 0.25;
+    const y0 = Math.max(0.78, parts.pelvis.body.translation().y - groundY), pose = { ...cmd.pose }; cmd.pose = pose; cmd.gain = 1.5; cmd.w = 6 / 0.08; st.pose = 'step';
     for (const J of joints) J.boostTo = 1;
     const arm0 = {}; for (const J of joints) if (/^(sh|ab|el)/.test(J.name)) arm0[J.name] = J.pos;
     let p = 0.52; // start with a foot just leaving the floor

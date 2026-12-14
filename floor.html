@@ -2066,22 +2066,34 @@ function tick2() {
 }
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+// Synchronise sound and chalk to the physical event across all modes.
+// A big impact alone doesn't mean the gymnast took a step.
+const gripSound = { pommel: 'pommel.grip', pbars: 'pbars.knock', hbar: 'highbar.regrip', rings: 'rings.jingle' };
 function showContact(ev) {
-  if (!view2 || REPLAY.playing || reducedMotion.matches) return;
+  const visual = view2 && !reducedMotion.matches;
+  if (ev.type === 'step') return sfx('landing.step', {big: ev.big});
+  if (ev.type === 'takeoff' && APP === 'floor') return sfx('floor.tumble', {speed: ev.vy});
   if (ev.type === 'cue') {
+    if (ev.what === 'kick' && APP === 'hbar' && ev.in < 0.7) sfx('highbar.swing');
+    if (ev.what === 'hold' && APP === 'rings') sfx('rings.strain');
+    if (!visual) return;
     if (ev.what === 'landing') view2.setFace('focus', 0.4);
     if (ev.what === 'hold' && APP === 'rings') view2.setFace('strain', 1.6);
     return;
   }
   if (ev.type === 'touchdown') {
     G.impact = Math.max(0, ev.impact ?? 3);
-    if (G.impact < 1.5) return;
+    sfx('landing.stick', {impact: G.impact});
+    if (!visual || G.impact < 1.5) return;
     view2.puff('feet', Math.min(1.1, 0.46 + G.impact * 0.09));
     G.contactDepth = Math.min(0.055, G.impact * 0.009);
   } else if (ev.type === 'hands' || ev.type === 'grab') {
     // Paired grips often arrive within a single physics step.
     if (G.time - (G.handContact ?? -1) < 0.24) return;
     G.handContact = G.time;
+    if (gripSound[APP]) sfx(gripSound[APP], {side: ev.side});
+    else if (APP === 'floor') sfx('floor.plant');
+    if (!visual) return;
     if (APP === 'pommel') { view2.puff(ev.side, 0.48); return; }
     const hard = APP === 'hbar' || APP === 'vault';
     view2.puff('hands', hard ? 1 : 0.65);
@@ -2101,7 +2113,6 @@ function onGymEvent(ev) {
   if (P && P.vault2 && P.live) return vaultEvent(ev);
   if (G.sw && !G.sw.done) return swEvent(ev);
   if (ev.type === 'skillStart') {
-    if (ev.id !== 'run') sfx('floor.tumble');
     if (P && P.live && PUNCH_AFTER[ev.id] && P.before === ev.id) saltoRing(PUNCH_AFTER[ev.id]);
     if (P && P.live && ev.id !== 'run') P.k = (P.k || 0) + 1;   // which move of the pass this is (a series can repeat the final salto's id)
     if (P && P.live && ev.id === P.salto && P.k >= P.choice.moves.length + 1) { P.inSalto = true; G.maxH = 0; }
@@ -2115,7 +2126,6 @@ function onGymEvent(ev) {
   } else if (ev.type === 'takeoff') {
     if (P && P.inSalto && !P.tookOff) { P.tookOff = true; prompt('LET GO', modeKey === 'realistic' ? 'Hold to spin · release to land' : G.free ? '<b>Let go</b> to open out' : 'Let go on green', 'main'); }
   } else if (ev.type === 'touchdown') {
-    sfx(ev.impact > 6 ? 'landing.wobble' : 'landing.stick');
     if (P && P.inSalto) P.landZ = GY.com().p[2];
   } else if (ev.type === 'hands') {
     if (G.hand2) G.hand2.up = G.time;
@@ -2450,11 +2460,10 @@ function stSw2(s) {
 }
 function swEvent(ev) {
   const S = G.sw;
-  if (ev.type === 'skillStart') { if (!['run'].includes(ev.id)) sfx('floor.tumble'); }
-  else if (ev.type === 'cue') {
+  if (ev.type === 'cue') {
     if (['takeoff', 'punch', 'hurdle'].includes(ev.what)) setBeat(Math.max(0.2, ev.in), q => { /* live-play */ if (liveTakeoffFail(q)) { S.missed = (S.missed || 0) + 1; S.pow = 0.15; return; } if (q < 0.3) S.miss++; S.pow = modeKey === 'realistic' ? q : Math.max(0.3, q); });
     if (ev.what === 'hold') { S.holding = true; S.holdT = 0; S.holdLen = ev.hold || 2; prompt('HOLD', holdHint(), 'hold'); }
-  } else if (ev.type === 'touchdown') { sfx(ev.impact > 6 ? 'landing.wobble' : 'landing.stick'); if (S.cur && S.cur !== 'run' && !S.fell) S.ask(); /* live-play */ }
+  } else if (ev.type === 'touchdown') { if (S.cur && S.cur !== 'run' && !S.fell) S.ask(); /* live-play */ }
   else if (ev.type === 'result') {
     const r = ev.result, nm = GY.SKILLS[r.id]?.name || r.id;
     if (r.id === S.cur && r.landing !== 'fall' && !S.fell) S.ask(); /* live-play: moves with no flight landing (rolls, turns) */
@@ -2620,8 +2629,6 @@ function app2Event(ev) {
     if (ev.what === 'hold') { cancelPendingKick(P); P.holding = true; P.holdT = 0; prompt('HOLD', (P.cur === 'pbHandstand' ? 'Handstand · ' : P.cur === 'pbLsit' ? 'L-sit · ' : '') + holdHint(), 'hold'); }
   } else if (ev.type === 'takeoff') {
     if (P.inSalto && !P.tookOff) { P.tookOff = true; P.toT = G.time; /* live-play */ prompt('LET GO', '<b>Let go</b> to open out', 'main'); }
-  } else if (ev.type === 'touchdown') {
-    sfx(ev.impact > 6 ? 'landing.wobble' : 'landing.stick');
   } else if (ev.type === 'result') {
     const r = ev.result;
     if (r.landing === 'fall') {
@@ -2818,8 +2825,6 @@ function vaultEvent(ev) {
       P.tookOff = true;
       if (P.tableGraded || !P.tableSet) prompt('LET GO', '<b>Let go</b> to land', 'main');
     }
-  } else if (ev.type === 'touchdown') {
-    sfx(ev.impact > 6 ? 'landing.wobble' : 'landing.stick');
   } else if (ev.type === 'result') {
     if (ev.result.id === P.salto) v2VaultResult(ev.result);
     else if (ev.result.id === 'diveRoll') { P.rollDone = ev.result.landing !== 'fall'; if (!P.rollDone) addDed('Dive roll: fall', 0.5); }
@@ -3360,9 +3365,7 @@ function stMove2(s) {
 }
 function mvEvent(ev) {
   const M = G.mv;
-  if (ev.type === 'skillStart' && ev.id !== 'run') sfx('floor.tumble');
-  else if (ev.type === 'touchdown') sfx(ev.impact > 6 ? 'landing.wobble' : 'landing.stick');
-  else if (ev.type === 'result' && !M.done) {   // any result: after an interrupt the move may have changed
+  if (ev.type === 'result' && !M.done) {   // any result: after an interrupt the move may have changed
     M.done = true; const r = ev.result, d = GY.SKILLS[r.id] || GY.SKILLS[M.id];
     const fell = r.landing === 'fall';
     showCall({ name: d.name, fig: d.fig, letter: '' }, { landing: cap1(r.landing || 'done'), ded: fell ? 1 : r.ded || 0, kind: fell ? 'fall' : 'ok' });
@@ -3478,6 +3481,9 @@ function freePoints(rec, r, landingTxt) {
   F.points += pts;
   F.log.push({name,pts,how,repeat,clean:verdict.clean});
   F.scoredMoves = (F.scoredMoves || 0) + 1;
+  if (!Training.active && r?.landing !== 'flowing') {
+    sfx('crowd.combo', {level: !verdict.clean || repeat ? 0 : mult, stuck});
+  }
   (F.different ||= new Set()).add(name);
   if(!StudioRun.performing)flash('+'+pts+(how ? '  '+how : ''), 'good');
   updateScore();
@@ -4292,9 +4298,7 @@ function gzEvent(ev) {
     GZ.cur = ev.id; if (GZ.pending === ev.id) GZ.pending = null;
     GZ.heldInAir = false; GZ.opened = false; GZ.twistTo = null; GZ.pike = false; GZ.kind = GZ.pendingKind || GZ.kind;
     GZ.th0 = 2 * Math.PI * Math.round(GY.st.theta / (2 * Math.PI)); GZ.saltos = Math.abs((GY.SKILLS[ev.id] || {}).saltos || 0);
-    if (ev.id !== 'run') sfx('floor.tumble');
   } else if (ev.type === 'takeoff' && buttons) floorControls.launch();
-  else if (ev.type === 'touchdown') sfx(ev.impact > 6 ? 'landing.wobble' : 'landing.stick');
   else if (ev.type === 'result') {
     const r = ev.result, d = GY.SKILLS[r.id] || {}, n = Math.abs(r.saltos || 0);
     let name = n >= 2 && r.morph ? (n === 2 ? 'Double ' : 'Triple ') + (r.saltos < 0 ? 'back' : 'front') + (r.shape && r.shape !== 'tuck' ? ' ' + r.shape : '') : d.name || r.id;
@@ -4811,9 +4815,11 @@ const REPLAY = (() => {
     sounds.push({ f: total + tAcc * HZ, name, o });
   }
   function soundsTo(pt0, pt1) {   // play every recorded sound between two playback positions
-    if (!soundOn) return;
     while (sndK < sounds.length && absToK(sounds[sndK].f) < pt0) sndK++;
-    while (sndK < sounds.length && absToK(sounds[sndK].f) <= pt1) { const s = sounds[sndK++]; try { SND.play(s.name, s.o); } catch (e) {} }
+    while (sndK < sounds.length && absToK(sounds[sndK].f) <= pt1) {
+      const s = sounds[sndK++];
+      playInHall(s.name, s.o);
+    }
   }
   const idx = k => (head - n + k + MAXF) % MAXF;   // k-th oldest frame
   const absToK = f => f - (total - n);              // absolute frame number -> playback index
@@ -5282,10 +5288,16 @@ const post = (m) => {
 let SANDBOX = null, SBR = { timeScale: 1, drawScale: 1 };
 const sandboxOn = () => !!SANDBOX && Object.values(SANDBOX).some(v => typeof v === 'number' && v !== 1);
 const SND = window.GymSound;
+function playInHall(name, options) {
+  if (name.startsWith('crowd.')) env?.userData.react?.(name, options);
+  try { if (soundOn) SND.play(name, options); } catch {}
+}
 const sfx = (n, o) => {
-  if (n.startsWith('crowd.')) env?.userData.react?.(n);
+  // Open play uses a single short response to the actual score. A chain of
+  // quick moves shouldn't pile several full rounds of applause on one another.
+  if (n === 'crowd.applause' && G?.free && !Training.active) return;
   try { REPLAY.sound(n, o); } catch {}
-  try { if (soundOn) SND.play(n, o); } catch {}
+  playInHall(n, o);
 };
 const store = {
   get(k, d) { try { const v = localStorage.getItem('floor-' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },

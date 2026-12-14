@@ -282,13 +282,28 @@
   // ---------- sound effects ----------
   const SFX = {
     // landings
-    'landing.stick': t => { thump(t, 78, 1); noise(t, 0.16, { type: 'lowpass', f: 1100, f2: 250, peak: 0.45 }); slap(t + 0.005, 2800, 0.3); },
-    'landing.step': t => { thump(t, 75, 0.9); slap(t, 2600, 0.25); thump(t + 0.24, 85, 0.45, 0.18); slap(t + 0.24, 2200, 0.2); },
-    'landing.wobble': t => { thump(t, 72, 0.9); [0.2, 0.38, 0.62].forEach((d, i) => { thump(t + d, 90, 0.35 - i * 0.08, 0.15); slap(t + d, 2400, 0.15); }); noise(t + 0.15, 0.5, { f: 600, f2: 300, q: 1, peak: 0.08 }); },
+    'landing.stick': (t, {impact = 6}) => {
+      const load = Math.min(1, 0.22 + impact / 8);
+      thump(t, 100 - 26 * load, load);
+      noise(t, 0.16, { type: 'lowpass', f: 1100, f2: 250, peak: 0.42 * load });
+      slap(t + 0.005, 2800, 0.3 * load);
+    },
+    'landing.step': (t, {big}) => {
+      const level = big ? 0.62 : 0.34;
+      thump(t + 0.1, 89, level, 0.14);
+      slap(t + 0.1, 2400, 0.32 * level, -0.14);
+      thump(t + 0.34, 96, level * 0.56, 0.12);
+      slap(t + 0.34, 2300, 0.22 * level, 0.14);
+    },
     'landing.fall': t => { thump(t, 55, 1, 0.45); noise(t, 0.6, { type: 'lowpass', f: 400, f2: 90, peak: 0.6 }); thump(t + 0.16, 62, 0.7, 0.3); noise(t + 0.3, 0.6, { f: 500, f2: 250, q: 0.8, peak: 0.15 }); voices(t + 0.2, 1.6, { vowel: [450, 800, 2400], bend: 1.0, end: 0.75, lo: 130, hi: 260, n: 14, peak: 0.04 }); },
     // floor
     'floor.run': t => { for (let i = 0; i < 7; i++) { const tt = t + i * (0.24 - i * 0.015); thump(tt, 90, 0.35 + i * 0.05, 0.12); slap(tt, 2400, 0.12); } },
-    'floor.tumble': t => { thump(t, 70, 0.8); tone(t, 0.4, { f: 115, f2: 80, peak: 0.35 }); noise(t, 0.3, { type: 'lowpass', f: 220, peak: 0.3 }); slap(t, 1800, 0.35); },
+    'floor.tumble': (t, {speed = 4}) => {
+      const load = Math.min(1, 0.32 + Math.abs(speed) / 10);
+      thump(t, 79, 0.68 * load, 0.17);
+      slap(t, 1800, 0.3 * load);
+    },
+    'floor.plant': t => { slap(t, 1650, 0.28); thump(t, 124, 0.24, 0.11); },
     'floor.twist': t => whoosh(t, 0.55, 400, 2200, 0.35, 0),
     // vault
     'vault.sprint': t => { for (let i = 0; i < 10; i++) { const tt = t + i * (0.2 - i * 0.008); thump(tt, 95, 0.25 + i * 0.04, 0.1); } },
@@ -310,6 +325,11 @@
     },
     'rings.strain': t => { noise(t, 0.9, { f: 520, f2: 640, q: 10, peak: 0.12, a: 0.2 }); tone(t, 0.9, { type: 'sawtooth', f: 62, f2: 66, lp: 300, peak: 0.08, a: 0.2 }); },
     // pommel horse
+    'pommel.grip': (t, {side}) => {
+      const pan = side === 'L' ? -0.26 : 0.26;
+      slap(t, 1100, 0.29, pan);
+      tone(t, 0.08, { f: 138, f2: 110, peak: 0.18, pan });
+    },
     'pommel.circles': t => { for (let i = 0; i < 6; i++) { const tt = t + i * 0.27, p = i % 2 ? 0.35 : -0.35; slap(tt, 1050, 0.45, p); tone(tt, 0.08, { f: 125, peak: 0.25, pan: p }); } },
     // chalk and judges
     'chalk.clap': t => { noise(t, 0.7, { type: 'lowpass', f: 2600, f2: 700, peak: 0.22, a: 0.02 }); slap(t + 0.05, 1600, 0.5); slap(t + 0.35, 1700, 0.45); },
@@ -319,6 +339,13 @@
     'score.reveal': t => { fmBell(t, 392, 2.2, 0.25); [72, 76, 79, 84].forEach((m, i) => fmBell(t + 0.12 + i * 0.09, mtof(m), 1.2, 0.08)); },
     'score.deduction': t => { tone(t, 0.14, { type: 'triangle', f: 330, peak: 0.25 }); tone(t + 0.16, 0.35, { type: 'triangle', f: 247, f2: 233, peak: 0.25 }); },
     'score.personalBest': t => { fanfare(t); cheer(t + 0.3, 1); },
+    // The clean combo climbs a pentatonic scale, resolving at five.
+    'crowd.combo': (t, {level = 0, stuck = false}) => {
+      const step = Math.min(5, Math.max(0, level));
+      applause(t + 0.04, 0.62 + step * 0.13, 9 + step * 3, 0.15 + step * 0.02);
+      if (step && (stuck || step > 1)) fmBell(t, mtof([0, 72, 74, 76, 79, 84][step]), 0.42, 0.085);
+      if (step === 5) fmBell(t + 0.095, mtof(91), 0.65, 0.055);
+    },
     // crowd one-shots
     'crowd.cheer': t => cheer(t, 1),
     'crowd.roar': t => cheer(t, 2),

@@ -224,7 +224,11 @@ function liveCrowd(THREE, env, lk, PAL) {
     env.add(crowd);
   }
   let want = 0;
-  env.userData.react = name => {
+  env.userData.react = (name, options) => {
+    if (name === 'crowd.combo') {
+      want = Math.max(want, 0.21 + options.level * 0.17);
+      return;
+    }
     if (name === 'crowd.gasp' || name === 'crowd.ooh') T.gasp.value = 1;
     else want = Math.max(want, name === 'crowd.roar' ? 1.2 : name === 'crowd.cheer' ? 1 : 0.68);
   };

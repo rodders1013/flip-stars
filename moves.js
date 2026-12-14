@@ -475,8 +475,8 @@ export const MAKERS = {
     let t = 0;
     if (fw) {
       st.phase = 'set'; ground(1.6); setPose('lunge', { blend: 0.3 }); yield* wait(0.32);
-      st.phase = 'kick'; as.com = 0; as.strength = 2.6; as.lean = 0; setPose('kick', { gain: 1.6, blend: 0.4, stiff: ARMS });
-      for (; t < 0.65 && !(touch.hands && t > 0.26); t += dt) { as.thetaRef = th0 + d * 2.75 * smooth(t / 0.5); yield; }
+      st.phase = 'kick'; as.com = 0; as.strength = 2.6; as.lean = 0; setPose('stepDown', { gain: 1.6, blend: 0.8, stiff: ARMS });
+      for (; t < 1.15 && !(touch.hands && t > 0.26); t += dt) { as.thetaRef = th0 + d * 2.75 * smooth(t / 0.85); yield; }
     } else {
       st.phase = 'set'; ground(1.8); as.lean = 0; setPose({ neck: -0.3, sh: -3.0, ab: 0.15, spine: -0.2, hip: 0.1, kn: 0.1, an: -0.1 }, { blend: 0.3 }); yield* wait(0.3);
       st.phase = 'bend'; as.strength = 2.4; as.lift = 0.9; as.liftY = 0.95; st.allowBody = false;
@@ -491,18 +491,21 @@ export const MAKERS = {
       for (t = 0; t < def.bridge; t += dt) { as.thetaRef = c0 + d * 0.15 * smooth(t / 0.6); yield; }
     }
     st.phase = 'over'; as.on = 'hands'; as.com = 1.6; as.lift = 1.1; as.liftY = 1.0; as.strength = 2.6;
-    setPose(split, { gain: 1.6, blend: 0.45, stiff: ARMS });
+    setPose(split, { gain: 1.6, blend: fw ? 0.8 : 0.45, stiff: ARMS });
     if (!fw) { // push up through the hands to a split handstand first
       const c0 = as.thetaRef;
       for (t = 0; t < 0.75; t += dt) { as.thetaRef = c0 + (th0 - d * PI - c0) * smooth(t / 0.65); as.lift = 1.1 * smooth(t / 0.4); as.liftY = 1.0; yield; }
     }
-    const a0 = as.thetaRef, a1 = th0 + d * (fw ? PI + 1.35 : -(PI + 1.35));
-    const To = 0.9;
-    for (t = 0; t < To + 0.25 && !(touch.feet && t > 0.4); t += dt) { const k = smooth(t / To); as.thetaRef = a0 + (a1 - a0) * k; as.liftY = 1.0 - 0.15 * k; yield; }
+    const a0 = as.thetaRef, a1 = th0 + d * (fw ? PI + 1.65 : -(PI + 1.35));
+    // Keep the leading leg reaching down until it can take the weight.
+    if (fw) as.lift = 0;
+    else setPose('stepDown', { gain: 1.6, blend: 0.6, stiff: ARMS });
+    const To = fw ? 1.1 : 0.9;
+    for (t = 0; t < To + 0.25 && !(touch.feet && t > 0.4); t += dt) { const k = smooth(t / To); as.thetaRef = a0 + (a1 - a0) * k; as.liftY = 1.0 - 0.35 * k; yield; }
     st.phase = 'rise'; as.on = 'feet'; as.com = 1.3; as.lift = 1.0; as.liftY = 0.85;
-    setPose(fw ? 'lunge' : { sh: -3.0, hipR: -0.7, knR: 0.6, anR: -0.1, hipL: 0.3, knL: 0.1, anL: 0.4, lean: 0.1 }, { gain: 1.2, blend: 0.5 });
+    setPose('lunge', { gain: 1.2, blend: 0.9 });
     const b0 = as.thetaRef, b1 = th0 + d * (fw ? TAU : -TAU);
-    for (t = 0; t < 0.7; t += dt) { as.thetaRef = b0 + (b1 - b0) * smooth(t / 0.55); as.lift = 0.9 * (1 - smooth((t - 0.4) / 0.3)); yield; }
+    for (t = 0; t < 0.93; t += dt) { as.thetaRef = b0 + (b1 - b0) * smooth(t / 0.75); as.lift = 0.4 * (1 - smooth((t - 0.4) / 0.3)); yield; }
     as.lift = 0;
     const res = quality({ shape: 'walkover' }, Math.abs(st.theta - b1) + Math.abs(st.tilt));
     finish(def, res);
