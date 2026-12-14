@@ -37,6 +37,8 @@ HOOK = """window.__game = {embed, test(app, id, capture) {
     const parts = {};
     for (const [name,{body}] of Object.entries(GY.parts)) {
       const v=body.translation(), q=body.rotation();
+      if (app==='floor' && v.y<0.13 && /^(foot|farm)/.test(name) && beyondMarking(v.x,v.z))
+        throw Error(id+' planted '+name+' outside the carpet at '+i);
       const pose=[v.x,v.y,v.z,q.x,q.y,q.z,q.w];
       if (!pose.every(Number.isFinite)) throw Error(id+' invalid '+name+' at '+i);
       if (capture) parts[name]=pose.map(x=>Math.round(x*1e5)/1e5);
