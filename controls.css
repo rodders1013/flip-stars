@@ -1,0 +1,113 @@
+/* Keep both thumb targets clear of the central flight path and browser insets. */
+body{--wheel:min(calc(min(202px,43vw,46vh) * var(--pad-scale,1)),calc(50vw - 15px),51vh);--pad-gap:max(10px,env(safe-area-inset-bottom),var(--sab,0px))}
+#gymPad,#padOptions{font:800 16px/1.15 Nunito,system-ui,sans-serif;color:white;user-select:none}
+#gymPad{position:fixed;bottom:var(--pad-gap);left:max(10px,env(safe-area-inset-left),var(--sal,0px));right:max(10px,env(safe-area-inset-right),var(--sar,0px));z-index:8;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
+#gymPad[hidden]{display:none}
+#gymPad.southpaw{flex-direction:row-reverse}
+#gymPad button,#padOptions button{font:inherit;color:inherit;margin:0;cursor:pointer;touch-action:none;position:relative;display:grid;place-items:center;border:0;min-width:0;padding:0}
+#gymPad .padStick,#gymPad .padMoves{display:grid;pointer-events:auto;touch-action:none;opacity:var(--pad-opacity);height:var(--wheel)}
+.padStick{box-sizing:border-box;width:var(--wheel);grid-template:repeat(3,1fr)/repeat(3,1fr);background:radial-gradient(#1d4385,#0b1845e8);border:2px solid #89cdff9c;border-radius:50%;box-shadow:0 4px 0 #061431a8}
+#gymPad [data-dir]{color:#e7f7ff;background:transparent;border-radius:42%}
+#gymPad [data-dir] svg{width:58%}
+#gymPad [data-dir=left]{grid-area:2/1}
+#gymPad [data-dir=up]{grid-area:1/2}
+#gymPad [data-dir=right]{grid-area:2/3}
+#gymPad [data-dir=down]{grid-area:3/2}
+#gymPad [data-dir=""]{grid-area:2/2;background:#477bd7;border:3px solid #a4d9ff;border-radius:50%;box-shadow:inset 0 -5px #244eb7}
+#gymPad [data-dir].picked:not([data-dir=""]){background:#ffd85b;color:#11265c}
+#gymPad .padMoves{position:relative;width:var(--wheel);height:var(--wheel);background:#0c2053;box-shadow:0 4px #0b1649bd,0 5px 16px #03153e44;border-radius:50%}
+.padRing{width:100%;height:100%;position:absolute;inset:0;pointer-events:none;stroke:#fff9;stroke-width:1.5;stroke-linejoin:round}
+.sector0{fill:#73d9ff}.sector1{fill:#64f0c4}.sector2{fill:#ffd054}.sector3{fill:#4456c9}
+.padPuck{width:24%;aspect-ratio:1;position:absolute;top:38%;left:38%;border-radius:50%;background:radial-gradient(circle at 45% 25%,#537bea,#234691 80%);box-shadow:inset 0 0 0 2px #abdfff,inset 0 -4px #0a2366;pointer-events:none}
+.padPuck:before{content:'';position:absolute;inset:38%;border-radius:50%;background:#d9eaff}
+#gymPad [data-pad]{position:absolute;width:32%;height:25%;align-content:center;gap:1px;left:50%;top:50%;transform:translate(-50%,-50%);background:transparent;color:#071d48;border-radius:30%;pointer-events:none}
+#gymPad [data-pad="0"]{top:18%;width:46%}
+#gymPad [data-pad="1"]{left:18%}
+#gymPad [data-pad="2"]{left:82%}
+#gymPad [data-pad="3"]{top:82%;width:46%;color:white}
+#gymPad [data-pad]>svg{height:calc(var(--wheel)*.12);width:auto}
+#gymPad strong{font-size:clamp(11px,calc(var(--wheel)*.069),15px);font-weight:900;line-height:1;max-width:100%;overflow-wrap:anywhere}
+#gymPad [data-pad][data-long="true"] strong{font-size:clamp(10px,calc(var(--wheel)*.06),13px)}
+#gymPad .padMoves:has([data-pad="0"]:disabled) .sector0,
+#gymPad .padMoves:has([data-pad="1"]:disabled) .sector1,
+#gymPad .padMoves:has([data-pad="2"]:disabled) .sector2,
+#gymPad .padMoves:has([data-pad="3"]:disabled) .sector3{opacity:.19}
+.padMoves:has([data-pad="0"].pressed) .sector0,
+.padMoves:has([data-pad="1"].pressed) .sector1,
+.padMoves:has([data-pad="2"].pressed) .sector2,
+.padMoves:has([data-pad="3"].pressed) .sector3{filter:brightness(1.24);stroke:#fff;stroke-width:4}
+#gymPad [data-pad].pressed{transform:translate(-50%,-50%) scale(.92)}
+.padTip{position:absolute;bottom:calc(var(--wheel) + 8px);left:50%;transform:translateX(-50%);width:max-content;max-width:98%;text-align:center;color:white;background:#081b4aec;padding:7px 12px;border-radius:16px;font-size:clamp(13px,3.8vw,16px)}
+.padTip:empty{display:none}
+body.pad-active #main,body.pad-active #pads,body.pad-active #gzPad,body.pad-active #hint{display:none!important}
+body.pad-active #tray{top:auto;left:0;right:0;bottom:calc(var(--wheel) + var(--pad-gap) + 48px);gap:6px;padding:5px 10px;justify-content:safe center}
+body.pad-active #tray button{font-size:14px;min-height:39px;padding:5px 11px;border-radius:13px}
+body.pad-active #wob{bottom:calc(var(--wheel) + 42px)}
+@media(min-width:620px) and (orientation:landscape){
+  #gymPad .padTip{bottom:4px;max-width:calc(100% - 2.1 * var(--wheel))}
+  body.pad-active #tray{padding-inline:0}
+  body.pad-active #wob{bottom:95px;width:180px}
+}
+#padOptions{background:#11275a;color:#fff;width:min(450px,95vw);max-height:92dvh;border:2px solid #5b8ac6;padding:18px;border-radius:24px;box-shadow:0 16px 60px #00143a88;margin:auto;overscroll-behavior:contain}
+#padOptions::backdrop{background:#020d32cc}
+#padOptions :is(header,footer,label){display:flex;align-items:center;justify-content:space-between;gap:8px}
+#padOptions h2{margin:0;color:#fff;font-size:24px}
+#padOptions button{padding:10px 16px;border-radius:14px;background:#2e4b89;touch-action:manipulation}
+#padOptions button[value=save],#padOptions input:checked+span{color:#102454;background:#ffd454}
+#padOptions fieldset{display:flex;gap:4px;padding:0;border:0;margin:16px 0 0}
+#padOptions legend{font-size:13px;color:#9edeff;margin-bottom:6px}
+#padOptions fieldset label{flex:1;cursor:pointer;position:relative}
+#padOptions fieldset span{background:#25417c;border-radius:12px;width:100%;padding:12px 0;text-align:center;font-size:14px}
+#padOptions input[type=radio]{position:absolute;opacity:0}
+#padOptions input:focus-visible+span{outline:3px solid white}
+#padOptions form>label,#padOptions details{border-top:1px solid #ffffff25;padding:9px 0;font-size:15px}
+#padOptions input{accent-color:#ffce43}
+#padOptions input[type=checkbox]{width:21px;height:21px;cursor:pointer}
+#padOptions input[type=range]{margin-left:auto;width:40%}
+#padOptions output{min-width:46px;text-align:right}
+#padOptions p{font-size:14px;color:#bee3ff;line-height:1.35;margin:10px 0}
+#padOptions footer{position:sticky;bottom:-18px;background:#11275a;padding:10px 0}
+#padOptions button[value=save]{flex:1}
+/* In a short viewport reserve the runway around the feet for landings. */
+@media(orientation:landscape) and (min-width:620px){
+  body.pad-active #tray,body.pad-active.lefty #tray{top:calc(max(env(safe-area-inset-top),var(--sat,0px)) + 8px);bottom:auto;left:26%;right:29%;padding-bottom:9px}
+}
+body:has(#padOptions[open]) #gzPad{visibility:hidden}
+body.pad-active #czBtn{bottom:auto!important;top:calc(max(12vh,80px) + env(safe-area-inset-top))!important;width:62px;height:62px}
+body.pad-active #czSlot{top:calc(max(12vh,80px) + env(safe-area-inset-top))!important;width:56px;height:56px}
+#gymPad [data-pad][data-move=""]{visibility:hidden}
+body.pad-active.letgo #gymPad .sector3{fill:#1d935f}
+body.pad-active.letgo #gymPad .padTip,
+body.pad-active.kicknow #gymPad [data-move="Kick"]{background:#5cffa9;color:#071b48;box-shadow:0 0 0 3px white,0 0 24px #57ffaa}
+body.pad-active:has(#landingGuide:not([hidden])) .padTip{visibility:hidden}
+@media(orientation:portrait),(max-width:619px) {
+  body.pad-active #landingGuide:not([hidden]){position:fixed;bottom:calc(var(--pad-gap) + var(--wheel) + 2px);left:50%;transform:translateX(-50%);padding:3px 8px 6px;font-size:14px}
+  body.pad-active #landingGuide i{height:8px;margin-top:5px}
+}
+@media(orientation:landscape) and (min-width:620px){
+  body.pad-active #landingGuide{max-width:calc(100vw - var(--wheel)*2.1 - 55px)}
+}
+
+@media(orientation:portrait){
+  body.pad-active #tray{top:calc(max(env(safe-area-inset-top),var(--sat,0px)) + 93px);bottom:auto;padding-bottom:10px}
+  #gymPad .padStick{align-self:center}
+}
+@media(orientation:landscape) and (max-width:619px){
+  #gymPad .padTip{bottom:2px;max-width:calc(100% - 2.1 * var(--wheel));font-size:12px}
+}
+#gymPad [data-pad]:enabled{pointer-events:auto}
+
+/* During a strength hold the resting point becomes a single balance surface. */
+#gymPad .balancing .padRing{opacity:.28}
+#gymPad .balancing .padPuck{width:52%;left:24%;top:24%;box-shadow:inset 0 0 0 3px #aeeaff,inset 0 -5px #0a2366}
+#gymPad .balancing .padPuck:before{display:none}
+#gymPad .balancing [data-pad="3"]{top:50%;width:52%;height:52%;border-radius:50%}
+#gymPad .balancing [data-pad="3"].pressed{color:#102653;background:#72ffca;left:var(--offset,50%)}
+@media(orientation:landscape) and (max-width:760px){
+  body.pad-active #tray,body.pad-active.lefty #tray{top:calc(max(env(safe-area-inset-top),var(--sat,0px)) + 8px);left:23%;right:33%;padding-inline:2px;gap:4px}
+  body.pad-active #tray button{font-size:13px;min-height:40px;padding:4px 7px}
+}
+
+@media(orientation:portrait){
+  body.pad-active #czBtn,body.pad-active #czSlot{top:calc(env(safe-area-inset-top) + 162px)!important}
+}

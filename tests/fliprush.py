@@ -31,7 +31,11 @@ with sync_playwright() as w:
         const type = a.stations.status()?.type;
         if (type !== last) { last = type; turn = 0; }
         if (type) stations.add(type);
-        if (i % 32 === 10) a.rushAction(type ? (turn++ >= 2 ? 2 : turn % 2) : move++ % 3, .1);
+        if (i % 32 === 10) {
+          const index = type ? (turn++ >= 2 ? 2 : turn % 2) : [0,2,1][move++ % 3];
+          a.padAction(index,'',true);
+          a.padAction(index,'',false);
+        }
       }
       return [a.E.dist,a.TR.tricks,a.E.run.best,[...stations],a.course.pieces.length];
     }""")

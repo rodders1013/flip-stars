@@ -17,7 +17,7 @@ window.createRushStations = function createRushStations(api) {
     pbars: ['Swing', 'Handstand', 'Jump off'],
     mush: ['Circle', 'Scissors', 'Flank off'],
     tramp: ['Bounce', 'Front flip', 'Jump off'],
-    vault: ['Handspring', 'Front flip', 'Tsukahara']
+    vault: ['Spring', 'Front flip', 'Tsuk']
   };
   const allowed = {
     bar: /^hb(Giant|Swing|Tkatchev|Flyaway|DoubleBack|FullTwist)/,
@@ -39,17 +39,28 @@ window.createRushStations = function createRushStations(api) {
     st = {p, type:p.t, phase:'approach', idle:0, power:.18, ready:false};
     player().station = st;
   }
-  function status() {
+  function status(dir='') {
     if (!st || st.exiting) return null;
     const {type, power} = st;
     const buttons = labels[type].slice();
     if (type === 'bar' && power >= .9) buttons[2] = 'Double off';
     if (type === 'tramp' && power >= .8) buttons[1] = 'Double';
+    if (dir) {
+      if (type==='bar' && st.giant) buttons[1]='Release';
+      if (type==='rings') { buttons[0]='L-sit'; buttons[1]='Cross'; }
+      if (type==='tramp') {
+        buttons[0]='Tuck jump';
+        buttons[1]=power>=1?'Triple':power>=.8?'Double twist':'Twist';
+      }
+      if (type==='pbars') buttons[1]='L-sit';
+      if (type==='mush') buttons[1]='Flairs';
+      if (type==='vault') buttons[1]='Full twist';
+    }
     const hint = type === 'vault' ? 'Pick your vault' :
       st.choice ? gym().SKILLS[st.choice.id].name :
-      type === 'bar' && st.giant ? 'Hold Giant to catch' :
-      type === 'rings' ? (power < .55 ? 'Hold Swing for L-sit' : 'Hold Invert for cross') :
-      type === 'tramp' ? (power >= 1 ? 'Hold for triple' : power < .4 ? 'Hold Bounce to tuck' : 'Hold flip to twist') :
+      type === 'bar' && st.giant ? '↑ + Giant to catch' :
+      type === 'rings' ? (power < .55 ? '↑ + Swing for L-sit' : '↑ + Invert for cross') :
+      type === 'tramp' ? (power >= 1 ? '↑ + Double for triple' : power < .4 ? '↑ + Bounce to tuck' : '↑ + Flip to twist') :
       type === 'mush' ? 'Link your moves' : 'Build your swing';
     return {type, power, labels:buttons, hint};
   }
@@ -128,7 +139,9 @@ window.createRushStations = function createRushStations(api) {
         else if (st.power>=.8) id='trampDoubleF';
       }
       if (t==='rings' && held && index!==2) id=index===0?'rgLsit':'rgCross';
-      if (t==='pbars' && kind==='tap') id='pbLsit';
+      if (t==='pbars' && (kind==='tap' || (a.dir && index===1))) id='pbLsit';
+      if (t==='mush' && a.dir && index===1) id='phFlairs';
+      if (t==='vault' && a.dir && index===1) id='vaultFull';
       if (t==='bar' && index===2 && st.power>=.9) id='hbDoubleBack';
     }
     if (!allowed[t].test(id) || !g.SKILLS[id]) return true;

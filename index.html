@@ -240,6 +240,32 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 <link rel="stylesheet" href="gear.css">
 <link rel="stylesheet" href="mastery.css">
 <link rel="stylesheet" href="gym.css">
+<link rel="stylesheet" href="controls.css">
+<style>
+#pickControls{background:#0b236e;min-height:42px;padding:7px 13px;border-radius:23px;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600}
+#pick .top h2{min-width:0}
+#pause .row{flex-wrap:nowrap}
+#pause .row .btn{flex:1;padding-inline:10px;font-size:clamp(15px,4vw,20px)}
+#pause .btn[data-controls],#options [data-controls]{gap:8px}
+#pause .row:has(#pauseBook) .btn{background:#edf3ff}
+#options [data-controls]{width:100%}
+@media(max-width:680px){
+ #pickControls{width:42px;padding:0;flex:none}
+ #pickControls span{display:none}
+}
+@media(max-width:355px){
+ #pick .top{gap:4px}
+ #pick .top h2{font-size:18px}
+ #pick .back{width:42px;height:42px}
+ #pick #tourCount,#pick #pickDiff{padding-inline:5px}
+}
+@media(max-height:440px){
+ #pause .pausebox{gap:9px;padding-block:12px;border-radius:24px}
+ #pause h3{font-size:23px!important}
+ #pause .btn{min-height:44px}
+ #pause .go{height:52px;min-height:52px;font-size:26px}
+}
+</style>
 <script src="icons.js"></script>
 <script src="journey.js"></script>
 </head>
@@ -294,7 +320,7 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 
 <!-- PICK -->
 <section class="scr" id="pick" aria-label="Pick apparatus">
-  <div class="top"><button class="back" aria-label="Back"></button><h2 id="pickTitle">Training</h2><button id="pickDiff" data-hub="difficulty"></button><button id="tourCount" aria-label="All-around stars"></button></div>
+  <div class="top"><button class="back" aria-label="Back"></button><h2 id="pickTitle">Training</h2><button id="pickDiff" data-hub="difficulty"></button><button id="tourCount" aria-label="All-around stars"></button><button id="pickControls" aria-label="Controls" data-controls data-icon="tap"><span>Controls</span></button></div>
   <div id="modes">
     <button id="ageChip"></button>
     <button data-hub="skills" data-icon="skills">Trick Book</button>
@@ -390,7 +416,7 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
     </div>
     <div class="grp"><h3>Playing</h3>
       <button class="tg" role="switch" aria-checked="false" id="tgFull">Show all scores<span class="sw2"></span></button>
-      <button class="tg" role="switch" aria-checked="false" id="tgLefty">Buttons on the left<span class="sw2"></span></button>
+      <button class="btn" id="optionsControls" data-controls data-icon="tap">Controls</button>
     </div>
     <div class="grp"><h3>Grown-ups</h3>
       <button class="hold" id="hold"><i></i><span>Hold for 2 seconds</span></button>
@@ -425,7 +451,8 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 <div class="sheet" id="pause" style="align-items:center"><div class="pausebox">
   <h3 style="text-align:center;font-size:32px">Paused</h3>
   <button class="go" id="resume">Keep going</button>
-  <button class="btn" id="pauseBook" hidden>Trick Book</button>
+  <div class="row"><button class="btn" id="pauseControls" data-controls data-icon="tap">Controls</button>
+    <button class="btn" id="pauseBook" hidden>Trick Book</button></div>
   <div class="row" style="justify-content:center"><button class="btn" id="restart">Start again</button><button class="btn" id="quit">Menu</button></div>
 </div></div>
 
@@ -933,10 +960,9 @@ function drawOpts(){
   $$('#looks .look').forEach(b=>b.onclick=()=>{S.look=b.dataset.k;S.auto=false;save();drawOpts()});
   $('#tgAuto').setAttribute('aria-checked',S.auto);
   $('#tgFull').setAttribute('aria-checked',S.full);
-  $('#tgLefty').setAttribute('aria-checked',!!S.lefty);
   $('#tgSnd').setAttribute('aria-checked',S.snd!==false);
 }
-$$('.tg').forEach(t=>t.addEventListener('click',()=>{const v=t.getAttribute('aria-checked')!=='true';t.setAttribute('aria-checked',v);if(t.id==='tgAuto'){S.auto=v;save();drawOpts()}if(t.id==='tgFull'){S.full=v;save()}if(t.id==='tgLefty'){S.lefty=v;save()}if(t.id==='tgSnd'){S.snd=v;save()}}));
+$$('.tg').forEach(t=>t.addEventListener('click',()=>{const v=t.getAttribute('aria-checked')!=='true';t.setAttribute('aria-checked',v);if(t.id==='tgAuto'){S.auto=v;save();drawOpts()}if(t.id==='tgFull'){S.full=v;save()}if(t.id==='tgSnd'){S.snd=v;save()}}));
 const hold=$('#hold');let ht;
 hold.onpointerdown=()=>{hold.classList.add('down');ht=setTimeout(()=>{$('#grown').classList.add('on');hold.style.display='none'},2000)};
 hold.onpointerup=hold.onpointerleave=hold.onpointercancel=()=>{hold.classList.remove('down');clearTimeout(ht)};
@@ -965,6 +991,24 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if($('#play.on
   if(valid.includes(h))show(h)});
 }
 </script>
+<script src="controls.js"></script>
+<script>
+{
+  const {S,saveS} = window.__shell;
+  function syncHand(prefs) {
+    if(typeof prefs?.lefty !== 'boolean' || !!S.lefty===prefs.lefty)return;
+    S.lefty=prefs.lefty;
+    saveS();
+  }
+  window.addEventListener('padprefs',e=>syncHand(e.detail));
+  document.querySelectorAll('button[data-controls]').forEach(b=>b.onclick=()=>GamePadUI.open());
+  // Keep the guided tutorial's handedness switch in sync with the control panel.
+  document.addEventListener('click',e=>{
+    if(e.target.closest('#tleft'))GamePadUI.set({lefty:!!S.lefty});
+  });
+  if(window.GamePadUI)syncHand(GamePadUI.prefs());
+}
+</script>
 <script src="career.js"></script>
 <script src="gymsound.js"></script><script src="polish.js"></script>
 <script src="celebrate.js"></script>
@@ -985,7 +1029,7 @@ try {
 } catch (e) { console.warn('3D gymnast pictures off:', e); }
 </script>
 <script src="designs.js"></script>
-<script src="gym.js"></script><script src="gear.js"></script><script src="mastery.js"></script><script src="hub.js"></script>
+<script src="gym.js"></script><script src="gear.js"></script><script src="signatures.js"></script><script src="mastery.js"></script><script src="hub.js"></script>
 <script src="updates.js"></script>
 </body>
 </html>

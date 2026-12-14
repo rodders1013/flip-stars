@@ -18,9 +18,19 @@ Earn coins and XP, choose gear from bags and upgrade your gym through level 50. 
 
 Practice on Easy or Normal to use your training bonuses. Competitions, Expert and Crazy keep training boosts off. Your competition level and your athlete level are independent. Open Gymnast to check abilities or Training to see skill paths.
 
+## Controls
+
+Try First flip in Training to learn on the mat. Slide out from the centre of the action wheel or tap a labelled sector. Return to the centre before sliding again. On Floor, slide up to Jump, left to Tumble, right to Flip and down to Hold. Tap a direction on the other pad to preview variations for your next move, or keep it held.
+
+Try Tumble, then Left + Tumble, then Flip. In flight use Tuck, Pike or Open. Use Left or Right + Flip to twist while you still have height. During a handstand or a strength hold the centre becomes Balance. Keep your thumb there and slide gently to steady the dot. The Trick Book lets you pin a move, save a sequence of two to five landed skills, and replay a signature for practice without earning extra points.
+
+Controls lets you swap sides, change size and opacity, and choose landing help, grip help and tips. Swipes and Balloons are available on Floor and the course modes. Other apparatus keep their classic controls when the wheel is off. In routines follow the timing ring and blue action button. Scored meets keep their own assistance rules.
+
+For the wheel use arrows or WASD and 1, 2, 3, Space. A standard gamepad uses the left stick or D-pad and A, X, B, right trigger.
+
 ## Flip Rush
 
-[Start a run](https://rodders1013.github.io/flip-stars/build.html#endless). Tap a move or press 1, 2 or 3. Hold for a stronger variation. On the floor, a fully charged Handspring links a round-off, back handspring and back tuck. Try different moves to refill Flow. Equipment lets you stay and build momentum before you choose a dismount. Choose Controls to switch to balloons or swipes, enter a friend code, or finish a run early and collect rewards.
+[Start a run](https://rodders1013.github.io/flip-stars/build.html#endless). Follow the labels as you approach equipment. On the floor, Up + Tumble links a round-off, back handspring and back tuck. Try different moves to refill Flow. Equipment lets you stay and build momentum before you choose a dismount. Choose Menu to change controls, enter a friend code, or finish a run early and collect rewards.
 
 Repeating a move pays less. A third use in the last eight breaks the combo. Change apparatus, land new skills and stick the dismount for bonuses. Time Attack counts metres for five seconds after each qualifying trick.
 
@@ -51,7 +61,7 @@ The helper compares committed HTML, CSS and JavaScript at HEAD with the original
 
 Run `node tests/scoring.mjs`, `node tests/training.mjs` and `node tests/journey.mjs` for scoring, timing, training bonuses, progression and icon checks. With Python Playwright and Chromium installed, run `python tests/progress.py` to check saved progress, coaching and phone layouts. Start `python -m http.server 8765` from this folder, then run `python tests/play.py` in another terminal to play all six routines and finish a Free Play session. The automated inputs test completion and browser errors. They do not measure touch latency or player skill.
 
-Run `node tests/rush.mjs` to check Flow, multipliers and named combinations. With the local server running, `python tests/fliprush.py` checks idle play, a seeded three-minute run, apparatus recycling, friend codes, retries and Time Attack. It uses a fixed frame clock and skips rendering for simulation speed.
+Run `python tests/controls.py` to check the action wheel and `node tests/signatures.mjs` to check pins and saved moves. Run `node tests/rush.mjs` to check Flow, multipliers and named combinations. With the local server running, `python tests/fliprush.py` checks idle play, a seeded three-minute run, apparatus recycling, friend codes, retries and Time Attack. It uses a fixed frame clock and skips rendering for simulation speed.
 
 ### Measuring performance
 

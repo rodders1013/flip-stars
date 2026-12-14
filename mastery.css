@@ -97,3 +97,42 @@
  #mastery .ms-shell:not(:has(nav)) header{grid-column:span 2}
  #mastery footer button,#mastery footer .ms-primary{font-size:15px}
 }
+#mastery footer .ms-pin{background:#174595;color:white;box-shadow:0 3px #041846;font-size:15px;flex-direction:column;gap:3px;max-width:185px;padding:6px 10px}
+#mastery .ms-pin[aria-pressed=true]{background:#075867;box-shadow:inset 0 0 0 2px #63f7cf}
+#mastery .ms-command{display:flex;align-items:center;gap:3px}
+#mastery .ms-command svg{flex:none}
+#mastery .ms-pin small{font-size:13px;color:#ffdf56}
+#mastery .ms-pin[aria-pressed=true] small{color:#79ffdf}
+#mastery .ms-combos{margin:auto;max-width:620px}
+#mastery .ms-combos h3{margin:4px 0}
+#mastery .ms-combos p{margin:6px auto 16px}
+#mastery .ms-combos section{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;background:#0b296e;border-radius:24px;padding:14px;margin-bottom:12px}
+#mastery .ms-combos b{color:#ffdb42;font-size:19px;text-align:center;flex:1 0 100%}
+#mastery .ms-combos button{background:#224998;padding-inline:12px;box-shadow:0 3px #071a44;font-size:16px}
+#mastery .ms-combos button[aria-pressed=true],#mastery .ms-combos .ms-save{background:#ffdb42;color:#0b2867}
+#mastery .ms-combos .ms-save:disabled{background:#62efce;opacity:1}
+#mastery .ms-combos ol{display:flex;gap:6px 18px;flex:1 0 100%;justify-content:center;flex-wrap:wrap;list-style:none;padding:0;margin:2px auto 6px}
+#mastery .ms-combos li{position:relative;background:white;border-radius:12px;color:#12316f;font-size:16px;padding:7px 9px}
+#mastery .ms-combos li:not(:last-child):after{content:'';position:absolute;right:-11px;top:calc(50% - 4px);width:7px;height:7px;border-top:3px solid #81c5ff;border-right:3px solid #81c5ff;transform:rotate(45deg)}
+#mastery .ms-range{display:flex;align-items:center;gap:6px;font-size:15px}
+#mastery .ms-range button{min-width:36px;padding-inline:6px}
+@media(max-width:760px){
+ #mastery footer:has(.ms-pin){display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+ #mastery footer:has(.ms-pin) button{grid-column:span 2;padding-inline:5px;font-size:15px}
+ #mastery footer:has(.ms-pin) .ms-tip,#mastery footer:has(.ms-pin) .ms-pin{grid-column:span 3;font-size:14px}
+ #mastery footer:has(.ms-pin) .ms-pin{max-width:none;margin-bottom:4px}
+}
+@media(max-height:490px){
+ #mastery header strong{display:none}
+ #mastery .ms-shell:has(nav){display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr auto;gap:6px}
+ #mastery .ms-shell:has(nav) header h2{font-size:18px}
+ #mastery .ms-shell:has(nav) .ms-body,#mastery .ms-shell:has(nav) footer{grid-column:1/-1}
+ #mastery nav button{font-size:14px}
+ #mastery .ms-watch{grid-template-columns:1fr 120px;grid-template-rows:1fr 1fr;min-height:100px}
+ #mastery .ms-watch .demo{grid-column:1;grid-row:span 2}
+ #mastery .ms-watch button{font-size:15px}
+}
+@media(max-height:490px) and (min-width:520px) and (max-width:760px){
+ #mastery footer:has(.ms-pin){grid-template-columns:1fr minmax(110px,1fr) auto auto auto;padding:5px 8px 9px}
+ #mastery footer:has(.ms-pin) .ms-tip,#mastery footer:has(.ms-pin) button,#mastery footer:has(.ms-pin) .ms-pin{grid-column:auto;font-size:14px;margin:0}
+}

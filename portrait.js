@@ -30,6 +30,7 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
     clapA: { neck: 0.1, spine: 0.05, sh: -1.05, ab: -0.12, el: -1.15, kn: 0.05 },
     clapB: { neck: 0.1, spine: 0.05, sh: -1.0, ab: 0.28, el: -1.25, kn: 0.05 },
     ready: { sh: -3.0, kn: 0.04 },
+    star: { sh: -2.6, ab: 0.7, hab: 0.55, an: 1.2 },
     crouch: { spine: 0.25, neck: 0.1, sh: 0.75, el: -0.15, hip: -1.0, kn: 1.35, an: -0.45 },
     ball: { spine: 0.75, neck: 0.7, sh: -1.5, el: -0.5, hip: -2.3, kn: 2.4, an: 0.2 },
     pike: { spine: 0.55, neck: 0.25, sh: -1.25, hip: -2.45, an: 1.2 },
@@ -224,6 +225,10 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
       const hold = /maltese/.test(n) ? 'planche' : /planche/.test(n) ? 'planche' : /cross/.test(n) ? 'cross' : /l-sit|v-sit/.test(n) ? 'lsit' : /scale/.test(n) ? 'scale' : 'handstand';
       return { hold, inv: /handstand|press/.test(n) || hold === 'handstand', hang: hold === 'cross' };
     }
+    if (sk.app==='floor' && /jump|split leap/.test(n)) {
+      const shape=/split/.test(n)?'split':/star/.test(n)?'star':/straddle/.test(n)?'straddle':/pike/.test(n)?'pike':/tuck/.test(n)?'ball':'ready';
+      return {jump:true,turns:0,twists:/double turn/.test(n)?2:/full turn/.test(n)?1:0,shape};
+    }
     const turns = /triple/.test(n) ? 3 : /double|kovacs|kolman|cassina|morisue/.test(n) ? 2 : 1;
     const twists = /double.?double|double full|2\/1|double twist/.test(n) ? 2 : /full|1\/1|kolman|cassina|twist/.test(n) ? 1 : /half|1\/2|barani|round.?off/.test(n) ? 0.5 : 0;
     const shape = /pike|piked/.test(n) ? 'pike' : /layout|stretched|lay(?!o)|flyaway.*layout/.test(n) ? 'layout' : /straddle|tkatchev/.test(n) ? 'straddle' : /cartwheel|wheel|round.?off|walkover|handspring|flic/.test(n) ? 'layout' : twists >= 1 ? 'layout' : 'ball';
@@ -257,7 +262,7 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
     }
     // phases: stand 0-.12, crouch .12-.24, flight .24-.78, land .78-.9, stand
     const pS = expand('stand'), pC = expand('crouch'), pF = expand(sh.shape), pL = expand('land'), pK = expand('stick');
-    const dir = sh.fwd ? 1 : -1, D = sh.roll ? 0.5 : 0.35;
+    const dir = sh.fwd ? 1 : -1, D = sh.jump ? (sh.shape === 'split' ? 0.6 : 0) : sh.roll ? 0.5 : 0.35;
     let p, rot = 0, y = 0, x = u < 0.5 ? -dir * D / 2 : dir * D / 2, tw = 0;
     if (u < 0.12) p = mix(pS, expand('ready'), ease(u / 0.12));
     else if (u < 0.24) p = mix(expand('ready'), pC, ease((u - 0.12) / 0.12));
@@ -265,7 +270,7 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
       const f = (u - 0.24) / 0.54, open = 1 - ease((f - 0.8) / 0.2), close = ease(f / 0.18);
       p = mix(mix(pC, pF, close), expand('layout'), 1 - open);
       if (sh.twists) p = mix(p, expand('twist'), Math.min(close, open) * 0.85);
-      rot = dir * TAU * sh.turns * ease(f); y = sh.roll ? 0 : 4 * 0.9 * f * (1 - f); x = dir * D * (ease(f) - 0.5); tw = sh.twists * TAU * ease((f - 0.15) / 0.65);
+      rot = dir * TAU * sh.turns * ease(f); y = sh.roll ? 0 : 4 * (sh.jump ? 0.62 : 0.9) * f * (1 - f); x = dir * D * (ease(f) - 0.5); tw = sh.twists * TAU * ease((f - 0.15) / 0.65);
     } else if (u < 0.9) { p = mix(pL, pK, ease((u - 0.78) / 0.12)); }
     else p = mix(pK, pS, ease((u - 0.9) / 0.1));
     S.stub.set(p);

@@ -126,6 +126,7 @@ html.lefty #play .top{flex-direction:row-reverse}
 {"imports":{"three":"./vendor/three.module.js","three/addons/geometries/RoundedBoxGeometry.js":"./vendor/RoundedBoxGeometry.js","rapier":"./vendor/rapier.mjs"}}
 </script>
 <link rel="stylesheet" href="rush.css">
+<link rel="stylesheet" href="controls.css">
 </head>
 <body>
 <div id="load"><div><h2><span data-pictogram="build"></span> Build a course</h2><p id="lmsg">Loading the gym…</p></div></div>
@@ -190,6 +191,7 @@ html.lefty #play .top{flex-direction:row-reverse}
 <script src="journey.js"></script><script src="icons.js"></script><script src="gymsound.js"></script><script src="buildsound.js"></script>
 <script src="celebrate.js"></script><script src="perf.js"></script>
 <script src="mastery.js"></script><script src="timed-credit.js"></script><script src="rush.js"></script>
+<script src="controls.js"></script>
 <script src="rush-ui.js"></script><script src="rush-stations.js"></script>
 <script type="module">
 import * as THREE from 'three';
@@ -622,13 +624,13 @@ function handle(ev) {
     if (ev.type==='skillStart' || ev.type==='skipped') E.chosen.clear();
     stations.event(ev);
     if (ev.type==='skillStart') {
-      E.shape=null; E.open=false;
       if (E.planned?.[0] === ev.id) { E.chosen.set(ev.id,{station:'floor',power:0}); E.planned.shift(); }
     }
     if (ev.type==='fall' || ev.type==='skipped') { E.chosen.clear(); E.planned=[]; }
   }
   if (ev.type==='fall' && course.endless) E.run.fall();
   if (ev.type === 'skillStart') {
+    E.shape=null; E.open=false;
     if (ev.id === 'leapS') { // aim the standing hop: forward speed so the feet come down on the target column
       const K = gym.SKILLS.leapS, z = comZ(), to = P.hopTo ?? z + 1.6, h = surf(to) - surf(z), vy = K.vy, T = (vy + Math.sqrt(Math.max(0.1, vy * vy - 2 * 9.81 * h))) / 9.81;
       K.vz = Math.max(0.4, Math.min(3.2, (to - z) / T)); P.hopTo = null;
@@ -720,6 +722,7 @@ function starsTick() {
 }
 const updStars = () => { $('pStars').innerHTML = course.endless ? `${window.icon('star',22)} ${P.got.size}` : `${window.icon('star',22)} ${P.got.size}/${course.stars.length}`; };
 function finish() {
+  clearBalloons();
   if (P.done) return; P.done = true; P.station = null;
   const n = P.got.size, N = course.stars.length, t = (performance.now() - P.t0) / 1000;
   $('dStars').innerHTML = N ? window.icon('star',28).repeat(n) + window.icon('empty',28).repeat(N - n) : window.icon('check',44);
@@ -940,41 +943,121 @@ const stations = window.createRushStations({
 });
 const moveNames = { block:'Steps', tramp:'Trampoline', bar:'High bar', mush:'Pommel', pbars:'P-bars', vault:'Vault', rings:'Rings' };
 const airLabels = ['Tuck','Twist','Open'];
-const floorLabels = ['Jump','Flip','Handspring'];
+const controlMode = () => GamePadUI.prefs().mode;
+const paused = () => RushUI.open || GamePadUI.isOpen() || $('runSheet').classList.contains('on');
+const canPlay = () => playing && !P.done && !paused();
+const inFlight = () => gym.canMorph && gym.st.phase==='air';
+function resetInput() {
+  ptr=null; trail.length=0;
+  free.held=free.heldInAir=free.opened=EIN.held=EIN.up=false;
+  EIN.reset(); E.shape=null; E.open=false;
+}
+let lastMode;
+function syncMode() {
+  const mode=controlMode();
+  if (lastMode===mode) return;
+  lastMode=mode;
+  resetInput(); clearBalloons(); TR.waveT=0;
+  $('hint').classList.toggle('off',mode==='buttons');
+  $('hint').innerHTML=mode==='gestures' ?
+    (course.endless?'Swipe up to jump · Circle to flip · Swipe right to dismount':HINT) :
+    course.endless?'Tap a balloon to play its trick':'Tap Run to start';
+  clearTimeout(syncMode.timer);
+  syncMode.timer=setTimeout(()=>$('hint').classList.add('off'),3500);
+}
 function rushHUD() {
   if (!course.endless || P.done) return RushUI.update({visible:false});
-  const station = rush() && stations.status();
-  const timedPool = E.timed && poolFor(trickCtx());
-  const air = gym.canMorph && gym.st.phase === 'air';
-  const ahead = course.pieces.find(p=>p.c > E.dist + 1);
-  const hint = air ? 'Open as you come down' : E.timed && !E.run.active ? 'Land tricks to earn metres' : E.dist < 5 ? 'Hold for power' :
-    E.dist < 10 && !E.timed ? E.challenge.label :
-    E.run.flow < 30 && !E.timed ? 'Land a trick for Flow' :
-    ahead ? moveNames[ahead.t] + ' · ' + Math.ceil(ahead.c - E.dist) + ' m' : E.challenge?.label;
-  RushUI.update({visible:true, mode:CTL, timed:!!E.timed, flow:E.run.flow, combo:TR.combo,
-    mult:mult(), metres:Math.floor(E.timed ? E.earnedMetres : E.dist), power:station?.power || 0,
-    labels:station?.labels || (air ? airLabels : E.timed && trickCtx()!=='floor' && timedPool.length ?
-      [timedPool[0][1],timedPool.at(-2)[1],timedPool.at(-1)[1]] : floorLabels), hint:station?.hint || hint});
+  RushUI.update({visible:true, mode:controlMode(), timed:!!E.timed, flow:E.run.flow, combo:TR.combo,
+    mult:mult(), metres:Math.floor(E.timed ? E.earnedMetres : E.dist)});
 }
-function rushAction(index,power=0) {
-  if (!course.endless || P.done || RushUI.open) return;
-  if (gym.st.ragdoll || gym.st.phase === 'getup') return gzFlash('','Getting up');
-  if (rush() && stations.act('button',{index,power})) return;
-  if (gym.canMorph && gym.st.phase === 'air') {
-    if (index === 0) {
-      if (E.shape==='tuck' && gym.interrupt(P.cur)) return;
-      gym.shape('tuck'); E.shape='tuck';
-    } else if (index === 1) {
-      if (!gym.interrupt('frontFull')) return gzFlash('','Twist earlier');
-    } else { E.shape='layout'; E.open=true; gym.shape('layout'); }
-    return gzFlash('',airLabels[index]);
+function padHint() {
+  if (!canPlay()) return '';
+  if (gym.st.ragdoll) return 'Getting up';
+  const station=rush() && stations.status();
+  if (station) return Math.round(station.power*100)+'% · '+station.hint;
+  if (inFlight()) return 'Open on the way down';
+  if (!course.endless) return P.station?.phase==='hang'?'Fly off to land':'Run to the next obstacle';
+  if (E.timed && trickCtx()==='busy') return 'Get ready to land';
+  if (E.timed) return E.run.active?'Keep the combo going':'Land tricks to earn metres';
+  if (E.dist<5) return 'Add a direction for more moves';
+  if (E.dist<10) return E.challenge.label;
+  if (E.run.flow<30) return 'Mix moves for Flow';
+  const ahead = course.pieces.find(p=>p.c > E.dist + 1);
+  return ahead ? moveNames[ahead.t]+' · '+Math.ceil(ahead.c-E.dist)+' m' : E.challenge.label;
+}
+// The same action table drives button captions and input, including the
+// landing window, where the button meanings change in mid-flight.
+function padMoves(dir='') {
+  const up=dir==='up', left=dir==='left', down=dir==='down';
+  const station=rush() && stations.status(dir);
+  if (station) return station.labels.map((label,index)=>[label,()=>stations.act('button',{index,dir,power:dir?1:0})]);
+  if (inFlight()) return [
+    ['Tuck',()=>airAction(0)],
+    ['Pike',()=>{ gym.shape('pike'); E.shape='pike'; E.open=false; }],
+    [left||dir==='right'?'Twist':down?'Next flip':'Flip',()=>{
+      if (left || dir==='right') return airAction(1);
+      if (down) {
+        if (P.station) return gzFlash('','Land first');
+        const id=course.endless?'e_frontTuck':'frontTuck';
+        if (rush()) E.planned=[id];
+        else if (course.endless) E.credit.plan('frontTuck','floor',gym.events);
+        queue({id,opts:{input:INP()}});
+        return gzFlash('','Front flip next');
+      }
+      if (!gym.interrupt(/back/i.test(P.cur)?'backTuck':'frontTuck')) gzFlash('','Flip earlier');
+    }],
+    ['Open',()=>airAction(2)]
+  ];
+  if (!course.endless) {
+    const phase=P.station?.phase;
+    if (phase==='hang') {
+      const bar=P.station.p.t==='bar';
+      const swing=id=>{ P.station.idle=0; queue({id,opts:{swings:1,n:1}}); };
+      return [['Swing',()=>swing(bar?'hbSwing':'rgSwing')],
+        [bar?'Giant':'Invert',()=>swing(bar?'hbGiant':'rgInverted')],
+        [up&&bar?'Double off':'Fly off',()=>act('flip',{loops:up?2:1})]];
+    }
+    if (phase==='vault') return [null,null,['Vault flip',()=>act('flip')]];
+    if (phase==='approach'||phase==='finish') return [];
+    if (phase) return [['Run on',()=>act('go')]];
+    return [
+      up?['Jump',()=>act('jump')]:down?['Tuck jump',()=>act('tap')]:['Run',()=>act('go')],
+      down?['Handstand',()=>act('handstand')]:left?['Back spring',()=>act('back')]:
+        ['Tumble',()=>queue('frontHandspring')],
+      [left?'Back flip':up?'Pike flip':'Flip',()=>act('flip',{turn:left?-1:1,loops:up?2:1})]
+    ];
   }
-  if (E.timed && trickCtx() !== 'floor') return swipeTrick(index===0?'jump':'flip',{loops:index===2?2:1});
-  const charged = power >= 0.72;
-  const options = charged ? [['splitJump','Split leap'],['doubleFront','Double front'],['roundoff+backHandspring+backTuck','Round-off combo']]
-    : power >= 0.4 ? [['pikeJump','Pike jump'],['frontLayout','Front layout'],['frontHandspring+frontTuck','Handspring front']]
-    : [['tuckJump','Tuck jump'],['frontTuck','Front tuck'],['frontHandspring','Handspring']];
-  doTrick(options[index]);
+  const trick=t=>t && [t[1],()=>doTrick(t)];
+  if (E.timed && trickCtx()!=='floor') {
+    const ctx=trickCtx(), pool=poolFor(ctx);
+    if (!pool.length) return [];
+    const pick=(index,label)=>[label,()=>doTrick(pool[index])];
+    if (ctx==='bar'||ctx==='rings') return [pick(0,ctx==='bar'?'Giant':'Swing'),pick(2,'Pike off'),up?pick(3,'Double off'):pick(1,'Fly off')];
+    if (ctx==='vault') return [pick(0,'Spring'),dir?pick(4,'Full twist'):pick(1,'Pike'),up?pick(6,'Double'):left?pick(5,'Tuck full'):pick(2,'Front tuck')];
+    return [pick(0,'Bounce'),dir?pick(5,'Double twist'):pick(4,'Twist'),up?pick(7,'Triple'):left?pick(6,'Double'):pick(1,'Flip')];
+  }
+  const moves = up ? [['pikeJump','Pike jump'],['roundoff+backHandspring+backTuck','Round-off'],['doubleFront','Double front']] :
+    left ? [['splitJump','Split leap'],['roundoff','Round-off'],['frontPike','Pike flip']] :
+    down ? [['wolfJump','Wolf jump'],['frontHandspring+frontPike','Spring pike'],['frontFull','Full twist']] :
+    dir ? [['straddleJump','Straddle'],['frontHandspring+frontTuck','Spring flip'],['frontLayout','Layout']] :
+    [['tuckJump','Jump'],['frontHandspring','Tumble'],['frontTuck','Flip']];
+  return moves.map(trick);
+}
+function padAction(i,dir,down) {
+  if (i===3 && !down) { EIN.held=EIN.up=free.held=false; return; }
+  if (!down || !canPlay() || controlMode()!=='buttons'||gym.st.ragdoll||gym.st.phase==='getup') return;
+  const move=padMoves(dir)[i];
+  if (i===3 && !move) { EIN.held=free.held=true; EIN.up=dir==='up'; return; }
+  move?.[1]();
+}
+function airAction(index) {
+  if (index===0) {
+    if (E.shape==='tuck' && gym.interrupt(P.cur)) return;
+    gym.shape('tuck'); E.shape='tuck'; E.open=false;
+  } else if (index===1) {
+    if (!gym.interrupt('frontFull')) return gzFlash('','Twist earlier');
+  } else { E.shape='layout'; E.open=true; gym.shape('layout'); }
+  gzFlash('',airLabels[index]);
 }
 function changeRush(setting) {
   if (setting==='finish') return endEndless(true);
@@ -984,18 +1067,10 @@ function changeRush(setting) {
       E.timed = setting==='time';
       beginEndless();
     }
-  } else {
-    clearBalloons(); CTL=setting; TR.waveT=0;
-    try { localStorage.setItem('fs-rush-control',CTL); } catch {}
-  }
+  } else if (setting==='controls') return GamePadUI.open();
   rushHUD();
 }
-RushUI.init({action:rushAction, settings:changeRush});
-let CTL = 'buttons';
-try {
-  const preference = localStorage.getItem('fs-rush-control');
-  if (['pop','swipe','buttons'].includes(preference)) CTL = preference;
-} catch {}
+RushUI.init({settings:changeRush,reset:resetInput});
 function startEndless(seed) { E.friend=0; E.timed = false; beginEndless(seed); }
 $('rsBack').onclick = () => $('runSheet').classList.remove('on');
 $('rsGo').onclick = () => { if (!playRunCode($('rsIn').value)) $('rsMsg').textContent = 'Check the code and try again.'; };
@@ -1025,8 +1100,7 @@ function beginEndless(seed) {
   $('pTime').hidden = false; updTime();
   Object.assign(TR, { score: 0, combo: 0, wave: [], waveT: 0.8, ctx: '', tricks: 0, mpts: 0 }); P.armed = null; clearBalloons(); updScore(); updStreak(); EIN.reset();
   GH.start(); rushHUD();
-  $('hint').innerHTML = CTL === 'pop' ? '<b>Tap a balloon</b> to do its trick! Gold ones are worth the most.<br>Pop them before they float away!' : '<b>Swipe up</b> to jump · <b>draw a circle</b> to flip · draw again in the air for <b>MORE!</b><br>Tricks in a row get cooler and score more';
-  $('hint').classList.toggle('off',CTL==='buttons'); clearTimeout(beginEndless.h); beginEndless.h = setTimeout(() => $('hint').classList.add('off'), 4000); cam.z = cam.tz = 3; gzFlash(window.icon('endless',28), arenaById(ar).name + '!');
+  lastMode=null; syncMode(); cam.z = cam.tz = 3; gzFlash(window.icon('endless',28), arenaById(ar).name + '!');
 }
 const updTime = () => { const seconds = String(Math.max(0, Math.ceil(E.time))), metres = Math.floor(E.earnedMetres) + ' m';
   if ($('timerSeconds').textContent !== seconds) $('timerSeconds').textContent = seconds;
@@ -1446,11 +1520,13 @@ function dodgeBubbles(dt) {
   }
 }
 function spawnWave(ctx) {
-  const pool = poolFor(ctx); if (!pool.length) return;
-  const d = Math.min(1, E.dist / 250), n = Math.min(pool.length, innerWidth < 500 ? 2 : 3), pick = [];
+  const pool = course.endless ? poolFor(ctx) : padMoves().map((m,i)=>m && [i,m[0],0,0]).filter(Boolean);
+  if (!pool.length) return;
+  const d = Math.min(1, (E.dist||0) / 250), n = Math.min(pool.length, innerWidth < 500 ? 2 : 3), pick = [];
   const w = t => [1, 0.6 + 0.4 * d, 0.35 + 0.5 * d][t[3]] * (TR.recent.includes(t[0]) ? 0.12 : 1); // gold shows up more the further he gets; just-seen tricks rarely come straight back
-  while (pick.length < n) { const avail = pool.filter(t => !pick.includes(t)); let x = Math.random() * avail.reduce((a, t) => a + w(t), 0); for (const t of avail) if ((x -= w(t)) <= 0) { pick.push(t); break; } if (x > 0) pick.push(avail[0]); }
-  const W = innerWidth, H = innerHeight, sb = $('race').classList.contains('on') ? $('race').getBoundingClientRect().bottom : $('score').getBoundingClientRect().bottom;
+  while (course.endless && pick.length < n) { const avail = pool.filter(t => !pick.includes(t)); let x = Math.random() * avail.reduce((a, t) => a + w(t), 0); for (const t of avail) if ((x -= w(t)) <= 0) { pick.push(t); break; } if (x > 0) pick.push(avail[0]); }
+  if (!course.endless) pick.push(...(n===2&&pool.length>=3?[pool[0],pool[2]]:pool.slice(0,n)));
+  const W = innerWidth, H = innerHeight, sb = !course.endless ? 70 : $('race').classList.contains('on') ? $('race').getBoundingClientRect().bottom : $('score').getBoundingClientRect().bottom;
   const bw = Math.round(Math.max(88, Math.min(124, W * 0.12, H * 0.22)));
   // where he is on screen (head to feet, with room for a jump), so no bubble ever sits over him
   const { x: gx, top: gTop, bot: gBot, half: gHalf } = gymBox();
@@ -1462,18 +1538,19 @@ function spawnWave(ctx) {
   TR.recent = [...pick.map(t => t[0]), ...TR.recent].slice(0, 9);
   TR.wave = pick.slice(0, spots.length).map((t, i) => {
     const el = document.createElement('button'); el.className = 'bal'; el.setAttribute('aria-label', t[1]);
-    el.innerHTML = balloonSVG(t[3]) + `<span class="nm">${t[1]}<span class="pv">${fmt(t[2])}</span></span>`;
+    el.innerHTML = balloonSVG(t[3]) + `<span class="nm">${t[1]}<span class="pv">${course.endless ? fmt(t[2]) : ""}</span></span>`;
     const [x, y] = spots[i];
     el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.setProperty('--bw', bw + 'px'); el.style.animationDelay = `0s, ${0.35 + Math.random() * 0.5}s`;
-    el.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); if (el.classList.contains('out')) return; el.classList.add('popped'); for (const o of TR.wave) if (o !== el) { o.classList.add('out'); setTimeout(() => o.remove(), 550); } TR.wave = []; TR.waveT = 0.7; setTimeout(() => el.remove(), 400); doTrick(t); });
+    el.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); if (!canPlay() || controlMode()!=='balloons' || balloonContext()!==ctx || !TR.wave.includes(el)) return; el.classList.add('popped'); for (const o of TR.wave) if (o !== el) { o.classList.add('out'); setTimeout(() => o.remove(), 550); } TR.wave = []; TR.waveT = 0.7; setTimeout(() => el.remove(), 400); if (course.endless) doTrick(t); else padMoves()[t[0]]?.[1](); });
     $('balloons').appendChild(el); return el;
   });
   TR.life = rush() ? 4.5 : ctx === 'floor' ? 2.6 : 3.2;
 }
+const balloonContext=()=>course.endless?trickCtx():inFlight()?'air':P.station?.phase||'floor';
 function balloonTick(dt) {
-  if (CTL !== 'pop') return;
+  if (controlMode() !== 'balloons') return;
   dodgeBubbles(dt);
-  const ctx = trickCtx();
+  const ctx = balloonContext();
   if (TR.wave.length && (TR.life -= dt) <= 0 || (TR.wave.length && ctx !== TR.ctx)) { for (const o of TR.wave) { o.classList.add('out'); setTimeout(() => o.remove(), 550); } TR.wave = []; TR.waveT = 0.5 + Math.random() * 0.6; }
   if (!TR.wave.length && (TR.waveT -= dt) <= 0 && !gym.st.ragdoll && gym.st.phase !== 'getup') { TR.ctx = ctx; spawnWave(ctx); if (!TR.wave.length) TR.waveT = 0.4; }
 }
@@ -1501,7 +1578,7 @@ const free = {
     const h = free, st = gym.st;
     if (st.phase === 'air' && h.held) h.heldInAir = true;
     if (h.heldInAir && !h.held) h.opened = true;
-    return { open: h.heldInAir ? !!h.opened : undefined };
+    return { shape: E.shape || undefined, open: h.heldInAir ? !!h.opened : E.open || undefined };
   },
 };
 const INP = () => course.endless ? EIN.input : free.input;
@@ -1519,6 +1596,7 @@ const EIN = {
 };
 cv.addEventListener('pointerdown', e => {
   if (!playing) return buildDown(e);
+  if (!canPlay() || controlMode()!=='gestures') return;
   if (ptr) return; ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), lx: e.clientX, ly: e.clientY, ang: null, turn: 0, turns: [], decided: false, upAt: null };
   try { cv.setPointerCapture(e.pointerId); } catch {} trail.length = 0; trail.push([e.clientX, e.clientY]); free.held = true; EIN.held = true; EIN.y0 = e.clientY; EIN.up = false;
 });
@@ -1545,7 +1623,7 @@ cv.addEventListener('pointermove', e => {
 });
 function decide(kind, a) { ptr.decided = true; act(kind, a); }
 function gestureTick() { // a finished circle (finger stopped turning) or an up-swipe that paused: go now
-  if (!ptr || ptr.decided) return;
+  if (!ptr || ptr.decided || controlMode()!=='gestures') return;
   const t = performance.now(), recent = ptr.turns.filter(x => t - x[0] < 110).reduce((s, x) => s + x[1], 0);
   if (Math.abs(ptr.turn) > 3.8 && Math.abs(recent) < 0.25) return decide('flip', { turn: ptr.turn, loops: 1 });
   if (ptr.upAt !== null && ptr.upAt > 0 && Math.abs(ptr.turn) < 1.2 && t - ptr.upAt > 160 && Math.abs(recent) < 0.15) return decide('jump');
@@ -1555,7 +1633,7 @@ function up(e) {
   if (!ptr || e.pointerId !== ptr.id) return;
   const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y, dt = performance.now() - ptr.t, d = Math.hypot(dx, dy), turn = ptr.turn, done = ptr.decided;
   ptr = null; free.held = false; EIN.held = false; EIN.up = false;
-  if (done) return;
+  if (done || e.type==='pointercancel' || controlMode()!=='gestures' || !canPlay()) return;
   if (Math.abs(turn) > 3.5) act('flip', { turn, loops: Math.abs(turn) > 9 ? 2 : 1 });
   else if (d < 30) act(dt < 450 ? 'tap' : 'tap');
   else if (Math.abs(dx) > Math.abs(dy)) act(dx > 0 ? 'go' : 'back');
@@ -1684,7 +1762,7 @@ function enterPlay() {
   if (course.endless) return beginEndless();
   playing = true; $('pTime').hidden = true; document.body.classList.add('playing'); $('kit').classList.remove('on'); $('doneSheet').classList.remove('on');
   drawCourse(); buildWorld(); P.t0 = performance.now(); updStars();
-  $('hint').innerHTML = HINT; $('hint').classList.remove('off');
+  lastMode=null; syncMode();
   cam.z = cam.tz = 3; say('Go!');
 }
 $('bPlay').onclick = enterPlay;
@@ -1711,10 +1789,17 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
   if (document.hidden || !innerWidth || !innerHeight) return;
-  if (course.endless && (RushUI.open || $('runSheet').classList.contains('on'))) return;
+  if (paused()) {
+    if (!course.endless && playing && !P.done) {
+      P.t0+=dt*1000;
+      if (P.station?.t) P.station.t+=dt*1000;
+    }
+    return;
+  }
+  if (playing && !P.done) syncMode();
   if (playing) gestureTick();
   const choosing = P.station?.phase === 'approach' || P.station?.phase === 'vault';
-  const scale = !rush() || P.done ? 1 : RushUI.charging ? .48 : choosing || gym.canMorph ? .78 : 1;
+  const scale = !rush() || P.done ? 1 : choosing || gym.canMorph ? .78 : 1;
   acc += dt * scale; let n = 0;
   while (acc >= DT && n < 6) {
     if (playing && !P.done) { groundTick(); if (rush()) stations.tick(DT); else trampTick(); }
@@ -1728,8 +1813,9 @@ function frame(now) {
     starsTick();
     if (course.endless) {
       endlessTick(dt*scale);
-      if (!P.done) { balloonTick(dt*scale); rushHUD(); }
+      if (!P.done) rushHUD();
     }
+    if (!P.done) balloonTick(dt*scale);
   }
   view.update();
   // rings follow their bodies
@@ -1776,8 +1862,17 @@ else if (/^#e-[0-9A-Za-z-]+$/.test(location.hash)) { $('load').textContent = '';
 else if (/^#c-[0-9A-Za-z]+$/.test(location.hash)) setTimeout(() => openShare(location.hash.slice(3)), 300);
 setArena(course.arena); buildWorld(); resetBuildCam();
 $('load').remove();
+GamePadUI.mount({
+  active:()=>canPlay() && controlMode()==='buttons',
+  labels:dir=>{
+    if (!canPlay()) return ['','','',''];
+    const moves=padMoves(dir);
+    return [0,1,2].map(i=>moves[i]?.[0]||'').concat(moves[3]?.[0] || 'Hold');
+  },
+  hint:padHint, action:padAction, reset:resetInput
+});
 requestAnimationFrame(frame);
-window.__cam = { camera, V: THREE.Vector3 }; window.__build = { TR, stations, rushAction, doTrick, trickCtx, E, encodeCourse, decodeCourse, startEndless,  get gym() { return gym; }, get P() { return P; }, act, enterPlay, enterBuild, get course() { return course; }, nextStop, surf };
+window.__cam = { camera, V: THREE.Vector3 }; window.__build = { TR, stations, padAction, doTrick, trickCtx, E, encodeCourse, decodeCourse, startEndless,  get gym() { return gym; }, get P() { return P; }, act, enterPlay, enterBuild, get course() { return course; }, nextStop, surf };
 </script>
 </body>
 </html>

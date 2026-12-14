@@ -205,9 +205,10 @@ const grp = document.querySelector('#options .grp:has(#tgFull)') || document.que
 if (grp) {
   const b = document.createElement('button'); b.className = 'btn'; b.id = 'howBtn'; b.textContent = 'How to play'; grp.append(b);
   const sh = document.createElement('div'); sh.className = 'sheet'; sh.id = 'howSheet';
-  sh.innerHTML = `<div><h3>How to play</h3><span class="lbl">Pick an event to practise</span><div class="howApps"><button class="opt howTricks" data-a="tricks"><span class="tstar">${window.icon('star',32)}</span>Free Play tricks</button>${Object.keys(SH.APP).map(k => `<button class="opt" data-a="${k}">${SH.appSvg(k)}${SH.APP[k].n}</button>`).join('')}</div><button class="btn" data-close>Close</button></div>`;
+  sh.innerHTML = `<div><h3>How to play</h3><button id="tutFirst" class="opt" data-hub="first">${window.icon("play",28)}First flip · Play the lesson</button><span class="lbl">More ways to practise</span><div class="howApps"><button class="opt howTricks" data-a="tricks"><span class="tstar">${window.icon('star',32)}</span>Free Play tricks</button>${Object.keys(SH.APP).map(k => `<button class="opt" data-a="${k}">${SH.appSvg(k)}${SH.APP[k].n}</button>`).join('')}</div><button class="btn" data-close>Close</button></div>`;
   document.body.append(sh);
   sh.addEventListener('click', e => { if (e.target === sh) sh.classList.remove('on'); });
+  sh.querySelector('#tutFirst').onclick = () => sh.classList.remove('on');
   sh.querySelector('[data-close]').onclick = () => sh.classList.remove('on');
   sh.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { sh.classList.remove('on'); TUT.show(x.dataset.a, levelAge(), null); });
   b.onclick = () => sh.classList.add('on');
