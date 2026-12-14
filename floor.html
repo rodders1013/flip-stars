@@ -1878,7 +1878,7 @@ function showVaultResults() {
   if (!EMBED) { sfx('score.reveal'); if (R.final >= (rules.setworks ? 9 : 13)) sfx('medal.fanfare'); } /* polish thread */
   const best = saveBest(R.final);
   post({ type: 'gym:result', apparatus: 'vault', invalid: invalid ? vaultReason() : '', final: R.final, d: R.setworks ? R.sv : R.D.d, e: R.setworks ? 10 - R.ded : R.E.e, setworks: !!R.setworks,
-    releaseTip:G.releaseTip, label: rules.label, modeKey, best, deds: G.deds.map(d => d.label),
+    topDeduction:biggestDeduction(), releaseTip:G.releaseTip, label: rules.label, modeKey, best, deds: G.deds.map(d => d.label),
     panel: R.E ? +(R.E.e - Math.max(0,10-R.E.total)).toFixed(3) : 0,
     missed: APP==='floor' && R.setworks ? G.parts.filter(p=>!p.got).map(p=>p.name) : [],
     neutral: R.neutral || [], bonus: R.bonus || 0, hype: R.hype, wow: R.wow });
@@ -5879,6 +5879,9 @@ function showCall(rec, r, landingTxt) {
   $('call').classList.remove('pop'); void $('call').offsetWidth; $('call').classList.add('pop');
   callT = 1.25; $('call').classList.remove('gone');   // callouts fade after a moment so the next move isn't buried
 }
+function biggestDeduction(){
+  return G.deds.reduce((worst,d)=>!worst || d.v>worst.v ? d : worst,null);
+}
 function liveScore() {
   if (APP === 'vault') return vaultLive();
   if (rules.setworks && !BARS_APPS.has(APP)) {
@@ -5946,7 +5949,7 @@ function showResults() {
   if (!EMBED) { sfx('score.reveal'); if (R.final >= (rules.setworks ? 9 : 12)) sfx('medal.fanfare'); } /* polish thread: the menus shell plays the score reveal */
   const best = saveBest(R.final);
   post({ type: 'gym:result', apparatus: APP, final: R.final, d: R.setworks ? R.sv : R.D.d, e: R.setworks ? 10 - R.ded : R.E.e, setworks: !!R.setworks,
-    releaseTip:G.releaseTip, label: rules.label, modeKey, best, deds: G.deds.map(d => d.label),
+    topDeduction:biggestDeduction(), releaseTip:G.releaseTip, label: rules.label, modeKey, best, deds: G.deds.map(d => d.label),
     panel: R.E ? +(R.E.e - Math.max(0,10-R.E.total)).toFixed(3) : 0,
     missed: APP==='floor' && R.setworks ? G.parts.filter(p=>!p.got).map(p=>p.name) : [],
     neutral: R.neutral || [], bonus: R.bonus || 0, hype: R.hype, wow: R.wow });

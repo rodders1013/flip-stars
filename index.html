@@ -745,7 +745,10 @@ addEventListener('message',ev=>{
     Journey.record(m,{competition:!!(RUN&&!RUN.practice)||route==='weekly',weekly:route==='weekly'&&!RUN,tour});
     if(RUN&&m.reward?.bags.length)toast('Gym bag earned!');
     if(RUN&&window.Career){E()?.pause?.();window.Career.onResult(m);return}
-    if(m.training?.complete && m.training.advance){
+    if(m.training?.fromMeet){
+      E()?.pause?.();
+      Career.backFromDrill();
+    }else if(m.training?.complete && m.training.advance){
       School.advance();
     }else{
       lastRes=m;show('results',false);
@@ -757,6 +760,7 @@ function returnScreen(){
   return {training:'school',free:'arcade',weekly:'events',daily:'events'}[route] || 'pick';
 }
 function leaveGame(){
+  if(route==='training' && lesson?.fromMeet)return Career.backFromDrill();
   const screen=returnScreen();
   hist=screen==='pick'?['home','arcade']:['home'];
   show(screen,false);

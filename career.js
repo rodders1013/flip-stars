@@ -190,6 +190,10 @@ const STAGES = [
   [21, 'Champions League', 'Diego', 'vault', '#86422c','#241832','#00ba83'],
   [24, 'All-time Legend', 'Max', 'floor', '#fbc491','#713320','#ffb117']
 ].map(([start,name,rival,skill,skin,hair,kit],i) => ({id:i+1,start,name,rival,skill,skin,hair,kit}));
+const styles = [
+  'Fast tumbler','Big air','Still as stone','Circle specialist','Twist master',
+  'Precise swings','Fearless releases','Perfect rhythm','Explosive take-off','Defending champion'
+];
 function portrait(stage) {
   const {skin,hair,kit,id}=stage;
   const cut=['M14 31Q9 4 33 10L52 5 48 15Q57 17 50 34L43 22 31 28 35 20Z',
@@ -244,7 +248,10 @@ function migrateChampion() {
 function recordVs(n) {
   const bouts = (C?.log || []).filter(l => l.opponent === n);
   const wins = bouts.filter(l => l.beat).length;
-  return bouts.length ? 'You ' + wins + '–' + (bouts.length - wins) + ' ' + n : 'First match';
+  if(!bouts.length)return 'First match';
+  const gap=bouts.at(-1).gap;
+  const last=Number.isFinite(gap)?' · Last '+(gap===0?'tie':(gap>0?'+':'')+gap.toFixed(2)):'';
+  return 'You '+wins+'–'+(bouts.length-wins)+' '+n+last;
 }
 function drawCareer() {
   SH.setRoute?.('career');
@@ -296,7 +303,7 @@ function drawCareer() {
   $('#crBody').innerHTML = `<nav id="crRoute" aria-label="Career stages">${route}</nav>
     <section class="cr-panel"><div class="cr-banner"><div><small>Stage ${view.id}${view.name===group.n?'':' · '+esc(group.n)}</small><h3>${esc(view.name)}</h3></div>${ico('trophy',58)}</div>
     ${upcoming ? `<button class="cr-unlocks" id="crUnlocks">${ico('lock',21)}<span><small>Unlock at ${esc(upcoming.n)}</small><b>${esc(upcoming.unlock)}</b></span>${ico('next',20)}</button>` : ''}
-    <div class="cr-rival">${portrait(view)}<div><b>Rival · ${esc(rival)}</b><span>Best at ${APP[view.skill].n} · ${esc(recordVs(rival))}</span></div></div>
+    <div class="cr-rival">${portrait(view)}<div><b>${esc(rival)} · ${styles[view.id-1]}</b><span>${APP[view.skill].n} · ${esc(recordVs(rival))}</span></div></div>
     ${prize?`<button id="crLoot" class="cr-loot">${Gear.art(prize.id)}<span>${esc(prize.name)}<small>${cleared()>=view.id?'Unlocked':'Clear Stage '+view.id+' to unlock'}</small></span>${ico('next')}</button>`:''}
     <div class="cr-meets">${panel}</div>
     <div class="cr-preview">
@@ -397,6 +404,7 @@ function drawComp() {
     const gap = Math.abs(diff)<.0005 ? 'Tied' : 'You’re '+fmt(Math.abs(diff))+(diff>0?' ahead':' behind');
     $('#cpLast .cp-pop').insertAdjacentHTML('beforeend',`<div class="cr-duel">${portrait(stageAt(current()))}<b>${esc(opponent.n)}</b> · ${started?gap:esc(recordVs(opponent.n))}${next?`<small>${APP[next].n} · ${target(run)||'Beat '+fmt(opponent.scores[next])}</small>`:''}</div>`);
   }
+  if(l?.focus)practiceButton($('#cpLast .cp-pop'),l.focus,'comp');
   $('#cpGo').innerHTML = run.i < run.apps.length ? `Go! <small>${APP[run.apps[run.i]].n}</small>` : 'Results';
 }
 $('#cpGo').onclick = () => {
@@ -416,6 +424,30 @@ function showTable(rows, title) {
 
 /* a routine finished in the game */
 const processed=new WeakSet();
+// A training detour keeps the posted score, field and next event untouched.
+let drillReturn=null;
+function practiceButton(container,focus,screen){
+  if(!focus || !Object.hasOwn(APP,focus.app))return;
+  const b=document.createElement('button');
+  b.className='cr-drill';
+  const move=Mastery.lessons(focus.app).find(m=>m.id===focus.move);
+  const title=move?.title || APP[focus.app].n;
+  b.innerHTML=ico('training',22)+'<span>Practise '+esc(title)+'</span>';
+  b.onclick=()=>{
+    drillReturn={screen,b};
+    if(move)Hub.lesson(focus.app,{kind:'skill',id:move.id,title:move.title,fromMeet:true});
+    else School.technique(focus.app,true);
+  };
+  container.append(b);
+}
+function backFromDrill(){
+  const screen=drillReturn?.screen || (C?.run?'comp':'career');
+  SH.setRoute('routines');
+  SH.setHist(screen==='career'?['home']:['home','career']);
+  show(screen,false);
+  drillReturn?.b.focus({preventScroll:true});
+  drillReturn=null;
+}
 function onResult(m) {
   if(!m || typeof m!=='object' || processed.has(m))return false;
   processed.add(m);
@@ -425,6 +457,13 @@ function onResult(m) {
   if(m.apparatus && (m.apparatus==='hbar'?'highbar':m.apparatus)!==a)return false;
   run.mine[a] = Math.round((+m.final || 0) * 1000) / 1000;
   run.last = { a, v: run.mine[a], reward:m.reward && {xp:+m.reward.xp || 0, coins:+m.reward.coins || 0} };
+  const fault=m.topDeduction;
+  const loss=m.invalid ? 10 : Number(fault?.v)||0;
+  if(loss>0){
+    const miss=m.landed?.find(move=>move.fall || move.success===false);
+    run.last.focus={app:a,loss,move:miss?.id};
+    if(loss>(run.focus?.loss||0))run.focus=run.last.focus;
+  }
   run.i++;
   save();
   SH.setRun(null);
@@ -470,11 +509,37 @@ function finishComp() {
   const {gold,rival:firstBeat}=Journey.win(stage.id,p===1?tierReward:null,key,beatRival);
   const prize=window.Gear?.grantStages(cleared());
   $('#pdTitle').textContent = name;
-  const top = rows.slice(0, 5); if (p > 5) top.push(rows[p - 1]);
+  const top = rows.slice(0, 5); if (p > 5) top[4]=rows[p-1];
   $('#pdBody').innerHTML = `<div class="pd-main${p === 1 ? ' gold' : ''}">${p === 1 ? `<div class="cr-confetti" aria-hidden="true">${Array.from({length:24},(_,i)=>`<i style="left:${(i*41)%100}%;animation-delay:-${(i*0.37)%2.6}s"></i>`).join('')}</div>` : ''}
       <div class="pd-place">${p <= 3 ? medal(p, 96) : `<span class="pd-num">${nth(p)}</span>`}<b>${p <= 3 ? MEDAL[p][2] + '!' : nth(p) + ' place'}</b><span class="pd-tot">${fmt(rows[p - 1].t,sd)}</span></div>
       <div class="pd-msg"><b>${esc(msg)}</b>${gold?`<span class="cr-prize-bag">${ico('bag',24)} ${tierReward==='gold'?'Gold bag':'Legendary bag'}</span>`:''}${rival && !rival.me ? `<span>${beatRival ? `Beat ${esc(rival.n)}!${firstBeat?' +50 coins':''}` : `${esc(rival.n)} beat you this time.`}</span>` : ''}</div></div>
     <div class="cr-rows pd-rows">${top.map(r => `<div class="${r.me ? 'me' : r.rival ? 'is-rival' : ''}"><i>${rows.indexOf(r) + 1}</i><span class="nm">${esc(r.n)}<small>${r.rival ? 'Rival · ' : ''}${esc(r.from)}</small></span><b>${fmt(r.t,sd)}</b></div>`).join('')}</div>`;
+  const milestones=[];
+  if(C.log.length===1)milestones.push('First meet');
+  if(p===1 && C.medals.g===1)milestones.push('First gold');
+  else if(p<=3 && C.medals.g+C.medals.s+C.medals.b===1)milestones.push('First podium');
+  if(firstBeat && !C.log.slice(0,-1).some(l=>l.opponent===rival.n && l.beat))milestones.push('First win over '+rival.n);
+  if(next==='season')milestones.push('Graduated · '+sd.n);
+  if(['nat','intl','world','olympic','league'].includes(tier) && !C.log.slice(0,-1).some(entry=>SEASONS[entry.s]?.comps[entry.c]?.[1]===tier))
+    milestones.push(({nat:'National debut',intl:'International debut',world:'World debut',olympic:'League debut',league:'Legends debut'})[tier]);
+  const entry=C.log.at(-1);
+  entry.moments=milestones;
+  entry.gap=Math.round((rows[p-1].t-rival.t)*1000)/1000;
+  save();
+  if(milestones.length){
+    const el=document.createElement('div');
+    el.className='cr-moment';el.textContent=milestones.join(' · ');
+    $('.pd-main').prepend(el);
+  }
+  if(p>1){
+    const target=!through && !olympic && !league ? QUAL : p>3 ? 3 : 1;
+    const gap=rows[target-1].t-rows[p-1].t;
+    const note=document.createElement('span');
+    note.textContent=(sd.age==='sw2'? (Math.ceil(gap*100-1e-7)/100).toFixed(2):fmt(gap,sd))+
+      (target===QUAL?' to qualify':target===3?' to bronze':' to gold');
+    $('.pd-msg').append(note);
+  }
+  practiceButton($('.pd-main'),run.focus,'podium');
   if(prize){
     $('.pd-main').insertAdjacentHTML('beforeend',`<button class="cr-loot" id="pdPrize">${Gear.art(prize.id)}<span>${esc(prize.name)}<small>Unlocked · Try it on</small></span>${ico('next')}</button>`);
     $('#pdPrize').onclick=()=>Gear.preview(prize.id);
@@ -602,7 +667,7 @@ function fieldFor(si, ci, mode) {
   const keep = C; C = { ...blank(), season: si, comp: ci, mode: mode === 'realistic' || mode === 'real' || mode === 'expert' ? 'real' : 'fun' };
   try { return { apps: compDef()[2], age: season().age, kit: season().kit, name: compDef()[0], field: makeField(C.mode==='real'?'expert':mode==='easy'?'easy':'normal') }; } finally { C = keep; }
 }
-window.Career = { STAGES, cleared, goal, repeatGold, openMap: () => { selected=null; show('career'); }, _par: par, _low: low, fieldFor, onResult, onQuit, active: () => !!(C && C.run), get state() { return C; }, SEASONS, setPar: (m, a, app, v) => { ((PAR_APP[m] ||= {})[a] ||= {})[app] = v; } };
+window.Career = { backFromDrill, STAGES, cleared, goal, repeatGold, openMap: () => { selected=null; show('career'); }, _par: par, _low: low, fieldFor, onResult, onQuit, active: () => !!(C && C.run), get state() { return C; }, SEASONS, setPar: (m, a, app, v) => { ((PAR_APP[m] ||= {})[a] ||= {})[app] = v; } };
 migrateChampion();
 if ($('#career').classList.contains('on')) drawCareer();
 })();

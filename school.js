@@ -47,9 +47,9 @@
     });
     window.Hub.lesson('floor',{kind:'combo',id,title,steps});
   }
-  function technique(event){
+  function technique(event,fromMeet=false){
     const [id,title]=drills[event];
-    window.Hub.lesson(event,{kind:'technique',id,title});
+    window.Hub.lesson(event,{kind:'technique',id,title,fromMeet});
   }
   function tile(action,art,title,description,style=''){
     return `<button class="sc-tile ${style}" ${action}>
@@ -194,5 +194,5 @@
     list().querySelector(`[data-school="${prev}"]`).focus();
     return true;
   }
-  window.School={draw,back,skill,complete,advance:()=>nextLesson(true)};
+  window.School={draw,back,skill,technique,complete,advance:()=>nextLesson(true)};
 })();

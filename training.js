@@ -46,6 +46,7 @@
     if(!lesson)return;
     el('lessonAgain').onclick=el('lessonRetry').onclick=retry;
     finish=end;
+    write(el('lessonFinish'),lesson.fromMeet?'Back to meet':'Next lesson');
     el('lessonFinish').onclick=finishLesson;
     write(title,lesson.title||'First flip');
     write(line,'');
