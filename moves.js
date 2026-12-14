@@ -111,10 +111,16 @@ export const MOVES = [
 
   S('rgFlyawayHalf', 'rings', { needs: 'apparatus', base: 'rgFlyawayLayout', twists: 0.5, name: 'Half twist flyaway', fig: 'Salto backward stretched with 1/2 twist dismount', v: 'A', g: 4, dis: true, min: 'u12', lib: 'rgFlyHalf', how: 'A layout flyaway turning half way.' }),
   S('rgDoubleFull', 'rings', { needs: 'apparatus', base: 'rgFlyawayLayout', twists: 2, energy: 0.95, name: 'Double full flyaway', fig: 'Salto backward stretched with 2/1 twist dismount', v: 'C', g: 4, dis: true, min: 'junior', lib: 'rgFlyDoubleFull', how: 'A layout flyaway with two full twists.' }),
-  // ---------- high bar dismounts ----------
+  // ---------- high bar ----------
+  S('hbStalder', 'hbar', { make: 'barCircle', base: 'hbGiant', dir: 1, name: 'Stalder', fig: 'Stalder backward to handstand', v: 'B', g: 3, min: 'u14', lib: 'stalder', how: 'Build a big swing. Fold wide under the bar and open to handstand.' }),
+  S('hbEndo', 'hbar', { make: 'barCircle', base: 'hbGiant', dir: -1, name: 'Endo', fig: 'Endo forward to handstand', v: 'B', g: 3, min: 'u14', lib: 'endo', how: 'Build a big swing. Circle forward with wide legs and press up to handstand.' }),
   S('hbKip', 'hbar', { make: 'barKip', base: 'hbSwing', cast: 'hs', name: 'Kip, cast to handstand', fig: 'Kip to support, cast to handstand', v: 'A', g: 1, min: 'u12', lib: 'hbKipHs', how: 'Bring your ankles to the bar, pull up into support, kick back up to handstand and swing round.' }),
+  S('hbPirouette', 'hbar', { make: 'barTurn', base: 'hbGiant', turn: 1, name: 'Pirouette', fig: 'Giant swing to handstand with 1/1 turn', v: 'C', g: 1, min: 'u14', lib: 'hbPirouette', how: 'Swing to the top. Turn on one hand and catch the bar again.' }),
+  S('hbGripChange', 'hbar', { make: 'barTurn', base: 'hbSwing', name: 'Grip change', fig: 'Change grip one hand at a time', v: 'A', g: 1, min: 'u12', lib: 'hbGripChange', how: 'Swing gently. Shift your hands one at a time to widen or narrow your grip.' }),
   S('hbKipCast', 'hbar', { make: 'barKip', base: 'hbSwing', cast: 'swing', name: 'Kip to support', fig: 'Kip to front support, cast', v: 'A', g: 1, min: 'sw2', lib: 'hbKip', how: 'Bring your ankles to the bar, pull up into support, push the bar away a little, then lower back down.' }),
   S('hbTkatchev', 'hbar', { make: 'barRelease', base: 'hbGiant', shape: 'straddle', name: 'Tkatchev', fig: 'Reverse hecht straddled over the bar to hang', v: 'C', g: 2, min: 'junior', lib: 'tkatchev', named: 'Alexander Tkatchev (URS)', how: 'Giant round, let go as you rise in front, fly backward over the bar with legs wide, and catch.' }),
+  S('hbKovacs', 'hbar', { make: 'barRelease', family: 'salto', base: 'hbGiant', shape: 'tuck', tf: .98, catchAt: 1.4, name: 'Kovacs', fig: 'Double salto backward tucked over the bar to hang', v: 'D', g: 2, min: 'senior', lib: 'kovacs', named: 'Péter Kovács (HUN)', how: 'Release on the rise. Tuck tight over the bar and reach back for the catch.' }),
+  S('hbGienger', 'hbar', { make: 'barRelease', family: 'salto', base: 'hbGiant', shape: 'pike', twists: .5, tf: .87, catchAt: -1.25, name: 'Gienger', fig: 'Salto backward piked with half turn to hang', v: 'C', g: 2, min: 'junior', lib: 'gienger', named: 'Eberhard Gienger (FRG)', how: 'Release on the rise. Fold, turn halfway and catch facing the other way.' }),
   S('hbFlyawayPike', 'hbar', { base: 'hbFlyaway', shape: 'pike', energy: 0.6, name: 'Flyaway pike', fig: 'Salto backward piked dismount', v: 'A', g: 4, dis: true, min: 'u12', lib: 'flyPike', how: 'Let go at the front of the swing, one piked back flip, land.' }),
   S('hbDoubleFull', 'hbar', { base: 'hbFullTwist', twists: 2, energy: 0.9, name: 'Double full flyaway', fig: 'Salto backward stretched with 2/1 twist dismount', v: 'C', g: 4, dis: true, min: 'junior', lib: 'flyDoubleFull', how: 'A layout flyaway with two full twists.' }),
   S('hbDoublePike', 'hbar', { base: 'hbDoubleBack', shape: 'pike', energy: 1.1, name: 'Double back pike', fig: 'Double salto backward piked dismount', v: 'C', g: 4, dis: true, min: 'junior', lib: 'disPike', how: 'Two piked back flips from giants.' }),
@@ -157,6 +163,7 @@ export const LIB_EXTRA = {
   ],
   hbar: [
     { id: 'hbKip', name: 'Kip to support', g: 1, v: 'A', how: 'Bring your ankles to the bar, pull up into support, push the bar away a little, then lower back down.' },
+    ...MOVES.filter(m => m.make === 'barTurn').map(({lib:id,name,g,v,how}) => ({id,name,g,v,how})),
     { id: 'hbKipHs', name: 'Kip, cast to handstand', g: 1, v: 'A', how: 'Bring your ankles to the bar, pull up into support, kick back up to handstand and swing round.' },
     { id: 'flyHalf', name: 'Half twist flyaway', g: 4, v: 'A', dis: true, how: 'A layout flyaway turning half way to land facing the bar.' },
     { id: 'fly1_5', name: '1½ twist flyaway', g: 4, v: 'B', dis: true, how: 'A layout flyaway with one and a half twists.' },
@@ -176,6 +183,52 @@ export const LIB_EXTRA = {
 // ---------- brand-new motions, built on gym.kit (physics 0.19+) ----------
 // Each MAKERS entry: (K) => generator(def, o, ctx), K = gym.kit. They return the exit state like built-in runners.
 export const MAKERS = {
+  // Opposite windings around two fixed grips. Drive the fold from the
+  // measured orbit so the entry, pace and opening follow the moving body.
+  barCircle: K => function* barCircle(def, o) {
+    const { st, cmd, dt, hangAssist, finish, barState, swingTick, giantE, face,
+      kickOf, kickCue, expandPose, math: { TAU, smooth, clamp } } = K;
+    const bar = K.hangBar, d = face() * def.dir;
+    hangAssist();
+    const pull = yield* K.gripPull(def, o);
+    if (pull !== true) return pull;
+    const live = o.attempt, q = live?.q ?? 1;
+    st.phase = 'circle';
+    let start = null, wide = 0;
+    for (let t = 0; t < (live ? 3.8 : 10); t += dt) {
+      const b = barState(bar), a = b.psi * d;
+      const x = a - TAU * Math.round(a / TAU);
+      const target = giantE(b) * (.95 + .08 * (live ? q : kickOf(o)));
+      swingTick(bar, d, target, K.mode.assist / 1.8, false);
+      if (start === null) {
+        if (b.w * d > 0 && x < -.7 && (live || b.E > .78 * target)) start = a;
+        else {
+          if (live) {
+            // Press through the shoulders to reverse at handstand for a
+            // forward circle out of a backward giant (or vice versa).
+            const speed = Math.sqrt(4 + 2 * K.G * (1 + Math.cos(x)) / Math.max(.5, b.R));
+            const gain = Math.min(8, (14 + 10*q) / Math.max(.1, Math.abs(speed - d*b.w)));
+            K.nudge({vy: b.R*speed*Math.sin(x), vz: d*b.R*speed*Math.cos(x), w: -d*speed}, dt*gain);
+          } else kickCue(b, d);
+          yield;
+          continue;
+        }
+      }
+      const fold = smooth(clamp((2.7 - Math.abs(x)) / 1.55, 0, 1));
+      wide = Math.max(wide, fold);
+      cmd.pose = expandPose({ sh: -3.05 + 1.17 * fold, neck: -.1 + .27 * fold,
+        spine: .39 * fold, hip: -2.25 * fold, hab: .94 * fold, an: 1.2 });
+      cmd.gain = 1.9;
+      st.pose = def.id;
+      if (a - start > Math.PI && x < -2.9 && wide > .9) {
+        finish(def, { shape: 'straddle', landing: 'rebound', ded: q < .6 ? .3 : 0 });
+        return 'hang';
+      }
+      yield;
+    }
+    finish(def, { shape: 'straddle', landing: 'short circle', lost: true, ded: .3 });
+    return 'hang';
+  },
   // Tsukahara vault: the built-in vault runner, with a half turn onto the table in the first flight, so the second flight is a back salto
   // (the same world rotation as a handspring front salto) and he lands facing the table.
   tsuk: K => function* tsuk(def, o, ctx) {
@@ -281,8 +334,7 @@ export const MAKERS = {
     finish(def, holdResult({ shape: def.holdName || sup, hold: o.hold ?? def.hold ?? 2 }, bal, dev));
     return 'hang';
   },
-  // High bar release (Tkatchev family): giant swings, let go rising in front, fly backward over the bar straddled (def.shape 'straddle' | 'pike'),
-  // catch on the far side and swing on down. The flight is ballistic; a light guide keeps the hands on course for the catch.
+  // A Tkatchev and Kovacs cross the bar. The Gienger turns back to catch on the takeoff side.
   barRelease: K => function* barRelease(def, o) {
     const { as, st, cmd, joints, ARMS, expandPose, swingTick, giantE, barState, kickCue, hangAssist, grab, releaseAll, emit, finish, quality, face, handPos, com, spin, nudge, toLane, math: { smooth, TAU } } = K, dt = K.dt, G = K.G;
     const live=o.attempt;
@@ -298,16 +350,29 @@ export const MAKERS = {
     }
     // Take the real spin and position on transfer. No extra winding lap.
     if(live)b=barState(bar);
-    const thRate = live ? spin(com()).w : (st.theta - prevTh) / dt, c0 = com(), w0 = spin(c0).w, kw = Math.abs(thRate) > 0.3 ? w0 / thRate : 1;
+    const salto = def.family === 'salto', phi0 = as.phiRef, c0 = com();
+    const thRate = (st.theta - prevTh) / dt;
+    const kw = live || salto || Math.abs(thRate) <= .3 ? 1 : spin(c0).w / thRate;
     const psi0 = b.psi, th0 = st.theta, dPsi = (psiC - ((((psi0 * sg) % TAU) + TAU) % TAU)) * sg; // psi still to go, signed
     const P0 = toLane([c0.p[0] - bar.p[0], c0.p[1] - bar.p[1], c0.p[2] - bar.p[2]]);
     const Pc = [P0[0], -Rc * Math.cos(psiC), Rc * Math.sin(psiC) * sg]; // lane offsets from the bar
     const vAt = (P, tl) => [(Pc[1] - P[1]) / tl + 0.5 * G * tl, (Pc[2] - P[2]) / tl];
-    const thC = th0 - dPsi * (def.flip ?? 1); // body angle at the catch: the same turn as the swing would make
+    // The body turns one extra revolution relative to its orbit around the bar.
+    const thC = salto ? -sg * psiC + TAU * (Math.round((th0 - dPsi + sg * psiC) / TAU) - sg) : th0 - dPsi;
     releaseAll(); emit('takeoff', { from: 'bar', release: true }); st.phase = 'air'; st.allowBody = true;
     const ph = (u) => { // straddle / pike with the arms reaching for the bar
-      const k = smooth(u);
-      cmd.pose = expandPose({ sh: -3.0 + 0.4 * Math.sin(Math.PI * Math.min(1, u)), el: -0.05, ab: 0.15, spine: 0.15 * k, neck: 0.3 * k, hip: -1.35 * Math.sin(Math.PI * Math.min(1, u * 0.85)), hab: def.shape === 'pike' ? 0 : 1.2 * Math.sin(Math.PI * Math.min(1, u * 0.85)), kn: 0, an: 1.2 });
+      if (salto) {
+        const close = smooth(u/.22) * (1-smooth((u-.52)/.24));
+        const turn = def.twists ? smooth((u-.24)/.47) : 0;
+        const next = phi0 + TAU*(def.twists || 0)*turn;
+        as.phiRate = (next-as.phiRef)/dt;
+        as.phiRef = next;
+        cmd.pose = expandPose({ sh: -3.12+2.2*close, ab: .06, el: -.04-.95*close, spine: .38*close, neck: .17*close,
+          hip: -2.15*close, kn: def.shape==='tuck' ? 2.32*close : 0, an: 1.2 });
+      } else {
+        const k = smooth(u);
+        cmd.pose = expandPose({ sh: -3.0 + 0.4 * Math.sin(Math.PI * Math.min(1, u)), el: -0.05, ab: 0.15, spine: 0.15 * k, neck: 0.3 * k, hip: -1.35 * Math.sin(Math.PI * Math.min(1, u * 0.85)), hab: def.shape === 'pike' ? 0 : 1.2 * Math.sin(Math.PI * Math.min(1, u * 0.85)), kn: 0, an: 1.2 });
+      }
       cmd.gain = 1.8; cmd.w = 6 / 0.08; st.pose = 'release';
       for (const J of joints) J.boostTo = ARMS[J.name.replace(/[LR]$/, '')] ?? 1;
     };
@@ -322,13 +387,14 @@ export const MAKERS = {
     for (; t < Tf + 0.35; t += dt) {
       ph(t / Tf);
       const c = com(), P = toLane([c.p[0] - bar.p[0], c.p[1] - bar.p[1], c.p[2] - bar.p[2]]), tl = Tf - t;
-      if (tl > 0.06) { const v = vAt(P, tl), th = st.theta; nudge({ vx: 0, vy: v[0], vz: v[1], w: kw * (thC - th) / tl }, 0.08 * K.mode.assist * push**3); }
+      if (tl > 0.06) { const v = vAt(P, tl), th = st.theta; nudge({ vx: 0, vy: v[0], vz: v[1], w: kw * (thC - th) / tl }, (salto ? .18 : .08) * K.mode.assist * push**3); }
       // A close brush with the underside of the bar isn't a release trick.
-      if(P[1]>.22 && P[2]*sg<0)cleared=true;
-      if (cleared && t > Tf * 0.6 && near('L') < reach && near('R') < reach) { got = true; break; }
+      if(P[1]>.22 && (def.twists ? P[2]*sg>0 : P[2]*sg<0))cleared=true;
+      const rotated = !salto || (Math.abs(thC-st.theta)<.8 && Math.abs(st.phi-as.phiRef)<.4);
+      if (cleared && rotated && t > Tf * (salto ? .8 : .6) && near('L') < reach && near('R') < reach) { got = true; break; }
       yield;
     }
-    if (!live && !got && near('L') < 0.45 && near('R') < 0.45) got = true; // the grip closes softly over a small gap
+    if (!live && !salto && !got && near('L') < 0.45 && near('R') < 0.45) got = true; // the grip closes softly over a small gap
     if (!got) { st.allowBody = false; finish(def, { shape: 'release', landing: 'fall', ded: 1, missed: true, ok: false }); return 'fall'; }
     grab('L', bar); grab('R', bar); emit('catch', {}); st.allowBody = false;
     hangAssist(); st.phase = 'giant'; barState(bar);
@@ -336,6 +402,94 @@ export const MAKERS = {
     if(live && live.q<.62){res.recovery='Wild catch';res.ded=Math.max(.1,res.ded);}
     for (t = 0; t < (live?0:1.0); t += dt) { const bb = swingTick(bar, sg, giantE(barState(bar)), K.mode.assist / 1.8); kickCue(bb, sg); yield; }
     finish(def, res);
+    return 'hang';
+  },
+  // Transfer load through the planted hand. The other hand closes only
+  // within reach of the rail, before any second transfer can start.
+  barTurn: K => function* barTurn(def, o) {
+    const {st, as, dt, cmd, hangAssist, setPose, handPos, release, grab, finish,
+      quality, barState, swingTick, giantE, kickCue, face, toLane, ARMS, math:{smooth, TAU}} = K;
+    const bar = K.hangBar, live = o.attempt, sg = face() * (live?.dir ?? 1);
+    hangAssist();
+    if (!def.turn && live) {
+      const pull = yield* K.gripPull(def, o);
+      if (pull !== true) return pull;
+    }
+    const turn = def.turn && (!live || live.q >= .32);
+    if (turn && !live) {
+      st.phase = 'giant';
+      for (let t = 0; t < 12; t += dt) {
+        const b = swingTick(bar, sg, giantE(barState(bar)), K.mode.assist / 1.8);
+        kickCue(b, sg);
+        if (b.w * sg > 1 && Math.cos(b.psi) < -.84 && Math.sin(b.psi)*sg > 0) break;
+        yield;
+      }
+    }
+    const top = Math.PI + TAU*Math.round((st.theta-Math.PI)/TAU), start = st.theta;
+    const ph = as.phiRef;
+    // Lead with the outside hand when drifting away from the rail centre.
+    const left = handPos('L')[0], right = handPos('R')[0];
+    const wide = Math.abs(left - right) < .55;
+    const sequence = (left+right-2*bar.p[0])*face() > 0 ? ['L','R'] : ['R','L'];
+    if (!turn) as.strength = 1.8; // stabilise the torso while only one hand is loaded
+    let error = 0;
+    setPose('hang', {gain:1.8, blend:.13, stiff:ARMS});
+    if (turn) {
+      st.phase = 'handstand';
+      as.att = 'full'; as.strength = 2.8; as.lean = 0;
+      as.hold = {p:[bar.p[0],bar.p[1]+.6,bar.p[2]], k:1.35, ff:.9};
+      for (let t = 0; t < .34; t += dt) {
+        as.thetaRef = start + (top-start)*smooth(t/.3);
+        yield;
+      }
+    }
+    try {
+      for (const hand of turn ? ['R'] : sequence) {
+        st.phase = turn ? 'turn' : 'regrip';
+        const T = turn ? 1.04 : .35;
+        release(hand);
+        for (let t = 0; t < T; t += dt) {
+          const u = t/T, lift = Math.sin(Math.PI*u)**2;
+          if (turn) as.phiRef = ph + TAU*sg*smooth(u);
+          cmd.pose['sh'+hand] = -3.05 + lift*(turn ? .42 : .22);
+          cmd.pose['ab'+hand] = lift*(turn ? 1.1 : .54) + (!turn && wide ? .21*smooth(u) : 0);
+          cmd.pose['el'+hand] = lift*(turn ? -.18 : -.78);
+          barState(bar);
+          yield;
+        }
+        if (turn) as.phiRef = ph + sg*TAU;
+        const gap = () => {
+          const h = handPos(hand), p = toLane(h.map((v,i) => v-bar.p[i]));
+          return Math.hypot(p[1],p[2],Math.max(0,Math.abs(p[0])-bar.half));
+        };
+        for (let t = 0; t < .28 && gap() > .1; t += dt) yield;
+        error = Math.max(error, gap());
+        if (error > .26) return 'fall';
+        grab(hand,bar);
+        yield* K.wait(.14);
+      }
+    } finally {
+      as.hold = null;
+      hangAssist();
+    }
+    if (turn) {
+      error = Math.max(error, Math.abs(st.phi-ph-sg*TAU), Math.abs(st.theta-top));
+      if (error > .68) return 'fall';
+      st.phase = 'giant';
+      for (let t = 0; t < .4; t += dt) {
+        swingTick(bar, sg, giantE(barState(bar)), K.mode.assist / 1.8);
+        yield;
+      }
+    }
+    if (def.turn && !turn) finish(def,{shape:'grip change',landing:'short turn',shortTurn:true,ded:.3});
+    else {
+      const res = quality({shape:turn ? 'pirouette' : 'grip change', turns:turn ? 1 : 0},error);
+      if (live && live.q < .62) {
+        res.recovery = turn ? 'Late turn' : 'Loose grip';
+        res.ded = Math.max(res.ded, live.q < .25 ? .3 : .1);
+      }
+      finish(def,res);
+    }
     return 'hang';
   },
   // High bar kip: from the hang, ankles to the bar, pull up into front support, then def.cast: 'hs' casts to handstand and swings down

@@ -1,6 +1,6 @@
 # Flip Stars move audit
 
-The six events have 148 medal targets. In wheel Free Play, six are recognised from the movement stick. The other 142 require a choice of skill, body shape or release. Each row gives one way to play the skill. **Book** means choose the named move in the Trick Book and tap **Try now**. **More** opens the full skill list. **Stick** and **wheel** refer to the controls even when you swap hands.
+The six events have 154 medal targets. In wheel Free Play, six are recognised from the movement stick. The other 148 require a choice of skill, body shape or release. Each row gives one way to play the skill. **Book** means choose the named move in the Trick Book and tap **Try now**. **More** opens the full skill list. **Stick** and **wheel** refer to the controls even when you swap hands.
 
 Running, building speed, balancing, coasting and returning to the mat are movement. They have no separate medal IDs. Linked or reverse rotations describe how the gymnast performed a giant and share its medal. A named dismount sets a target shape. A free release lets the judge identify the result. Each skill still has a separate Training lesson.
 
@@ -171,7 +171,9 @@ Move the stick side to side in support. Choose transitions, holds and dismounts 
 | Diamidov | `pbDiamidov` | Selected | More · Diamidov |
 | Healy | `pbHealy` | Selected | More · Healy |
 
-## High Bar (18)
+## High Bar (24)
+
+Count Switch taps from the starting wheel. Five taps bring you back to the start.
 
 Push sideways to mount. Build momentum with the stick. Keep swinging through a full turn, or select a release or transition on the wheel. Follow the stick arrows in Expert. For a reverse giant, briefly hold down on the stick and rebuild momentum in the opposite direction.
 
@@ -180,18 +182,24 @@ Push sideways to mount. Build momentum with the stick. Keep swinging through a f
 | High bar swing | `hbSwing` | Recognised | Stick · Build a swing |
 | Kip to support | `hbKipCast` | Selected | Wheel · Kip |
 | Giant swing | `hbGiant` | Recognised | Stick · Complete a full revolution |
-| Flyaway tuck | `hbFlyaway` | Selected release | More · Flyaway tuck |
-| Kip, cast to handstand | `hbKip` | Selected | More · Kip, cast to handstand |
-| Flyaway pike | `hbFlyawayPike` | Selected release | More · Flyaway pike |
-| Flyaway layout | `hbFlyawayLayout` | Selected release | More · Flyaway layout |
-| Half twist flyaway | `hbFlyawayHalf` | Selected release | More · Half twist flyaway |
-| Full twisting flyaway | `hbFullTwist` | Selected release | More · Full twist off |
-| 1½ twist flyaway | `hbFull1_5` | Selected release | More · 1½ twist flyaway |
-| Tkatchev | `hbTkatchev` | Selected | Wheel · Up for Tkatchev and regrip |
-| Double back tuck flyaway | `hbDoubleBack` | Selected release | More · Double back off |
-| Double full flyaway | `hbDoubleFull` | Selected release | More · Double full flyaway |
-| Double back pike | `hbDoublePike` | Selected release | More · Double back pike |
-| Double layout | `hbDoubleLayout` | Selected release | More · Double layout |
-| Full-in | `hbFullIn` | Selected release | More · Full-in |
-| Full-in layout | `hbFullInLayout` | Selected release | More · Full-in layout |
-| Double-double layout | `hbDoubleDouble` | Selected release | More · Double-double layout |
+| Flyaway tuck | `hbFlyaway` | Selected release | More · Dismounts · Flyaway tuck |
+| Kip, cast to handstand | `hbKip` | Selected | Switch ×1 · Kip cast |
+| Flyaway pike | `hbFlyawayPike` | Selected release | More · Dismounts · Flyaway pike |
+| Flyaway layout | `hbFlyawayLayout` | Selected release | More · Dismounts · Flyaway layout |
+| Half twist flyaway | `hbFlyawayHalf` | Selected release | More · Dismounts · Half twist flyaway |
+| Full twisting flyaway | `hbFullTwist` | Selected release | More · Dismounts · Full twist off |
+| 1½ twist flyaway | `hbFull1_5` | Selected release | More · Dismounts · 1½ twist flyaway |
+| Tkatchev | `hbTkatchev` | Selected | Wheel · Tkatchev |
+| Grip change | `hbGripChange` | Selected | Switch ×2 · Regrip |
+| Stalder | `hbStalder` | Selected | Switch ×3 · Stalder |
+| Endo | `hbEndo` | Selected | Switch ×3 · Endo |
+| Pirouette | `hbPirouette` | Selected | Switch ×4 · Pirouette |
+| Gienger | `hbGienger` | Selected | Switch ×2 · Gienger |
+| Kovacs | `hbKovacs` | Selected | Switch ×1 · Kovacs |
+| Double back tuck flyaway | `hbDoubleBack` | Selected release | More · Dismounts · Double back off |
+| Double full flyaway | `hbDoubleFull` | Selected release | More · Dismounts · Double full flyaway |
+| Double back pike | `hbDoublePike` | Selected release | More · Dismounts · Double back pike |
+| Double layout | `hbDoubleLayout` | Selected release | More · Dismounts · Double layout |
+| Full-in | `hbFullIn` | Selected release | More · Dismounts · Full-in |
+| Full-in layout | `hbFullInLayout` | Selected release | More · Dismounts · Full-in layout |
+| Double-double layout | `hbDoubleDouble` | Selected release | More · Dismounts · Double-double layout |

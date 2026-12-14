@@ -26,7 +26,9 @@
     rings:{rgSupport:['','Muscle-up'],rgFlyaway:['','Fly off'],rgInverted:['','Invert'],rgCross:['up','Iron cross'],
       rgDoubleBack:['up','Double'],rgFlyawayPike:['left','Pike'],rgFlyawayLayout:['right','Layout'],
       rgPikeInverted:['down','Pike'],rgLsit:['down','L-sit']},
-    highbar:{hbKipCast:['','Kip'],hbFlyaway:['','Fly off'],hbDoubleBack:['up','Double'],
+    highbar:{hbKovacs:['up','Kovacs'],hbKip:['up','Kip cast'],hbGienger:['left','Gienger'],
+      hbGripChange:['left','Regrip'],hbStalder:['right','Stalder'],hbEndo:['right','Endo'],hbPirouette:['down','Pirouette'],
+      hbKipCast:['','Kip'],hbFlyaway:['','Fly off'],hbDoubleBack:['up','Double'],
       hbFullTwist:['left','Full twist'],hbTkatchev:['','Tkatchev'],hbFlyawayLayout:['right','Layout'],hbFlyawayPike:['down','Pike']},
     pbars:{pbLsit:['','L-sit'],pbDismount:['','Jump off'],pbHandstand:['','Handstand'],pbBackPike:['left','Pike'],
       pbBackLayout:['right','Layout'],pbBackSalto:['down','Back tuck']},
@@ -37,7 +39,8 @@
   const known=id=>Object.hasOwn(controls,id);
   const valid=line=>Array.isArray(line)&&line.length>=2&&line.length<=5&&line.every(known);
   const actionNames=['Jump','Tumble','Flip'];
-  function command(id){
+  const pages=['','up','left','right','down'];
+  function command(id,current=0){
     if(Object.hasOwn(motion,id)){
       const [app,name,input]=motion[id];
       return {app,name,input,key:input,dir:'',button:null};
@@ -46,7 +49,13 @@
     if(!app)return;
     const [button,dir,name]=known(id)?controls[id]:[null,...events[app][id]];
     const key=actionNames[button]||name;
-    if(['rings','pbars','highbar'].includes(app) && dir)
+    if(app==='highbar'){
+      // Regrip appears twice. Count from the live wheel to the next matching label.
+      const next=d=>(pages.indexOf(d)-current+pages.length)%pages.length;
+      const taps=id==='hbGripChange'?Math.min(next(dir),next('down')):next(dir);
+      return {name,app,button,dir,key,input:taps?'Switch ×'+taps+' · '+key:key};
+    }
+    if(['rings','pbars'].includes(app) && dir)
       return {name,app,button,dir,key,input:'More · '+key};
     return {name,app,button,dir,key,input:dir?dir[0].toUpperCase()+dir.slice(1)+' + '+key:key};
   }
@@ -93,9 +102,9 @@
     else if(data.active>index)data.active--;
     store();
   }
-  function hint(app='floor'){
+  function hint(app='floor',page=0){
     if(playback)return 'Demo · '+command(playback.line[playback.index]).name;
-    const c=command(data.pin);
+    const c=command(data.pin,page);
     if(!c||c.app!==(app==='hbar'?'highbar':app))return '';
     return known(data.pin)?c.name+' · '+c.input:'Pinned · '+c.input;
   }

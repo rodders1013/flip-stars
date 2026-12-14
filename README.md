@@ -60,7 +60,7 @@ Try First flip in Training to learn on the mat. Slide out from the centre of the
 | Apparatus | Movement stick | Trick wheel |
 | --- | --- | --- |
 | Floor | Run left or right | Jump, tumble, flip or hold |
-| High Bar | Build your swing and turn all the way around for a giant | Tkatchev, kip or fly off |
+| High Bar | Build your swing and turn all the way around for a giant | Release, circle, turn, kip or fly off |
 | Rings | Build swing and steer balance | Invert, muscle-up or fly off |
 | Parallel Bars | Swing in support | Handstand, L-sit or dismount |
 | Pommel Horse | Trace circles in either direction | Flairs or scissors |
@@ -70,6 +70,10 @@ In Free Play, the game recognises your swings on High Bar, Rings and Parallel Ba
 
 On High Bar, tap **Kip** as you swing through the bottom and start to rise. For a handstand, build speed, tap **Switch** and choose **Kip cast** on green. A lower cast still counts as a kip. If the lift stalls, keep swinging and try again.
 
+Tap **More** on High Bar to see all nine connected tricks. Green marks a good time to tap. Choose **Dismounts** when you’re ready to fly off.
+
+Tap **Switch** to cycle through High Bar moves. From the starting wheel, one tap gives you Kovacs, two give you Gienger and Regrip, three give you Stalder and Endo, and four give you Pirouette. A fifth tap returns you to the starting wheel. You can also pin a move in the Trick Book to see its shortcut.
+
 **Slow-mo** gives you three seconds at one-third speed in Free Play and Flip Rush. Tap it again to save the rest, or press **Q** on a keyboard. It starts full. While off, it recharges in 24 seconds of play. A fresh scored landing adds 10%, or 20% if clean. Once the bar reaches 20% you can use it again. Pausing stops the effect. Training, timed races and judged competitions keep their own timing.
 
 Watch the wheel rim in Free Play. Solid green means good timing, amber dashes mean risky and red dots mean a long shot. Try any colour. Turn off move tips in Controls to hide the hints.
@@ -78,7 +82,7 @@ On the wheel, timing changes the move. Try the same release from a small swing a
 
 A big swing scores once. The first giant scores for form, the next earns half base points, and further turns keep the counter going. Score a different trick to earn movement points again. Forward and reverse giants share a medal. On Pommel, complete one circle and five in a row for two separate medals.
 
-See [all 148 skills and controls](docs/move-audit.md).
+See [all 154 skills and controls](docs/move-audit.md).
 
 **Switch** shows another group of tricks. **More** opens the list. On High Bar and Rings, release the stick to coast. On Easy and Normal you can hold a side for a steady swing or follow the glow for more power. On Expert and in judged competitions, move with the rhythm. Pommel also accepts a hold in assisted play. Training starts High Bar with **Build your swing**.
 

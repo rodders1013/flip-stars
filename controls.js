@@ -184,11 +184,11 @@
     if (/invert|handstand/i.test(label)) return 'handstand';
     if (/scissors|split/i.test(label)) return 'scissors';
     if (/swing|hang|grab|catch/i.test(label)) return 'swing';
-    if (/fly|launch|release| off/i.test(label)) return 'fly';
+    if (/fly|launch|release| off|tkatchev/i.test(label)) return 'fly';
     if (/spring|tsukahara|tumble|round-off/i.test(label)) return 'spring';
-    if (/flip|roll|double|giant/i.test(label)) return 'flip';
-    if (/twist|turn|spin/i.test(label)) return 'twist';
-    if (/circle|flair/i.test(label)) return 'circle';
+    if (/flip|roll|double|giant|kovacs/i.test(label)) return 'flip';
+    if (/twist|turn|spin|pirouette|gienger/i.test(label)) return 'twist';
+    if (/circle|flair|stalder|endo/i.test(label)) return 'circle';
     if (/tuck/i.test(label)) return 'tuck';
     if (/open|layout/i.test(label)) return 'open';
     return 'jump';

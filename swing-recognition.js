@@ -100,7 +100,15 @@ window.swingAttempt=function(id,s,level){
     const cast=lift*Math.min(1,speed/(4.8-1.6*ease));
     return {lift,cast,q:id==='hbKip'?Math.min(lift,.26+.56*cast):lift,ease};
   }
-  if(id==='hbTkatchev'){
+  if(id==='hbGripChange'){
+    q=1-Math.abs(x)/(.9+.55*ease);
+  }else if(id==='hbPirouette'||id==='hbStalder'||id==='hbEndo'){
+    // The top of a giant wraps from +pi to -pi. Circles can start
+    // a little further into the descent than a handstand turn.
+    const descent=x<0 && id!=='hbPirouette';
+    const reach=(descent?2.1:1.4)+.65*ease;
+    q=Math.min(1-Math.max(0,Math.PI-Math.abs(x)-.38)/reach,(s.E-.42)/.64);
+  }else if(id==='hbTkatchev'||id==='hbKovacs'||id==='hbGienger'){
     // Release on the rise. A high but stationary swing has too little lift.
     q=Math.min(1-Math.abs(x-2.08)/width,(speed-1.05+.32*ease)/1.35,
       (s.E-.43+.1*ease)/.46);

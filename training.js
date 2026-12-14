@@ -86,6 +86,10 @@
     }
     success();
     const hold=/^(handstand|rg(Support|Cross|Inverted|PikeInverted|Lsit)|pb(Lsit|Handstand))$/.test(move.id);
+    if(['hbKovacs','hbGienger','hbTkatchev'].includes(move.id)){feedback='Caught the bar!';return}
+    if(move.id==='hbGripChange'){feedback='Grip changed!';return}
+    if(move.id==='hbPirouette'){feedback='Turn complete!';return}
+    if(move.id==='hbStalder'||move.id==='hbEndo'){feedback='Full circle!';return}
     if(move.id==='hbGiant'){feedback='All the way around!';return}
     if(/Swing$/.test(move.id)){feedback='Great swing!';return}
     feedback=combo?'Combo landed!':app==='pommel'?'In rhythm!':hold?'Steady hold!':move.clean?'Clean landing!':'You did it!';

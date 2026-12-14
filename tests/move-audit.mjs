@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import clips from '../preview-clips.js';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const window={Journey:{state:{}}};
@@ -22,6 +23,12 @@ for(const line of read('docs/move-audit.md').split('\n')){
   assert.ok(['Selected','Selected release','Recognised'].includes(kind) && input,line);
   actual.push([section,id.slice(1,-1),title,kind==='Recognised']);
 }
-assert.equal(expected.length,148);
+assert.equal(expected.length,154);
 assert.deepEqual(actual.sort(),expected.sort());
-console.log('Passed coverage of all 148 medal targets across six apparatus.');
+// Each medal has a watchable demo, with no stale entries from removed lessons.
+assert.deepEqual(Object.keys(clips).sort(),expected.map(([,id])=>id).sort());
+for(const [id,clip] of Object.entries(clips)){
+  const bytes=Buffer.from(clip,'base64');
+  assert.ok(bytes.length>=54 && bytes.length%27===0,id+' has a truncated replay');
+}
+console.log('Passed coverage of all 154 medal targets across six apparatus.');
