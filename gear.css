@@ -22,7 +22,6 @@
 .gbCard.worn span{background:#abf6dd}
 .gbArt{display:grid;place-items:center;background:linear-gradient(145deg,#eeeaff,#b5dbff);width:100%;border-radius:14px}
 .gbArt svg{width:min(100%,104px);height:90px;filter:drop-shadow(0 4px 0 #11439a40)}
-.gbCard.locked .gbArt svg{filter:brightness(.2) sepia(.8) hue-rotate(155deg) opacity(.65)}
 .gbShell article,.gbReveal,.gbEmpty{display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:16px}
 .gbEmpty{margin:auto;padding-top:min(7vh,40px);gap:10px}
 .gbShell .gbHero,.gbBurst{display:grid;place-items:center;border-radius:50%;background:repeating-conic-gradient(#ffffff20 0deg 16deg,transparent 16deg 30deg);width:min(38vh,68vw,310px);aspect-ratio:1;flex:none}
@@ -74,4 +73,81 @@
 @media(prefers-reduced-motion:no-preference){
  .gymSpark{transform-box:fill-box;transform-origin:center;animation:earnedTitle .85s ease-out}
  @keyframes earnedTitle{from{transform:scale(.1) rotate(-144deg)}65%{transform:scale(1.22) rotate(10deg)}to{transform:none}}
+}
+/* One visible gear goal, with the same progress in the locker and after a run. */
+.gbShell .gbGoal{
+  display:flex;align-items:center;gap:12px;background:#0d2a7a;
+  border:2px solid #77cfff;border-radius:20px;min-height:62px;
+  padding:5px 16px;text-align:left;font-weight:600;box-shadow:0 4px #091c58
+}
+.gbGoal>svg{width:44px}
+.gbGoal>span:first-of-type{display:grid;flex:1}
+.gbGoal b{font-size:19px}
+.gbGoal small{font-size:15px;color:#abf4ff}
+.gbGoal.gbReady{border-color:#ffdd4d}
+.gbGoal.gbReady small,.gbGoal.gbReady b{color:#ffdf63}
+.gbMeter{display:block;width:min(22vw,180px);height:10px;overflow:hidden;background:#081a51;border-radius:10px}
+.gbMeter i{height:100%;display:block;border-radius:10px;background:linear-gradient(90deg,#11d9ad,#89ffac)}
+.gbShell .gbHero{position:relative;isolation:isolate;width:min(35vh,63vw,300px)}
+.gbHero::before{content:'';position:absolute;inset:-12%;background:radial-gradient(closest-side,var(--gb-color),transparent);opacity:.66;z-index:-1}
+.gbHero img.gp{position:absolute;width:100%;max-height:110%;height:110%;object-fit:contain;filter:drop-shadow(0 6px 2px #061a5f55)}
+.gbBadge{width:36%;position:absolute;bottom:0;right:-4%;background:#fff;display:grid;place-items:center;aspect-ratio:1;border-radius:24%;box-shadow:0 5px #0f2d7677}
+.gbShell .gbProfile{width:min(100%,430px)}
+.gbShell .gbProfile h2{line-height:1.08}
+.gbTasks{display:grid;gap:6px;padding:14px;background:#091f68b8;border-radius:18px;margin:12px auto}
+.gbTasks div{display:grid;grid-template-columns:22px auto minmax(28px,1fr) auto;align-items:center;gap:8px;font-size:16px}
+.gbTasks b{text-align:left}
+.gbTasks strong{color:#fff;font-variant-numeric:tabular-nums}
+.gbTasks .gbMeter{width:auto;background:#3354a3}
+.gbActions{display:flex;align-items:center;justify-content:center;gap:8px}
+.gbActions .gbGo{margin:0 0 6px}
+.gbLight,.gbBuy{min-height:44px;font-weight:600;border-radius:20px;padding:6px 13px;background:#0d2a7a}
+.gbBuy{display:flex;align-items:center;justify-content:center;margin:5px auto;gap:6px}
+.gbProfile .gbHint{font-size:15px;margin:6px 0;color:#e5edff}
+.gbPrize{display:grid;justify-items:center;gap:10px;color:#ffda48;text-transform:capitalize;font-size:20px}
+.gbChoice .gbCard{border-color:#fff;background:linear-gradient(#fff,#edfaff);box-shadow:0 6px #76a4ff,0 13px 18px #0b144177}
+.gbChoice .gbArt{background:radial-gradient(ellipse at 50% 44%,#fff,#c2edff 59%,#7cb6ff 98%)}
+.gbChoice .gbCard:active{border-color:#ffce44}
+.gbShell .gbCard.locked:not(.careerKit) .gbArt{background:linear-gradient(145deg,#ddeaff,#cadfff)}
+#earned .gbResult{background:#184ed0;color:#fff;padding:5px 10px;gap:7px;font-size:14px}
+.gbResult svg{background:#fff;border-radius:8px;width:27px;flex:none}
+.dock button.gbPinned{position:relative}
+.dock button.gbPinned:after{content:"";position:absolute;left:12%;right:12%;bottom:-2px;height:4px;border-radius:4px;background:linear-gradient(90deg,#72ffde var(--gb-progress),#7388be9c var(--gb-progress))}
+.dock button.gbReady{color:#ffdd53}
+.dock button.gbReady:after{background:#ffdd53}
+@media(max-width:540px){
+  .gbShell .gbGoal{padding:4px 10px;gap:8px}
+  .gbGoal b{font-size:16px}.gbGoal small{font-size:14px}
+  .gbGoal>svg{width:34px}
+  .gbTasks{padding:10px}
+  .gbTasks div{font-size:14px;gap:6px}
+  .gbShell .gbActions .gbGo{font-size:19px;min-height:48px;min-width:0;padding:6px 18px}
+}
+@media(max-height:700px) and (orientation:portrait){
+  .gbShell .gbHero{width:min(26vh,58vw)}
+  .gbShell article{gap:9px}
+  .gbShell .gbProfile h2{font-size:23px;margin-top:2px}
+  .gbProfile .gbHint{font-size:14px}
+}
+@media(orientation:landscape) and (max-height:600px){
+  .gbShell .gbGoal{min-height:42px;gap:10px}
+  .gbGoal>svg{width:30px}
+  .gbGoal>span:first-of-type{display:flex;align-items:center;gap:11px}
+  .gbGoal b{font-size:16px}
+  .gbShell article{flex-direction:row;align-items:safe center}
+  .gbShell .gbHero{width:min(28vw,57vh)}
+  .gbShell .gbProfile h2{font-size:23px;margin-top:2px}
+  .gbShell .gbProfile small{font-size:15px}
+  .gbShell .gbProfile{max-height:100%}
+  .gbShell .gbGo{min-height:44px;font-size:18px;min-width:0;padding:6px 18px}
+  .gbTasks{margin:6px 0;gap:2px;padding:6px 12px}
+  .gbTasks div,.gbProfile .gbHint{font-size:14px}
+  .gbBuy{margin:0 auto}
+}
+@media(prefers-reduced-motion:no-preference){
+  .gbWon img.gp{animation:gbPop .44s ease-out}
+  .gbWon::before{animation:gbGlow 1.8s ease-in-out infinite alternate}
+  .gbBurst svg{animation:gbToss .5s ease-out}
+  @keyframes gbGlow{to{transform:scale(1.45);opacity:.95}}
+  @keyframes gbToss{20%{transform:rotate(-14deg)}55%{transform:translateY(-12px) rotate(11deg)}}
 }

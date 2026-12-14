@@ -119,12 +119,45 @@
     const coins=Math.min(40,Math.floor(n/3)+Math.floor(clean/3)+variety+Math.floor(milestones/2)+count(score/2000,4));
     return {xp,coins};
   }
+  // Cosmetic goals travel with the profile, including the separate Rush page.
+  // A switch parks the old tally. No deadline, spend or new currency.
+  const targets=[[3,0,0],[6,2,0],[12,4,2],[24,8,3],[40,12,4]];
+  function dreamStatus(id=state.dream?.id,tier=state.dream?.tier){
+    if(!/^[a-z]+-(?:[0-4]|[a-z]{2})$/.test(id)||!Number.isInteger(tier)||!targets[tier]||state.items.includes(id))return null;
+    const track=state.dreamTracks?.[id]||{};
+    const places=Array.isArray(track.places)?track.places:[];
+    const tasks=targets[tier].map((need,i)=>({
+      goal:['Land moves','Clean moves','Different events'][i],
+      progress:count([track.moves,track.clean,places.length][i],need),need
+    })).filter(t=>t.need);
+    const progress=tasks.reduce((v,t)=>v+t.progress,0), need=tasks.reduce((v,t)=>v+t.need,0);
+    const nextEvent=tasks[2] && tasks[2].progress<tasks[2].need && names.find(name=>!places.includes(name));
+    return {id,tasks,progress,need,ready:progress===need,nextEvent,places};
+  }
+  function creditDream(app,moves,clean,lesson){
+    const goal=dreamStatus();
+    if(!moves||!goal||goal.ready)return;
+    const track=(state.dreamTracks||={})[goal.id]||={};
+    if(lesson){
+      // A lesson can only help once per prize, even with unlimited retries.
+      const key=app+'-'+lesson.kind+'-'+lesson.id;
+      if((track.lessons||=[]).includes(key))return;
+      track.lessons.push(key);
+    }
+    track.moves=count(track.moves,40)+moves;
+    track.clean=count(track.clean,12)+count(clean,moves);
+    if(!goal.places.includes(app))track.places=goal.places.concat(app);
+    return dreamStatus();
+  }
   function record(m,options={}){
     sync();
     if(!m || m.invalid || m.practiceOnly || m.reward || m.lab || m.sandbox || options.party)return;
     const app=m.apparatus==='hbar'?'highbar':m.apparatus;
     if(!names.includes(app))return;
+    const counted=(Array.isArray(m.landed)?m.landed:[]).filter(l=>l?.success && !l.fall && l.scored!==false);
+    const good=counted.filter(l=>l.clean).length;
     if(m.training){
+      if(m.training.complete)creditDream(app,counted.length,good,m.training);
       m.lessonMastery=window.Mastery?.record(m,false)||'';
       save();
       return;
@@ -153,6 +186,7 @@
     if(repeat){pay.xp=Math.floor(pay.xp/2);pay.coins=Math.floor(pay.coins/2);}
     const reward=m.reward={xp:pay.xp+(boost?15:0),coins:pay.coins,stats:{},bags:[],mastery:'',prev,boost};
     if(freestyle)reward.freestyle=freestyle;
+    creditDream(app,m.free?Math.min(moves,counted.length):counted.length,good);
     state.xp+=reward.xp;state.coins+=reward.coins;
     if(!m.free || moves>=3)pairs[app].forEach((k,i)=>{
       const v=Math.min(500-state.stats[k],i?1:2+Number(merit>=2));
@@ -196,13 +230,15 @@
     if(!moves)return '';
     sync();
     const {xp,coins}=trickPay(moves,score,details);
+    const dream=creditDream('rush',moves,details.clean);
     const prev=level();
     state.xp+=xp;state.coins+=coins;
     if(prev<level())state.bags.push('training');
     const {day,w}=calendar();
     if(!w.days.includes(day)){w.days.push(day);if(w.days.length===3)state.bags.push('silver');}
     save();
-    return ' · +'+xp+' XP'+(coins?' · +'+coins+(coins===1?' coin':' coins'):'');
+    const caption=dream?' · '+(dream.ready?'Gear ready!':'Gear '+dream.progress+'/'+dream.need):'';
+    return ' · +'+xp+' XP'+(coins?' · +'+coins+(coins===1?' coin':' coins'):'')+caption;
   }
-  window.Journey={state,sync,record,save,win,creditHistory,dailyBonus,level,bar,calendar,course};
+  window.Journey={state,sync,record,save,win,creditHistory,dailyBonus,level,bar,calendar,course,dreamStatus};
 })();

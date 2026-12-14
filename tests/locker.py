@@ -13,7 +13,7 @@ with sync_playwright() as pw:
         p.on('pageerror', lambda e: errors.append(str(e)))
         p.goto('http://locker.test/')
         p.evaluate("""window.__shell={
-          S:{snd:false},toast(){},resStarsN:r=>r.stars,
+          S:{snd:false},saveS(){},toast(){},resStarsN:r=>r.stars,
           store:{get:(k,d)=>JSON.parse(localStorage.getItem(k))??d,
                  set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))}
         }""")
@@ -59,6 +59,46 @@ with sync_playwright() as pw:
     def click(p, action):
         p.locator('[data-act="'+action+'"]').click(timeout=3000)
 
+    # A player can set one goal, switch it and resume without paying or losing progress.
+    a.evaluate("Gear.open()")
+    click(a, 'item:top-0')
+    click(a, 'pin')
+    assert a.evaluate("Gear.dream().need===3 && !Gear.dream().ready")
+    a.evaluate("""()=>{
+      const hit={success:true,clean:true,scored:true};
+      const free={apparatus:'floor',free:true,points:150,scoredMoves:1,landed:[hit]};
+      for(const skip of ['invalid','lab','sandbox','practiceOnly'])Journey.record({...free,[skip]:true});
+      Journey.record({...free,training:{complete:false}});
+      Journey.record({...free,landed:[{...hit,scored:false}]});
+      if(Gear.dream().progress)throw Error('Invalid gear credit');
+      Journey.record(free);Journey.record(free);
+      if(Gear.dream().progress!==1)throw Error('Double credit');
+    }""")
+    click(a, 'back')
+    click(a, 'item:top-3')
+    click(a, 'pin')
+    a.evaluate("Journey.course(3,750,{clean:2})")
+    assert a.evaluate("Gear.dream().tasks.map(t=>t.progress).join()==='3,2,1'")
+    click(a, 'back')
+    click(a, 'item:top-0')
+    click(a, 'pin')
+    assert a.evaluate("Gear.dream().progress===1")
+    a.evaluate("""()=>{
+      const landed=[{success:true,clean:true,scored:true}];
+      for(let i=0;i<2;i++)Journey.record({apparatus:'floor',landed,training:{kind:'skill',id:'jump',complete:true}});
+      if(Gear.dream().progress!==2)throw Error('Lesson credit');
+      Journey.record({apparatus:'rings',landed,final:10,stars:1},{competition:true});
+      // Isolate the remaining locker checks from earned coins.
+      Journey.state.coins=1000;Journey.save();Gear.open('dream');
+    }""")
+    assert a.evaluate('Gear.dream().ready')
+    b.evaluate("Gear.open('dream')")
+    click(a,'dreamClaim')
+    b.wait_for_function("!document.querySelector('[data-act=dreamClaim]')",timeout=3000)
+    assert a.evaluate("!Gear.dream() && Journey.state.items.join()==='top-0' && Journey.state.coins===1000")
+    click(a,'equip')
+    assert a.evaluate("Gear.worn('top')==='top-0'")
+    a.evaluate("Gear.open('bags')")
     click(a, 'bag:silver')
     picks = a.evaluate('Journey.state.gearOffers.silver')
     assert len(set(picks)) == 3
@@ -76,11 +116,11 @@ with sync_playwright() as pw:
     click(b, 'bag:silver')
     click(a, 'claim:'+fresh[0])
     b.wait_for_function("!document.querySelector('.gbChoice')",timeout=3000)
-    assert b.evaluate("Journey.state.items.length===2 && !Journey.state.bags.length")
+    assert b.evaluate("Journey.state.items.length===3 && !Journey.state.bags.length")
     # Career kit never drops again, even across tabs and reloads.
     assert a.evaluate('Gear.grantStages(3).stage') == 3
     assert not b.evaluate('Gear.grantStages(3)')
-    assert b.evaluate('new Set(Journey.state.items).size===5')
+    assert b.evaluate('new Set(Journey.state.items).size===6')
     # Fill the bag pool, then verify exactly one payout for the last bag.
     a.evaluate("""()=>{
       Journey.sync(); Gear.open();
@@ -92,4 +132,4 @@ with sync_playwright() as pw:
     assert a.evaluate('Journey.state.coins===850 && !Journey.state.bags.length')
     assert not errors, errors
     browser.close()
-print('Passed daily goals, one-time rewards, stale offers, cross-tab claims and completed collections')
+print('Passed dream gear, daily goals, one-time rewards, stale offers, cross-tab claims and completed collections')

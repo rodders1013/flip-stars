@@ -1101,7 +1101,7 @@ import { poseFK } from './gymnast.js';
 import { createPortraits } from './portrait.js';
 try {
   const P = createPortraits(THREE, { createGymnastView, poseFK });
-  const kit = o => ({ skin: o.skin, top: o.top, shorts: o.pants ?? o.shorts, hair: o.hair, hs: o.hs, design: o.design });
+  const kit = o => ({ skin: o.skin, top: o.top, shorts: o.pants ?? o.shorts, hair: o.hair, hs: o.hs, design: o.design, gear: o.gear });
   const esc = s => String(s).replace(/"/g, '&quot;');
   window.GP = { img: (o, opt = {}) => { const u = P.picture(kit(o), opt); return u ? `<img class="gp" alt="" src="${esc(u)}">` : ''; },
     live: (el, o, opt) => P.live(el, kit(o), opt), stopLive: P.stopLive, spin: P.spin };

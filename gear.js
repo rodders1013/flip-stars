@@ -174,13 +174,92 @@
   }
   const box=document.createElement('dialog');
   box.id='gearBook';box.setAttribute('aria-label','Gear locker');document.body.append(box);
-  let tab,slot,detail,opening,claim,scroll,shownOffer;
+  let tab,slot,detail,opening,claim,scroll,shownOffer,firstBag;
   const sound=n=>{if(__shell.S.snd!==false)window.GymSound?.play(n)};
   const button=(action,text,cls='',disabled=false)=>'<button class="'+cls+'" data-act="'+action+'" '+(disabled?'disabled':'')+'>'+text+'</button>';
+  function dream(it=catalogue[state().dream?.id]){
+    if(!it || it.rarity>4)return null;
+    const goal=Journey.dreamStatus(it.id,it.rarity);
+    if(!goal)return null;
+    const task=goal.tasks.find(t=>t.progress<t.need);
+    const n=task?task.need-task.progress:0;
+    const next=!task?'Claim your prize':task.goal==='Different events'?'Try a new event':
+      n+' more '+(task.goal==='Clean moves'?'clean ':'')+(n===1?'move':'moves');
+    return {...goal,name:it.name,next};
+  }
+  const pinned=it=>state().dream?.id===it.id && !owned(it.id);
+  const meter=g=>'<span class="gbMeter"><i style="width:'+Math.round(g.progress/g.need*100)+'%"></i></span>';
+  function banner(){
+    const g=dream();
+    if(!g){
+      const pick=dailyPick();
+      if(!pick)return '';
+      return button('dream',art(pick.id)+'<span><b>Today’s pick · '+pick.name+'</b><small>Pin gear and play to earn it</small></span>'+ic('next',24),'gbGoal');
+    }
+    return button('item:'+g.id,art(g.id)+'<span><b>'+g.name+'</b><small>'+g.next+'</small></span>'+
+      (g.ready?ic('gift',32):meter(g)),'gbGoal'+(g.ready?' gbReady':''));
+  }
+  function refresh(){
+    const g=dream();
+    const dock=document.querySelector('.dock [data-hub="gear"]');
+    if(dock){
+      dock.classList.toggle('gbPinned',!!g);
+      dock.classList.toggle('gbReady',!!g?.ready);
+      dock.setAttribute('aria-label',g?'Gear · '+g.name+' · '+g.next:'Gear');
+      if(g)dock.style.setProperty('--gb-progress',Math.floor(g.progress/g.need*100)+'%');
+    }
+    const earned=document.querySelector('#results.on #earned');
+    if(earned){
+      earned.querySelector('.gbResult')?.remove();
+      if(!g)return;
+      const prize=document.createElement('button');prize.className='gbResult';
+      prize.innerHTML=art(g.id)+'<span>'+g.name+' · '+g.next+'</span>';
+      prize.onclick=()=>open('dream');
+      earned.append(prize);
+    }
+  }
+  function tryOn(it){
+    const k=it.slot,s={...__shell.S,gear:{...state().equipped}};
+    if(k==='team'){s.top=it.color;s.pants=it.pants}
+    else if(k==='hair'){s.hair=it.color;s.hs=it.style}
+    else if(k==='top'||k==='pants')s[k]=it.color;
+    else s.gear[k]=it.color;
+    const pose=claim?'victory':k==='wrist'||k==='guards'?'flex':k==='landing'?'stick':'proud';
+    const athlete=window.GP?.img(s,{pose,frame:k==='hair'?'face':'full',look:'arena',w:320,h:400});
+    const wear=['team','top','pants','hair','guards','wrist','shoes'].includes(k);
+    if(!athlete||!wear && !['celebrate','landing'].includes(k))return art(it.id);
+    return athlete+'<div class="gbBadge">'+art(it.id)+'</div>';
+  }
+  function mission(it,g){
+    const track=g.tasks.map(t=>'<div>'+ic(t.progress===t.need?'check':'control',22)+
+      '<b>'+t.goal+'</b>'+meter(t)+'<strong>'+t.progress+' / '+t.need+'</strong></div>').join('');
+    if(g.ready)return button('dreamClaim',ic('gift',26)+' Claim gear','gbGo');
+    const current=pinned(it);
+    let action=button('pin',ic('star',26)+(dream()?'Switch goal':'Pin to earn'),'gbGo');
+    let tip=dream()?'Switch any time. Progress stays saved.':'Play to earn this for free.';
+    if(current){
+      const feature=Journey.calendar().featured;
+      const app=g.nextEvent&&!g.places.includes(feature)?feature:g.nextEvent||feature;
+      const canLaunch=document.querySelector('#home.on,#arcade.on,#results.on,#events.on')&&window.Hub;
+      action=canLaunch?button('play:'+app,ic('play',24)+' Play '+__shell.APP[app].n,'gbGo'):'';
+      action+=button('unpin','Unpin','gbLight');
+      tip=canLaunch?(app===feature?'Today · Score 3 moves here for +15 XP':'Land a move on a new apparatus'):'Play to earn this. Progress stays saved.';
+    }
+    return '<div class="gbTasks">'+track+'</div><div class="gbActions">'+action+'</div><p class="gbHint">'+tip+'</p>';
+  }
+  function notify(id,source,tier){
+    if(id)document.dispatchEvent(new CustomEvent('gear-earned',{detail:{id,source,tier}}));
+    document.dispatchEvent(new CustomEvent('gear-goal',{detail:dream()}));
+    refresh();
+  }
+  function clearPin(id){
+    if(state().dream?.id===id)delete state().dream;
+    if(state().dreamTracks)delete state().dreamTracks[id];
+  }
   const itemCard=(it,choice=false)=>{
     const have=owned(it.id),active=have&&worn(it.slot)===it.id;
     const cls='gbCard'+(it.slot==='team'?' teamKit':'')+(it.stage?' careerKit':'')+(have||choice?'':' locked')+(active?' worn':'');
-    const status=choice?'Pick me':active?'Equipped':have?'Owned':it.stage?ic('trophy',17)+'Stage '+it.stage:price[it.rarity]?coin(price[it.rarity]):ic('calendar',17)+'Season';
+    const status=choice?'Pick me':active?'Equipped':have?'Owned':pinned(it)?ic('star',18)+'Pinned':it.stage?ic('trophy',17)+'Stage '+it.stage:price[it.rarity]?coin(price[it.rarity]):ic('calendar',17)+'Season';
     return button((choice?'claim:':'item:')+it.id,'<div class="gbArt">'+art(it.id)+'</div><b>'+it.name+'</b><small>'+(choice?slots[it.slot][0]+' · ':'')+rarity[it.rarity]+'</small><span>'+status+'</span>',cls);
   };
   function render(){
@@ -192,13 +271,18 @@
     if(it){
       const active=worn(it.slot)===it.id,cost=price[it.rarity];
       const season=['Jan – Mar','Apr – Jun','Jul – Sep','Oct – Dec'][seasons.indexOf(detail)];
-      const buy=it.stage?'Clear Stage '+it.stage:!cost?'12 routines · '+season:d.coins>=cost?'Buy for '+coin(cost):coin(cost-d.coins)+' more to go';
-      html='<article><div class="gbHero">'+art(it.id)+'</div><div><small>'+rarity[it.rarity]+' · '+slots[it.slot][0]+'</small><h2>'+it.name+'</h2><p>'+descriptions[it.slot]+'</p>'+
-        (owned(it.id)?button('equip',active?'Take off':'Equip','gbGo'):button('buy',buy,'gbGo',!cost||d.coins<cost))+'</div></article>';
+      const buy=it.stage?'Clear Stage '+it.stage:!cost?'12 routines · '+season:'Or buy for '+coin(cost);
+      const g=dream(it);
+      const paid=cost&&d.coins>=cost;
+      const actions=g?mission(it,g)+(!g.ready&&paid?button('buy',buy,'gbBuy'):''):
+        owned(it.id)?button('equip',active?'Take off':'Equip','gbGo'):button('buy',buy,'gbGo',true);
+      html='<article><div class="gbHero'+(claim?' gbWon':'')+'" style="--gb-color:'+it.color+'">'+tryOn(it)+'</div><div class="gbProfile"><small>'+
+        (pinned(it)?'Dream gear':rarity[it.rarity])+' · '+slots[it.slot][0]+'</small><h2>'+it.name+'</h2>'+
+        (g?'':'<p>'+descriptions[it.slot]+'</p>')+actions+'</div></article>';
     }else if(opening){
       const ids=offer(opening);
       shownOffer=ids;
-      html='<section class="gbReveal"><div class="gbBurst">'+ic('bag',86)+'</div>'+(ids.length?
+      html='<section class="gbReveal"><div class="gbPrize"><div class="gbBurst">'+ic('bag',86)+'</div><b>'+opening+' bag</b></div>'+(ids.length?
         '<div class="gbChoice">'+ids.map(id=>itemCard(catalogue[id],true)).join('')+'</div>':
         '<h2>All bag gear collected!</h2>'+button('cash','Collect '+coin(100),'gbGo'))+'</section>';
     }else{
@@ -207,7 +291,7 @@
         html+='<section class="gbBody"><div class="gbBags">'+bagTypes.map(t=>button('bag:'+t,ic('bag',74)+'<b>'+t[0].toUpperCase()+t.slice(1)+' ×'+d.bags.filter(v=>v===t).length+'</b><span>Open</span>','gbCard')).join('')+'</div>'+
           (!bagTypes.length?'<div class="gbEmpty">'+ic('bag',102)+'<h2>Ready for a new look?</h2><p>Finish three routines to earn a training bag.</p></div>':'<p>Open a bag and choose your reward.</p>')+'</section>';
       }else{
-        html+='<div class="gbFilter"><label>Show <select aria-label="Gear category"><option value="">All gear</option><option value="owned">Owned</option><option value="career">Career kit</option><option value="team">Team kits</option>'+
+        html+=banner()+'<div class="gbFilter"><label>Show <select aria-label="Gear category"><option value="">All gear</option><option value="owned">Owned</option><option value="career">Career kit</option><option value="team">Team kits</option>'+
           Object.entries(slots).filter(([k])=>k!=='team').map(([k,n])=>'<option value="'+k+'">'+n[0]+'</option>').join('')+'</select></label><span>'+ic('lock',16)+'Tap to preview</span></div>';
         const matches=Object.values(catalogue).filter(it=>!slot||it.slot===slot||slot==='career'&&it.stage||slot==='owned'&&owned(it.id));
         html+='<section class="gbBody">'+(matches.length?'<div class="gbGrid">'+matches.map(it=>itemCard(it)).join('')+'</div>':'<p>Earn coins or open a bag to get gear.</p>')+'</section>';
@@ -222,18 +306,29 @@
   }
   function open(t='collection'){
     Journey.sync();
-    tab=t==='bags'?'bags':'collection';slot='';scroll=0;opening=detail=null;claim=false;
+    tab=['bags','firstBag'].includes(t)?'bags':'collection';slot='';scroll=0;opening=detail=null;claim=false;
+    firstBag=t==='firstBag' && state().bags.includes('training');
+    if(firstBag){opening='training';sound('score.reveal')}
+    if(t==='dream')detail=dream()?.id||dailyPick()?.id;
     render();if(!box.open)box.showModal();
+  }
+  function dailyPick(){
+    const picks=Object.values(catalogue).filter(it=>it.rarity<5&&!owned(it.id));
+    const easy=picks.filter(it=>it.rarity<=1);
+    const pool=easy.length?easy:picks;
+    return pool.length?pool[Journey.calendar().day%pool.length]:null;
   }
   function preview(id){
     Journey.sync();
     if(!catalogue[id])return;
-    tab='collection';slot='career';scroll=0;opening=null;detail=id;claim=false;
+    tab='collection';slot='career';firstBag=false;scroll=0;opening=null;detail=id;claim=false;
     render();if(!box.open)box.showModal();
   }
   window.addEventListener('storage',e=>{
-    if(!box.open||(e.key!==null&&e.key!=='gymui-journey'))return;
+    if(e.key!==null&&e.key!=='gymui-journey')return;
     Journey.sync();
+    refresh();
+    if(!box.open)return;
     if(opening && (!state().bags.includes(opening)||!state().gearOffers?.[opening]))opening=null;
     if(!detail&&!opening)scroll=box.querySelector('.gbBody')?.scrollTop||0;
     render();
@@ -245,10 +340,24 @@
     Journey.sync();
     const d=state();
     if(cmd==='back'){
-      if(!detail&&!opening){box.close();return}
+      if(firstBag||!detail&&!opening){box.close();return}
       detail=opening=null;claim=false;
     }
     if(cmd==='collection'||cmd==='bags'){tab=cmd;scroll=0}
+    if(cmd==='dream'){detail=dailyPick()?.id;scroll=box.querySelector('.gbBody').scrollTop}
+    if(cmd==='pin'||cmd==='unpin'){
+      const it=catalogue[detail];
+      if(!dream(it))return render();
+      if(cmd==='pin')d.dream={id:detail,tier:it.rarity};
+      else if(pinned(it))delete d.dream;
+      Journey.save();sound('ui.select');notify();
+    }
+    if(cmd==='dreamClaim'){
+      if(!dream(catalogue[detail])?.ready)return render();
+      d.items.push(detail);clearPin(detail);claim=true;
+      Journey.save();sound('medal.fanfare');notify(detail,'dream');
+    }
+    if(cmd==='play'){box.close();Hub.train(id);return}
     if(cmd==='item'){detail=id;scroll=box.querySelector('.gbBody').scrollTop}
     if(cmd==='bag'&&d.bags.includes(id)){opening=id;sound('score.reveal')}
     if(cmd==='claim'||cmd==='cash'){
@@ -264,20 +373,27 @@
         d.items.push(id);detail=id;claim=true;
       }else if(ids.length===0)d.coins+=100;
       else return;
-      d.bags.splice(n,1);delete d.gearOffers[opening];opening=null;Journey.save();sound('medal.fanfare');
+      const tier=opening;
+      d.bags.splice(n,1);delete d.gearOffers[opening];opening=null;
+      if(cmd==='claim')clearPin(id);
+      Journey.save();sound('medal.fanfare');
+      if(cmd==='claim')notify(id,'bag',tier);
     }
     if(cmd==='buy'){
       const cost=price[catalogue[detail].rarity];
       if(!cost||d.coins<cost||owned(detail)){render();return}
-      d.coins-=cost;d.items.push(detail);claim=true;Journey.save();sound('score.reveal');
+      d.coins-=cost;d.items.push(detail);clearPin(detail);claim=true;
+      Journey.save();sound('score.reveal');notify(detail,'coins');
     }
     if(cmd==='equip'){
       const it=catalogue[detail],remove=worn(it.slot)===it.id;
       equip(it,remove);detail=null;claim=false;tab='collection';slot='owned';scroll=0;sound('ui.select');
+      if(firstBag){box.close();return}
     }
     render();
   };
   document.addEventListener('journey-result',e=>{
+    refresh();
     const id=worn('celebrate');
     if(!id||!(e.detail.final>0)||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
     const it=catalogue[id],burst=document.createElement('div');burst.className='gbFx';
@@ -292,5 +408,6 @@
     setTimeout(()=>burst.remove(),2000);
   });
   grantStages(window.Career?.cleared()||0);
-  window.Gear={open,art,preview,grantStages,prize:stage=>prizes[stage-1],worn,item:id=>catalogue[id],season:i=>seasons[i]};
+  refresh();
+  window.Gear={open,art,preview,dream:()=>dream(),grantStages,prize:stage=>prizes[stage-1],worn,item:id=>catalogue[id],season:i=>seasons[i]};
 })();
