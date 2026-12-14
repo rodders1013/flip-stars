@@ -13,6 +13,10 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 
+<link rel="modulepreload" href="vendor/three.module.js">
+<link rel="modulepreload" href="vendor/three.core.js">
+<link rel="modulepreload" href="gymnast.js">
+<link rel="modulepreload" href="gymnast-view.js">
 <link href="fonts/fonts.css" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--sky:#1747c9;--deep:#0c2470;--night:#081a52;--sun:#ffd23f;--coral:#ff5a5f;--mint:#38d39f;--pink:#ff4fb8;--ink:#0d1b3d;--card:#fff;--glass:rgba(255,255,255,.12)}
@@ -512,8 +516,16 @@ const modeLooks={fun:'comic',real:'arena',crazy:'neon'};
 const look=()=>S.auto?modeLooks[S.mode]:S.look;
 
 /* ---------- home ---------- */
+let avatarFrame;
 function drawHome(){
-  if(window.GP){GP.live($('#homeGym'),S,{look:'arena',anim:'idle',pad:1.16});$('#faceBtn').innerHTML=GP.img(S,{frame:'face',w:200,h:200})}
+  if(window.GP){
+    GP.live($('#homeGym'),S,{look:'arena',anim:'idle',pad:1.16});
+    // Let the interactive lobby paint before reading the small portrait back from WebGL.
+    cancelAnimationFrame(avatarFrame);
+    avatarFrame=requestAnimationFrame(()=>{avatarFrame=requestAnimationFrame(()=>{
+      if($('#home.on'))$('#faceBtn').innerHTML=GP.img(S,{frame:'face',w:128,h:128});
+    })});
+  }
   else{$('#homeGym').innerHTML=gym(S,'arena');
   $('#faceBtn').innerHTML=gym(S,'arena').replace('viewBox="0 0 100 160"','viewBox="30 14 40 40"');}
   $('#meName').textContent=S.name;

@@ -11,7 +11,8 @@
 // opts.style 'blocks' gives the very first capsule look.
 export function createGymnastView(THREE, gymnast, opts = {}) {
   const col = { skin: 0xe2b08a, top: 0xd8263a, shorts: 0x1a2350, sock: 0xf4f4f4, hair: 0x3a2618, trim: null, eyes: 0x4a2e1a, ...(opts.colors || {}) };
-  const P = gymnast.parts, HEAD = opts.headScale ?? 1.16;
+  let P = gymnast.parts;
+  const HEAD = opts.headScale ?? 1.16;
   const gearColors = data => Object.fromEntries(['wrist','guards','shoes'].filter(k => /^#[\da-f]{6}$/i.test(data?.[k])).map(k => [k,data[k]]));
   let gear = gearColors(opts.gear);
   const group = new THREE.Group(), items = [];
@@ -164,7 +165,7 @@ void main() {`)
   const holders = {};
   function holder(name) {
     if (holders[name]) return holders[name];
-    const g = new THREE.Group(); group.add(g); items.push([P[name].body, g]);
+    const g = new THREE.Group(); group.add(g); items.push([name, g]);
     return (holders[name] = { g, mesh: null, line: null });
   }
   function setPieces(name, list) {
@@ -522,9 +523,25 @@ void main() {`)
     fx.bang.visible = !rag && w > 0.75; if (fx.bang.visible) { fx.bang.position.set(hp.x, hp.y + 0.33, hp.z); fx.bang.scale.setScalar(0.2 * (1 + 0.15 * Math.sin(now / 60))); }
   }
 
+  // A restart replaces the physics world, but the skeleton and materials are unchanged.
+  function bind(next) {
+    gymnast = next;
+    P = next.parts;
+    lastRes = null;
+    setFace('happy', 0, true);
+    setFace('auto');
+    chAge.fill(9);
+    chalk.visible = false;
+    fx.oof.visible = false;
+    fx.oofT = -1;
+    fx.wasRag = false;
+    fx.starsUntil = fx.sweatUntil = 0;
+    update();
+  }
+
   // ---------------- API ----------------
   function update() {
-    for (const [b, g] of items) { const t = b.translation(), q = b.rotation(); g.position.set(t.x, t.y, t.z); g.quaternion.set(q.x, q.y, q.z, q.w); }
+    for (const [name, g] of items) { const b = P[name].body, t = b.translation(), q = b.rotation(); g.position.set(t.x, t.y, t.z); g.quaternion.set(q.x, q.y, q.z, q.w); }
     if (trunk) trunk();
     if (faceAuto) autoFace();
     showFace();
@@ -557,6 +574,6 @@ void main() {`)
   function setHair(s) { if (!s || s === hairStyle) return; hairStyle = s; if (opts.style !== 'blocks') { buildHead(); update(); } }
   function setLegwear(w) { if (!w || w === legwear) return; legwear = w; if (opts.style !== 'blocks') { buildLegs(); update(); } }
   update();
-  const api = { group, update, setColors, setLook, setHair, setLegwear, setGear, setFace, setDesign, puff, materials: M, look, rebuild, DESIGNS };
+  const api = { group, bind, update, setColors, setLook, setHair, setLegwear, setGear, setFace, setDesign, puff, materials: M, look, rebuild, DESIGNS };
   return api;
 }

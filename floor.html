@@ -1910,6 +1910,7 @@ function newRun2() {
   for (const app in MOVESMOD.LIB_EXTRA) for (const s of MOVESMOD.LIB_EXTRA[app]) if (SKILLS[app] && !SKILLS[app].some(x => x.id === s.id)) SKILLS[app].push(s);
   SBR = GY.setSandbox ? GY.setSandbox(SANDBOX || {}) : { timeScale: 1, drawScale: 1 };
   if (APPOBJ) APPOBJ.group.scale.setScalar(SBR.drawScale || 1);
+  CAM.appFor = null;
   makeView2();
   for (let i = 0; i < 40; i++) { GY.step(); W2.step(); }
   GY.events.length = 0;
@@ -4162,21 +4163,30 @@ function dressArena(env, L, lk) {
         transformed.y += idle + jump;
         transformed.z += uGasp * 0.12 * (transformed.y / 0.9) * sign(-instanceMatrix[3].z);`);
   };
-  const crowd = new THREE.InstancedMesh(fanGeo, mat, seats.length);
+  // Each stand can be culled independently, including the seats behind the camera.
+  const sections = Array.from({length: 8}, () => []);
+  for (const seat of seats) {
+    const section = Math.floor((seat[0] + 24) / 12) + (seat[3] > 0 ? 4 : 0);
+    sections[section].push(seat);
+  }
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
-  seats.forEach(([x, y, z, side], i) => {
-    q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), side > 0 ? Math.PI : 0); const s = 0.9 + rnd() * 0.25;
-    m4.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s, s, s)); crowd.setMatrixAt(i, m4);
-    c.set(PAL[Math.floor(rnd() * PAL.length)]); if (lk === 'neon') c.multiplyScalar(0.35 + rnd() * 0.65); else if (lk === 'arena') c.multiplyScalar(0.55 + rnd() * 0.3);
-    crowd.setColorAt(i, c);
-  });
-  crowd.frustumCulled = false; crowd.castShadow = false; crowd.receiveShadow = false;
-  crowd.onBeforeRender = () => {
+  for (const section of sections) {
+    const crowd = new THREE.InstancedMesh(fanGeo, mat, section.length);
+    section.forEach(([x, y, z, side], i) => {
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), side > 0 ? Math.PI : 0); const s = 0.9 + rnd() * 0.25;
+      m4.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s, s, s)); crowd.setMatrixAt(i, m4);
+      c.set(PAL[Math.floor(rnd() * PAL.length)]); if (lk === 'neon') c.multiplyScalar(0.35 + rnd() * 0.65); else if (lk === 'arena') c.multiplyScalar(0.55 + rnd() * 0.3);
+      crowd.setColorAt(i, c);
+    });
+    crowd.computeBoundingSphere();
+    crowd.boundingSphere.radius += 0.6; // room for the cheering animation
+    env.add(crowd);
+  }
+  env.userData.animateCrowd = () => {
     T.u.value = performance.now() / 1000;
     ARENA_FX.cheer += (ARENA_FX.want - ARENA_FX.cheer) * 0.08; ARENA_FX.want *= 0.985; ARENA_FX.gasp *= 0.97;
     T.cheer.value = ARENA_FX.cheer; T.gasp.value = ARENA_FX.gasp;
   };
-  env.add(crowd);
   // ---- advertising boards round the competition area and banners on the stands (one canvas texture) ----
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 64; const g = cv.getContext('2d');
   const BOARD = lk === 'comic' ? ['#ff5d8f', '#ffc93c', '#2f7bff', '#6cdb6c'] : lk === 'neon' ? ['#12062a', '#1a0a3a', '#12062a', '#1a0a3a'] : ['#0f1b4d', '#d8263a', '#0f1b4d', '#ffffff'];
@@ -4326,7 +4336,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 2.4);
 sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
 Object.assign(sun.shadow.camera, { left: -3.5, right: 3.5, top: 3.5, bottom: -3.5, near: 1, far: 25 });
 scene.add(hemi, sun, sun.target);
-let env = null;
+let env = null, envKey = '';
 
 // ---------- looks: one model, three material sets ----------
 const toonGrad = (() => { const d = new Uint8Array([70, 70, 70, 255, 160, 160, 160, 255, 255, 255, 255, 255]); const t = new THREE.DataTexture(d, 3, 1); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
@@ -4344,7 +4354,12 @@ function lookFor() { return lookPick === 'auto' ? { arcade: 'comic', realistic: 
 
 // ---------- floor / arena ----------
 function buildEnv(rules) {
-  if (env) { scene.remove(env); env.traverse(o => { o.geometry?.dispose(); }); }
+  const key = [look, APP, appLevel(), rules.floor, APP === 'pommel' ? pommelType() : ''].join('|');
+  if (env && envKey === key) return;
+  if (env) { scene.remove(env); FSPerf.disposeGroup(env); }
+  envKey = key;
+  APPOBJ = null;
+  VAULT.spring = null;
   const L = LOOKS[look];
   env = new THREE.Group();
   scene.background = new THREE.Color(L.bg);
@@ -4389,7 +4404,7 @@ function finishEnv(L, box) {
   }
   try { if (typeof dressArena === 'function') dressArena(env, L, look); } catch (e) { console.warn('arena', e); } /* gymnast look thread: crowd, boards, beams */
   scene.add(env);
-  dressGymnast();
+  if (sim) dressGymnast();
 }
 
 // ---------- gymnast meshes ----------
@@ -4425,12 +4440,14 @@ function makeGymnast(list) {
 // smooth physics body (gymnast-view.js from the physics thread) replaces the capsule rig on the 3D gymnast
 let view2 = null;
 function makeView2() {
-  if (view2) { rig.remove(view2.group); view2.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-  for (const p of parts3) rig.remove(p.group);   // off the rig, so camera framing only sees the new body
-  parts3 = [];
-  view2 = createGymnastView(THREE, GY, { gear: selection.gear });
-  rig.add(view2.group);
-  view2.skins = view2.group.children.filter(o => o.isMesh);   // deforming trunk: its bounding box must refresh each frame
+  if (view2) {
+    view2.bind(GY);
+    view2.setGear(selection.gear);
+  } else {
+    view2 = createGymnastView(THREE, GY, { gear: selection.gear, look });
+    rig.add(view2.group);
+    view2.skins = view2.group.children.filter(o => o.isMesh);
+  }
   dressGymnast();
 }
 function dressGymnast() {
@@ -4438,7 +4455,7 @@ function dressGymnast() {
   const col = { top: KIT.top, shorts: KIT.shorts, skin: KIT.skin, hair: KIT.hair, sock: 0xf4f4f4 };
   if (look === 'neon') Object.assign(col, { top: 0xff2bd6, shorts: 0x2b1a8a, sock: 0x29f3ff });
   const mats = {};
-  for (const k in col) mats[k] = L.mat(col[k], { r: k === 'top' ? 0.45 : 0.6, ei: look === 'neon' ? (k === 'skin' ? 0.12 : 0.6) : 0 });
+  if (parts3.length) for (const k in col) mats[k] = L.mat(col[k], { r: k === 'top' ? 0.45 : 0.6, ei: look === 'neon' ? (k === 'skin' ? 0.12 : 0.6) : 0 });
   for (const p of parts3) for (const m of p.meshes) { m.mesh.material = mats[m.role]; m.outline.visible = L.outline; }
   if (view2) {
     view2.setLook?.(look); view2.setHair?.(KIT.hs || 'short'); view2.setLegwear?.(APP === 'floor' || APP === 'vault' ? 'shorts' : 'longs'); view2.setDesign?.(KIT.design || 'classic'); /* gymnast look thread: long gym pants on pommel, rings, p-bars and high bar */
@@ -4521,9 +4538,8 @@ function drawCue() {
   const opening = modeKey !== 'realistic' && G.v2 && GY && LT.air && liveHeld() &&
     canOpen(GY.st.livePe);
   if (!opening && (!beat || beat.done || ringEl.style.opacity !== '1')) return;
-  const box = rigBox(CAM.box);
-  if (box.isEmpty()) return;
-  box.getCenter(cuePoint).project(camera);
+  if (CAM.box.isEmpty()) return;
+  CAM.box.getCenter(cuePoint).project(camera);
   const x = (cuePoint.x + 1) * innerWidth / 2, y = (1 - cuePoint.y) * innerHeight / 2;
   if (!Number.isFinite(x+y) || cuePoint.z > 1) return;
   // Stay on one side throughout a beat, including when crossing centre.
@@ -4568,9 +4584,13 @@ function newRun() {
   rules = modeKey === 'crazy' ? RULESETS.crazy : RULESETS[ageId];
   look = lookFor();
   setLine(rules);
-  if (sim) sim.free();
-  sim = createSim(RAPIER, modeKey, APP === 'vault' && modeKey === 'realistic' ? { air: 0.6, aim: -0.2 } : mode);
-  makeGymnast(sim.list);
+  if (sim) { sim.free(); sim = null; }
+  G = null;
+  for (const part of parts3) {
+    rig.remove(part.group);
+    for (const {mesh} of part.meshes) { mesh.geometry.dispose(); mesh.material.dispose(); }
+  }
+  parts3 = [];
   buildEnv(rules);
   yOff = 0;
   newRun2();
@@ -4585,7 +4605,7 @@ function newRun() {
   if (rules.setworks && APP === 'floor') G.parts = steps.flatMap(s => s.parts || (s.part ? [s.part] : [])).map(p => ({ ...p, got: false }));
   // start at the first corner, facing along the line
   fs = 1; fo = APP === 'vault' ? VAULT_START : rules.setworks ? -5.3 : -line.len + 0.4; yawX = 0; rollX = 0;
-  sim.applyFK(fullFrame(ST), DT);
+  acc = 0;
   trailPts = [];
   camInit = true;
   renderChecklist();
@@ -4595,18 +4615,14 @@ function newRun() {
   updateScore();
   if (typeof CRAZY !== 'undefined') CRAZY.reset(); /* menus thread: crazy */
   warmShaders();
+  last = performance.now();
 }
-// QA 12: three.js linked new shader programs mid-pass (100-200 ms on old iPads) the first time stands, lamps, trail, shadows... came into view.
-// Draw the whole scene once from a few wide angles (hidden helpers shown for that moment) right after a run is set up, so it all compiles now.
+// Compile all materials (including hidden effects) without drawing five full-size frames.
 function warmShaders() {
-  const key = look + '|' + APP; if (warmShaders.k === key) return; warmShaders.k = key;
-  try {
-    const hidden = []; scene.traverse(o => { if ((o.isMesh || o.isPoints || o.isLine || o.isSprite) && !o.visible) { hidden.push(o); o.visible = true; } });
-    const cam = new THREE.PerspectiveCamera(110, 1.6, 0.1, 160), c = rig.position;
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { cam.position.set(c.x, 2.5, c.z); cam.lookAt(c.x + dx, 1.5, c.z + dz); renderer.render(scene, cam); }
-    cam.position.set(0, 14, 0.01); cam.lookAt(0, 0, 0); renderer.render(scene, cam);
-    for (const o of hidden) o.visible = false;
-  } catch (e) { console.warn('warmShaders', e); }
+  const key = look + '|' + APP;
+  if (warmShaders.k === key) return;
+  renderer.compile(scene, camera);
+  warmShaders.k = key;
 }
 function step() { return G.steps[G.i]; }
 function nextStep() {
@@ -4823,7 +4839,7 @@ for (const b of document.querySelectorAll('.modecard')) b.addEventListener('clic
   newRun();
   try { if (soundOn) SND.ambience(true); } catch {}
 });
-$('lookBtn').onclick = () => { const o = ['auto', 'arena', 'comic', 'neon']; lookPick = o[(o.indexOf(lookPick) + 1) % 4]; store.set('look', lookPick); renderMenu(); look = lookFor(); buildEnv(rules); };
+$('lookBtn').onclick = () => { const o = ['auto', 'arena', 'comic', 'neon']; lookPick = o[(o.indexOf(lookPick) + 1) % 4]; store.set('look', lookPick); renderMenu(); look = lookFor(); buildEnv(rules); if (view2) dressGymnast(); };
 $('sndBtn').onclick = () => { soundOn = !soundOn; store.set('sound', soundOn); try { SND.setVolume('master', soundOn ? 0.9 : 0); if (!soundOn) SND.ambience(false); } catch {} renderMenu(); };
 $('camBtn').onclick = () => cycleCam();
 $('again').onclick = () => { $('sheet').hidden = true; sfx('ui.select'); newRun(); };
@@ -4844,6 +4860,7 @@ function tick() {
   tick2();
 }
 function render(dt) {
+  env?.userData.animateCrowd?.();
   animateLandingWave();
   if (APP === 'vault' && VAULT.spring) {
     const age = G?.v2 && GY && !REPLAY.playing ? GY.st.t - GY.st.boardHit : -1;
@@ -4940,7 +4957,7 @@ function placeCam(c, wc, side, dt) {
   const P = []; let n = 0;
   const add = (x, y, z) => { const p = CAM.pts[n++] || new THREE.Vector3(); p.set(x, y, z); P.push(p); };
   rig.updateMatrixWorld(true);
-  const gb = rigBox(CAM.box);
+  const gb = rigBox();
   // guard: a body part flung far away (or NaN after a physics blow-up) must not drag the camera with it
   const gbOk = !gb.isEmpty() && [gb.min.x, gb.min.y, gb.min.z, gb.max.x, gb.max.y, gb.max.z].every(Number.isFinite) && gb.max.distanceTo(gb.min) < 8;
   if (gbOk) { gb.expandByScalar(0.35); add(gb.min.x, Math.max(0, gb.min.y), gb.min.z); add(gb.max.x, gb.max.y, gb.max.z); add(gb.min.x, gb.max.y, gb.max.z); add(gb.max.x, Math.max(0, gb.min.y), gb.min.z); }
@@ -5041,35 +5058,39 @@ function placeRig(c, dt) {
   }
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) $('flash').className = ''; }
   if (callT > 0) { callT -= dt; if (callT <= 0) $('call').classList.add('gone'); }
-  $('clock').textContent = G && G.clock ? G.routineT.toFixed(1) + ' s' : '';
+  const time = G.clock ? G.routineT.toFixed(1) + ' s' : '';
+  if ($('clock').textContent !== time) $('clock').textContent = time;
 }
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  if (!sim) { renderer.render(scene, camera); return; }
+  if (!G || document.hidden || !innerWidth || !innerHeight) return;
   if (!paused) {
     acc += dt * (SBR.timeScale || 1); let n = 0;
     while (acc >= DT && n < 16) { tick(); acc -= DT; n++; }
     if (n === 16) acc = 0;
   }
   REPLAY.update(dt); /* polish thread: instant replay */
-  render(dt);
   if (!(window.__perfG ||= FSPerf(renderer, { sun, idle: () => paused && !REPLAY.playing })).tick(dt)) return; /* polish thread: frame rate + battery */
+  render(dt);
   drawCue();
   renderer.render(scene, camera);
   REPLAY.after(); /* polish thread: judges' marks + video frames */
 }
 
-// boot: show the menu over a live scene
-modeKey = store.get('mode', 'arcade');
-rules = RULESETS[ageId]; look = lookFor(); setLine(rules);
-sim = createSim(RAPIER, 'arcade');
-makeGymnast(sim.list); buildEnv(rules);
-G = { steps: [], i: 0, time: 0, elements: [], deds: [], neutral: [], parts: [], hype: 1, wow: 0 };
-fo = rules.setworks ? -5.3 : -line.len + 0.4; fs = 1;
-sim.applyFK(fullFrame(PREVIEW_POSE), DT);
-renderMenu();
-if (EMBED) $('menu').hidden = true;
+// The embedded page starts with a real routine. Only standalone play needs the menu preview.
+if (EMBED) {
+  $('menu').hidden = true;
+} else {
+  modeKey = store.get('mode', 'arcade');
+  rules = RULESETS[ageId]; look = lookFor(); setLine(rules);
+  sim = createSim(RAPIER, 'arcade');
+  makeGymnast(sim.list); buildEnv(rules);
+  G = { steps: [], i: 0, time: 0, elements: [], deds: [], neutral: [], parts: [], hype: 1, wow: 0 };
+  fo = rules.setworks ? -5.3 : -line.len + 0.4; fs = 1;
+  sim.applyFK(fullFrame(PREVIEW_POSE), DT);
+  renderMenu();
+}
 $('load').remove();
 post({ type: 'gym:ready' });
 requestAnimationFrame(frame);
@@ -5105,12 +5126,19 @@ const embed = {
 window.__game = { embed };
 // box around the gymnast's visible meshes only: hidden helpers parked on the rig (e.g. the chalk cloud left at the start corner)
 // must not stretch it (it pulled the camera framing and the layout check across the floor)
-function rigBox(box) {
-  box.makeEmpty();
-  const vis = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
-  rig.traverse(o => { if (o.geometry && vis(o)) box.expandByObject(o, false); });
-  return box;
+// The caller already updated the rig's world matrices. Use each visible mesh once.
+const meshBox = new THREE.Box3();
+function includeMesh(o) {
+  if (!o.geometry) return;
+  if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+  CAM.box.union(meshBox.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld));
 }
+function rigBox() {
+  CAM.box.makeEmpty();
+  rig.traverseVisible(includeMesh);
+  return CAM.box;
+}
+
 </script>
 </body>
 </html>

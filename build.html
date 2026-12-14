@@ -278,6 +278,7 @@ let trampVis = [], starVis = [];
 function setArena(id) {
   if (arena) arena.dispose();
   arena = createArena(THREE, scene, id, { from: -15, to: course.endless ? 1200 : Math.max(60, courseEnd() + 20) });
+  window.__perfB?.setSun(arena.sun);
   $('arenaIc').innerHTML = window.icon(arena.A.icon); $('arenaName').textContent = arena.A.name;
   drawCourse();
 }
@@ -363,6 +364,7 @@ function drawPiece(p) {
   }
 }
 function drawCourse() {
+  FSPerf.disposeGroup(courseG, new Set([...Object.values(geo), ...Object.values(mats)]));
   courseG.clear(); trampVis = []; starVis = [];
   // start pad
   const start = add(courseG, new THREE.PlaneGeometry(1.6, 1.4), new THREE.MeshStandardMaterial({ map: textTex('START', '#2fd27a', '#ffffff') }), 0, 0.006, 0.9, false);
@@ -450,7 +452,6 @@ function addPhys(p) {
   }
 }
 function buildWorld() {
-  if (view) { scene.remove(view.group); view = null; }
   if (world) world.free();
   world = createWorld(RAPIER, { floor: false });
   { // the module's floor stops at 40 m: ours runs the whole length (Endless goes on and on)
@@ -465,8 +466,13 @@ function buildWorld() {
   try { installMoves(gym, POSES); } catch (e) { console.warn('moves', e); }
   addEndlessSkills(gym);
   gym.kit.opts.autoLink = !course.endless; // Endless: never turn round or round-off by himself, always straight on
-  view = createGymnastView(THREE, gym, { colors: DRESS, gear: Journey.state.equipped, hair: SH.hs, design: SH.design }); scene.add(view.group);
-  view.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  if (view) {
+    view.bind(gym);
+  } else {
+    view = createGymnastView(THREE, gym, { colors: DRESS, gear: Journey.state.equipped, hair: SH.hs, design: SH.design });
+    scene.add(view.group);
+    view.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  }
   Object.assign(P, { q: null, cur: null, station: null, chain: 0, flips: 0, idleOnApp: 0, got: new Set(), t0: 0, done: false, tramp: null });
 }
 
@@ -864,7 +870,7 @@ const GH = {
     }
     $('race').classList.toggle('on', !!(GH.data || E.friend)); GH.hud();
   },
-  drop() { if (GH.view) { scene.remove(GH.view.group); GH.view = null; } },
+  drop() { if (GH.view) { scene.remove(GH.view.group); FSPerf.disposeGroup(GH.view.group); GH.view = null; } },
   hud(gz) {
     const el = $('race'); if (!el.classList.contains('on')) return;
     const parts = [];
@@ -1294,9 +1300,19 @@ function buildMove(e) {
   if (!bp.moved && Math.hypot(e.clientX - bp.x, e.clientY - bp.y) < 12) return;
   bp.moved = true;
   const p = lanePoint(e); if (!p) return;
-  if (bp.star && tool !== 'rubber') { bp.star.z = Math.max(2.5, Math.round(p.z * 2) / 2); bp.star.y = Math.min(4, Math.max(0.8, Math.round(p.y * 4) / 4)); drawCourse(); }
-  else if (bp.piece && tool !== 'rubber') { const c = Math.round(p.z - bp.off); if (c !== bp.piece.c && fits(bp.piece.t, c, bp.piece)) { bp.piece.c = c; drawCourse(); } }
-  else { // pan: keep the lane point under the finger
+  if (bp.star && tool !== 'rubber') {
+    bp.star.z = Math.max(2.5, Math.round(p.z * 2) / 2);
+    bp.star.y = Math.min(4, Math.max(0.8, Math.round(p.y * 4) / 4));
+    const star = starVis.find(m => m.userData.star === bp.star);
+    if (star) star.position.set(0, bp.star.y, bp.star.z);
+  } else if (bp.piece && tool !== 'rubber') {
+    const c = Math.round(p.z - bp.off);
+    if (c !== bp.piece.c && fits(bp.piece.t, c, bp.piece)) {
+      const group = courseG.children.find(o => o.userData.piece === bp.piece);
+      if (group) group.position.z += c - bp.piece.c;
+      bp.piece.c = c;
+    }
+  } else { // pan: keep the lane point under the finger
     const dxPx = e.clientX - bp.x, mPerPx = 2 * cam.dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / innerHeight;
     cam.z = cam.tz = Math.min(courseEnd() + 2, Math.max(2, bp.camZ - dxPx * mPerPx));
   }
@@ -1304,7 +1320,10 @@ function buildMove(e) {
 function buildUp(e) {
   if (!bp || e.pointerId !== bp.id) return;
   const b = bp; bp = null;
-  if (b.moved) { save(); setArena(course.arena); return; }
+  if (b.moved) {
+    if (tool !== 'rubber' && (b.star || b.piece)) { save(); setArena(course.arena); }
+    return;
+  }
   const p = b.p, c = Math.floor(p.z), pc = pieceAt(c);
   if (c < 2) { toast('Leave room at the start!'); return; }
   if (tool === 'rubber') {
@@ -1375,6 +1394,7 @@ const DT = 1 / 120; let acc = 0, last = performance.now(), clock = 0;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
+  if (document.hidden || !innerWidth || !innerHeight) return;
   if (playing) gestureTick();
   acc += dt; let n = 0;
   while (acc >= DT && n < 6) {
@@ -1416,7 +1436,7 @@ function frame(now) {
   camera.position.set(-cam.dist, cam.y + lift, cam.z); camera.lookAt(0, cam.y - (playing ? 0 : 0.5), cam.z);
   if (skillT > 0) { skillT -= dt; if (skillT <= 0) $('skill').textContent = ''; }
   $('trailL').setAttribute('points', ptr ? trail.map(p => p.join(',')).join(' ') : '');
-  if (window.FSPerf && !(window.__perfB ||= FSPerf(renderer, {})).tick(dt)) return;
+  if (window.FSPerf && !(window.__perfB ||= FSPerf(renderer, { sun: arena.sun })).tick(dt)) return;
   renderer.render(scene, camera);
 }
 

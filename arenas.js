@@ -58,9 +58,9 @@ export function createArena(THREE, scene, id, { from = -15, to = 60 } = {}) {
   const P = PROPS[A.id]; if (P) P({ THREE, root, M, B, R, from, to, anim });
   scene.add(root);
   return {
-    A, pal: A, root,
+    A, pal: A, root, sun,
     update(t) { for (const f of anim) f(t); },
-    dispose() { scene.remove(root); for (const o of owned) o.dispose?.(); scene.background = prevBg; scene.fog = prevFog; },
+    dispose() { sun.shadow.dispose(); scene.remove(root); for (const o of owned) o.dispose?.(); scene.background = prevBg; scene.fog = prevFog; },
   };
 }
 

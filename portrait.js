@@ -56,7 +56,7 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
   function makeScene() {
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.1, 50);
     const hemi = new THREE.HemisphereLight(0xffffff, 0x404060, 1), key = new THREE.DirectionalLight(0xffffff, 2.5), fill = new THREE.DirectionalLight(0xffffff, 0.6), rim = new THREE.DirectionalLight(0xffffff, 1.5);
-    key.position.set(2.2, 3.2, 3.4); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.01; Object.assign(key.shadow.camera, { left: -1.4, right: 1.4, top: 1.4, bottom: -1.4, near: 0.5, far: 10 }); fill.position.set(-3, 1.2, 2); rim.position.set(-1.5, 2.5, -3);
+    key.position.set(2.2, 3.2, 3.4); key.castShadow = true; key.shadow.mapSize.set(512, 512); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.01; Object.assign(key.shadow.camera, { left: -1.4, right: 1.4, top: 1.4, bottom: -1.4, near: 0.5, far: 10 }); fill.position.set(-3, 1.2, 2); rim.position.set(-1.5, 2.5, -3);
     scene.add(hemi, key, fill, rim, key.target);
     // soft contact shadow
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 32);
@@ -119,7 +119,7 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
   function stillR() {
     if (still) return still;
     const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.setClearColor(0x000000, 0); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.setClearColor(0x000000, 0); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     return (still = { r, S: makeScene() });
   }
   function picture(kit, o = {}) {
@@ -134,7 +134,7 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
       S.stub.set(typeof pose === 'string' ? (POSE[pose] || pose) : pose); S.view.update();
       S.blob.visible = fr === 'full'; S.view.setFace?.(o.face || 'happy', 0, true);
       frame(S, fr, w / h, o.yaw ?? (fr === 'face' ? 0.18 : 0.32));
-      r.setPixelRatio(1); r.setSize(w, h, false);
+      if (r.domElement.width !== w || r.domElement.height !== h) r.setSize(w, h, false);
       r.render(S.scene, S.cam);
       const url = r.domElement.toDataURL('image/png');
       if (cache.size > 60) cache.delete(cache.keys().next().value);
@@ -148,7 +148,7 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
     if (L) return L;
     const r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05; r.setClearColor(0x000000, 0);
-    r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     const c = r.domElement; c.style.cssText = 'width:100%;height:100%;display:block;touch-action:pan-y';
     L = { r, S: makeScene(), el: null, opts: {}, t0: 0, raf: 0, yaw: 0.3, drag: null, spinV: 0 };
     c.addEventListener('pointerdown', e => { L.drag = { x: e.clientX, yaw: L.yaw }; L.spinV = 0; });
@@ -162,6 +162,8 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
     if (R.r.domElement.parentNode !== el) el.appendChild(R.r.domElement);
     if (R.el !== el) { R.el = el; R.clock = 0; R.yaw = o.yaw ?? 0.3; R.target = null; }
     R.kit = withGear(kit); R.opts = o;
+    dress(R.S, R.kit, o.look || 'arena');
+    R.last = 0;
     if (o.restart) R.clock = 0;
     if (!R.raf) R.raf = requestAnimationFrame(tick);
   }
@@ -170,13 +172,14 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
     const R = L; R.raf = 0;
     if (!R.el || !R.el.isConnected || !R.el.offsetParent) { stopLive(); return; }
     R.raf = requestAnimationFrame(tick);
+    // Keep the lobby animation light. Dragging and move previews stay full rate.
+    if (R.opts.anim === 'idle' && !R.drag && Math.abs(R.spinV) < 0.0001 && R.target == null && now - R.last < 32) return;
     const w = R.el.clientWidth, h = R.el.clientHeight; if (w < 4 || h < 4) return;
-    const cs = R.r.getSize(new THREE.Vector2()); if (cs.x !== w || cs.y !== h) R.r.setSize(w, h, false);
+    const cs = R.r.getSize(R.size ||= new THREE.Vector2()); if (cs.x !== w || cs.y !== h) R.r.setSize(w, h, false);
     const S = R.S, o = R.opts, dtr = Math.min(0.1, (now - (R.last || now)) / 1000); R.last = now;
     R.clock = (R.clock || 0) + dtr * (R.el.classList.contains('slow') ? 0.3 : 1);
     if (o.restart) { R.clock = 0; o.restart = false; }
     const t = R.clock;
-    dress(S, R.kit, o.look || 'arena');
     if (R.target != null && !R.drag) { R.turnT = Math.min(1, R.turnT + dtr / 0.8); R.yaw = R.turnFrom + (R.target - R.turnFrom) * ease(R.turnT); if (R.turnT >= 1) R.target = null; }
     if (!R.drag) { R.yaw += R.spinV; R.spinV *= 0.92; if (o.anim === 'turn' && Math.abs(R.spinV) < 0.001) R.yaw += 0.004; }
     S.root.rotation.set(0, 0, 0); S.root.position.set(0, 0, 0);

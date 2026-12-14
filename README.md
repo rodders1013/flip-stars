@@ -38,3 +38,7 @@ The helper compares committed HTML, CSS and JavaScript at HEAD with the original
 ### Tests
 
 Run `node tests/scoring.mjs`, `node tests/training.mjs` and `node tests/journey.mjs` for scoring, timing, training bonuses, progression and icon checks. With Python Playwright and Chromium installed, run `python tests/progress.py` to check saved progress, coaching and phone layouts. Start `python -m http.server 8765` from this folder, then run `python tests/play.py` in another terminal to play all six routines and finish a Free Play session. The automated inputs test completion and browser errors. They do not measure touch latency or player skill.
+
+### Measuring performance
+
+Run `python tools/benchmark.py http://127.0.0.1:8765/` with the game server running. Add a second local URL to compare builds in alternating order. Each run uses a fresh Chromium session with service workers blocked. Launch and restart timings run from the button click to the second animation callback with the game frame already loaded. Setup measures the synchronous part of that click. Frame intervals cover the next 36 frames, with the 95th percentile reported as `slow_frame`. Compare on the same machine and check touch response on a phone separately.
