@@ -185,7 +185,7 @@ body.endless #race.on{display:block}
 <script src="journey.js"></script><script src="legacy.js"></script><script src="icons.js"></script><script src="gymsound.js"></script><script src="buildsound.js"></script>
 <script src="celebrate.js"></script><script src="perf.js"></script>
 <script src="mastery.js"></script><script src="timed-credit.js"></script><script src="rush.js"></script><script src="rush-tour.js"></script><script src="rush-scene.js"></script>
-<script src="controls.js"></script>
+<script src="controls.js"></script><script src="slowmo.js"></script>
 <script src="rush-ui.js"></script><script src="rush-stations.js"></script>
 <script type="module">
 import * as THREE from 'three';
@@ -986,6 +986,7 @@ const airLabels = ['Tuck','Twist','Open'];
 const controlMode = () => GamePadUI.prefs().mode;
 const paused = () => RushUI.open || GamePadUI.isOpen() || $('runSheet').classList.contains('on');
 const canPlay = () => playing && !P.done && !paused();
+const slowMo=createSlowMo(()=>canPlay() && rush() && !gym.st.ragdoll && gym.st.phase!=='getup');
 const inFlight = () => gym.canMorph && gym.st.phase==='air';
 function resetInput() {
   ptr=null; trail.length=0;
@@ -1213,6 +1214,7 @@ function beginEndless(seed,tour=seed===undefined||!!E.tour,worldId,practice=fals
   backT=0; lastPh=''; CONT=null; P.pendingGo=false; P.after=null; P.zLand=null;
   Object.assign(E,{run:new FlipRush(),credit:new TimedCredit(),earnedMetres:0,chosen:new Map(),planned:[],falls:[],stall:0,unstick:false,shape:null,open:false});
   E.timed = !!E.timed;
+  slowMo.start(!E.timed);
   E.startCombo=0;
   try { E.startCombo=+localStorage.getItem('fs-rush-combo')||0; } catch {}
   TR.best=0;
@@ -1560,6 +1562,7 @@ function trickResult(r) {
   addPoints(pts+earned.bonus, earned.title || (stuck ? display.name+' · Stuck!' : display.name));
   if (earned.repeat) return;
   TR.tricks++;
+  slowMo.land(clean);
   if(!E.tour?.practice)window.Mastery?.rush?.(id,clean && !r.interrupted);
   if (E.timed) return;
   if(E.tour){
@@ -2001,6 +2004,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
   if (document.hidden || !innerWidth || !innerHeight) return;
   if (paused()) {
+    slowMo.hide();
     if (!course.endless && playing && !P.done) {
       P.t0+=dt*1000;
       if (P.station?.t) P.station.t+=dt*1000;
@@ -2009,7 +2013,8 @@ function frame(now) {
   }
   if (playing && !P.done) syncMode();
   if (playing) gestureTick();
-  const scale=playing && !P.done ? courseSpeed(dt) : 1;
+  const pace=playing && !P.done ? courseSpeed(dt) : 1;
+  const scale=slowMo.advance(dt,pace);
   acc += dt * scale; let n = 0;
   while (acc >= DT && n < 6) {
     if (playing && !P.done) { groundTick(); if (rush()) stations.tick(DT); else trampTick(); }
@@ -2022,7 +2027,7 @@ function frame(now) {
     if (!rush()) stationTick(dt);
     starsTick();
     if (course.endless) {
-      endlessTick(dt);
+      endlessTick(dt*scale/pace);
       if (!P.done) rushHUD();
     }
     if (!P.done) balloonTick(dt*scale);

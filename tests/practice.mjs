@@ -9,7 +9,7 @@ const part=(start,end)=>{
   assert.ok(a!==-1 && b>a,start);
   return html.slice(a,b);
 };
-const env={StudioRun:{performing:false},APP:'floor', G:{}, BL:{on:true}, flash(){}, updateScore(){}, post(){}, window:{
+const env={TRICK:null,slowMo:{hits:[],land(clean){this.hits.push(clean)}},StudioRun:{performing:false},APP:'floor', G:{}, BL:{on:true}, flash(){}, updateScore(){}, post(){}, window:{
   Journey:{state:{mastery:{},bags:[]},save(){}}
 }};
 vm.runInNewContext([
@@ -46,6 +46,7 @@ for(let i=0;i<10;i++){
 assert.equal(f.combo,1);
 assert.equal(f.points,1050);
 assert.equal(f.scoredMoves,2);
+assert.deepEqual(env.slowMo.hits,[true]);
 assert.deepEqual(applause,[1,0]);
 assert.equal(f.different.size,1);
 const drill={apparatus:'floor',free:true,landed:env.G.landed};
@@ -60,11 +61,14 @@ assert.equal(f.best,5);
 assert.equal(f.different.size,6);
 assert.equal(move('Double twist',{kind:'ok',landing:'Step',ded:0.1}).clean,false);
 assert.equal(f.combo,0);
+assert.equal(env.slowMo.hits.at(-1),false);
+const refills=env.slowMo.hits.length;
 assert.equal(move('Back layout',{kind:'ok',landing:'Fall'}).success,false);
 assert.equal(move('Handstand',null,'Lost balance').success,false);
 assert.equal(move('Drop off',null,'Kick first').success,false);
 env.G.qs=[0,.15];
 assert.equal(move('Cartwheel').success,false);
+assert.equal(env.slowMo.hits.length,refills);
 env.G.qs.push(1);
 env.G.spamN=8;
 assert.equal(move('Cartwheel').success,false);

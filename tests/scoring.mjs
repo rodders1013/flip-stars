@@ -100,7 +100,7 @@ assert.equal(transitions,1);
 
 // Extra presses on a menu or during the salute are harmless. Active swing
 // spam is recorded, and a fresh press while paused cannot queue a beat.
-const pad={GamePadUI:{reset(){this.cleared=true}},GZ:{steady:{pointer:1}},floorPad:{action(...args){this.args=args}},eventPad:{reset(){this.cleared=true}},paused:false,G:{phase:'salute',v2:true,time:0},GY:{st:{}},beat:null,
+const pad={slowMo:{hide(){this.hidden=true}},GamePadUI:{reset(){this.cleared=true}},GZ:{steady:{pointer:1}},floorPad:{action(...args){this.args=args}},eventPad:{reset(){this.cleared=true}},paused:false,G:{phase:'salute',v2:true,time:0},GY:{st:{}},beat:null,
   input:{main:false},pressQ:[],dragX:1,slideAny:{},dragStart:15,
   $(){return {classList:{toggle(){}}}}};
 vm.runInNewContext([html.match(/^function liveLegitPress.*$/m)[0],
@@ -113,6 +113,7 @@ assert.equal(pad.G.spamN,1);
 pad.press('main',true);
 assert.equal(pad.pressQ.length,1);
 pad.pauseRun();
+assert.equal(pad.slowMo.hidden,true);
 assert.equal(pad.eventPad.cleared,true);
 assert.equal(pad.GamePadUI.cleared,true);
 assert.equal(pad.GZ.steady,null);

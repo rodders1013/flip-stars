@@ -250,7 +250,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 <div id="sheet" class="ovl" hidden><div class="card"><div id="sheetBody"></div><div id="sheetBtns"><button id="again">Go again</button><button id="toMenu">Menu</button></div></div></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script src="gymsound.js"></script>
-<script src="venues.js"></script><script src="freestyle.js"></script><script src="perf.js"></script><script src="icons.js"></script><script src="swing-recognition.js"></script><script src="horse-motion.js"></script><script src="controls.js"></script><script src="airtime.js"></script><script src="studio-run.js"></script><script src="training.js"></script><script src="coach.js"></script><script src="signatures.js"></script><script src="play-guide.js"></script><script type="module">
+<script src="venues.js"></script><script src="freestyle.js"></script><script src="perf.js"></script><script src="icons.js"></script><script src="swing-recognition.js"></script><script src="horse-motion.js"></script><script src="controls.js"></script><script src="slowmo.js"></script><script src="airtime.js"></script><script src="studio-run.js"></script><script src="training.js"></script><script src="coach.js"></script><script src="signatures.js"></script><script src="play-guide.js"></script><script type="module">
 import * as GYM2 from './gymnast.js';
 import { buildHall } from './arena-hall.js';
 import { createGymnastView } from './gymnast-view.js';
@@ -5928,6 +5928,8 @@ const pressQ = [];           // fresh presses this tick: 'main' | 'alt' | 'twist
 let dragX = 0;               // horizontal finger offset while holding main (balance)
 let G = null;                // the current run (routine state)
 let paused = true;
+const slowMo=createSlowMo(()=>!paused && !GamePadUI.isOpen() && !REPLAY.playing &&
+  !TRICK && !G.retry && G.phase!=='end' && G.phase!=='after' && !GY.st.ragdoll && GY.st.phase!=='getup');
 
 function setLine(r) {
   if (APP !== 'floor') { line.d.set(1, 0, 0); line.o.set(0, 0, 0); line.len = 14; return; }
@@ -6088,6 +6090,7 @@ function finishFreeSession(){
 }
 let airProgress;
 function newRun(retry=false) {
+  slowMo.start(FREE && !Training.active && !competition && !careerRun && !SANDBOX && !FIRST_FLIP,retry);
   env?.userData.resetCrowd?.();
   if(!EMBED)modeKey=store.get('mode','arcade');
   const spring=AirTime.start({mode:modeKey,training:Training.active,lab:!!SANDBOX,career:careerRun,progress:airProgress});
@@ -6212,6 +6215,7 @@ function landedPost(rec, verdict) {
   if (!G || !rec?.name) return;
   const move = { id:rec.id || G.lastResId || '', name:rec.name, ...verdict };
   (G.landed ||= []).push(move);
+  if(move.success && move.scored && !move.repeat && !StudioRun.performing && !TRICK)slowMo.land(move.clean);
   if (G.fp.arcade) Freestyle.land(move);
   if(G.cupGoal)Freestyle.cup(G.cupGoal,G.landed,G.fp.best);
   post({ type:'gym:landed', apparatus:APP, ...move });
@@ -6332,6 +6336,7 @@ function resetInput() {
   slideAny = dragStart = null;
 }
 function pauseRun() {
+  slowMo.hide();
   paused = true;
   resetInput();
   try { SND.ambience(false); } catch {}
@@ -6735,7 +6740,7 @@ function playGuide(now){
 }
 function startShadow(e){
   if(!G || paused || REPLAY.playing || !StudioRun.capturing)return;
-  if(e.target.closest?.('#menuBtn,#arcadeGoal'))return;
+  if(e.target.closest?.('#menuBtn,#arcadeGoal,#slowMo'))return;
   StudioRun.soloInput(G.time);
 }
 addEventListener('pointerdown',startShadow,true);
@@ -6745,11 +6750,12 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (!G || document.hidden || !innerWidth || !innerHeight) return;
   if (!paused) {
-    acc += dt * (SBR.timeScale || 1) * playSpeed(dt); let n = 0;
+    acc += dt * slowMo.advance(dt,(SBR.timeScale || 1) * playSpeed(dt)); let n = 0;
     while (!paused && acc >= DT && n < 16) { tick(); acc -= DT; n++; }
     if (n === 16) acc = 0;
     if(Training.active)Training.draw(G,GY.st,beat,canOpen(GY.st.livePe),liveHeld(),competition||modeKey==='realistic');
   }
+  if(paused)slowMo.hide();
   if(!Training.active)playGuide(now);
   REPLAY.update(dt); /* polish thread: instant replay */
   if (!(window.__perfG ||= FSPerf(renderer, { sun, idle: () => paused && !REPLAY.playing })).tick(dt)) return; /* polish thread: frame rate + battery */

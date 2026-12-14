@@ -12,6 +12,7 @@ from playwright.sync_api import sync_playwright
 HOOK = """window.__game = {embed, async advance(n){
     for(let i=0;i<n && !paused;i++)tick();
     await new Promise(requestAnimationFrame);
+    if(!paused)slowMo.advance(0,1);
     const p=G.pass2;
     return {paid:(G.landed||[]).filter(m=>m.scored).map(m=>m.id),
             motion:p?.motionLabel, phase:G.phase, pose:GY.st.phase, skill:GY.st.skill, kicks:p?.elKicks,
@@ -68,6 +69,15 @@ with game_url() as url, sync_playwright() as pw:
         page.evaluate("""apparatus=>__game.embed.start({apparatus, mode:'arcade',
                       difficulty:'easy', play:'free', sound:false, freestyle:true})""", app)
         initial = step(450)
+        meter=page.locator('#slowMo')
+        assert meter.is_visible() and '100%' in meter.get_attribute('aria-label')
+        meter.tap()
+        assert meter.get_attribute('aria-pressed')=='true'
+        page.evaluate('__game.embed.pause()')
+        assert meter.is_hidden()
+        page.evaluate('__game.embed.resume()')
+        step(0)
+        assert meter.get_attribute('aria-pressed')=='false'
         assert initial['axis'] == 0, initial
         if app == 'vault':
             touch(target('[data-pad="0"]', 2))
@@ -155,5 +165,8 @@ with game_url() as url, sync_playwright() as pw:
             assert reverse['points']==forward['points'], reverse
             touch()
         print('Passed simultaneous movement, trick and restart on', app)
+    page.evaluate('__game.embed.start({apparatus:"hbar",mode:"arcade",play:"free",competition:true})')
+    step(1)
+    assert meter.is_hidden()
     assert not errors, errors
     browser.close()

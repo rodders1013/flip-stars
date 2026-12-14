@@ -58,7 +58,7 @@
           buttons:'Use the stick to move. Slide or tap the wheel for tricks. Switch changes the moves. In Free Play, watch the rim. Solid green is good, amber dashes are risky and red dots mean a long shot.',
           gestures:'Swipe up to jump. Draw a circle to flip.',
           balloons:'Tap a balloon to perform its move.'
-        })[f.elements.mode.value];
+        })[f.elements.mode.value] + ' Tap Slow-mo to buy time. Tap again to stop. Tricks refill it.';
       }
       dialog.fill=v=>{
         for(const k in defaults){

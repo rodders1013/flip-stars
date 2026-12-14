@@ -23,6 +23,13 @@ with sync_playwright() as w:
       for (let i = 0; i < 900 && !game.P.done; i++) stepGame();
     }""")
     assert page.evaluate('__build.P.done && !__build.TR.score && !__build.TR.tricks')
+    page.evaluate('__build.startEndless(42);stepGame()')
+    page.tap('#slowMo')
+    page.evaluate('for(let i=0;i<15;i++)stepGame()')
+    assert page.locator('#slowMo').get_attribute('aria-pressed')=='true'
+    assert '75%' in page.locator('#slowMo').get_attribute('aria-label')
+    page.keyboard.press('q')
+    assert page.locator('#slowMo').get_attribute('aria-pressed')=='false'
     # Let the first jump reach the apex, then replace the queued choice.
     # Replacing the buffered skill must never award extra takeoffs.
     page.evaluate("""() => {
@@ -82,6 +89,7 @@ with sync_playwright() as w:
     setting('time')
     page.evaluate('stepGame()')
     assert page.evaluate('__build.E.timed && __build.E.time < 55')
+    assert page.locator('#slowMo').is_hidden()
     page.evaluate('''() => {
       __build.startEndless(42,true);
       stepGame(); tapMove(0);

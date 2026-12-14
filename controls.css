@@ -164,3 +164,28 @@ body.pad-active.lefty #tray:has(> button:only-child){
 .padEdge path+path{stroke-width:5.5;stroke:#69ffac}
 .padEdge[data-risk=amber] path+path{stroke:#ffbf32;stroke-dasharray:12 10}
 .padEdge[data-risk=red] path+path{stroke:#ff7079;stroke-dasharray:1 11}
+
+/* Keep the time control within thumb reach, opposite the move tray. */
+#slowMo{
+  position:fixed;z-index:9;right:max(12px,var(--sar,0px),env(safe-area-inset-right));
+  bottom:calc(var(--pad-gap) + var(--wheel) + 54px);
+  display:grid;grid-template-columns:24px 1fr;align-items:center;gap:3px 5px;
+  padding:5px 9px 7px;border:2px solid #89deff;border-radius:15px;
+  width:112px;height:50px;box-sizing:border-box;touch-action:none;cursor:pointer;
+  background:#10275a;color:#fff;font:900 14px/1 Nunito,system-ui,sans-serif;
+  box-shadow:0 3px #061841,0 5px 10px #04103833;
+}
+#slowMo[hidden],body.replaying #slowMo{display:none}
+body.lefty #slowMo{right:auto;left:max(12px,var(--sal,0px),env(safe-area-inset-left))}
+#slowMo strong{font:inherit;white-space:nowrap}
+#slowMo span{grid-column:1/-1;background:#030e32;border-radius:6px;overflow:hidden}
+#slowMo i{display:block;height:7px;background:linear-gradient(90deg,#49cdfd,#78ffd4);transform-origin:left}
+#slowMo[data-state=on]{background:#ffe16d;border-color:white;color:#10275a}
+#slowMo[data-state=on] i{background:#5ffbd0}
+#slowMo[data-state=low]{border-color:#7d98be;color:#d4e4ff}
+body.pad-active:has(#slowMo:not([hidden])) #tray:has(> button:nth-child(2)){margin-right:120px}
+body.pad-active.lefty:has(#slowMo:not([hidden])) #tray:has(> button:nth-child(2)){margin:0 0 0 120px}
+@media(orientation:landscape){
+  #slowMo{bottom:calc(var(--pad-gap) + var(--wheel) + 8px)}
+  body:has(.padQueue:not(:empty)) #slowMo{bottom:calc(var(--pad-gap) + var(--wheel) + 40px)}
+}
