@@ -891,7 +891,7 @@ export function createGymnast(R, world, opts = {}) {
     if (wasFwd) return nextTakes('rebound') ? 'rebound' : 'stand'; // now travelling backward
     return nextTakes('punchF') ? 'punchF' : nextTakes('hurdle') ? 'hurdle' : 'stand';
   }
-  const LINKS = { jog: { id: 'jogBack', run: jogBack, link: true }, turn: { id: 'turnLink', name: 'Half turn', entry: ['stand', 'rebound', 'punchF', 'hurdle'], run: turnLink, link: true } };
+  const LINKS = { corner: { id: 'cornerStep', run: cornerStep, link: true }, jog: { id: 'jogBack', run: jogBack, link: true }, turn: { id: 'turnLink', name: 'Half turn', entry: ['stand', 'rebound', 'punchF', 'hurdle'], run: turnLink, link: true } };
   function* saltoSkill(def, o, ctx) {
     const back = def.saltos <= 0 && !def.front, shape = o.shape || def.shape;
     const pw = clamp(typeof o.power === 'function' ? o.power() : o.power ?? 1, 0, 1); // take-off quality from the player's timing
@@ -1286,6 +1286,47 @@ export function createGymnast(R, world, opts = {}) {
     const pose = { ...cmd.pose }; cmd.pose = pose; cmd.gain = 1.5; cmd.w = 6 / RUNB; cmd.track = RUNTRACK; st.pose = 'run'; // track: the legs follow the gait exactly (a stance foot must stand still on the floor), no easing
     for (const J of joints) J.boostTo = 1;
     return pose;
+  }
+  // One travelling step, then close the trailing leg and pivot on the
+  // balls of the feet. This link has no skill result or landing deduction.
+  function* cornerStep({ targetZ, direction }) {
+    const facing = face(), start = as.phiRef;
+    const distance = clamp((targetZ - toLane(com().p)[2]) * -direction, 0, 1);
+    const duration = distance > 0.12 ? 0.39 + distance * 0.25 : 0;
+    const turn = facing === direction ? 0 : Math.PI;
+    const pose = runningPose();
+    st.phase = 'cornerStep';
+    for (let t = 0; t < duration; t += dt) {
+      const k = t / duration, swing = Math.sin(Math.PI * k);
+      const reach = Math.min(distance, 0.85) * -direction * facing;
+      const lead = smooth(k / 0.64), trail = smooth((k - 0.42) / 0.58);
+      as.drive = { vz: -direction * distance * 6 * k * (1 - k) / duration, max: 900 };
+      as.liftY = 0.95 - 0.1 * swing;
+      as.lean = 0.1 * swing * Math.sign(reach);
+      for (const [side, foot] of [['L', lead], ['R', trail]]) {
+        const lift = 0.13 * Math.sin(Math.PI * foot);
+        const shin = legIK(pose, side, reach * (foot - smooth(k)), 0.16 - as.liftY + lift, as.lean);
+        pose['an' + side] = clamp(-shin + lift * 3, -0.6, 1.1);
+        pose['sh' + side] = -0.1 - (side === 'L' ? 0.3 : 1.3) * swing;
+        pose['ab' + side] = 0.1 + 0.65 * swing;
+      }
+      yield;
+    }
+    st.phase = 'pivot';
+    as.lean = 0;
+    as.drive = { vz: 0, max: 900 };
+    if (turn) {
+      setPose({ sh: -1.4, ab: 0.35, el: -0.65, knR: 0.55, hipR: -0.44, anR: 1, anL: 0.48 }, { blend: 0.15 });
+      for (let t = 0; t < 0.53; t += dt) {
+        const k = t / 0.53;
+        as.phiRef = start + turn * smooth(k);
+        as.liftY = 0.95 + 0.065 * Math.sin(Math.PI * k);
+        yield;
+      }
+      as.phiRef = start + turn;
+    }
+    yield* recover('stand', 0.36);
+    return 'stand';
   }
   // Unscored transition. Keep the body in the same world and steer back
   // towards the lane, including after a sideways landing.
@@ -2011,6 +2052,7 @@ export function createGymnast(R, world, opts = {}) {
     /** queue one or more skills: perform('backHandspring', 'backTuck') or perform({id, opts}) */
     perform(...ids) { for (const i of ids.flat()) { const q = typeof i === 'string' ? { id: i } : i; if (!SKILLS[q.id]) throw new Error('unknown skill ' + q.id); queue.push(q); } return api; },
     clearQueue() { queue.length = 0; },
+    stepToCorner(targetZ, direction) { queue.push({ link: 'corner', targetZ, direction }); },
     jogTo(targetZ, direction) { queue.push({ link: 'jog', targetZ, direction }); },
     /** Switch to another move right now, from wherever he is, instead of finishing the current one. item = id or {id, opts}.
      *  Wind-up: the take-off is swapped without restarting the dip. In the air: the flight changes (extra salto if the height

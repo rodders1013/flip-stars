@@ -1926,7 +1926,7 @@ function newRun2() {
   AP = null;
   if (BARS_APPS.has(APP)) apSetup();      // apparatus first, so the gymnast is never created inside it
   if (APP === 'vault') v2VaultSetup();
-  GY = GYM2.createGymnast(RAPIER, W2, { mode: modeKey, modeOverrides: selection.physics, stopAtStand: floorBlocked, position: AP ? AP.start : [0, 0, 0], heading: 0 });
+  GY = GYM2.createGymnast(RAPIER, W2, { mode: modeKey, modeOverrides: selection.physics, stopAtStand: stopFloorQueue, position: AP ? AP.start : [0, 0, 0], heading: 0 });
   if (AP && AP.use) GY[AP.use[0]](AP.use[1]);
   installApparatus(GY);
   MOVESMOD.installMoves(GY, GYM2.POSES);
@@ -1982,7 +1982,7 @@ const holdHint = () => 'Hold and <b>slide</b> to centre the dot';
 function placeAt(go) {
   if (BARS_APPS.has(APP)) return apPlace();
   if (APP === 'vault') return v2VaultPlace();
-  fs = go; fo = go * (0.4 - line.len);
+  fs = go; fo = go * (cornerInset - line.len);
   GY.reset([0, 0, 0]);
   for (let i = 0; i < 20; i++) { GY.step(); W2.step(); }
   GY.events.length = 0;
@@ -4178,6 +4178,7 @@ function gzEvent(ev) {
   if (ev.type === 'skillStart') {
     GZ.reportedFall = false;
     if (buttons) floorControls.start(ev.id);
+    GZ.startU = uOf(GY.com().p[2]);
     GZ.cur = ev.id; if (GZ.pending === ev.id) GZ.pending = null;
     GZ.heldInAir = false; GZ.opened = false; GZ.twistTo = null; GZ.pike = false; GZ.kind = GZ.pendingKind || GZ.kind;
     GZ.th0 = 2 * Math.PI * Math.round(GY.st.theta / (2 * Math.PI)); GZ.saltos = Math.abs((GY.SKILLS[ev.id] || {}).saltos || 0);
@@ -4239,11 +4240,22 @@ function outsideFloor(p) {
 function floorBlocked() {
   return APP === 'floor' && G?.mv?.gz && (GZ.returning || outsideFloor(GY.com().p));
 }
+// Match the normal starting corner. Only finish an approach, never a
+// stationary trick, a fresh spawn or a move travelling away from the line.
+const cornerInset = 0.4;
+function approachingCorner(u) {
+  return GZ.cur && !GZ.reportedFall && Math.abs(u) >= line.len - cornerInset - 1 &&
+    Math.sign(u) * (u - GZ.startU) > 0.2;
+}
+function stopFloorQueue() {
+  return floorBlocked() || (G?.mv?.gz && approachingCorner(uOf(GY.com().p[2])));
+}
 function checkFloorReturn(p) {
+  const u = uOf(p[2]), go = u > 0 ? -1 : 1;
+  const outside = outsideFloor(p), approach = approachingCorner(u);
   GZ.cur = null;
   GZ.returning = false;
-  if (!outsideFloor(p)) return;
-  const u = uOf(p[2]), go = u > 0 ? -1 : 1;
+  if (!outside && !approach) return;
   GZ.returning = true;
   GZ.pending = GZ.ptr = GZ.padId = null;
   GZ.held = GZ.pike = false;
@@ -4252,10 +4264,14 @@ function checkFloorReturn(p) {
     Signatures.reset();
     Signatures.mount();
   }
-  // Stay in the same camera frame. Aim two metres inside the line, or a
-  // couple of strides towards centre when he crossed a side marking.
-  const target = go * Math.max(2 - line.len, 1.6 - Math.abs(u));
-  GY.jogTo((target - fo) * fs, go * fs);
+  const corner = -go * (line.len - cornerInset);
+  if (!outside) {
+    GY.stepToCorner((corner - fo) * fs, go * fs);
+  } else {
+    // A side exit in mid-floor needs only a short jog back to the lane.
+    const target = Math.abs(u) >= line.len - cornerInset ? corner : u + go * 1.6;
+    GY.jogTo((target - fo) * fs, go * fs);
+  }
 }
 let gzFrame;
 function gzTick() {
