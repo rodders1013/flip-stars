@@ -1561,9 +1561,11 @@ function scoreVault(rules, run) {
   const D = run.vault && run.vault.landed ? run.vault.value : 0;
   const E = eScore(run.deds, run.half, run.seed || 7);
   const bonus = run.stuck && run.vault && run.vault.n >= 1 ? 0.1 : 0;
-  let final = Math.max(0, D + E.e + bonus);
+  // a balk or a vault with no board / table push is invalid: 0 (half-counted faults in Fun/Crazy used to leave E about 5)
+  if (run.vault && run.vault.void) E.e = 0;
+  let final = run.vault && run.vault.void ? 0 : Math.max(0, D + E.e + bonus);
   const out = { D: { d: D }, E, bonus, neutral: [], nd: 0, final };
-  if (rules.uncapped) { out.base = final; out.hype = run.hype || 1; out.wow = run.wow || 0; out.final = final * out.hype + out.wow; }
+  if (rules.uncapped) { const v = run.vault && run.vault.void; out.base = final; out.hype = run.hype || 1; out.wow = v ? 0 : run.wow || 0; out.final = final * out.hype + out.wow; }
   return out;
 }
 
@@ -6067,7 +6069,7 @@ function appLevel() {
   // the physics vault always has a table: levels that vault onto a safety mat use the Level 2 vault until physics supports that
   if (APP === 'vault' && APPAR.levelById(l)?.apparatus?.vault?.noTable) return 'sw2';
   // the adult-size physics gymnast can't swing under the lowest bars (U8 2.10, L1 2.20): Level 2 bar until kid size lands
-  if (APP === 'hbar' && (l === 'u8' || l === 'sw1')) return 'sw2';
+  if ((APP === 'hbar' || APP === 'rings') && (l === 'u8' || l === 'sw1')) return 'sw2';   // rings too: at U8 2.10 his feet stop the swing (QA soft-lock)
   return l;
 }
 let APPOBJ = null;
@@ -7053,19 +7055,21 @@ function v2VaultResult(r) {
   const P = G.pass2; if (P.judged) return; P.judged = true;
   const rec = vaultRec(P.salto), fell = r.landing === 'fall';
   rec.landed = !fell || (r.err !== undefined && Math.abs(r.err) < 1.2);
-  if (P.balk || P.noBoard || P.noBlock) { rec.landed = false; rec.void = true; addDed(P.balk ? 'Balk: no vault' : 'No push: vault not done', 10); } /* live-play */
+  if (P.balk || P.noBoard || P.noBlock) { rec.landed = false; rec.void = true; addDed(P.balk ? 'Balk: no vault (hold blue to run)' : 'No push: vault not done', 10); } /* live-play */
   G.vault = rec;
-  if (P.bq < 0.3) addDed('Late on the board', 0.1);
-  if (P.tq < 0.3) addDed('Poor block off the table', modeKey === 'realistic' ? 0.3 : 0.1);
-  if (fell) addDed('Fall on landing', 1.0);
-  else {
-    if (r.ded) addDed(cap1(r.landing), r.ded);
-    if (r.hands) addDed('Hands touched the mat', 0.3);
-    if (Math.abs(r.twistErr || 0) > 0.8 && rec.half) addDed('Twist not finished', 0.3);
-    if ((r.feetApart || 0) > 0.15) addDed('Feet apart on landing', 0.1);
-  }
   const height = G.maxH - VAULT.H;
-  if (modeKey !== 'crazy' && height < 0.5) addDed('Low second flight', 0.1);
+  if (!rec.void) {   // a balk / no-push vault shows only that fault (QA 02:17)
+    if (P.bq < 0.3) addDed('Late on the board', 0.1);
+    if (P.tq < 0.3) addDed('Poor block off the table', modeKey === 'realistic' ? 0.3 : 0.1);
+    if (fell) addDed('Fall on landing', 1.0);
+    else {
+      if (r.ded) addDed(cap1(r.landing), r.ded);
+      if (r.hands) addDed('Hands touched the mat', 0.3);
+      if (Math.abs(r.twistErr || 0) > 0.8 && rec.half) addDed('Twist not finished', 0.3);
+      if ((r.feetApart || 0) > 0.15) addDed('Feet apart on landing', 0.1);
+    }
+    if (modeKey !== 'crazy' && height < 0.5) addDed('Low second flight', 0.1);
+  }
   G.stuck = !fell && !r.ded;
   if (modeKey === 'crazy' && !fell) { G.hype = Math.min(3, G.hype + 0.4); G.wow += 0.5 + Math.max(0, height - 1); }
   showCall({ name: rec.name, fig: rec.fig, letter: rules.setworks ? '' : rec.value.toFixed(1) }, { landing: fell ? 'Fall' : cap1(r.landing || 'landed'), ded: fell ? 1 : r.ded || 0, kind: fell ? 'fall' : 'ok' });
@@ -7075,7 +7079,7 @@ function v2VaultResult(r) {
 }
 function v2VaultEnd() {
   const P = G.pass2;
-  if (rules.setworks && P.choice.move === VAULT_LIB[0].move && !P.rollDone && !P.rollDed) { P.rollDed = true; addDed('Dive roll not performed', 0.5); }
+  if (rules.setworks && !(P.balk || P.noBoard || P.noBlock) && P.choice.move === VAULT_LIB[0].move && !P.rollDone && !P.rollDed) { P.rollDed = true; addDed('Dive roll not performed', 0.5); }
 }
 
 // Free Play: no set routine. The player picks any move from a tray, as many as they like, in any order,
@@ -8813,7 +8817,8 @@ let trailPts = [];
 const DT = 1 / 120;
 let sim = null, rules = RULESETS[ageId], mode = MODES[modeKey];
 // HUD / sheet line: age rules and the menu's mode name (Fun / Real / Crazy), each once
-const modeTag = () => rules.id === 'crazy' ? 'Crazy' : rules.label + ' · ' + mode.name;
+// Career Under 8 plays Level 2 rules on U8 kit: name the career age, not U10 (QA 02:17)
+const modeTag = () => rules.id === 'crazy' ? 'Crazy' : (APP_LEVEL === 'u8' && rules.setworks ? 'U8 · Setworks Level 1' : rules.label) + ' · ' + mode.name;
 // routine line: world = lineO + lineD * u; gymnast local z maps to u = fo + fs * z
 const line = { o: new THREE.Vector3(), d: new THREE.Vector3(1, 0, 0), len: 6 };
 let fo = 0, fs = 1;          // local -> line frame
