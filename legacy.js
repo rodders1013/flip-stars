@@ -6,6 +6,7 @@
   const names=['Floor','Pommel','Rings','Vault','P-bars','High bar'];
   const rivals=['Ari','Jin','Oscar','Sam','Eli','Noah','Ben'];
   const festivals=['Ice lights','Spring bloom','Summer surf','Harvest moon'];
+  const crests=['snow','jungle','beach','fire'];
   const titles=['Local club','Crowd favourite','Rising club','National stars','World elite','Legendary club'];
   const milestones=[0,20,70,160,330,650];
   const club=()=>window.Journey.state;
@@ -104,6 +105,17 @@
     return true;
   }
   const mark=(on)=>icon(on?'check':'play',24);
+  // An earned shield is a dated keepsake, even after the calendar turns.
+  function gallery(){
+    const ledgers=club().legacy?.shields||{};
+    const labels=Object.keys(ledgers).filter(key=>/^\d{4,5}$/.test(key)).sort((a,b)=>b-a);
+    if(!labels.length)return '';
+    return '<div class="lhGallery" aria-label="Shield collection">'+labels.map(key=>{
+      const quarter=Math.floor((key%12)/3);
+      const date=new Date(Date.UTC(Math.floor(key/12),key%12,1)).toLocaleDateString('en-GB',{month:'short',year:'numeric',timeZone:'UTC'});
+      return `<div><span class="lhShield lhQ${quarter}">${icon(crests[quarter],34)}</span><b>${festivals[quarter]}</b><small>${date}</small></div>`;
+    }).join('')+'</div>';
+  }
   function render(won=false){
     const c=calendar(),s=summary(),events=club().legacy?.events||{},earned=count(events);
     const need=crownGoal(),ready=earned===6 && s.medals>=need;
@@ -124,7 +136,7 @@
         <p>${c.defended?'You beat '+c.rival+'! +5 fame':c.w.won?c.rival+' scored 2 stars. Get 3 on '+cupApp+' to keep the title.':'Get 7 stars in your best 3 runs. Then beat '+c.rival+' to defend the cup.'}</p>
         <small>${c.left===1?'Last day':c.left+' days left'} · New rival every Monday</small>
         ${c.defended?'':`<button data-cup>${icon('play',22)} ${c.w.won?'Face '+c.rival:'Enter cup · '+score+' / 7'}</button>`}</section>
-      <section class="lhEvent"><h3>${icon('diamond',32)} ${c.festival}</h3>
+      <section class="lhEvent"><h3>${icon(crests[Math.floor(c.month%12/3)],32)} ${c.festival}</h3>
         <p>${c.shield?'Shield won! +10 fame':'Win all three events by '+c.last+' for a shield.'}</p>
         ${c.goals.map((g,i)=>`<button data-event="${i}" ${g.done?'disabled':''}><span>${g.name}<small>${g.target}</small></span>${mark(g.done)}</button>`).join('')}
         <small>Keep 2 fame per win. New events next month.</small></section>
@@ -134,6 +146,7 @@
         <p>${earned} / 6 events · ${Math.min(need,s.medals)} / ${need} skill medals</p>
         ${ready?`<button data-claim>Claim crown · +25 fame</button>`:s.medals<need?'<button data-learn>Learn new moves</button>':''}
         <small>Keep your progress. Each crown starts a new six-event tour.</small></section></div>
+      ${gallery()}
       <p class="lhFoot">Build fame with skill medals, cups and clean landings. Link different tricks in Rush for a daily point.</p>
       </div>`;
     panel.querySelector('.lhScroll').scrollTop=0;

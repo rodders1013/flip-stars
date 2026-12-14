@@ -43,3 +43,10 @@
  #legacyHall .lhShield{width:60px;height:66px}
  #legacyHall .lhHero{padding:8px 14px}
 }
+#legacyHall .lhGallery{display:flex;overflow-x:auto;gap:7px;scroll-snap-type:x proximity}
+#legacyHall .lhGallery>div{flex:none;scroll-snap-align:start;border-radius:14px;background:#071a5288;text-align:center;padding:9px;min-width:115px;font-size:14px}
+#legacyHall .lhGallery .lhShield{margin:0 auto 6px;width:52px;height:58px}
+#legacyHall .lhGallery small{color:#afdcff}
+#legacyHall .lhQ0{background:linear-gradient(#c8ffff,#346ad9)}
+#legacyHall .lhQ1{background:linear-gradient(#d8ff83,#00b480)}
+#legacyHall .lhQ2{background:linear-gradient(#ffefa1,#ff6b78)}
