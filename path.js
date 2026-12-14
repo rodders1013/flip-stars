@@ -173,14 +173,15 @@
     if(dream?.ready)return action('gift','Prize ready','Collect '+dream.name,()=>Gear.open('dream'));
     if(!path.skip && path.bag && !path.opened && d.bags.includes('training'))
       return action('bag','Open your bag','Pick your first prize',firstBag,!path.returning);
-    if(Career.state)return;
-    if(!path.skip && !path.returning){
+    if(Career.active())return;
+    if(!Career.state && !path.skip && !path.returning){
       const won=history();
       if(!won.has(intro))return action('spin','First flip','Learn 4 moves. Win a bag.',
         ()=>Hub.lesson('floor',{kind:'first',id:'first',title:'First flip'}),true);
       if(!won.has(link))return action('endless','Jump to flip','Link your first combo',()=>School.advance(),true);
       const venue=topVenue(Venues.medals(d));
-      if(venue.need>(path.seen || 0))return action('gym',venue.name,'New venue unlocked!',venues,true);
+      if(venue.need>(path.seen || 0) && !dream && !path.seen)
+        return action('gym',venue.name,'New venue unlocked!',venues,true);
       if(!d.freestyle?.floor?.score)return action('play','Show your moves','Try Floor in Free Play',()=>Hub.train('floor'),true);
       if(!path.prizeShown && !dream)return action('gear','Pick a prize','Choose gear to play for',()=>{
         state().prizeShown=true;
@@ -194,8 +195,46 @@
       return action('gear','Play '+window.__shell.APP[app].n,dream.name+' · '+dream.next,()=>Hub.train(app));
     }
   }
+  function personal(){
+    if(Career.active())return [];
+    const d=Journey.state,log=d.playLog||[],last=log.at(-1);
+    if(!last)return [];
+    const {day}=Journey.calendar(),app=last.app, label=__shell.APP[app]?.n;
+    const n=Venues.medals(d),venue=Venues.list.find(v=>v.need>n);
+    const skill=venue ? action('medal',venue.name,(venue.need-n===1?'1 more move':(venue.need-n)+' more moves')+' · Training',learn)
+      :action('trophy','Hall of Legends','Chase the crown',()=>Legacy.open());
+    const floor=d.freestyle?.[app];
+    const play=label && floor?.score ? action('play',label+' · Beat '+floor.score.toLocaleString(),
+      last.step?'Stick your '+last.step.toLowerCase():'Best combo ×'+floor.combo+' · Free Play',()=>Hub.train(app)):null;
+    const rush=window.RushTour?.suggest?.();
+    const race=rush && action('endless',rush.title,rush.tip,()=>location.href='build.html#endless');
+    const club=window.Club?.suggest(),cup=window.Worlds?.suggest(),sets=window.Sets?.suggest();
+    const career=Career.state && action('career','Continue career',Career.goal(),()=>Career.openMap());
+    const primary=last.mode==='rush'?race:last.mode==='training'?skill:last.mode==='career'?career:play;
+    const alternatives=[cup,club,sets,skill,race,career,play].filter(Boolean);
+    const featured=alternatives[day%alternatives.length];
+    const first=last.mode==='rush'||last.mode==='training'||last.mode==='career'||day===last.day||log.length<5||day%2===0;
+    return [...new Set([window.Rivals?.suggest(),Legacy.suggest(),d.club?.target&&club,
+      first && primary,featured,primary,...alternatives].filter(Boolean))];
+  }
+  let offset=0,identity='';
   function home(){
-    const next=invitation(), hero=$('pathGo'), career=$('careerGo'), row=$('playBtn').parentElement;
+    const invite=invitation(), list=invite?[invite]:personal();
+    const key=list.map(x=>x.title).join('|');
+    if(identity!==key){identity=key;offset=0}
+    const next=list[offset%list.length],hero=$('pathGo'),career=$('careerGo'),row=$('playBtn').parentElement;
+    let tile=$('pathTile');
+    if(!tile){
+      tile=document.createElement('div');tile.id='pathTile';hero.before(tile);tile.append(hero);
+      const shuffle=document.createElement('button');shuffle.id='pathOther';
+      shuffle.setAttribute('aria-label','Show another goal');
+      shuffle.innerHTML='<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6"><path d="M20 10a8.3 8.3 0 0 0-14-4L4 8m0-5v5h5M4 14a8.3 8.3 0 0 0 14 4l2-2m0 5v-5h-5"/></svg>';
+      shuffle.onclick=()=>{offset++;home()};
+      tile.append(shuffle);
+      hero.setAttribute('aria-live','polite');
+    }
+    tile.hidden=!next;
+    $('pathOther').hidden=list.length<2;
     const skip=$('pathSkip');
     skip.hidden=!next?.intro;
     venueTag(!skip.hidden);
@@ -207,7 +246,7 @@
     row.classList.toggle('three',!!next);
     career.classList.toggle('heroAction',!next);
     if(!next){
-      if(career.parentElement===row)hero.after(career);
+      if(career.parentElement===row)tile.after(career);
       return;
     }
     if(career.parentElement!==row)row.prepend(career);

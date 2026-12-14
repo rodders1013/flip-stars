@@ -113,3 +113,17 @@
  #venueMap .venueGrid strong{font-size:14px;padding:8px;width:75px;line-height:1.1}
  #venueMap .venueArt{width:27%}
 }
+
+#pathTile:not([hidden]){display:flex;gap:6px;min-width:0}
+#pathGo{flex:1;min-width:0}
+#pathGo span{min-width:0;overflow-wrap:anywhere}
+#pathTile:has(#pathOther:not([hidden])) #pathGo{font-size:clamp(18px,2.6vw,34px);padding-inline:3%}
+#pathOther{background:linear-gradient(#fff,#b8dcff);color:#10265b;border-radius:16px;width:clamp(43px,5vw,65px);box-shadow:0 5px #428dd9}
+#pathTile[hidden],#pathOther[hidden]{display:none}
+.hallLink{width:100%;display:flex;gap:12px;border-radius:20px;padding:13px 17px;align-items:center;background:linear-gradient(115deg,#16215e,#442a98);color:#fff;text-align:left;font-weight:800;font-size:20px;border:2px solid #ffdc6a;margin-bottom:10px}
+.hallLink span{flex:1}
+.hallLink small{display:block;color:#ffdc6a;font-size:14px;margin-top:3px}
+@media(max-width:380px),(max-height:370px){
+ #pathTile:has(#pathOther:not([hidden])) #pathGo>svg:last-child{display:none}
+ #pathGo small{font-size:12px}
+}

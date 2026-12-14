@@ -4,7 +4,7 @@
   const J=Journey, d=J.state;
   const button=(i,label,info='',size=36)=>icon(i,size)+'<span>'+label+(info?'<small>'+info+'</small>':'')+'</span>';
   const fill=(id,k,v)=>$(id).innerHTML=icon(k,24)+v;
-  const routes={career:()=>Career.openMap(),arcade:()=>show('arcade'),events:()=>show('events'),
+  const routes={hall:()=>Legacy.open(),career:()=>Career.openMap(),arcade:()=>show('arcade'),events:()=>show('events'),
     gear:()=>Gear.open(),bags:()=>Gear.open('bags'),gym:()=>Gym.open(),stats:()=>Mastery.open('stats'),
     skills:()=>Mastery.open(),builder:()=>location.href='build.html#builder',timed:()=>location.href='build.html#timed',endless:()=>location.href='build.html#endless',
     first:()=>lesson('floor',{kind:'first',id:'first',title:'First flip'}),
@@ -98,7 +98,7 @@
 
     $('#gymScene').innerHTML=Gym.scene(bar.level);
     fill('#gymTag','gym','Lv '+bar.level);
-    $('#bagTag').innerHTML=icon('bag',38)+'<span>'+(d.bags.length?d.bags.length+' ready':d.runs%3+' / 3')+'</span>';
+    $('#bagTag').innerHTML=icon('bag',38)+'<span>'+(d.bags.length?d.bags.length+' ready':d.runs%3+'/3 routines')+'</span>';
     $('#bagTag').classList.toggle('ready',!!d.bags.length);
     const c=Career.state;
     const idx=c?Career.SEASONS.slice(0,c.season).reduce((n,x)=>n+x.comps.length,0)+c.comp:0;
@@ -108,6 +108,11 @@
     window.Gear?.refresh?.();
     $('#questsBtn').innerHTML=button('daily','Challenges',done===3?'Daily goals complete':done+' of 3 daily goals',32)+'<i class="dots">'+D.list.map(g=>'<i class="'+(g.done?'done':'')+'"></i>').join('')+'</i>'+icon('next',21);
   }
+  function hallLink(){
+    const {title,fame}=Legacy.summary();
+    return button('trophy','Hall of Legends',esc(title)+' · '+fame+' fame')+icon('next',24);
+  }
+  $('#trophies .hallLink').innerHTML=hallLink();
   function challenges(){
     J.sync();
     const {day,w,collection,quarter,app,featured,left}=J.calendar(),total=w.scores.reduce((a,b)=>a+b,0);
@@ -118,6 +123,7 @@
       <p>${d.daily[day]?'Silver Bag earned!':'Finish all three for a Silver Bag.'}</p>
       ${D.list.map((v,i)=>`<button data-goal="${i}" ${v.done?'disabled':''}>${icon(v.done?'check':'play',26)}<span>${esc(v.c.txt)}</span>${v.done?'Done':v.prog+' / '+v.c.need}</button>`).join('')}
       <button data-hub="bonus">${icon('xp',28)}<span>${APP[featured].n}</span>+15 XP</button></article>
+      <button class="hallLink" data-hub="hall">${hallLink()}</button>
       <article class="questCard cupCard"><h3>${icon('trophy',34)}${APP[app].n} Cup</h3>
       <p>Get 7 stars across your best 3 runs for a Gold Bag. ${left===1?'Last day!':left+' days left.'}</p>
       <div class="cupMarks">${[0,1,2].map(i=>'<span>'+icon('star',20)+(w.scores[i]??'–')+'</span>').join('')}</div>
@@ -158,7 +164,7 @@
   sh.draw.events=challenges;
   sh.draw.arcade=arcade;
   sh.draw.school=()=>School.draw();
-  window.Hub={start,lesson,refresh,pick,result,difficulty,train:a=>start(a,'free'),gallery:()=>show('skills'),customize:()=>show('my-gymnast')};
+  window.Hub={hallLink,start,lesson,refresh,pick,result,difficulty,train:a=>start(a,'free'),gallery:()=>show('skills'),customize:()=>show('my-gymnast')};
   if($('#arcade.on'))arcade();
   if($('#school.on'))School.draw();
   if($('#events.on'))challenges();

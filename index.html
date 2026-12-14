@@ -401,7 +401,7 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
   <div class="top"><button class="back" aria-label="Back"></button><h2>Trophies</h2>
     <div class="tabs" id="trTabs"><button class="tab" data-t="arcade">Easy</button><button class="tab" data-t="normal">Normal</button><button class="tab sel" data-t="realistic">Expert</button><button class="tab" data-t="crazy">Crazy</button></div></div>
   <div class="body">
-    <div class="boards" id="pbs"></div>
+    <button class="hallLink" data-hub="hall"></button><div class="boards" id="pbs"></div>
     <p class="lbl" id="trNote"></p>
   </div>
 </section>
@@ -1057,6 +1057,7 @@ $('#tryBtn').onclick=()=>{sheet('skill',false);Mastery.tryMove(skApp,$('#skName'
 /* ---------- trophies ---------- */
 let trT='realistic';
 function drawTr(){
+  if(window.Hub)$('#trophies .hallLink').innerHTML=Hub.hallLink();
   $$('#trTabs .tab').forEach(b=>{b.classList.toggle('sel',b.dataset.t===trT);b.onclick=()=>{trT=b.dataset.t;drawTr()}});
   $('#pbs').innerHTML=Object.keys(APP).map(k=>{const v=BEST[k]?.[trT];return `<div class="pb">${appSvg(k,'a')}<div><span class="lbl">${APP[k].n} best</span><b>${v?v.toFixed(3):'Not yet'}</b></div></div>`}).join('');
   $('#trNote').textContent=starCount(trT)===18?'All-around champ! All 18 stars are yours.':'All-around · '+starCount(trT)+' / 18 stars';
@@ -1121,6 +1122,7 @@ addEventListener('hashchange',()=>{const h=location.hash.slice(1);if($('#play.on
 }
 </script>
 <script src="career.js"></script>
+<link rel="stylesheet" href="rivals.css"><script src="rivals.js"></script>
 <script src="gymsound.js"></script><script src="polish.js"></script>
 <script src="celebrate.js"></script>
 <script src="tutorial.js"></script><script src="lab.js"></script><script src="daily.js"></script><script src="party.js"></script>
@@ -1140,7 +1142,8 @@ try {
 } catch (e) { console.warn('3D gymnast pictures off:', e); }
 </script>
 <script src="designs.js"></script>
-<script src="gym.js"></script><script src="gear.js"></script><script src="signatures.js"></script><script src="mastery.js"></script><script src="records.js"></script><script src="school.js"></script><script src="hub.js"></script>
+<script src="gym.js"></script><script src="gear.js"></script><script src="signatures.js"></script><script src="mastery.js"></script><script src="records.js"></script><script src="school.js"></script><link rel="stylesheet" href="legacy.css"><script src="legacy.js"></script>
+<script src="hub.js"></script>
 <link rel="stylesheet" href="studio.css"><script src="studio.js"></script>
 <script src="updates.js"></script>
 </body>
