@@ -82,7 +82,7 @@ if(C && (C.v ?? 1) < 2){
 }
 window.Journey?.creditHistory(C?.log||[]);
 const meetKey=(m=C)=>m.season+'-'+m.comp;
-const repeatGold=()=>!!(C?.run && Journey.state.meetClaims[meetKey()]?.gold);
+const repeatGold=()=>!window.Rivals?.active() && !!(C?.run && Journey.state.meetClaims[meetKey()]?.gold);
 const save = () => store.set('career', C);
 const season = () => SEASONS[C.season];
 const compDef = () => season().comps[C.comp];
@@ -299,11 +299,14 @@ function drawCareer() {
        <span><b>${esc(m.name)}</b><small>${seasonName(k)} · ${m.apps.length} events${paid?' · Gold bag claimed':''}</small></span>
        ${best?.p<=3 ? medal(best.p,32) : ''}<span>${title}</span></button>`;
   }).join('');
+  const finalWins=C?.log.filter(l=>l.p===1 && l.c===SEASONS[l.s]?.comps.length-1)||[];
+  const crowns=new Set(finalWins.map(l=>l.s)).size;
+  const defences=Math.max(0,finalWins.filter(l=>l.s===SEASONS.length-1).length-1);
   const prevScroll = $('#crRoute')?.scrollTop;
   $('#crBody').innerHTML = `<nav id="crRoute" aria-label="Career stages">${route}</nav>
     <section class="cr-panel"><div class="cr-banner"><div><small>Stage ${view.id}${view.name===group.n?'':' · '+esc(group.n)}</small><h3>${esc(view.name)}</h3></div>${ico('trophy',58)}</div>
     ${upcoming ? `<button class="cr-unlocks" id="crUnlocks">${ico('lock',21)}<span><small>Unlock at ${esc(upcoming.n)}</small><b>${esc(upcoming.unlock)}</b></span>${ico('next',20)}</button>` : ''}
-    <div class="cr-rival">${portrait(view)}<div><b>${esc(rival)} · ${styles[view.id-1]}</b><span>${APP[view.skill].n} · ${esc(recordVs(rival))}</span></div></div>
+    <button id="crScout" class="cr-rival">${portrait(view)}<div><b>${esc(rival)} · ${styles[view.id-1]}</b><span>${APP[view.skill].n} · ${esc(recordVs(rival))}</span></div><strong>${lockedStage?'Scout':'Duel'} ${ico('next',18)}</strong></button>
     ${prize?`<button id="crLoot" class="cr-loot">${Gear.art(prize.id)}<span>${esc(prize.name)}<small>${cleared()>=view.id?'Unlocked':'Clear Stage '+view.id+' to unlock'}</small></span>${ico('next')}</button>`:''}
     <div class="cr-meets">${panel}</div>
     <div class="cr-preview">
@@ -311,7 +314,9 @@ function drawCareer() {
       <b>${targetText}</b>
     </div>
     ${C?.backTo && !preview ? '<button class="btn" id="crStopReplay">Leave rematch</button>':''}
+    <div class="cr-crowns">${ico('trophy',23)} Finals won · ${crowns} / ${SEASONS.length}${C?.won?' · Defences '+defences:''}</div>
     ${medalRow()}</section>`;
+  $('#crScout').onclick=()=>window.Rivals?.open(view.id);
   if(upcoming)$('#crUnlocks').onclick=()=>news(unlockIndex,true);
   if(prize)$('#crLoot').onclick=()=>Gear.preview(prize.id);
   $$('#crRoute [data-stage]').forEach(btn => btn.onclick = () => {
@@ -451,6 +456,7 @@ function backFromDrill(){
 function onResult(m) {
   if(!m || typeof m!=='object' || processed.has(m))return false;
   processed.add(m);
+  if(window.Rivals?.finish(m))return true;
   if (practice) { endPractice(); return true; }
   const run = C && C.run; if (!run || run.i >= run.apps.length) return false;
   const a = run.apps[run.i];
@@ -471,7 +477,7 @@ function onResult(m) {
   SH.setHist(['home', 'career']);
   return true;
 }
-function onQuit() { if (practice) { endPractice(); return; }
+function onQuit() { if(window.Rivals?.finish())return; if (practice) { endPractice(); return; }
   SH.setRun(null); drawComp(); SH.setHist(['home', 'career']); show(C && C.run ? 'comp' : 'career', false); }
 
 /* competition over */
@@ -523,6 +529,14 @@ function finishComp() {
   if(['nat','intl','world','olympic','league'].includes(tier) && !C.log.slice(0,-1).some(entry=>SEASONS[entry.s]?.comps[entry.c]?.[1]===tier))
     milestones.push(({nat:'National debut',intl:'International debut',world:'World debut',olympic:'League debut',league:'Legends debut'})[tier]);
   const entry=C.log.at(-1);
+  if(lastOfSeason && p===1){
+    if(league){
+      const defences=C.log.filter(l=>l.s===entry.s && l.p===1).length-1;
+      if(defences)milestones.push('Title defence '+defences);
+    }
+    if(!C.log.slice(0,-1).some(l=>l.s===entry.s && l.c===entry.c && l.p===1))
+      milestones.push(sd.n+' champion');
+  }
   entry.moments=milestones;
   entry.gap=Math.round((rows[p-1].t-rival.t)*1000)/1000;
   save();
@@ -537,6 +551,11 @@ function finishComp() {
     const note=document.createElement('span');
     note.textContent=(sd.age==='sw2'? (Math.ceil(gap*100-1e-7)/100).toFixed(2):fmt(gap,sd))+
       (target===QUAL?' to qualify':target===3?' to bronze':' to gold');
+    $('.pd-msg').append(note);
+  }
+  if(lastOfSeason && !league && !olympic && p!==1){
+    const note=document.createElement('span');
+    note.textContent='Replay the final for a champion title.';
     $('.pd-msg').append(note);
   }
   practiceButton($('.pd-main'),run.focus,'podium');
@@ -667,7 +686,7 @@ function fieldFor(si, ci, mode) {
   const keep = C; C = { ...blank(), season: si, comp: ci, mode: mode === 'realistic' || mode === 'real' || mode === 'expert' ? 'real' : 'fun' };
   try { return { apps: compDef()[2], age: season().age, kit: season().kit, name: compDef()[0], field: makeField(C.mode==='real'?'expert':mode==='easy'?'easy':'normal') }; } finally { C = keep; }
 }
-window.Career = { backFromDrill, STAGES, cleared, goal, repeatGold, openMap: () => { selected=null; show('career'); }, _par: par, _low: low, fieldFor, onResult, onQuit, active: () => !!(C && C.run), get state() { return C; }, SEASONS, setPar: (m, a, app, v) => { ((PAR_APP[m] ||= {})[a] ||= {})[app] = v; } };
+window.Career = { portrait, styles, recordVs, backFromDrill, STAGES, cleared, goal, repeatGold, openMap: () => { selected=null; show('career'); }, _par: par, _low: low, fieldFor, onResult, onQuit, active: () => !!(C && C.run), get state() { return C; }, SEASONS, setPar: (m, a, app, v) => { ((PAR_APP[m] ||= {})[a] ||= {})[app] = v; } };
 migrateChampion();
 if ($('#career').classList.contains('on')) drawCareer();
 })();

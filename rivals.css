@@ -1,0 +1,53 @@
+#crScout{width:100%;color:white;text-align:left}
+#crScout strong,.cr-crowns{display:flex;align-items:center;gap:4px;color:#ffdb60;font-size:15px}
+#crScout strong{margin-left:auto}
+.cr-crowns{justify-content:center}
+#duel{box-sizing:border-box;width:min(500px,96vw);max-width:96vw;max-height:calc(97dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));margin:auto;padding:0;background:#072566;border:none;border-radius:24px;color:white;box-shadow:0 10px 60px #00184290;overflow:hidden}
+#duel::backdrop{background:#03153cbd}
+.dvShell{display:flex;flex-direction:column;max-height:inherit;background:linear-gradient(148deg,#174796,#092465);font-size:16px}
+.dvShell header,.dvShell button,.dvShell nav,.dvHero,.dvKit{display:flex;align-items:center;gap:9px}
+.dvShell header{padding:12px 16px 7px;font-size:22px}
+.dvShell header span{margin-left:auto;font-size:15px;color:#ffdd64}
+.dvShell button{border-radius:20px;background:white;color:#0c2860;padding:7px 12px;font:inherit;font-weight:700;justify-content:center}
+.dvShell nav{padding:4px 16px 10px;overflow:auto;position:relative;flex:none;scrollbar-width:thin}
+.dvShell nav button{flex:none;padding:2px;background:transparent;border:3px solid transparent;border-radius:16px;position:relative}
+.dvShell nav button[aria-pressed=true]{border-color:#ffdb50}
+.dvShell nav .cr-face{width:42px;height:42px}
+.dvShell nav button svg+svg{position:absolute;bottom:0;right:0}
+.dvShell section{overflow:auto;min-height:0;padding:2px 16px 12px}
+.dvShell article{background:#fff;color:#102c62;border-radius:20px;padding:14px;text-align:left}
+.dvHero .cr-face{width:72px;height:72px}
+.dvShell small,.dvPast{display:block;font-size:14px}
+.dvShell h2,.dvShell h3{margin:0}
+.dvShell h2{font-size:26px}
+.dvShell h3{font-size:17px;color:#86e3ff;margin:10px 0 3px}
+.dvShell p{margin:12px 0;line-height:1.25}
+.dvKit{border-top:2px solid #d4e3fc;padding-top:10px}
+.dvKit button{margin-left:auto;background:#cbe5ff}
+.dvShell aside{text-align:left;padding:0 5px}
+.dvShell footer{padding:10px 16px 14px;background:#061a4faa}
+.dvShell footer button{font-size:19px;width:100%;background:#ffda4f;box-shadow:0 4px 0 #d78c1a;min-height:44px}
+.dvShell footer button:disabled{background:#e0edff;box-shadow:0 4px 0 #99b5db}
+.dvScore{font-weight:bold;text-align:center;border-radius:12px;background:#e3eeff;padding:8px;margin-bottom:10px}
+@media(max-height:510px) and (orientation:landscape){
+ #duel{width:min(730px,93vw)}
+ .dvShell{font-size:14px}
+ .dvShell header{font-size:18px;padding:5px 12px}
+ .dvShell nav{padding:0 10px 5px;gap:5px}
+ .dvShell nav .cr-face{width:31px;height:31px}
+ .dvShell section{display:grid;grid-template-columns:1.55fr 1fr;gap:12px;align-items:start}
+ .dvShell article{padding:9px}
+ .dvShell h2{font-size:19px}
+ .dvHero .cr-face{width:46px;height:46px}
+ .dvShell p{margin:5px 0}
+ .dvKit{padding-top:4px}
+ .dvShell footer{padding:6px 14px 10px}
+ .dvShell footer button{min-height:36px;font-size:16px}
+}
+@media(max-width:380px){
+ #crScout{gap:4px;font-size:14px}
+ #crScout strong{font-size:13px}
+ .dvShell{font-size:14px}
+ .dvShell section{padding-inline:9px}
+ .dvShell footer button{font-size:15px}
+}
