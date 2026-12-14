@@ -69,6 +69,10 @@ window.__game = {embed, impact(go, strip) {
   let crossed=false, returning=false, hit=false;
   for (let i=0; i<1500; i++) {
     tick();
+    if (follow==='crash' && (i%6===0 || GY.kit.touch.wall)) {
+      render(.05);
+      check(Math.abs(camera.position.z)<BOARD_Z*env.scale.x, 'camera behind crowd boards');
+    }
     hit ||= GY.kit.touch.wall;
     // An authored rebound already in progress must reach a safe exit.
     if (i===8 && (follow==='right' || follow==='crash')) GY.perform({id:'frontHandspring',opts:{quick:true}});

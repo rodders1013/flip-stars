@@ -252,7 +252,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 <script src="gymsound.js"></script>
 <script src="venues.js"></script><script src="freestyle.js"></script><script src="perf.js"></script><script src="icons.js"></script><script src="swing-recognition.js"></script><script src="horse-motion.js"></script><script src="controls.js"></script><script src="slowmo.js"></script><script src="airtime.js"></script><script src="studio-run.js"></script><script src="training.js"></script><script src="coach.js"></script><script src="signatures.js"></script><script src="play-guide.js"></script><script type="module">
 import * as GYM2 from './gymnast.js';
-import { buildHall, installHallPhysics } from './arena-hall.js';
+import { BOARD_Z, buildHall, installHallPhysics } from './arena-hall.js';
 import { createGymnastView } from './gymnast-view.js';
 import { installApparatus } from './apparatus.js';
 import * as MOVESMOD from './moves.js';
@@ -6604,8 +6604,8 @@ function placeCam(c, wc, side, dt) {
   else { camInit = false; return; }   // nothing sane to frame this frame: keep the last camera
   add(wc.x, 0, wc.z); add(wc.x, Math.max(wc.y + 1.0, yOff + 2.1), wc.z);   // floor under them, head room
   const lead = camView === 'side' ? 0 : Math.max(-2.5, Math.min(2.5, CAM.uVel * (APP === 'vault' && GY?.st.phase === 'air' ? 0.4 : 0.3)));
-  if (camView === 'side') for (const sx of [-1, 1]) { const p = line.o.clone().addScaledVector(line.d, u + sx * 2.2); add(p.x, Math.max(0.9, wc.y), p.z); }
-  if (Math.abs(lead) > 0.2) { const p = line.o.clone().addScaledVector(line.d, u + lead * 1.6); add(p.x, Math.max(0.9, wc.y), p.z); }
+  if (camView === 'side') for (const sx of [-1, 1]) { const p = line.o.clone().addScaledVector(line.d, (u + sx * 2.2)*env.scale.x); add(p.x, Math.max(0.9, wc.y), p.z); }
+  if (Math.abs(lead) > 0.2) { const p = line.o.clone().addScaledVector(line.d, (u + lead * 1.6)*env.scale.x); add(p.x, Math.max(0.9, wc.y), p.z); }
   const ap = camAppPoints();
   if (ap) {
     const near = APP === 'vault' ? (u > -7.5 && u < 6) : true;
@@ -6615,7 +6615,18 @@ function placeCam(c, wc, side, dt) {
   const bx = new THREE.Box3().setFromPoints(P), look = bx.getCenter(new THREE.Vector3());
   CAM.near = !!(ap && (APP !== 'vault' || (u > -7.5 && u < 6)));
   // camera basis: look along -side, slight downward tilt
-  const back = side.clone().normalize(), right = new THREE.Vector3().crossVectors(Y, back).normalize(), up = Y;
+  // Ease around the corner before the follow camera backs through the seats.
+  // Keep the same side of the athlete so left and right never swap.
+  const scale = env.scale.x, fence = BOARD_Z * scale;
+  const back = side.clone().normalize();
+  if (back.z * look.z > 0) {
+    const t = Math.min(1, Math.max(0, (Math.abs(look.z) / scale - 5) / 4));
+    if (t > 0) {
+      const inward = new THREE.Vector3(Math.sign(back.x) || -1, back.y + .14, -.32*Math.sign(look.z));
+      back.lerp(inward, t*t*(3-2*t)).normalize();
+    }
+  }
+  const right = new THREE.Vector3().crossVectors(Y, back).normalize(), up = Y;
   // never closer than a set stage size, so the picture keeps the same feel on every screen
   const bars = BARS_APPS.has(APP);
   // A narrow phone has plenty of vertical space. Use the athlete, active
@@ -6638,7 +6649,7 @@ function placeCam(c, wc, side, dt) {
   if (!best || !Number.isFinite(best.d)) { camInit = false; return; }
   let d = camView === 'close' ? Math.max(2.2, best.d * 0.62) : Math.max(3, best.d * 1.04), fov = 42;
   // the stands sit at |z| >= 10 on both sides: if the camera would have to back into them, stay in front and widen the lens instead
-  const dMax = Math.min(16, Math.abs(back.z) > 0.02 ? (9.4 - Math.sign(back.z) * look.z) / Math.abs(back.z) : 16);
+  const dMax = Math.min(16, Math.abs(back.z) > 0.02 ? (fence - Math.sign(back.z) * look.z) / Math.abs(back.z) : 16);
   if (d > dMax) {
     d = dMax;
     const R = best.R; let fz = 1e9;
@@ -6661,6 +6672,7 @@ function placeCam(c, wc, side, dt) {
   CAM.look.y = Math.max(CAM.look.y, yOff + 0.5);                 // never aim into the mat
   camPos.copy(CAM.look).addScaledVector(back, CAM.d); camPos.y += CAM.d * 0.07;
   camPos.y = Math.max(camPos.y, yOff + 1.0);                     // camera always above the floor / mat
+  camPos.z = Math.max(-fence+.1, Math.min(fence-.1, camPos.z));
   camLook.copy(CAM.look);
   camera.setViewOffset(W, H, W / 2 - CAM.cx, H / 2 - CAM.cy, W, H);
   camInit = false;

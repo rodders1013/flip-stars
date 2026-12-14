@@ -261,7 +261,7 @@ function beams(THREE, env, lk) {
 
 // The ribbons mark the inside face of the audience barrier. Keep it fixed in
 // hall space even when a pass changes origin, heading, or sandbox scale.
-const BOARD_Z = 9.4;
+export const BOARD_Z = 9.4;
 const endBoard = (app, side) => app === 'vault' && side < 0 ? -28 : side * 24;
 export function installHallPhysics(T, R, world, groups, app, equipment) {
   const body = world.createRigidBody(R.RigidBodyDesc.fixed());
