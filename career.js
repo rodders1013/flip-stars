@@ -49,6 +49,10 @@ const PAR = {
 // bot runs of the 13:21 build, 2026-12-13 (calib.mjs): PAR_APP[mode][age][app]
 const PAR_APP = {"arcade":{"sw2":{"floor":9.95,"vault":10.0,"pommel":10.4,"rings":10.53,"pbars":10.7,"highbar":10.2},"u12":{"floor":12.12,"vault":13.25,"pommel":10.37,"rings":10.7,"pbars":10.75,"highbar":10.17},"u14":{"floor":12.35,"vault":13.65,"pommel":10.4,"rings":10.7,"pbars":10.75,"highbar":10.37},"junior":{"floor":11.88,"vault":13.55,"pommel":10.4,"rings":10.67,"pbars":10.75,"highbar":10.4},"senior":{"floor":11.85,"vault":13.6,"pommel":10.4,"rings":10.63,"pbars":10.68,"highbar":10.33}},"realistic":{"sw2":{"floor":9.9,"vault":9.7,"pommel":10.1,"rings":9.37,"pbars":10.67,"highbar":9.9},"u12":{"floor":9.47,"vault":12.87,"pommel":10.3,"rings":10.7,"pbars":9.6,"highbar":10.2},"u14":{"floor":10.2,"vault":13.4,"pommel":10.1,"rings":10.47,"pbars":9.7,"highbar":10.27},"junior":{"floor":11.37,"vault":13.7,"pommel":10.1,"rings":10.23,"pbars":9.67,"highbar":10.3},"senior":{"floor":10.5,"vault":13.4,"pommel":10.03,"rings":10.7,"pbars":9.63,"highbar":10.3}}};
 const par = (mode, age, app) => PAR_APP[mode]?.[age]?.[app] ?? PAR[mode]?.[age] ?? 10;
+/* What a player gets WITHOUT skill: the better of a lazy run (only start taps) and random mashing, from career-input.mjs.
+   Rivals sit between this floor and par, so lazy or random play finishes last and only good timing wins. */
+const LOW_APP = {};
+const low = (mode, age, app) => Math.min(par(mode, age, app) * 0.9, LOW_APP[mode]?.[age]?.[app] ?? par(mode, age, app) * 0.6);
 
 const CRAZY_T = [12, 16, 20, 24];   // Crazy challenge scores (bot gets 23-28 on floor, 2026-12-13)
 /* ---------- names (made up, never real gymnasts) ---------- */
@@ -83,11 +87,11 @@ function makeField() {
   names.splice(Math.floor(r() * 3), 0, [RIVAL, tier === 'club' ? 'Club' : tier === 'region' || tier === 'nat' || tier === 'final' ? 'Your club' : 'GBR']);
   // strength: the winner reaches lead x par; the field spreads below; kinder after each failed try
   const k = compNo() / (NCOMP - 1);
-  const lead = Math.max(0.6, 0.72 + 0.25 * k - 0.03 * Math.min(C.tries, 4));
+  const lead = Math.max(0.3, 0.55 + 0.4 * k - 0.05 * Math.min(C.tries, 4));   // winner's share of the way from no-skill to par
   return names.map(([n, from], i) => {
-    const str = lead * (1 - 0.045 * i - 0.01 * r());
+    const str = lead * (1 - 0.09 * i - 0.02 * r());
     const scores = {};
-    for (const a of apps) { const p = par(gmode(), sd.age, a); scores[a] = Math.max(0, Math.round(p * str * (1 + (r() - 0.5) * 0.08) * 1000) / 1000); }
+    for (const a of apps) { const p = par(gmode(), sd.age, a), lo = low(gmode(), sd.age, a); scores[a] = Math.max(0, Math.round((lo + (p - lo) * Math.min(1, str * (1 + (r() - 0.5) * 0.1))) * 1000) / 1000); }
     return { n, from, rival: n === RIVAL, scores };
   });
 }
