@@ -1,5 +1,4 @@
 // ================= frame rate + battery (polish thread) =================
-// Works as a classic script (game/perf.js for build.html) and inlined in the game module (build.py events).
 // FSPerf(renderer, { sun, idle }) returns { tick(dt) -> true when this frame should be drawn }.
 // - Older iPads: if frames run slower than ~45 fps for 1.5 s, lower the render resolution a step
 //   (2 -> 1.5 -> 1.25 -> 1x), then halve the shadow map, then switch shadows off. It steps back up after 8 s of

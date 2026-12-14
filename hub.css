@@ -45,7 +45,7 @@
 #modes{justify-content:center;flex-wrap:wrap}
 #modes button{min-height:43px;padding:7px 15px;background:#11286c99;font-weight:600;border-radius:23px;gap:6px}
 #pickDiff,#tourCount{background:#0b236e;gap:6px}
-#pick[data-route=crazy] #pickDiff,#pick[data-route=lab] #pickDiff,#pick:not([data-route=lab]) #labBtn,#partyBtn,#pick:not([data-route=training]) #modes button:not(#ageChip),#pick[data-route=lab] #tourCount,#tourCount[hidden]{display:none!important}
+#pick[data-route=crazy] #pickDiff,#pick[data-route=lab] #pickDiff,#pick:not([data-route=lab]) #labBtn,#partyBtn,#pick:not([data-route=training]) #modes button:not(#ageChip),#pick[data-route=party] #tourCount,#pick[data-route=lab] #tourCount,#tourCount[hidden]{display:none!important}
 #pick .bar{width:min(100%,1100px);margin-inline:auto;justify-content:center}
 #pick #goBtn{margin-left:auto}
 #difficulties{display:grid;gap:10px}#difficulties button{padding:12px;border:3px solid transparent;border-radius:18px;background:#edf3ff;text-align:left;font-size:22px;font-weight:700}

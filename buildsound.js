@@ -36,7 +36,6 @@
     K.tone(t + 0.45, 0.25, { type: 'square', f: 190, f2: 95, lp: 700, peak: 0.12 });            // bonk
     K.voices(t + 0.5, 1.4, { vowel: [450, 800, 2400], bend: 1.0, end: 0.75, lo: 130, hi: 260, n: 10, peak: 0.03 });
   });
-  D('bs.splat', (t, o, K) => { K.thump(t, 65, 0.6, 0.25); });
   D('bs.up', (t, o, K) => { K.tone(t, 0.07, { type: 'triangle', f: K.mtof(72), peak: 0.12 }); K.tone(t + 0.09, 0.12, { type: 'triangle', f: K.mtof(79), peak: 0.12 }); });
   D('bs.boing', (t, o, K) => {
     const c = K.ctx, osc = c.createOscillator(), g = c.createGain(), lfo = c.createOscillator(), lg = c.createGain();
@@ -169,7 +168,6 @@
       case 'result': { const r = ev.result || {}; if (r.landing === 'stuck') play('bs.stick'); cur = ''; break; }
       case 'step': play('bs.step'); break;
       case 'fall': play('bs.fall'); break;
-      case 'splat': break; // the fall sound already lands
       case 'gotUp': play('bs.up'); break;
       case 'grab': if (ev.side !== 'R') play(station() === 'rings' ? 'bs.ringsgrab' : 'bs.grab'); break;
       case 'hands': if (station() === 'vault') play('bs.hands'); break;
@@ -243,7 +241,7 @@
   requestAnimationFrame(tick);
 
   // points, multiplier, refused swipes, balloons, buttons
-  function watch(id, fn, opts) { const el = $(id); if (el) new MutationObserver(() => fn(el)).observe(el, opts || { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] }); return !!el; }
+  function watch(id, fn, opts) { const el = $(id); if (el) new MutationObserver(() => fn(el)).observe(el, opts || { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['class'] }); }
   function setupDom() {
     let lastPts = '', lastX = 1;
     watch('pts', el => {

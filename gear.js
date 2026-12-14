@@ -29,7 +29,7 @@
   const catalogue = {};
   Object.entries(slots).forEach(([slot, names],s)=>names.slice(1).forEach((name,r)=>{
     const id=slot+'-'+r;
-    catalogue[id]={id,slot,name,rarity:r,color:colours[(s%9+r)%9],style:styles[r]};
+    catalogue[id]={id,slot,name,rarity:r,color:colours[(s+r)%colours.length],style:styles[r]};
   }));
   const seasons = ['Frostbite','Blossom','Mango','Maple'].map((name,i)=>{
     const id='season-'+i;
@@ -87,9 +87,8 @@
     const saved=d.gearOffers?.[tier];
     if(saved?.every(id=>catalogue[id]&&!owned(id)))return saved;
     const pool=Object.values(catalogue).filter(it=>it.rarity<5&&!owned(it.id));
-    const ids=[];
+    const ids=[],target=tiers.indexOf(tier);
     for(let j=0;j<3&&pool.length;j++){
-      const target=tiers.indexOf(tier);
       const best=Math.min(...pool.map(item=>Math.abs(item.rarity-target)));
       const candidates=pool.filter(it=>Math.abs(it.rarity-target)===best);
       const pick=candidates[Math.floor(Math.random()*candidates.length)];
@@ -125,7 +124,7 @@
       const ids=offer(opening);
       html='<section class="gbReveal"><div class="gbBurst">'+ic('bag',86)+'</div>'+(ids.length?
         '<div class="gbChoice">'+ids.map(id=>itemCard(catalogue[id],true)).join('')+'</div>':
-        '<h2>Collection complete!</h2>'+button('cash','Collect '+coin(100),'gbGo'))+'</section>';
+        '<h2>All bag gear collected!</h2>'+button('cash','Collect '+coin(100),'gbGo'))+'</section>';
     }else{
       html='<nav>'+button('collection','Gear '+Object.keys(catalogue).filter(owned).length+'/'+Object.keys(catalogue).length,tab==='collection'?'selected':'')+button('bags','Gym bags · '+d.bags.length,tab==='bags'?'selected':'')+'</nav>';
       if(tab==='bags'){

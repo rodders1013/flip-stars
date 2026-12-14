@@ -20,7 +20,7 @@ export const ARENAS = [
   { id: 'jungle', name: 'Jungle Ruins', icon: 'jungle', sky: ['#7fd67a', '#e9ffd0'], fog: 0xb5e3a6, ground: 0x4c7a3a, track: 0x8a5a33, line: 0xf6e7b0,
     hemi: [0xeaffd8, 0x2c4a1f, 1.2], sun: [0xfff4c8, 2.4], mats: [0xf2a33a, 0x5cc46b, 0xe0534a], accent: 0xf2a33a, bar: 0xe9d9b0 },
   { id: 'snow', name: 'Snowy Peaks', icon: 'snow', sky: ['#8fc6ff', '#f0f7ff'], fog: 0xdcecff, ground: 0xf4f8ff, track: 0x5b8def, line: 0xffffff,
-    hemi: [0xffffff, 0xaac4e8, 1.3], sun: [0xffffff, 2.5], mats: [0x5b8def, 0xff6b8a, 0x8fe3ff], accent: 0xff6b8a, bar: 0xe8eef8, snow: true },
+    hemi: [0xffffff, 0xaac4e8, 1.3], sun: [0xffffff, 2.5], mats: [0x5b8def, 0xff6b8a, 0x8fe3ff], accent: 0xff6b8a, bar: 0xe8eef8 },
   { id: 'candy', name: 'Candy Land', icon: 'candy', sky: ['#ff9ad5', '#ffe3f4'], fog: 0xffd1ec, ground: 0xfff0f8, track: 0xff5fa8, line: 0xffffff,
     hemi: [0xffffff, 0xffb3dc, 1.3], sun: [0xfff4fb, 2.4], mats: [0x7a5cff, 0x3fd7ff, 0xffd23f], accent: 0x7a5cff, bar: 0xffffff },
 ];
@@ -55,7 +55,7 @@ export function createArena(THREE, scene, id, { from = -15, to = 60 } = {}) {
   for (const s of [-1, 1]) B(M(A.line, { roughness: 0.6, emissive: A.glow ? A.line : 0, emissiveIntensity: A.glow ? 0.8 : 0 }), new THREE.BoxGeometry(0.06, 0.022, len), s * 1.1, -0.008, mid);
 
   const anim = [];
-  const P = PROPS[A.id]; if (P) P({ THREE, root, M, B, R, from, to, anim, A, owned });
+  const P = PROPS[A.id]; if (P) P({ THREE, root, M, B, R, from, to, anim });
   scene.add(root);
   return {
     A, pal: A, root,
@@ -108,7 +108,7 @@ const PROPS = {
     const panel = M(0x2a2260, { metalness: 0.4, roughness: 0.5 });
     for (let z = from; z < to; z += 6) { B(panel, new THREE.BoxGeometry(0.5, 3 + R() * 3, 4.6), 7, 2.5, z); }
   },
-  jungle({ THREE, root, M, B, R, from, to }) {
+  jungle({ THREE, M, B, R, from, to }) {
     const trunk = M(0x6b4a2b), leaf = [M(0x2f8f3a), M(0x3fae48), M(0x1f6e2d)];
     for (let z = from - 6; z < to + 6; z += 2.5 + R() * 2.5) {
       const x = 5 + R() * 14, h = 4 + R() * 5;
@@ -137,7 +137,7 @@ const PROPS = {
     const flakes = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 0.07 })); root.add(flakes);
     let last = 0; anim.push(t => { const dt = Math.min(0.05, t - last); last = t; const a = sg.attributes.position.array; for (let i = 0; i < n; i++) { a[i * 3 + 1] -= dt * (0.6 + (i % 5) * 0.12); a[i * 3 + 2] += Math.sin(t + i) * dt * 0.2; if (a[i * 3 + 1] < 0) a[i * 3 + 1] = 12; } sg.attributes.position.needsUpdate = true; });
   },
-  candy({ THREE, root, M, B, R, from, to, anim }) {
+  candy({ THREE, M, B, R, from, to, anim }) {
     const cols = [0xff5fa8, 0x7a5cff, 0x3fd7ff, 0xffd23f, 0x5ce08a];
     const stick = M(0xffffff);
     const pops = [];

@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
 <title>Flip Stars: Build a course</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <link href="fonts/fonts.css" rel="stylesheet">
@@ -119,7 +120,7 @@ html.lefty #play .top{flex-direction:row-reverse}
 @media (max-width:620px){.tool{width:60px;height:64px;font-size:12px}.tool svg,.tool .em{width:30px;height:30px;font-size:26px;line-height:30px}.go{min-width:96px;height:70px;font-size:21px}.pill .lbl{display:none}.slots button{width:42px}#kit{bottom:calc(env(safe-area-inset-bottom) + 92px)}}
 @media (max-width:420px){#kit{bottom:calc(env(safe-area-inset-bottom) + 170px)}.bottom{flex-direction:column;align-items:stretch}.go{margin-left:0;height:60px}.tools{justify-content:space-between}}
 @media (max-height:500px){#shareSheet .card{padding:12px 16px}#shareSheet h2{font-size:22px;margin:4px 0}#shCode{font-size:20px!important;margin:6px 0!important}#shareSheet .row{margin-top:8px}#shareSheet .btn{min-height:50px}.tool{height:58px}.go{height:62px}.grid button{min-height:80px}.grid button .em{font-size:34px}}
-/* gesture flash: same as Free Play (controls thread, gestures.js) */
+/* Gesture feedback */
 #gzFlash{position:fixed;left:50%;top:max(24%,120px);transform:translate(-50%,-50%);display:flex;align-items:center;gap:12px;padding:8px 20px 8px 10px;border-radius:999px;background:#0b1233d9;color:#fff;font-weight:800;font-size:clamp(22px,4.6vw,36px);pointer-events:none;opacity:0;white-space:nowrap;z-index:30;box-shadow:0 6px 22px #0008}
 #gzFlash .gi{display:grid;place-items:center;min-width:1.6em;height:1.6em;padding:0 .25em;border-radius:999px;background:#ffcf3a;color:#1b1400;font-size:.8em}
 #gzFlash.bad .gi{background:#ff5a6a;color:#fff}#gzFlash.hint{font-size:clamp(17px,3.4vw,24px);font-weight:600}#gzFlash.hint .gi{background:#ffffff33;color:#fff}
@@ -195,8 +196,8 @@ html.lefty #play .top{flex-direction:row-reverse}
 <div class="sheet" id="newSheet"><div class="card"><h2>Start a new course?</h2><p style="font-size:19px;color:var(--dim);margin:0">This clears course <span id="newN">1</span>.</p>
   <div class="row"><button class="btn" id="newNo">Keep it</button><button class="btn y" id="newYes"><span data-pictogram="erase"></span> Clear it</button></div></div></div>
 
-<script src="journey.js"></script><script src="icons.js"></script><script src="gymsound.js"></script><script src="buildsound.js"></script><!-- sound thread: Build/Endless sounds watch window.__build -->
-<script src="celebrate.js"></script><script src="perf.js"></script><!-- polish thread: gold cards, Endless records, frame rate -->
+<script src="journey.js"></script><script src="icons.js"></script><script src="gymsound.js"></script><script src="buildsound.js"></script>
+<script src="celebrate.js"></script><script src="perf.js"></script>
 <script type="module">
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -272,7 +273,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 200);
 let arena = null;
 const courseG = new THREE.Group(); scene.add(courseG);
-let ringsVis = null, trampVis = [], starVis = [];
+let trampVis = [], starVis = [];
 
 function setArena(id) {
   if (arena) arena.dispose();
@@ -309,8 +310,7 @@ function drawGate(gt) {
   const g = new THREE.Group(); g.userData.gate = gt; courseG.add(g);
   const pole = mat('m', arena.A.accent, { emissive: arena.A.accent, emissiveIntensity: 0.25 });
   for (const s of [-1, 1]) { const po = add(g, geo.post, pole, s * 1.3, 1.5, gt.z); po.scale.set(1.6, 3, 1.6); }
-  const ban = add(g, new THREE.BoxGeometry(0.06, 0.55, 2.8), [mat('fin', 0xffffff), new THREE.MeshStandardMaterial({ map: textTex('+' + gt.bonus + 's', '#111827', '#2fd27a') }), mat('fin', 0xffffff), mat('fin', 0xffffff), mat('fin', 0xffffff), mat('fin', 0xffffff)], 0, 2.9, gt.z);
-  gt.vis = g;
+  add(g, new THREE.BoxGeometry(0.06, 0.55, 2.8), [mat('fin', 0xffffff), new THREE.MeshStandardMaterial({ map: textTex('+' + gt.bonus + 's', '#111827', '#2fd27a') }), mat('fin', 0xffffff), mat('fin', 0xffffff), mat('fin', 0xffffff), mat('fin', 0xffffff)], 0, 2.9, gt.z);
 }
 function drawPiece(p) {
   const pal = arena.A, metal = mat('metal', pal.bar, { metalness: 0.6, roughness: 0.3 });
@@ -363,7 +363,7 @@ function drawPiece(p) {
   }
 }
 function drawCourse() {
-  courseG.clear(); trampVis = []; starVis = []; ringsVis = null;
+  courseG.clear(); trampVis = []; starVis = [];
   // start pad
   const start = add(courseG, new THREE.PlaneGeometry(1.6, 1.4), new THREE.MeshStandardMaterial({ map: textTex('START', '#2fd27a', '#ffffff') }), 0, 0.006, 0.9, false);
   start.rotation.set(-Math.PI / 2, -Math.PI / 2, 0, 'YXZ'); // text reads left to right from the camera side
@@ -389,8 +389,7 @@ function drawCourse() {
 // ====================================================================================
 // Physics world: course colliders + gymnast
 // ====================================================================================
-let world = null, gym = null, view = null, rings = null, bars = {}, ringsOf = {}, mushOf = {}, pbOf = {};
-const S = {}; // game-side skills, added to every gymnast
+let world = null, gym = null, view = null, bars = {}, ringsOf = {}, mushOf = {}, pbOf = {};
 function addSkills(g) {
   const K = g.SKILLS;
   K.leap = { ...K.straddleJump, id: 'leap', name: 'Leap', vz: 2.4, vzR: 2.8, entry: ['stand', 'punchF', 'rebound'] };
@@ -413,7 +412,7 @@ function addEndlessSkills(g) {
   T('trampTriple', 'doubleFront', 'TRIPLE front!!', 8.2, { saltos: 3, vz: 1.6, vzR: 1.6 });
   if (K.doubleFront) K.trampDoubleF = { ...K.doubleFront, id: 'trampDoubleF', name: 'Super double front!', vy: 7.2, vyR: 7.2, vz: 1.7, vzR: 1.7, entry: ['stand', 'rebound', 'punchF'] };
 }
-function* flowMount(def, o) {
+function* flowMount(def) {
   const k = gym.kit, st = k.st, bar = def.rings ? st.rings && st.rings.bar : st.bar;
   if (bar.rings) k.ringBarUpdate(bar);
   st.phase = 'push'; k.setPose('push', { gain: 2, blend: 0.08 }); k.ground(1.4, 0); k.as.lean = 0;
@@ -466,7 +465,7 @@ function buildWorld() {
   try { installMoves(gym, POSES); } catch (e) { console.warn('moves', e); }
   addEndlessSkills(gym);
   gym.kit.opts.autoLink = !course.endless; // Endless: never turn round or round-off by himself, always straight on
-  view = createGymnastView(THREE, gym, { colors: DRESS }); scene.add(view.group);
+  view = createGymnastView(THREE, gym, { colors: DRESS, gear: Journey.state.equipped, hair: SH.hs, design: SH.design }); scene.add(view.group);
   view.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
   Object.assign(P, { q: null, cur: null, station: null, chain: 0, flips: 0, idleOnApp: 0, got: new Set(), t0: 0, done: false, tramp: null });
 }
@@ -534,7 +533,7 @@ function go(withFlip) {
     }
   } else if (s.kind === 'vault') {
     const v = vaultGeo(s.p);
-    gym.useVault({ tableY: v.H, tableZ: v.tableZ, tableLength: 1.2, tableWidth: 0.95, boardZ: v.boardZ, boardY: 0.12, matY: 0.2, matZ: v.matZ0 });
+    gym.useVault({ tableY: v.H, tableZ: v.tableZ, tableLength: v.tableL, tableWidth: 0.95, boardZ: v.boardZ, boardY: 0.12, matY: 0.2, matZ: v.matZ0 });
     P.station = { p: s.p, phase: 'vault', t: performance.now() };
     queue({ id: 'run', opts: { to: v.boardZ, speed: 6.2 } }, withFlip ? 'vaultFrontTuck' : 'vaultHandspring');
     say(withFlip ? 'Vault + flip!' : 'Vault!');
@@ -613,7 +612,7 @@ function handle(ev) {
     if (ev.id !== 'run' && !/Swing$/.test(ev.id)) { P.chain++; say(ev.name); combo(); }
     if (/Mount$/.test(ev.id) && P.station) P.station.phase = 'hang';
     if (/Mount$/.test(ev.id) && course.endless && P.station && /Giant|Swing/.test(P.armed || '')) { P.station.armedTrick = P.armed; P.armed = null; }
-  } else if (ev.type === 'morph') { if (course.endless) trickMorph(ev);
+  } else if (ev.type === 'morph') { if (course.endless) gzFlash(window.icon('star',28), 'MORE!');
   } else if (ev.type === 'result') {
     const r = ev.result; window.__onResult?.(r, gym);
     if (course.endless && !P.done) trickResult(r);
@@ -685,7 +684,7 @@ function starsTick() {
   for (const m of starVis) {
     const s = m.userData.star; if (P.got.has(s)) continue;
     const d = Math.min(Math.hypot(c[1] - s.y, c[2] - s.z), Math.hypot(hd.y - s.y, hd.z - s.z));
-    if (d < 0.65) { P.got.add(s); m.userData.pop = 0; grade('Star!', 'var(--acc)'); updStars(); if (course.endless) { E.time += 2; addPoints(250, 'Star +2 s'); } }
+    if (d < 0.65) { P.got.add(s); grade('Star!', 'var(--acc)'); updStars(); if (course.endless) { E.time += 2; addPoints(250, 'Star +2 s'); } }
   }
 }
 const updStars = () => { $('pStars').innerHTML = course.endless ? `${window.icon('star',22)} ${P.got.size}` : `${window.icon('star',22)} ${P.got.size}/${course.stars.length}`; };
@@ -778,7 +777,7 @@ function beginEndless(seed) {
   playing = true; document.body.classList.add('playing', 'endless'); $('kit').classList.remove('on'); $('doneSheet').classList.remove('on');
   setArena(ar); buildWorld(); P.t0 = performance.now(); updStars();
   $('pTime').hidden = false; updTime();
-  Object.assign(TR, { score: 0, combo: 0, lastT: 0, wave: [], waveT: 0.8, ctx: '', moreT: 0, tricks: 0, mpts: 0 }); P.armed = null; clearBalloons(); updScore(); updStreak(); EIN.reset();
+  Object.assign(TR, { score: 0, combo: 0, wave: [], waveT: 0.8, ctx: '', tricks: 0, mpts: 0 }); P.armed = null; clearBalloons(); updScore(); updStreak(); EIN.reset();
   GH.start(); $('pCtl').hidden = false; setCtl(CTL);
   $('hint').innerHTML = CTL === 'pop' ? '<b>Tap a balloon</b> to do its trick! Gold ones are worth the most.<br>Pop them before they float away!' : '<b>Swipe up</b> to jump · <b>draw a circle</b> to flip · draw again in the air for <b>MORE!</b><br>Tricks in a row get cooler and score more';
   $('hint').classList.remove('off'); clearTimeout(beginEndless.h); beginEndless.h = setTimeout(() => $('hint').classList.add('off'), 4000); cam.z = cam.tz = 3; gzFlash(window.icon('endless',28), arenaById(ar).name + '!');
@@ -972,7 +971,7 @@ $('shLoad').onclick = () => {
 // Every trick scores; tricks in a row multiply (up to x5); a stuck landing adds a quarter; a fall ends the combo.
 // ====================================================================================
 const $$ = q => [...document.querySelectorAll(q)];
-const TR = { recent: [], score: 0, best: 0, combo: 0, lastT: 0, wave: [], waveT: 1, ctx: '', tricks: 0, moreT: 0 };
+const TR = { recent: [], score: 0, best: 0, combo: 0, wave: [], waveT: 1, ctx: '', tricks: 0 };
 try { TR.best = +localStorage.getItem('fs-trick-best') || 0; } catch {}
 // [id, balloon name, points, tier 0 bronze / 1 silver / 2 gold]
 const T_JUMP = [['tuckJump', 'Tuck jump', 150, 0], ['straddleJump', 'Straddle jump', 200, 0], ['splitJump', 'Split leap', 250, 0], ['pikeJump', 'Pike jump', 250, 0], ['wolfJump', 'Wolf jump', 250, 0], ['sissone', 'Sissone', 250, 0], ['ringJump', 'Ring jump', 450, 1], ['tuckJumpFull', 'Tuck jump full turn', 450, 1], ['jumpDoubleTurn', 'Double turn jump', 600, 1], ['frontHandspring', 'Front handspring', 400, 0]];
@@ -1010,14 +1009,13 @@ function trickResult(r) {
   (window.__tricks ||= []).push([r.id, r.landing]);
   if (r.landing === 'fall') { breakStreak(); EIN.reset(); return; }
   const base = PTS[r.id.replace(/^e_/, '')]; if (!base) { EIN.reset(); return; }
-  TR.combo++; TR.lastT = performance.now() / 1000; TR.tricks++; updStreak(true);
+  TR.combo++; TR.tricks++; updStreak(true);
   const def = gym.SKILLS[r.id] || { id: r.id, name: r.id }, nm = trickName(r, def); EIN.reset();
   let pts = (base + (r.morph ? 800 * r.morph.length : 0)) * nm.x;
   const stuck = r.landing === 'stuck';
   pts = Math.round(pts * mult() * (stuck ? 1.25 : 1) / 10) * 10;
   addPoints(pts, nm.name + (stuck ? ', stuck!' : '') + (mult() > 1 ? ` x${mult()}` : ''));
 }
-function trickMorph(ev) { gzFlash(window.icon('star',28), 'MORE!'); TR.moreT = 0; }
 // what the course around him calls for
 function trickCtx() {
   const st = P.station, z = comZ();
@@ -1095,9 +1093,9 @@ function director() {
 }
 // balloons: little groups of random tricks that pop up and float away
 function clearBalloons() { $('balloons').replaceChildren(); TR.wave = []; }
-const BCOL = [['#ff8a3d', '#c45a12'], ['#3d9bff', '#1b5fc4'], ['#ffd23f', '#c99400']];
+const BCOL = ['#ff8a3d', '#3d9bff', '#ffd23f'];
 // see-through soap bubbles (tier colour on the rim): you can always see the gymnast through them
-function balloonSVG(tier) { const c = BCOL[tier][0]; return `<svg viewBox="0 0 100 100"><defs><radialGradient id="bub${tier}" cx="38%" cy="32%" r="72%"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="${c}" stop-opacity=".08"/><stop offset=".86" stop-color="${c}" stop-opacity=".28"/><stop offset="1" stop-color="${c}" stop-opacity=".7"/></radialGradient></defs><circle cx="50" cy="50" r="46" fill="url(#bub${tier})" stroke="${c}" stroke-opacity=".9" stroke-width="2.5"/><ellipse cx="33" cy="27" rx="13" ry="7" fill="#fff" opacity=".75" transform="rotate(-32 33 27)"/><circle cx="70" cy="72" r="3.5" fill="#fff" opacity=".5"/>${tier === 2 ? '<path data-gold="1" fill="#fff" stroke="#ce7600" d="M50 14l3 6 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z"/>' : ''}</svg>`; }
+function balloonSVG(tier) { const c = BCOL[tier]; return `<svg viewBox="0 0 100 100"><defs><radialGradient id="bub${tier}" cx="38%" cy="32%" r="72%"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="${c}" stop-opacity=".08"/><stop offset=".86" stop-color="${c}" stop-opacity=".28"/><stop offset="1" stop-color="${c}" stop-opacity=".7"/></radialGradient></defs><circle cx="50" cy="50" r="46" fill="url(#bub${tier})" stroke="${c}" stroke-opacity=".9" stroke-width="2.5"/><ellipse cx="33" cy="27" rx="13" ry="7" fill="#fff" opacity=".75" transform="rotate(-32 33 27)"/><circle cx="70" cy="72" r="3.5" fill="#fff" opacity=".5"/>${tier === 2 ? '<path data-gold="1" fill="#fff" stroke="#ce7600" d="M50 14l3 6 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z"/>' : ''}</svg>`; }
 // the gymnast's box on screen (head to feet, plus room for a jump)
 function gymBox() {
   const W = innerWidth, H = innerHeight, pr = v => { const p = new THREE.Vector3(v.x, v.y, v.z).project(camera); return { x: (p.x + 1) / 2 * W, y: (1 - p.y) / 2 * H }; };
@@ -1361,7 +1359,7 @@ const goHome = () => { if (IN_GAME) location.href = 'index.html'; else enterBuil
 if (ENDLESS_ONLY) { $('pEdit').innerHTML = window.icon('home'); $('pEdit').setAttribute('aria-label', 'Home'); $('dEdit').innerHTML = window.icon('home')+' Home'; }
 $('pEdit').onclick = () => ENDLESS_ONLY ? goHome() : enterBuild(); $('dEdit').onclick = () => ENDLESS_ONLY ? goHome() : enterBuild();
 $('pAgain').onclick = enterPlay; $('dAgain').onclick = enterPlay;
-$('bBack').onclick = () => { if (IN_GAME) location.href = 'index.html'; else if (history.length > 1) history.back(); else toast('This is the whole test page'); };
+$('bBack').onclick = () => { if (IN_GAME) location.href = 'index.html'; else if (history.length > 1) history.back(); else location.href = 'index.html'; };
 $('bArena').onclick = () => {
   $('arenaGrid').replaceChildren(...ARENAS.map(A => { const b = document.createElement('button'); b.setAttribute('aria-pressed', A.id === course.arena); b.innerHTML = `<span class="em">${window.icon(A.icon,40)}</span>${A.name}`; b.onclick = () => { course.arena = A.id; save(); setArena(A.id); $('arenaSheet').classList.remove('on'); }; return b; }));
   $('arenaSheet').classList.add('on');
@@ -1418,7 +1416,7 @@ function frame(now) {
   camera.position.set(-cam.dist, cam.y + lift, cam.z); camera.lookAt(0, cam.y - (playing ? 0 : 0.5), cam.z);
   if (skillT > 0) { skillT -= dt; if (skillT <= 0) $('skill').textContent = ''; }
   $('trailL').setAttribute('points', ptr ? trail.map(p => p.join(',')).join(' ') : '');
-  if (window.FSPerf && !(window.__perfB ||= FSPerf(renderer, {})).tick(dt)) return; /* polish thread: frame rate + battery */
+  if (window.FSPerf && !(window.__perfB ||= FSPerf(renderer, {})).tick(dt)) return;
   renderer.render(scene, camera);
 }
 
@@ -1426,7 +1424,7 @@ drawTools(); drawSlots();
 if (location.hash === '#endless') { $('load').textContent = ''; setTimeout(() => startEndless(), 0); }
 else if (/^#e-[0-9A-Za-z-]+$/.test(location.hash)) { $('load').textContent = ''; setTimeout(() => { if (!playRunCode(location.hash.slice(3))) startEndless(); }, 0); }
 else if (/^#c-[0-9A-Za-z]+$/.test(location.hash)) setTimeout(() => openShare(location.hash.slice(3)), 300);
-arena = null; setArena(course.arena); buildWorld(); resetBuildCam();
+setArena(course.arena); buildWorld(); resetBuildCam();
 $('load').remove();
 requestAnimationFrame(frame);
 window.__cam = { camera, V: THREE.Vector3 }; window.__build = { doTrick, trickCtx, E, encodeCourse, decodeCourse, startEndless,  get gym() { return gym; }, get P() { return P; }, act, enterPlay, enterBuild, get course() { return course; }, nextStop, surf };

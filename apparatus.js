@@ -1,17 +1,17 @@
 // Flip Stars apparatus motion: force and body wave on pommel, rings, parallel bars and high bar.
 // Add-on for gymnast.js: call installApparatus(gym) once after createGymnast(). No imports: everything comes from gym.kit.
 // Owned by the apparatus-motion thread. gymnast.js keeps its own (older) runners as a fallback when this is not installed.
-export const APPARATUS_VERSION = '0.2.9';
+export const APPARATUS_VERSION = '0.2.10';
 // Sizes every move is tested at (test/grips.mjs with SIZES / WIDTH / PGAP), in metres. Heights are above the surface he stands on
 // (the mat top), as passed to createBar / createRings / createPBars / createMushroom / createPommelHorse.
 export const APPARATUS_LIMITS = { bar: { height: [2.1, 2.8] }, rings: { height: [2.19, 3.0], width: [0.4, 0.6] }, pbars: { height: [1.3, 2.0], width: [0.4, 0.6] },
   mushroom: { height: [0.2, 0.6] }, horse: { height: [0.8, 1.15], pommelGap: [0.43, 0.64] } };
 export function installApparatus(gym, cfg = {}) {
   const K = gym.kit; if (!K) { console.warn('apparatus.js: this gymnast.js has no gym.kit'); return gym; }
-  const { R, world, dt, mode, parts, list, joints, st, cmd, as, touch, grips, sliding, queue, SKILLS, MASS, ARMS, pb, eX, laneQ } = K;
-  const { TAU, clamp, smooth, qmul, qconj, qaxis, qrot, rotvec, dot, cross } = K.math;
-  const { expandPose, toLane, fromLane, emit, setPose, setPoseOnce, com, spin, torqueBoth, nudge, wait, launch, ground, flight, land, recover, finish, quality,
-    face, upright, handPos, grab, release, releaseAll, barState, kickOf, hangAssist, ringBarUpdate, armAim, armsCollide, legsCollide } = K;
+  const { dt, mode, parts, joints, st, cmd, as, touch, grips, sliding, queue, SKILLS, MASS, ARMS, pb, eX, laneQ } = K;
+  const { TAU, clamp, smooth, qmul, qconj, qaxis, qrot, rotvec, cross } = K.math;
+  const { expandPose, toLane, emit, setPose, com, spin, torqueBoth, nudge, wait, launch, ground, flight, land, recover, finish, quality,
+    face, upright, handPos, grab, release, releaseAll, barState, kickOf, hangAssist, armAim, armsCollide, legsCollide } = K;
   const JN = Object.fromEntries(joints.map(J => [J.name, J]));
   const fam = n => n.replace(/[LR]$/, '');
   const stiffen = map => { for (const J of joints) J.boostTo = map[fam(J.name)] ?? 1; };
@@ -296,10 +296,10 @@ export function installApparatus(gym, cfg = {}) {
     return b;
   };
 
-  const { giantE, kickCue, timeTo, poseInertia, LAND_H, I_PREP, planSpin, balanceHold, holdResult, pbCue } = K;
+  const { giantE, kickCue, timeTo, poseInertia, LAND_H, I_PREP } = K;
   const swingTick = (...a) => K.over.swingTick(...a);
   function* barDismount(def, o) {
-    const G = K.G, groundY = K.groundY, bar = K.hangBar, sg = face(); hangAssist(); st.phase = 'giant';
+    const groundY = K.groundY, bar = K.hangBar, sg = face(); hangAssist(); st.phase = 'giant';
     let anyway = false, shape = o.shape || def.shape, saltos = def.saltos, twists = def.twists || 0, Is = poseInertia(shape), top = Is > 8 ? 0.99 : 0.96, down = false;
     const relAt = def.release ?? 1.0, away = bar.rings ? -9 : cfg.relAway ?? 1.3; // on the bar he must still be travelling away from it, or he flies straight up into it
     const cap = bar.rings ? 1.9 : 1.6, tMin = () => anyway ? 0 : (0.53 + 0.22 * saltos + (saltos > 1 ? 0.1 * twists : twists > 1 ? 0.11 * twists : 0)) * (mode.air >= 1 ? 0.9 : 1); // air time the dismount needs
@@ -409,6 +409,33 @@ export function installApparatus(gym, cfg = {}) {
     if (!queue.length) yield* recover('salute', 0.6);
     return 'stand';
   }
+  // Uprises: a swing in support that sinks onto bent arms through the bottom (the under-swing) and rises back to straight arms
+  // at the end of it. Front uprise: sinks coming down from the back swing, rises at the front. Back uprise: the other way, and the
+  // rise carries the back swing higher. opts.dip 0..1 how deep (default 1).
+  function* pbUprise(def, o) {
+    const back = !!def.back, dipMax = (o.dip ?? def.dip ?? 1) * (cfg.upDip ?? 1.9); let t = 0, stage = 0, dip = 0, peak = 0; st.phase = 'swing';
+    const amp = o.amp ?? def.amp ?? 1.0;
+    while (t < 12) {
+      const sw = K.supportTick(stage === 2 && back ? amp + 0.35 : amp); K.pbCue(sw); t += dt;
+      const atEnd = back ? sw.sn < -0.8 : sw.sn > 0.8, coming = back ? sw.cs > 0 : sw.cs < 0; // the end of the swing he sinks from, and travelling toward the other end
+      if (stage === 0 && pb.A > 0.75 * Math.min(amp, 0.95) && atEnd) stage = 1;
+      let want = 0;
+      if (stage === 1) { // down through the bottom on bent arms, up again by the far end
+        const u = back ? sw.sn : -sw.sn; // -1 at the end he started from, +1 at the end he rises to
+        want = coming || u < -0.5 ? clamp(1 - Math.max(0, u) / 0.75, 0, 1) * smooth((u + 1) / 0.5) : 0;
+        if (coming && u > 0.8) stage = 2;
+        if (!coming && u > 0) stage = 2;
+      }
+      dip += clamp(want - dip, -3.2 * dt, 3.2 * dt); peak = Math.max(peak, dip);
+      if (dip > 0.01) { const el = -0.03 - dipMax * dip; cmd.pose.elL = Math.min(cmd.pose.elL, el); cmd.pose.elR = Math.min(cmd.pose.elR, el); cmd.pose.shL += 0.55 * dip; cmd.pose.shR += 0.55 * dip; for (const J of joints) if (fam(J.name) === 'el' || fam(J.name) === 'sh') J.boostTo = 2.2; }
+      if (stage === 2 && dip < 0.03 && (back ? sw.sn > 0.9 : sw.sn < -0.6)) break;
+      yield;
+    }
+    finish(def, { shape: 'uprise', landing: 'stuck', ded: peak < 0.5 ? 0.3 : 0, dip: peak });
+    return 'support';
+  }
+  if (SKILLS.pbSwing && !SKILLS.pbFrontUprise) SKILLS.pbFrontUprise = { id: 'pbFrontUprise', name: 'Front uprise', fig: 'Front uprise to support', entry: ['support'], run: pbUprise, apparatus: 'pbars' };
+  if (SKILLS.pbSwing && !SKILLS.pbBackUprise) SKILLS.pbBackUprise = { id: 'pbBackUprise', name: 'Back uprise', fig: 'Back uprise to support', entry: ['support'], run: pbUprise, apparatus: 'pbars', back: true };
   if (SKILLS.pbMount && !SKILLS.pbRunOn) SKILLS.pbRunOn = { id: 'pbRunOn', name: 'Run on', fig: 'Jump forward to support', entry: ['stand', 'punchF', 'hurdle', 'rebound'], run: pbRunOn, apparatus: 'pbars' };
   if (SKILLS.pbDismount && !SKILLS.pbRunOff) SKILLS.pbRunOff = { id: 'pbRunOff', name: 'Swing off the end', fig: 'Swing forward, dismount forward off the end', entry: ['support'], run: pbRunOff, apparatus: 'pbars' };
   if (SKILLS.mrCircles && !SKILLS.mrPass) SKILLS.mrPass = { ...SKILLS.mrCircles, id: 'mrPass', name: 'Flank over', fig: 'Half circle and off the far side', pass: true, n: 0.5 };

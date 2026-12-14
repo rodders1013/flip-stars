@@ -759,7 +759,7 @@ export function createGymnast(R, world, opts = {}) {
     for (let t = 0; t < T; t += dt) {
       const k = t / T, v = v0 * Math.sin(Math.PI * Math.min(1, k * 1.15)) ** 0.7 * (k < 0.87 ? 1 : 0);
       as.lean = 0.04 * f; as.drive = { vz: v * s, max: 700 }; as.liftY = y0 + (0.9 - y0) * smooth(k);
-      const gt = gait(pose, p, Math.max(0.05, v), as.lean, as.liftY - 0.165, f); p += 1 / T * dt;
+      gait(pose, p, Math.max(0.05, v), as.lean, as.liftY - 0.165, f); p += 1 / T * dt;
       // arms out for balance; stepping backward they circle back and up, one a little after the other
       for (const [sd, ph] of [['L', 0], ['R', 0.9]]) { const c = f < 0 ? Math.sin(TAU * 1.3 * k + ph) * (1 - k) : 0; const m = smooth(t / 0.28); pose['sh' + sd] = arm0['sh' + sd] + (-1.9 + 0.8 * c - arm0['sh' + sd]) * m; pose['ab' + sd] = arm0['ab' + sd] + (0.55 + 0.25 * Math.abs(c) - arm0['ab' + sd]) * m; pose['el' + sd] = arm0['el' + sd] + (-0.25 - 0.3 * Math.abs(c) - arm0['el' + sd]) * m; } // the arms travel there from where they were, they do not jump
       pose.spine = 0.05; pose.neck = 0;
@@ -1794,8 +1794,8 @@ export function createGymnast(R, world, opts = {}) {
     { id: 'diveRoll', dir: 1, name: 'Dive roll', fig: 'Dive roll', entry: ['stand', 'punchF'], run: diveRollSkill },
     { id: 'backRollHandstand', dir: -1, name: 'Back roll to handstand', fig: 'Roll backward to handstand, pike down', entry: ['stand'], run: handstandSkill, backRoll: true, hold: 0.4 },
     { id: 'endoRoll', dir: 1, name: 'Endo roll', fig: 'Straddle roll forward to handstand, roll forward', entry: ['stand'], run: endoSkill },
-    { id: 'forwardRoll', dir: 1, name: 'Forward roll', fig: 'Roll forward', entry: ['stand'], run: rollSkill, dir: 1 },
-    { id: 'backwardRoll', dir: -1, name: 'Backward roll', fig: 'Roll backward', entry: ['stand'], run: rollSkill, dir: -1 },
+    { id: 'forwardRoll', dir: 1, name: 'Forward roll', fig: 'Roll forward', entry: ['stand'], run: rollSkill },
+    { id: 'backwardRoll', dir: -1, name: 'Backward roll', fig: 'Roll backward', entry: ['stand'], run: rollSkill },
     { id: 'cartwheel', dir: 1, name: 'Cartwheel', fig: 'Cartwheel', entry: ['stand', 'hurdle'], run: wheelSkill },
     { id: 'roundoff', dir: 1, name: 'Round-off', fig: 'Round-off', entry: ['stand', 'hurdle'], run: wheelSkill, round: true },
     { id: 'frontHandspring', dir: 1, name: 'Front handspring', fig: 'Handspring forward', entry: ['stand', 'hurdle'], run: handspringFront },
@@ -1906,8 +1906,6 @@ export function createGymnast(R, world, opts = {}) {
   };
   const api = {
     kit, VERSION, parts, list, joints, st, events, touch, mode, SKILLS, mass: MASS,
-    /** somersault spin about the lateral axis: { L angular momentum, I inertia, w = L / I } */
-    spin: () => spin(),
     /** advance the controller one tick; call just before world.step() */
     step,
     /** queue one or more skills: perform('backHandspring', 'backTuck') or perform({id, opts}) */

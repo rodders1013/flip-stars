@@ -35,7 +35,7 @@ h1,h2,h3{margin:0;font-weight:700;line-height:1.05}
 .back svg{width:30px;height:30px}
 .body{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:4px 2px 8px}
 .go{position:relative;align-self:flex-end;min-width:200px;height:84px;padding:0 34px;border-radius:42px;background:var(--sun);color:var(--ink);font-size:36px;font-weight:700;box-shadow:0 7px 0 #c99a00,0 12px 26px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;gap:12px}
-.go:active,.btn:active,.tile:active,.app:active,.mode:active{transform:translateY(4px);box-shadow:none}
+.go:active,.btn:active,.app:active{transform:translateY(4px);box-shadow:none}
 .go small{font-size:15px;font-weight:500;display:block;opacity:.75;line-height:1}
 .btn{min-height:60px;padding:0 24px;border-radius:30px;background:#fff;color:var(--ink);font-weight:600;font-size:20px;box-shadow:0 5px 0 #b9c6e8;display:inline-flex;align-items:center;justify-content:center;gap:10px}
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
@@ -43,42 +43,15 @@ h1,h2,h3{margin:0;font-weight:700;line-height:1.05}
 .chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:22px;background:var(--glass);font-weight:600}
 .lbl{font-size:15px;opacity:.85}
 
-/* home */
-#home{flex-direction:row;align-items:stretch}
-.stage{flex:1.1;position:relative;display:flex;align-items:flex-end;justify-content:center}
-.stage .spot{position:absolute;inset:0;background:conic-gradient(from 160deg at 50% -10%,transparent 0 10deg,rgba(255,255,255,.14) 10deg 22deg,transparent 22deg 40deg)}
-.stage .pod{position:relative;width:min(80%,320px);display:flex;flex-direction:column;align-items:center}
-.stage .pod svg{width:62%;height:auto;max-height:52vh}
-.plinth{width:100%;height:46px;border-radius:12px 12px 4px 4px;background:linear-gradient(#ffe27a,#f4b400);color:var(--ink);display:grid;place-items:center;font-weight:700;font-size:20px;box-shadow:0 8px 0 #b98700}
-.side{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;max-width:520px}
-.me{display:flex;gap:12px;align-items:center;background:var(--glass);border-radius:24px;padding:10px 12px}
-.me .face{width:64px;height:64px;border-radius:50%;background:#fff;overflow:hidden;flex:none}
-.me .face svg{width:100%;height:100%}
-.me b{font-size:26px;display:block}
-.me button{flex:none}
-.logo{font-size:clamp(34px,6vw,58px);color:var(--sun);text-shadow:0 4px 0 var(--coral)}
-#home .go{align-self:stretch;height:104px;font-size:44px}
-.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
-.tile{background:#fff;color:var(--ink);border-radius:22px;padding:10px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;font-weight:600;font-size:16px;box-shadow:0 5px 0 #b9c6e8}
-.tile svg{width:40px;height:40px}
-
 /* pick */
-.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.mode{border-radius:22px;padding:10px 12px;background:var(--glass);display:flex;gap:10px;align-items:center;text-align:left;border:4px solid transparent;box-shadow:0 5px 0 rgba(0,0,0,.25)}
-.mode svg{width:44px;height:44px;flex:none}
-.mode b{font-size:22px;display:block}
-.mode span{font-size:14px;opacity:.85;display:block;line-height:1.15}
-.mode.sel{background:#fff;color:var(--ink);border-color:var(--sun)}
 .apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .app{position:relative;background:#fff;color:var(--ink);border-radius:24px;padding:8px 8px 10px;display:flex;flex-direction:column;align-items:center;border:5px solid transparent;box-shadow:0 6px 0 #b9c6e8}
 .app svg{width:100%;max-width:170px;height:auto;aspect-ratio:3/2}
 .app b{font-size:20px}
 .app.sel{border-color:var(--sun);background:#fffbe6}
 .app.sel::after{content:"";position:absolute;top:-12px;left:-12px;width:38px;height:38px;border-radius:50%;background:var(--sun) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12l5 5 9-10' stroke='%230d1b3d' stroke-width='3.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/24px no-repeat;box-shadow:0 3px 0 #c99a00}
-.tweak{position:absolute;top:6px;right:6px;width:44px;height:44px;border-radius:50%;background:#eef2ff;display:grid;place-items:center}
-.tweak svg{width:24px;height:24px}
-@media(orientation:portrait){#home{flex-direction:column}.stage{flex:1}.side{flex:none;max-width:none}.apps{grid-template-columns:repeat(2,minmax(0,1fr))}.modes .mode span{display:none}.mode{flex-direction:column;text-align:center;gap:2px}}
-@media(max-height:500px) and (orientation:landscape){.apps{grid-template-columns:repeat(6,minmax(0,1fr))}.app b{font-size:16px}.mode span{display:none}.go{height:70px;font-size:30px}#home .go{height:80px;font-size:36px}.top{min-height:50px}.back{width:52px;height:52px}}
+@media(orientation:portrait){.apps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-height:500px) and (orientation:landscape){.apps{grid-template-columns:repeat(6,minmax(0,1fr))}.app b{font-size:16px}.go{height:70px;font-size:30px}.top{min-height:50px}.back{width:52px;height:52px}}
 
 /* sheets */
 .sheet{position:fixed;inset:0;background:rgba(5,14,45,.6);display:none;align-items:flex-end;justify-content:center;z-index:5}
@@ -105,7 +78,7 @@ h1,h2,h3{margin:0;font-weight:700;line-height:1.05}
 .sw button.sel{border-color:var(--sun);transform:scale(1.08)}
 .sw .txt{border-radius:20px;aspect-ratio:auto;min-height:64px;background:#fff;color:var(--ink);font-weight:600}
 .dice{position:absolute;top:10px;right:10px}
-.name{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;width:100%;max-width:520px} /* menus thread: big, white, all devices (Chris 19:00) */
+.name{grid-column:1/-1;display:flex;flex-direction:column;gap:8px;width:100%;max-width:520px}
 .name label{font-weight:700;font-size:18px}
 .name .nrow{display:flex;gap:10px;align-items:center}
 .name input{-webkit-appearance:none;appearance:none;color-scheme:light;font:inherit;font-size:30px;font-weight:700;min-height:72px;padding:8px 20px;border-radius:24px;border:5px solid var(--sun);background:#fff;color:var(--ink);caret-color:#2f6bff;flex:1;min-width:0;box-shadow:0 5px 0 #c99a00;outline:none}
@@ -123,22 +96,8 @@ h1,h2,h3{margin:0;font-weight:700;line-height:1.05}
 
 /* play */
 #play{padding:0;background:linear-gradient(#0d2a8a 0 55%,#1d5fe0 55% 100%)}
-#play .arena{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
-#play .arena svg.app-big{position:absolute;bottom:14%;width:min(60vw,560px);height:auto;opacity:.95}
-#play .arena svg.gym{position:absolute;bottom:26%;height:34%;width:auto}
-.hud{position:absolute;top:max(12px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));display:flex;gap:12px;align-items:center}
-.hud .score{margin-left:auto;background:rgba(0,0,0,.35);border-radius:20px;padding:6px 16px;font-weight:700;font-size:24px;text-align:right}
-.hud .score small{display:block;font-size:13px;font-weight:500;opacity:.8}
-.pad{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));width:clamp(120px,22vw,190px);aspect-ratio:1;border-radius:50%;border:4px dashed rgba(255,255,255,.55);background:rgba(255,255,255,.08);display:grid;place-items:center;text-align:center;font-weight:600;font-size:17px}
-.pad.l{left:max(18px,env(safe-area-inset-left))}.pad.r{right:max(18px,env(safe-area-inset-right))}
-.pad.hit{background:rgba(255,210,63,.35)}
 .coach{position:absolute;top:22%;left:50%;transform:translateX(-50%);background:#fff;color:var(--ink);border-radius:24px;padding:14px 18px;width:min(440px,86vw);text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.25);display:flex;flex-direction:column;gap:10px;align-items:center}
 .coach b{font-size:22px}
-.hype{position:absolute;top:84px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;background:rgba(0,0,0,.4);border-radius:20px;padding:6px 14px;font-weight:700}
-.hype .m{width:140px;height:14px;border-radius:7px;background:rgba(255,255,255,.2);overflow:hidden}
-.hype .m i{display:block;height:100%;width:65%;background:linear-gradient(90deg,var(--pink),var(--sun))}
-.finish{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%)}
-
 /* pause */
 .pausebox{background:#fff;color:var(--ink);border-radius:30px;padding:22px;display:flex;flex-direction:column;gap:12px;width:min(420px,92vw);margin:auto;align-self:center}
 #pause{align-items:center}
@@ -181,16 +140,6 @@ h1,h2,h3{margin:0;font-weight:700;line-height:1.05}
 .lb i{font-style:normal;width:34px;height:34px;border-radius:50%;background:#fff;color:var(--ink);display:grid;place-items:center;flex:none}
 .lb span{margin-left:auto}
 
-/* career */
-.path{display:flex;gap:0;overflow-x:auto;align-items:center;padding:20px 6px;scroll-snap-type:x mandatory;flex:1}
-.node{flex:none;display:flex;flex-direction:column;align-items:center;gap:6px;width:118px;scroll-snap-align:center;position:relative;font-weight:600;text-align:center;font-size:16px}
-.node::before{content:"";position:absolute;top:44px;left:-50%;width:100%;height:8px;background:rgba(255,255,255,.25);z-index:-1}
-.node:first-child::before{display:none}
-.node .dot{width:96px;height:96px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;font-size:24px;font-weight:700;border:5px solid rgba(255,255,255,.3)}
-.node.done .dot{background:var(--mint);border-color:#fff;color:var(--ink)}
-.node.now .dot{background:var(--sun);border-color:#fff;color:var(--ink);width:110px;height:110px;box-shadow:0 0 0 8px rgba(255,210,63,.3)}
-.node.gold .dot{background:linear-gradient(#ffe27a,#d99a00);color:var(--ink)}
-
 /* options */
 .opts{display:flex;flex-direction:column;gap:14px}
 .grp{background:var(--glass);border-radius:24px;padding:14px;display:flex;flex-direction:column;gap:12px}
@@ -213,13 +162,10 @@ h1,h2,h3{margin:0;font-weight:700;line-height:1.05}
 .grown{display:none;flex-direction:column;gap:12px}
 .grown.on{display:flex}
 
-.hud .chip{background:rgba(0,0,0,.4)}
-body.at-home #nb{display:block}
 #frameBox,#frameBox iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#0b1433}
 #loading{position:absolute;inset:0;display:flex;background:radial-gradient(120% 90% at 50% 0%,#2a63ff,#0c2470 80%)}
 #play.ready #loading{display:none}
 #results{z-index:3;background:radial-gradient(120% 90% at 50% 0%,#2a63ff 0%,var(--sky) 35%,var(--deep) 75%,var(--night) 100%)}
-.app.soon{opacity:.6}
 #results .stars svg{width:52px;height:52px}
 #resSide .tip{background:#fff;color:var(--ink);font-size:18px;line-height:1.3}
 #resSide .tip b{color:var(--sky)}
@@ -227,38 +173,22 @@ body.at-home #nb{display:block}
 .playkind{display:inline-flex;background:rgba(255,255,255,.14);border-radius:26px;padding:4px;gap:4px}
 .playkind button{min-height:48px;padding:0 16px;border-radius:22px;font-weight:600;font-size:17px}
 .playkind button.sel{background:#fff;color:var(--ink)}
-.app .soonTag{position:absolute;top:8px;left:8px;background:var(--coral);color:#fff;border-radius:12px;padding:2px 10px;font-size:14px;font-weight:700}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#fff;color:var(--ink);padding:12px 22px;border-radius:24px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.3);z-index:10;display:none}
 .toast.on{display:block}
-/* ---- small screens: iPhone / iPad fit (layout thread) ---- */
-.stage{min-height:0}
-.stage .pod{position:absolute;top:2%;bottom:0;left:50%;transform:translateX(-50%);justify-content:flex-end}
+/* ---- small screens: iPhone / iPad fit ---- */
 #homeGym{flex:1 1 0;min-height:0;width:100%;display:flex;justify-content:center;align-items:flex-end}
-.stage .pod #homeGym svg{height:100%;width:auto;max-width:62%;max-height:52vh}
-.stage .pod .plinth{flex:none}
-.side{min-height:0}
 .mk .sw{flex:1 1 0;min-height:0}
 .dice{top:auto;bottom:10px;right:10px;min-height:48px;font-size:17px;padding:0 16px}
 @media(orientation:portrait) and (max-height:780px){
-  .side{gap:10px}.logo{font-size:34px}
-  .me{padding:8px 10px}.me .face{width:52px;height:52px}.me b{font-size:22px}
-  #home .go{height:84px;font-size:38px}
-  .tile{padding:8px 4px 6px;font-size:15px;gap:2px}.tile svg{width:32px;height:32px}
   .go{height:72px;font-size:32px;min-width:170px}
   .mk .prev{height:28vh}
 }
 @media(orientation:portrait) and (max-height:600px){
-  .logo{display:none}.me .lbl{display:none}
-  #home .go{height:72px;font-size:34px}
   .top{min-height:52px}.back{width:52px;height:52px}
   .go{height:64px;font-size:28px}
 }
 @media(max-height:500px) and (orientation:landscape){
   .scr{gap:8px}
-  .side{gap:8px;justify-content:center}.logo{font-size:30px}
-  .me{padding:6px 10px}.me .face{width:46px;height:46px}.me b{font-size:20px}.me .lbl{display:none}
-  #home .go{height:68px;font-size:32px}
-  .tile{padding:6px 2px 4px;font-size:14px;gap:2px;border-radius:18px}.tile svg{width:26px;height:26px}
   .go{height:62px;font-size:28px;min-width:160px}
   .mk .prev svg{max-height:none}.mk .prev{padding-bottom:62px}
   .tabs .tab{min-height:46px;font-size:16px;padding:0 14px}
@@ -273,28 +203,18 @@ body.at-home #nb{display:block}
 }
 @media(max-width:820px) and (orientation:landscape){.strip{grid-template-columns:repeat(6,minmax(0,1fr))}}
 
-/* gymnast look thread: 3D gymnast pictures */
+/* 3D gymnast pictures */
 img.gp{display:block;height:100%;width:auto;max-width:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
 #homeGym canvas,#mkGym canvas,#demo canvas{position:absolute;inset:0}
 #homeGym,#mkGym{position:relative}
 #mkGym{width:100%}
-.stage .pod #homeGym{flex:1 1 0;min-height:0;width:100%}
-.face img.gp{width:100%;height:100%;object-fit:cover;border-radius:50%}
 .look .pv img.gp{height:92px}
 .cr-hero img.gp{height:100%;width:auto}
 
-/* menus thread: QA phone fit (20:1x) */
-#plinthName{font-size:0;height:22px;border-radius:10px 10px 4px 4px;box-shadow:0 6px 0 #b98700}
 body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 @media(min-width:1000px) and (min-height:600px){#results .res .big{padding:30px 48px;min-width:380px;border-radius:40px}#results .res .big .tot{font-size:min(120px,16vh)}#results .res .stars svg{width:min(72px,9vh);height:min(72px,9vh)}#results .res #resStars{min-height:min(72px,9vh)}#results .res .de{font-size:22px}#results #resSide{max-width:440px!important;font-size:20px}#results .res #resSide .btn{min-height:64px;font-size:21px}#results .res{gap:32px}}
 @media(max-height:500px) and (orientation:landscape){
-  #home .stage{flex:.62}#home .side{flex:1;max-width:none}
-  #home .logo{display:none}
-  #home .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-  #home .tile{flex-direction:row;justify-content:center;gap:6px;padding:4px 6px;min-height:40px;font-size:15px;border-radius:16px;box-shadow:0 4px 0 #b9c6e8}
-  #home .tile svg{width:24px;height:24px;flex:none}
   #pick .top{min-height:44px}#pick .top h2{font-size:24px}#pick .back{width:46px;height:46px}
-  #pick .mode{padding:4px 10px}#pick .mode svg{width:32px;height:32px}#pick .mode b{font-size:19px}
   #pick .bar{flex-wrap:nowrap;gap:8px}
   #pickSum{display:none}
   #pick .playkind button{min-height:42px;padding:0 10px;font-size:15px}
@@ -308,10 +228,9 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
   #skill .go{grid-column:2;height:56px}
 }
 </style>
-<link rel="stylesheet" href="career.css"><!-- career thread -->
-<style>/* build thread: six home tiles, two rows on narrow phones */@media (max-width:480px) and (orientation:portrait){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}</style>
-<link rel="stylesheet" href="polish.css"><!-- polish thread -->
-<link rel="stylesheet" href="tutorial.css"><link rel="stylesheet" href="lab.css"><link rel="stylesheet" href="daily.css"><link rel="stylesheet" href="party.css"><!-- menus thread -->
+<link rel="stylesheet" href="career.css">
+<link rel="stylesheet" href="polish.css">
+<link rel="stylesheet" href="tutorial.css"><link rel="stylesheet" href="lab.css"><link rel="stylesheet" href="daily.css"><link rel="stylesheet" href="party.css">
 <link rel="stylesheet" href="hub.css">
 <link rel="stylesheet" href="gear.css">
 <link rel="stylesheet" href="mastery.css">
@@ -450,7 +369,7 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 </section>
 
 <!-- CAREER -->
-<!-- career thread: filled by career.js -->
+
 <section class="scr" id="career" aria-label="Career"></section>
 
 <!-- OPTIONS -->
@@ -466,7 +385,7 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
     </div>
     <div class="grp"><h3>Playing</h3>
       <button class="tg" role="switch" aria-checked="false" id="tgFull">Show all scores<span class="sw2"></span></button>
-      <button class="tg" role="switch" aria-checked="false" id="tgLefty">Buttons on the left<span class="sw2"></span></button><!-- controls thread -->
+      <button class="tg" role="switch" aria-checked="false" id="tgLefty">Buttons on the left<span class="sw2"></span></button>
     </div>
     <div class="grp"><h3>Grown-ups</h3>
       <button class="hold" id="hold"><i></i><span>Hold for 2 seconds</span></button>
@@ -510,7 +429,6 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
   <div class="row"><button class="btn" data-close>Keep it</button><button class="btn" id="yesReset" style="background:var(--coral);color:#fff;box-shadow:0 5px 0 #b33">Yes, reset</button></div>
 </div></div>
 
-<!-- judges sheet note -->
 <div class="toast" id="toast"></div>
 
 <script>
@@ -518,7 +436,7 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const store={get(k,d){try{const v=localStorage.getItem('gymui-'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('gymui-'+k,JSON.stringify(v))}catch(e){}}};
 
-const S=Object.assign({name:'Albert',skin:'#e0ac69',hair:'#3b2412',hs:'short',top:'#e63946',pants:'#ffffff',mode:'fun',app:'floor',level:'l2',look:'comic',auto:true,full:false,seen:false},store.get('s',{}));
+const S=Object.assign({name:'Albert',skin:'#e0ac69',hair:'#3b2412',hs:'short',top:'#e63946',pants:'#ffffff',mode:'fun',app:'floor',level:'l2',look:'comic',auto:true,full:false},store.get('s',{}));
 if(!['easy','normal','expert'].includes(S.difficulty))S.difficulty=S.mode==='real'?'expert':'easy';
 const baseMode=()=>S.difficulty==='expert'?'real':'fun';
 S.mode=baseMode();
@@ -529,7 +447,7 @@ const save=()=>store.set('s',S);
 /* ---------- drawings ---------- */
 function gym(o,st){
   o=o||S;st=st||'arena';
-  if(window.GP)return GP.img(o,{look:st}); /* gymnast look thread */
+  if(window.GP)return GP.img(o,{look:st});
   const ln=st==='comic'?' stroke="#111" stroke-width="3"':'';
   const neon=st==='neon';
   const f=c=>neon?'none':c, s=c=>neon?` stroke="${c}" stroke-width="3"`:ln;
@@ -562,13 +480,7 @@ const APP={
  highbar:{n:'High bar',svg:`<path d="M24 14L8 72M96 14L112 72" stroke="#556" stroke-width="1.5"/><path d="M24 12v60M96 12v60" stroke="${MT}" stroke-width="6" stroke-linecap="round"/><path d="M24 14h72" stroke="#dfe5f2" stroke-width="5" stroke-linecap="round"/><path d="M16 72h16M88 72h16" stroke="${MT}" stroke-width="5" stroke-linecap="round"/>`}
 };
 const appSvg=(k,c='')=>`<svg viewBox="0 0 120 80" class="${c}" aria-hidden="true">${APP[k].svg}</svg>`;
-const star=on=>`<svg viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21.1l1.5-7L2 9.3l7-.8z" fill="${on?'#ffd23f':'#d5ddf0'}" stroke="${on?'#d99a00':'#b9c6e8'}" stroke-width="1.5"/></svg>`;
-const ico={
- fun:`<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#ffd23f"/><path d="M22 9l4 8.5 9 1-6.7 6.2 1.9 9L22 29l-8.2 4.7 1.9-9L9 18.5l9-1z" fill="#fff" stroke="#d99a00" stroke-width="2"/></svg>`,
- real:`<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#1747c9"/><path d="M15 8l7 10 7-10" stroke="#ff5a5f" stroke-width="4" fill="none"/><circle cx="22" cy="27" r="9" fill="#ffd23f" stroke="#fff" stroke-width="2.5"/></svg>`,
- crazy:`<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="20" fill="#ff4fb8"/><path d="M25 6L12 25h9l-3 13 14-20h-9z" fill="#fff"/></svg>`};
-const MODES=[{k:'fun',n:'Fun',d:'Big jumps, easy controls',look:'comic'},{k:'real',n:'Real',d:'Compete like a pro',look:'arena'},{k:'crazy',n:'Crazy',d:'Wild tricks & power-ups',look:'neon'}];
-
+const star=on=>`<svg data-earned="${on}" viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.6 5.7 21.1l1.5-7L2 9.3l7-.8z" fill="${on?'#ffd23f':'#d5ddf0'}" stroke="${on?'#d99a00':'#b9c6e8'}" stroke-width="1.5"/></svg>`;
 /* ---------- levels ---------- */
 const LEVELS=[
  {k:'l1',n:'Level 1',a:'Under 9'},{k:'l2',n:'Level 2',a:'Under 10'},{k:'l3',n:'Level 3',a:'Under 11'},{k:'l4',n:'Level 4',a:'Under 12'},{k:'l5',n:'Level 5',a:'Under 13'},{k:'l6',n:'Level 6',a:'Under 14'},
@@ -577,14 +489,13 @@ const lv=()=>LEVELS.find(l=>l.k===S.level)||LEVELS[1];
 
 /* ---------- navigation ---------- */
 let hist=[];
-const DRAW={}; /* career thread: extra screens register draw functions here */
+const DRAW={}; /* extra screens register draw functions here */
 function show(id,push=true){
   const cur=$('.scr.on');
   if(id==='home'){route='training';S.mode=baseMode();intro=false;}
   if(cur&&cur.id===id)return;
   if(push&&cur)hist.push(cur.id);
   $$('.scr').forEach(s=>s.classList.toggle('on',s.id===id));
-  document.body.classList.toggle('at-home',id==='home');
   if(location.hash.slice(1)!==id)history.replaceState(null,'','#'+id);
   ({home:drawHome,pick:drawPick,play:drawPlay,results:drawRes,'my-gymnast':drawMk,age:drawAge,skills:drawSkills,trophies:drawTr,options:drawOpts}[id]||DRAW[id]||(()=>{}))();
 }
@@ -597,11 +508,12 @@ const sheet=(id,on=true)=>$('#'+id).classList.toggle('on',on);
 $$('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s&&s.id!=='pause')sheet(s.id,false)}));
 $$('[data-close]').forEach(b=>b.onclick=()=>b.closest('.sheet').classList.remove('on'));
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),1800)};
-const look=()=>S.auto?MODES.find(m=>m.k===S.mode).look:S.look;
+const modeLooks={fun:'comic',real:'arena',crazy:'neon'};
+const look=()=>S.auto?modeLooks[S.mode]:S.look;
 
 /* ---------- home ---------- */
 function drawHome(){
-  if(window.GP){GP.live($('#homeGym'),S,{look:'arena',anim:'idle',pad:1.16});$('#faceBtn').innerHTML=GP.img(S,{frame:'face',w:200,h:200})} /* gymnast look thread */
+  if(window.GP){GP.live($('#homeGym'),S,{look:'arena',anim:'idle',pad:1.16});$('#faceBtn').innerHTML=GP.img(S,{frame:'face',w:200,h:200})}
   else{$('#homeGym').innerHTML=gym(S,'arena');
   $('#faceBtn').innerHTML=gym(S,'arena').replace('viewBox="0 0 100 160"','viewBox="30 14 40 40"');}
   $('#meName').textContent=S.name;
@@ -613,9 +525,8 @@ $('#faceBtn').onclick=()=>show('my-gymnast');
 $('#ageChip').onclick=()=>show('age');
 
 /* ---------- pick ---------- */
-const AVAIL={floor:true,vault:true,highbar:true,pbars:true,rings:true,pommel:true};
 const APPID={floor:'floor',pommel:'pommel',rings:'rings',vault:'vault',pbars:'pbars',highbar:'hbar'};
-if(!AVAIL[S.app])S.app='floor';
+if(!Object.prototype.hasOwnProperty.call(APP,S.app))S.app='floor';
 function drawPick(){
   if(route==='weekly')route='training';
   if(route==='training'||route==='party')S.mode=baseMode();
@@ -627,21 +538,21 @@ function drawPick(){
   $('#pick').dataset.route=route;
   $('#pickDiff').textContent=S.difficulty;
   $('#ageChip').textContent=lv().n;
-  $('#apps').innerHTML=Object.keys(APP).map(k=>`<button class="app${S.app===k?' sel':''}${AVAIL[k]?'':' soon'}" data-a="${k}">${appSvg(k)}<b>${APP[k].n}</b>${S.play==='free'?'':`<span class="eventStars" aria-label="${card()[k]||0} stars">${icon('star',14).repeat(card()[k]||0)}${icon('empty',14).repeat(3-(card()[k]||0))}</span>`}${AVAIL[k]?'':'<span class="soonTag">Soon</span>'}</button>`).join('');
-  $$('#apps .app').forEach(b=>b.onclick=()=>{const k=b.dataset.a;if(!AVAIL[k]){toast(APP[k].n+' is coming soon!');return}S.app=k;save();drawPick()});
+  $('#apps').innerHTML=Object.keys(APP).map(k=>`<button class="app${S.app===k?' sel':''}" data-a="${k}">${appSvg(k)}<b>${APP[k].n}</b>${S.play==='free'?'':`<span class="eventStars" aria-label="${card()[k]||0} stars">${icon('star',14).repeat(card()[k]||0)}${icon('empty',14).repeat(3-(card()[k]||0))}</span>`}</button>`).join('');
+  $$('#apps .app').forEach(b=>b.onclick=()=>{S.app=b.dataset.a;save();drawPick()});
   $('#pickSum').textContent=APP[S.app].n;
-  /* menus thread: Routine or Free play; Lab only in Fun and Crazy */
+  /* Routine or Free play; Lab only in Fun and Crazy */
   $$('#playKind button').forEach(b=>{b.classList.toggle('sel',(S.play||'routine')===b.dataset.p);b.onclick=()=>{S.play=b.dataset.p;save();drawPick()}});
   {const lb=$('#labBtn');if(lb){lb.style.display=(!window.__lab?.ready||S.mode==='real')?'none':'';lb.onclick=()=>window.__lab?.open()}}
   $('#pickSum').textContent+=(S.play==='free'?' · Free play':'');
-  {let sb=$('#sizeBtn');if(!sb){sb=document.createElement('button');sb.id='sizeBtn';$('#labBtn').insertAdjacentElement('afterend',sb)} /* menus thread: apparatus size */
+  {let sb=$('#sizeBtn');if(!sb){sb=document.createElement('button');sb.id='sizeBtn';$('#labBtn').insertAdjacentElement('afterend',sb)} /* apparatus size */
    sb.style.display=S.app==='floor'?'none':'';sb.onclick=()=>openTweak(S.app);
    sb.innerHTML=`<svg viewBox="0 0 24 24"><path d="M4 20V8M10 20V4M16 20v-9M22 20H2" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg><span>Size: ${tw[S.app]==null?'Auto':['Small','Medium','Full'][tw[S.app]]}</span>`;sb.setAttribute('aria-label','Apparatus size')}
 }
 $('#goBtn').onclick=()=>route==='party'?$('#partyBtn').click():startGame();
 
 /* tweak equipment */
-const TW={floor:['Small','Medium','Full size'],pommel:['Small','Medium','Full size'],rings:['Small','Medium','Full size'],vault:['Small','Medium','Full size'],pbars:['Small','Medium','Full size'],highbar:['Small','Medium','Full size']}; /* menus thread: maps to embed cfg.size small/medium/full */
+const TW={floor:['Small','Medium','Full size'],pommel:['Small','Medium','Full size'],rings:['Small','Medium','Full size'],vault:['Small','Medium','Full size'],pbars:['Small','Medium','Full size'],highbar:['Small','Medium','Full size']}; /* maps to embed cfg.size small/medium/full */
 const TWK=['small','medium','full'];
 const tw=store.get('tw',{});
 function openTweak(k){
@@ -659,14 +570,14 @@ const MODE_MAP={fun:'arcade',real:'realistic',crazy:'crazy'};
 const hex=c=>parseInt(String(c).slice(1),16);
 let frame=null,ready=false,pending=false,lastRes=null,loadT=null;
 const E=()=>{try{return frame.contentWindow.__game.embed}catch(e){return null}};
-let RUN=null; /* career thread: a career routine overrides app/mode/age (apparatus locked to the age group) */
+let RUN=null; /* a career routine overrides app/mode/age (apparatus locked to the age group) */
 function cfg(){const c={mode:MODE_MAP[S.mode],age:AGE_MAP[S.level]||'sw2',look:S.auto?'auto':S.look,kit:{top:hex(S.top),shorts:hex(S.pants),skin:hex(S.skin),hair:hex(S.hair),hs:S.hs,design:S.design||'classic'},sound:S.snd!==false,apparatus:APPID[S.app]};
   if(RUN)Object.assign(c,{apparatus:APPID[RUN.app],mode:RUN.mode,age:RUN.age,appLevel:RUN.appLevel,career:true,banner:RUN.banner,look:S.auto?'arena':S.look});
-  /* menus thread: Lab sandbox, Fun and Crazy only, never Real or Career */
-  c.play=RUN?(RUN.play||'routine'):(S.play||'routine'); /* career thread: practice runs can be free play */
-  if(!RUN&&tw[S.app]!=null)c.size=TWK[tw[S.app]]; /* menus thread: apparatus size (Career always uses its own) */
+  /* Lab sandbox, Fun and Crazy only, never Real or Career */
+  c.play=RUN?(RUN.play||'routine'):(S.play||'routine'); /* practice runs can be free play */
+  if(!RUN&&tw[S.app]!=null)c.size=TWK[tw[S.app]]; /* apparatus size (Career always uses its own) */
   if(intro&&!RUN)Object.assign(c,{first:true,play:'free',apparatus:'floor',mode:'arcade'});
-  {const pp=!RUN&&window.__party?.cur();if(pp)c.kit.top=hex(pp.col)} /* menus thread: party, each player's own colour */
+  {const pp=!RUN&&window.__party?.cur();if(pp)c.kit.top=hex(pp.col)} /* party, each player's own colour */
   c.difficulty=RUN?.difficulty||S.difficulty;
   c.competition=!!(RUN&&!RUN.practice)||route==='weekly'||!!window.__party?.on();
   if(route==='weekly'){delete c.size;c.banner='Weekly cup';}
@@ -683,19 +594,22 @@ function startGame(){
   clearTimeout(loadT);loadT=setTimeout(()=>{if(!ready)$('#ldS').textContent='Still warming up! Your first game can take a minute.'},12000);
   if(ready)launch();else pending=true;
 }
-/* polish thread: create the game frame early (preloaded from the menus) */
+/* create the game frame early (preloaded from the menus) */
 function ensureFrame(){if(!frame){frame=document.createElement('iframe');frame.title='Game';frame.allow='autoplay; fullscreen; web-share';frame.src='floor.html#embed';$('#frameBox').append(frame)}return frame}
 function launch(){
   pending=false;
   const e=E();
   if(!e){$('#ldT').textContent='Oops';$('#ldS').textContent='Couldn’t start the game. Go back and try again.';return}
-  try{e.start(cfg());intro=false;store.set('ff',true);$('#play').classList.add('ready');frame.focus()}catch(err){$('#ldT').textContent='Oops';$('#ldS').textContent='The game did not start: '+err.message}
+  try{e.start(cfg());intro=false;$('#play').classList.add('ready');frame.focus()}catch(err){$('#ldT').textContent='Oops';$('#ldS').textContent='The game did not start: '+err.message}
 }
 addEventListener('message',ev=>{
   if(!frame||ev.source!==frame.contentWindow||!ev.data||typeof ev.data!=='object')return;
   const m=ev.data;
   if(m.type==='gym:ready'){ready=true;if(pending)launch()}
   else if(m.type==='gym:pause')sheet('pause');
+  else if(m.type==='gym:landed'){
+    if(!labRun && !m.sandbox && !window.__party?.on())window.__daily?.land(m.apparatus,m.name,m.clean && !m.fall);
+  }
   else if(m.type==='gym:result'){
     if(window.__party?.on()){E()?.pause?.();window.__party.onResult(m);return}
     if(!RUN){saveBest(m);bankStars(m);}
@@ -707,12 +621,12 @@ addEventListener('message',ev=>{
     lastRes=m;show('results',false);
     document.dispatchEvent(new CustomEvent('journey-result',{detail:m}));
   }
-  else if(m.type==='gym:menu'){E()?.hideSheet?.();if(RUN&&window.Career){E()?.pause?.();window.Career.onQuit();return}if(window.__party?.on()){E()?.pause?.();window.__party.onQuit();return} /* menus thread: party */show('results',false)}
+  else if(m.type==='gym:menu'){E()?.hideSheet?.();if(RUN&&window.Career){E()?.pause?.();window.Career.onQuit();return}if(window.__party?.on()){E()?.pause?.();window.__party.onQuit();return} /* party */show('results',false)}
 });
-$('#ldBack').onclick=()=>{pending=false;if(RUN&&window.Career){window.Career.onQuit();return}if(window.__party?.on()){window.__party.onQuit();return} /* menus thread: party */show('pick',false)};
+$('#ldBack').onclick=()=>{pending=false;if(RUN&&window.Career){window.Career.onQuit();return}if(window.__party?.on()){window.__party.onQuit();return} /* party */show('pick',false)};
 $('#resume').onclick=()=>{sheet('pause',false);E()?.resume()};
 $('#restart').onclick=()=>{sheet('pause',false);E()?.restart()};
-$('#quit').onclick=()=>{sheet('pause',false);if(RUN&&window.Career){E()?.pause?.();window.Career.onQuit();return}if(window.__party?.on()){E()?.pause?.();window.__party.onQuit();return} /* menus thread: party */hist=['home'];show('pick',false)};
+$('#quit').onclick=()=>{sheet('pause',false);if(RUN&&window.Career){E()?.pause?.();window.Career.onQuit();return}if(window.__party?.on()){E()?.pause?.();window.__party.onQuit();return} /* party */hist=['home'];show('pick',false)};
 function drawPlay(){}
 
 /* ---------- results ---------- */
@@ -724,7 +638,7 @@ function scoreMode(r={}){
   return key==='arcade'&&(r.difficulty||S.difficulty)==='normal'?'normal':key;
 }
 function saveBest(r){if(labRun||r.sandbox){r.lab=true;r.mine=false;r.best=false;return}const a=resApp(r),k=(r.free?'free-':'')+scoreMode(r);BEST[a]=BEST[a]||{};const v=+r.final||0;r.mine=v>(BEST[a][k]||0);if(r.mine){BEST[a][k]=v;store.set('best',BEST)}}
-/* menus thread: 1 to 3 stars and one tip (research report rec 3) */
+
 function resStarsN(r){
   if(r.invalid || !(r.final>0))return 0;
   // A missed part must count even if the other moves had clean form.
@@ -810,7 +724,7 @@ function scoreLine(r){
   const base='Skills '+fmt(r.d)+' + Form '+fmt(r.e)+(n?' − '+fmt(n):'')+(r.bonus?' + '+fmt(r.bonus):'');
   return r.hype?'('+base+') × '+fmt(r.hype)+' + '+fmt(r.wow):base;
 }
-function drawRes(){drawRes0();try{window.__daily?.res(lastRes)}catch(e){} window.Hub?.result(lastRes)} /* menus thread: daily challenge line */
+function drawRes(){drawRes0();try{window.__daily?.res(lastRes)}catch(e){} window.Hub?.result(lastRes)} /* daily challenge line */
 function drawRes0(){
   $('#tourSheet').classList.remove('on');
   const toastBox=$('#toast');
@@ -835,7 +749,7 @@ function drawRes0(){
     $('#resSide').innerHTML=`<div class="info"><span>${c>=3?'<b>Awesome combos!</b> ':''}Link moves fast for bigger combos, up to ×5.</span></div>`;
     if(r.lab)$('#resSide').insertAdjacentHTML('afterbegin','<div class="info"><span><b>Lab run.</b> Just for fun, so it isn\'t saved as a best.</span></div>');
     return}
-  const f=+r.final||0,crazy=r.modeKey==='crazy';
+  const f=+r.final||0;
   const n=resStarsN(r);
   $('#resStars').innerHTML=[1,2,3].map(i=>star(i<=n)).join('');
   $('#resTot').textContent=f.toFixed(r.setworks?2:3);
@@ -847,14 +761,14 @@ function drawRes0(){
   if(r.lab)$('#resSide').insertAdjacentHTML('afterbegin','<div class="info"><span><b>Lab run.</b> Just for fun, so it isn\'t saved as a best.</span></div>');
   $('#judges').onclick=()=>{hist=['home','pick'];show('play',false);$('#play').classList.add('ready');E()?.showSheet()};
 }
-$('#againBtn').onclick=()=>{show('play',false);$('#play').classList.add('ready');E()?.restart()};
+$('#againBtn').onclick=()=>{show('play',false);$('#play').classList.add('ready');E()?.restart(cfg().kit)};
 $('#resHome').onclick=()=>{hist=[];show('home',false)};
 $('#resChange').onclick=()=>{hist=['home'];show(route==='weekly'?'events':'pick',false)};
 
 /* ---------- gymnast maker ---------- */
 const MK={
  Kit:{k:'top',v:['#e63946','#1747c9','#111827','#38d39f','#ff4fb8','#7b2ff7','#ffd23f','#ffffff','#ff8f3f','#0aa6c7']},
- Leotard:{k:'design'}, /* gymnast look thread */
+ Leotard:{k:'design'},
  Pants:{k:'pants',v:['#ffffff','#111827','#1747c9','#e63946','#9aa6bf','#38d39f']},
  Skin:{k:'skin',v:['#f6d3b3','#e0ac69','#c68642','#8d5524','#5c3a1e','#3b2414']},
  Hair:{k:'hair',v:['#3b2412','#111111','#d9a441','#b5522b','#e8e1d0','#2f7de1','#ff4fb8']},
@@ -862,15 +776,15 @@ const MK={
  Name:{k:'name'}};
 let mkTab='Kit';
 function drawMk(){
-  if(window.GP)GP.live($('#mkGym'),S,{look:'arena',anim:'turn'}); /* menus thread: always show his own colours (the Neon look repaints the kit, so picks looked ignored) */else $('#mkGym').innerHTML=gym(S,'arena'); /* gymnast look thread */
+  if(window.GP)GP.live($('#mkGym'),S,{look:'arena',anim:'turn'}); /* always show his own colours (the Neon look repaints the kit, so picks looked ignored) */else $('#mkGym').innerHTML=gym(S,'arena');
   $('#mkTabs').innerHTML=Object.keys(MK).map(t=>`<button class="tab${t===mkTab?' sel':''}" data-t="${t}">${t}</button>`).join('');
   $$('#mkTabs .tab').forEach(b=>b.onclick=()=>{mkTab=b.dataset.t;drawMk()});
   const m=MK[mkTab],box=$('#mkSw');
   if(m.k==='name'){
     box.innerHTML=`<div class="name"><label for="nm">Your gymnast's name</label><div class="nrow"><input id="nm" maxlength="12" value="" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"><button class="nclr" id="nmClr" aria-label="Clear the name">×</button></div></div>`;
     const i=$('#nm');i.value=S.name;i.oninput=()=>{S.name=i.value.trim()||'Gymnast';save()};
-    i.onkeydown=e=>{if(e.key==='Enter')i.blur()};$('#nmClr').onclick=()=>{i.value='';i.focus()}; /* menus thread */
-  }else if(m.k==='design'&&window.__designs){window.__designs.draw(box); /* gymnast look thread */
+    i.onkeydown=e=>{if(e.key==='Enter')i.blur()};$('#nmClr').onclick=()=>{i.value='';i.focus()};
+  }else if(m.k==='design'&&window.__designs){window.__designs.draw(box);
   }else if(m.k==='hs'){
     box.innerHTML=m.v.map(v=>`<button class="txt${S.hs===v?' sel':''}" data-v="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('');
   }else{
@@ -884,7 +798,6 @@ $('#dice').onclick=()=>{for(const t of ['Kit','Pants','Skin','Hair','Style']){co
 function drawAge(){
   $('#ladder').innerHTML=LEVELS.map(l=>`<button class="rung${S.level===l.k?' sel':''}" data-l="${l.k}">${l.n}<small>${l.a}</small></button>`).join('');
   $$('#ladder .rung').forEach(b=>b.onclick=()=>{S.level=b.dataset.l;save();drawAge()});
-  const i=LEVELS.indexOf(lv());
   const k=S.level,lvl=lv().n;
   const txt=k==='l2'?'Play the Level 2 floor routine with Setworks scoring.':/^l[1-6]$/.test(k)?`Play the Level 2 floor routine while we build ${lvl}.`:k==='sen'?'Build your own routine under senior rules.':`Your own routine, judged with ${lvl} rules.`;
   $('#ageInfo').innerHTML=`${appSvg('floor')}<span style="flex:1;min-width:200px"><b>${lvl}</b>: ${txt}</span>`;
@@ -892,7 +805,7 @@ function drawAge(){
 }
 
 /* ---------- skills ---------- */
-// pommel, rings, P-bars, high bar: from the apparatus thread's skill library (letters are working values)
+// pommel, rings, P-bars, high bar: skill library (letters are working values)
 const LIB={"pommel":[["Scissor forward","A","Swing forward and switch legs over the horse.","",false],["Scissor backward","A","Swing back and switch legs over the horse.","",false],["Scissor to handstand","C","Swing a scissor up to handstand.","",false],["Double leg circle","A","Circle with legs together. Lift one hand at a time.","",false],["Flair (Thomas flair)","B","Circles with the legs straddled wide and high.","Kurt Thomas (USA)",false],["Spindle (1/1 in 1–2 circles)","C","Circles while turning a full 360° on one pommel.","",false],["Russian wendeswing 360°","C","Legs swing round while the body turns a full circle on the hands.","",false],["Russian wendeswing 720°","D","Two full turns in Russian wendeswings.","",false],["Flair to handstand","C","A flair that lifts into a handstand and lowers back to circles.","",false],["Magyar travel","D","Circles that travel forward along the whole horse in three steps.","Zoltán Magyar (HUN)",false],["Sivado travel","D","Circles that travel backward along the whole horse.","János Sivado (HUN)",false],["Tong Fei","D","A travel with a turn from one end of the horse to the other.","Tong Fei (CHN)",false],["Roth","E","A travel that turns while moving along the horse.","Ulrich Roth (GER)",false],["Kehre out dismount","A","Turn out over the end of the horse to land beside it.","",true],["Russian 360° dismount","B","Turn a full circle and land beside the horse.","",true],["Flair to handstand, 1/1 turn dismount","D","Rise to handstand, turn, and step down to land.","",true]],"rings":[["Kip to support","A","Swing the legs up to the rings and snap up into support.","",false],["Back uprise to handstand","B","Swing backward and press up through the bottom into a handstand.","",false],["Felge to handstand","B","Swing round backward from support to a handstand.","",false],["L-sit (2 s)","A","Hold your legs out straight to make an L.","",false],["Press to handstand, straight arms","B","Slowly press up to a handstand with straight arms.","",false],["Iron cross (2 s)","B","Arms straight out to the sides, body hanging straight, held still.","",false],["Inverted cross (2 s)","C","An iron cross upside down.","",false],["Planche (2 s)","D","Body straight and level above the rings, arms straight.","",false],["Maltese (2 s)","E","A planche with the arms spread wide, body level with the rings.","",false],["Back uprise to planche","D","Swing up from hang and stop dead in a planche.","",false],["Azarian (felge to cross)","D","Swing round backward and stop in an iron cross.","Albert Azarian (URS)",false],["Honma to cross","D","Swing forward and stop in an iron cross.","Hiroshi Honma (JPN)",false],["Double back tuck dismount","B","Swing, let go, two back flips tucked, land.","",true],["Double back pike dismount","C","Two back flips piked.","",true],["Double layout dismount","D","Two back flips stretched.","",true],["Full-in tuck dismount","D","A double back tucked with a full twist on the first flip.","",true]],"pbars":[["Stutz to handstand","B","Swing forward and turn half round into a handstand.","",false],["Diamidov","C","A full pirouette on one arm in handstand.","Sergei Diamidov (URS)",false],["Healy","D","A full turn on one arm while swinging forward from handstand.","Tim Healy (USA)",false],["Press to handstand","A","Lift slowly into a handstand on the bars.","",false],["Moy to support","B","Swing under the bars from upper-arm hang and rise to support.","",false],["Tippelt","C","A swing through the bars into a back salto onto the upper arms.","Sven Tippelt (GER)",false],["Morisue","E","Double front salto from upper-arm hang back to upper arms.","Shinji Morisue (JPN)",false],["Peach basket to handstand","B","Swing down under the bars and back up to handstand.","",false],["Bhavsar","D","An underswing with a salto back to handstand.","Raj Bhavsar (USA)",false],["Belle","E","Underswing with a back salto back into support.","Dimitri Belle (FRA)",false],["Double back tuck dismount","B","Swing up off the end, two back flips tucked, land.","",true],["Double back pike dismount","C","Two back flips piked off the bars.","",true],["Double front pike dismount","D","Two front flips piked off the end of the bars.","",true]],"hbar":[["Pirouette (1/2 turn in handstand)","A","At the top of a giant, turn the body round and change grip.","",false],["Giant with 1/1 turn","B","A full turn on top of the bar during a giant swing.","",false],["Tkatchev straddle","C","Let go, fly backward over the bar with legs straddled, catch.","Alexander Tkatchev (URS)",false],["Tkatchev piked","D","A Tkatchev with legs together, piked.","Alexander Tkatchev (URS)",false],["Kovacs","D","Let go, double back flip over the bar, catch.","Péter Kovács (HUN)",false],["Kolman","F","A Kovacs with a full twist.","Alojz Kolman (TCH)",false],["Cassina","G","A stretched Kovacs with a full twist.","Igor Cassina (ITA)",false],["Stalder to handstand","B","Circle backward round the bar with legs straddled, back to handstand.","Josef Stalder (SUI)",false],["Endo to handstand","B","Circle forward round the bar with legs straddled, back to handstand.","Yukio Endo (JPN)",false],["Adler to handstand","C","Swing through with legs under the hands and rise to handstand.","",false],["Double layout flyaway","C","Let go at the bottom of the swing, two stretched back flips, land.","",true],["Full-in layout flyaway","D","A double layout with a full twist on the first flip.","",true],["Double-double layout","E","Two stretched back flips with two full twists.","",true],["Double back tuck flyaway","B","Two tucked back flips from the bottom of the swing.","",true]]};
 const L2S=l=>Math.max(1,Math.min(5,'ABCDEFGHIJ'.indexOf(l)+1));
 const fromLib=a=>LIB[a].map(([n,v,h,nm])=>[n,L2S(v),h+(nm?' Named after '+nm+'.':''),v]);
@@ -909,29 +822,27 @@ function drawSkills(){
   $('#skCount').textContent=`${L.length} skills`;
   $('#skGrid').innerHTML=L.map(([n,d,,v],i)=>`<button class="sk" data-i="${i}"><span class="tag" style="background:${DCOL[d]}">${DIFF[d]}${v?' · '+v:''}</span><b>${esc(n)}</b><span class="st">${[1,2,3,4,5].map(x=>star(x<=d)).join('')}</span></button>`).join('');
   $$('#skGrid .sk').forEach(b=>b.onclick=()=>openSkill(L[+b.dataset.i]));
-  try{window.__daily?.skills(skApp)}catch(e){} /* menus thread: gold move cards */
+  try{window.__daily?.skills(skApp)}catch(e){} /* gold move cards */
 }
 function openSkill([n,d,how,v]){
   $('#skName').textContent=n;
   $('#demo').classList.remove('slow');
-  if(window.GP){$('#demo').innerHTML='';GP.live($('#demo'),S,{look:look(),anim:'skill',skill:{name:n,app:skApp},restart:true})}else $('#demo').innerHTML=gym(S,look()); /* gymnast look thread */
+  if(window.GP){$('#demo').innerHTML='';GP.live($('#demo'),S,{look:look(),anim:'skill',skill:{name:n,app:skApp},restart:true})}else $('#demo').innerHTML=gym(S,look());
   $('#skDesc').textContent=how+(v?` Judges' value: ${v}.`:'');
-  $('#tryBtn').style.display=AVAIL[skApp]?'flex':'none';
+
   sheet('skill');
 }
 $('#slow').onclick=()=>$('#demo').classList.toggle('slow');
-$('#spin').onclick=()=>{if(window.GP)return GP.spin(); /* gymnast look thread */const s=$('#demo svg');s.style.scale=s.style.scale==='-1 1'?'1 1':'-1 1'};
+$('#spin').onclick=()=>{if(window.GP)return GP.spin();const s=$('#demo svg');s.style.scale=s.style.scale==='-1 1'?'1 1':'-1 1'};
 $('#tryBtn').onclick=()=>{sheet('skill',false);Hub.train(skApp)};
 
 /* ---------- trophies ---------- */
 let trT='realistic';
 function drawTr(){
   $$('#trTabs .tab').forEach(b=>{b.classList.toggle('sel',b.dataset.t===trT);b.onclick=()=>{trT=b.dataset.t;drawTr()}});
-  $('#pbs').innerHTML=Object.keys(APP).map(k=>{const v=BEST[k]?.[trT];return `<div class="pb">${appSvg(k,'a')}<div><span class="lbl">${APP[k].n} best</span><b>${v?v.toFixed(3):(AVAIL[k]?'Not yet':'Soon')}</b></div></div>`}).join('');
+  $('#pbs').innerHTML=Object.keys(APP).map(k=>{const v=BEST[k]?.[trT];return `<div class="pb">${appSvg(k,'a')}<div><span class="lbl">${APP[k].n} best</span><b>${v?v.toFixed(3):'Not yet'}</b></div></div>`}).join('');
   $('#trNote').textContent=starCount(trT)===18?'All-around champ! All 18 stars are yours.':'All-around · '+starCount(trT)+' / 18 stars at this level';
 }
-
-/* ---------- career: see career.js (career thread) ---------- */
 
 /* ---------- options ---------- */
 const LOOKS=[['arena','Arena','linear-gradient(#0d2a8a,#1d5fe0)'],['comic','Comic','#ffd23f'],['neon','Neon','#12002b']];
@@ -949,16 +860,15 @@ hold.onpointerdown=()=>{hold.classList.add('down');ht=setTimeout(()=>{$('#grown'
 hold.onpointerup=hold.onpointerleave=hold.onpointercancel=()=>{hold.classList.remove('down');clearTimeout(ht)};
 hold.onkeydown=e=>{if(e.key==='Enter'){$('#grown').classList.add('on');hold.style.display='none'}};
 $('#resetBtn').onclick=()=>sheet('confirm');
-$('#yesReset').onclick=()=>{sheet('confirm',false);try{for(const k of Object.keys(localStorage))if(k.startsWith('floor-best')||k==='gymui-best')localStorage.removeItem(k)}catch(e){}for(const k in BEST)delete BEST[k];S.seen=false;save();toast('All scores reset')};
+$('#yesReset').onclick=()=>{sheet('confirm',false);try{for(const k of Object.keys(localStorage))if(k.startsWith('floor-best')||k.startsWith('floor-freeBest:')||k==='gymui-best')localStorage.removeItem(k)}catch(e){}for(const k in BEST)delete BEST[k];S.seen=false;save();toast('All scores reset')};
 
-
-/* career thread: what career.js needs from the shell */
+/* what career.js needs from the shell */
 window.__shell={$,$$,S,store,show,sheet,toast,esc,star,appSvg,gym,APP,draw:DRAW,saveS:save,startGame,setRun:r=>{RUN=r},setHist:h=>{hist=h}};
 Object.assign(window.__shell,{E,ensureFrame,drawHome,drawPick,scoreMode,route:()=>route,
   setRoute:r=>{route=r;RUN=null;S.mode=r==='crazy'?'crazy':r==='lab'?'fun':baseMode();},
   firstFlip:()=>{intro=true;startGame();}
-}); /* polish thread */
-Object.assign(window.__shell,{resStarsN,isLab:()=>labRun}); /* menus thread */
+});
+Object.assign(window.__shell,{resStarsN,isLab:()=>labRun});
 /* boot */
 const valid=['home','arcade','events','pick','my-gymnast','age','skills','trophies','career','options'];
 const start=valid.includes(location.hash.slice(1))?location.hash.slice(1):'home';
@@ -967,11 +877,11 @@ if(start!=='home')hist=['home'];
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(valid.includes(h))show(h)});
 }
 </script>
-<script src="career.js"></script><!-- career thread -->
-<script src="gymsound.js"></script><script src="polish.js"></script><!-- polish thread -->
-<script src="celebrate.js"></script><!-- polish thread: gold cards + Endless records -->
-<script src="tutorial.js"></script><script src="lab.js"></script><script src="daily.js"></script><script src="party.js"></script><!-- menus thread -->
-<script type="module">/* gymnast look thread: menus show the same 3D gymnast as the game */
+<script src="career.js"></script>
+<script src="gymsound.js"></script><script src="polish.js"></script>
+<script src="celebrate.js"></script>
+<script src="tutorial.js"></script><script src="lab.js"></script><script src="daily.js"></script><script src="party.js"></script>
+<script type="module">/* menus show the same 3D gymnast as the game */
 import * as THREE from './vendor/three.module.js';
 import { createGymnastView } from './gymnast-view.js';
 import { poseFK } from './gymnast.js';
@@ -987,7 +897,7 @@ try {
 } catch (e) { console.warn('3D gymnast pictures off:', e); }
 </script>
 <script src="designs.js"></script>
-<script src="gym.js"></script><script src="gear.js"></script><script src="mastery.js"></script><script src="hub.js"></script><!-- gymnast look thread: leotard designs to unlock -->
+<script src="gym.js"></script><script src="gear.js"></script><script src="mastery.js"></script><script src="hub.js"></script>
 <script>/* release build: offline cache + update */
 if('serviceWorker' in navigator&&location.protocol!=='file:'){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(r=>{r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){const t=document.getElementById('toast');if(t){t.textContent='Update ready! Play it next time.';t.classList.add('on');setTimeout(()=>t.classList.remove('on'),4000)}}})})}).catch(()=>{})})}
 </script>

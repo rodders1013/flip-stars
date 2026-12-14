@@ -1,5 +1,4 @@
-/* menus thread: kid tutorial. Short, skippable, with practice taps.
-   Separate from play (Chris): opened only from Options > How to play (the home Learn tile became Endless, 18:2x), never before a game. Talks to the shell only through window.__shell. */
+// Optional practice tutorial in Settings.
 (() => {
 const SH = window.__shell;
 if (!SH) return;
@@ -140,11 +139,11 @@ const WIDGET = {
     el.innerHTML = `<div class="tzone tsky" id="tzone">${figSvg('layout')}<span class="tchip" id="tchip">Tap a balloon!</span></div>`;
     const z = $('#tzone'), fig = z.querySelector('.tfig'), COL = ['#ff8a3d', '#3d9bff', '#ffd23f'];
     const WAVES = [[['Star jump', 0], ['Back tuck', 1], ['Double back', 2]], [['Cartwheel', 0], ['Front pike', 1], ['Full-in', 2]]];
-    let w = 0, tm, pops = 0;
+    let w = 0, tm;
     const wave = () => { z.querySelectorAll('.tbln').forEach(b => b.remove());
       const set = WAVES[w++ % WAVES.length].slice().sort(() => Math.random() - 0.5);
       set.forEach(([n, t], j) => { const b = document.createElement('button'); b.className = 'tbln' + (t === 2 ? ' gold' : ''); b.style.left = (18 + j * 32) + '%'; b.style.setProperty('--c', COL[t]); b.style.animationDelay = (j * 0.25) + 's';
-        b.innerHTML = `<b>${n}</b>`; b.onpointerdown = e => { e.preventDefault(); pops++;
+        b.innerHTML = `<b>${n}</b>`; b.onpointerdown = e => { e.preventDefault();
           z.querySelectorAll('.tbln').forEach(x => x.classList.add(x === b ? 'pop' : 'gone'));
           fig.classList.remove('spin', 'spin2', 'jump'); void fig.getBoundingClientRect(); fig.classList.add(t === 2 ? 'spin2' : t === 1 ? 'spin' : 'jump');
           $('#tchip').textContent = (t === 2 ? 'Gold! ' : '') + n + '!'; $('#tchip').classList.add('on');

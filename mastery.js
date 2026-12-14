@@ -34,7 +34,10 @@
     pommel: {'circles':'Double leg circle','double leg circles':'Double leg circle','flairs':'Flair','scissor forward':'Scissors'},
     rings: {'muscle up to support':'Kip to support','pike inverted':'Pike inverted hang'},
     pbars: {'jump off':'Dismount','side dismount':'Dismount'},
-    highbar: {'full twist flyaway':'Full twisting flyaway','double back':'Double back tuck flyaway'}
+    highbar: {
+      'full twist flyaway':'Full twisting flyaway', 'full twist dismount':'Full twisting flyaway',
+      'double back':'Double back tuck flyaway', 'double back dismount':'Double back tuck flyaway'
+    }
   };
   const ids = {
     floor:{backHandspring:'Back flick', backFull:'Full twist', backDoubleFull:'Double twist', backLayout:'Back layout', backTuck:'Back tuck', backPike:'Back pike'},

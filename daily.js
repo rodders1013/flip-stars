@@ -1,8 +1,4 @@
-/* menus thread: Daily challenge + gold move cards (research plan wave 2).
-   - Move cards: each clean landing of a move counts; 3 clean lands = a GOLD card in the Skills gallery.
-     Fed by the game's gym:landed {apparatus,id,name,clean,fall,sandbox?} posts, or by gym:result.landed[] as a fallback.
-   - Daily challenge: one simple goal a day (same for everyone on that date), shown on the home screen. One tap plays it.
-     Done = a tick, confetti-free toast and a days-in-a-row streak. Lab (sandbox) runs never count. */
+// Daily goals and gallery cards. Each clean landing counts once, even in unfinished runs.
 (() => {
   const SH = () => window.__shell;
   const st = (k, d) => SH().store.get(k, d), put = (k, v) => SH().store.set(k, v);
@@ -25,24 +21,7 @@
     daily.onLand(appOf(app), name);
     return c;
   }
-  let liveLands = 0;
-  const frameWin = () => document.querySelector('#frameBox iframe')?.contentWindow;
-  addEventListener('message', ev => {
-    const m = ev.data; if (!m || typeof m !== 'object' || ev.source !== frameWin()) return;
-    if (m.type === 'gym:landed') { if (m.sandbox || labOn() || window.__party?.on()) return; liveLands++; land(m.apparatus, m.name, m.clean !== false && !m.fall); }
-    else if (m.type === 'gym:result') process(m);
-  });
-  const labOn = () => { try { return !!SH().isLab?.(); } catch (e) { return false; } };
-
-  function process(r) {
-    if (!r || r._daily) return; r._daily = true;
-    if (r.lab || r.sandbox || window.__party?.on()) { liveLands = 0; return; } // party turns don't count
-    if (!liveLands && Array.isArray(r.landed)) for (const l of r.landed) land(r.apparatus, l.name, l.clean !== false);
-    liveLands = 0;
-    daily.onResult(r);
-  }
-
-  /* ---------- daily challenges: ${k} of 3 done (research doc, NoomiClone section) ---------- */
+  // Three distinct goals rotate with the local calendar.
   const NAMES = { floor: 'Floor', vault: 'Vault', pommel: 'Pommel', rings: 'Rings', pbars: 'P‑bars', highbar: 'High bar' };
   const LVL = [
     { k: 'easy', n: 'Easy', land: ['Cartwheel', 'Forward roll', 'Handstand', 'Tuck jump'], combo: 2, stars: 0 },
@@ -81,56 +60,26 @@
     }
     put('daily', D);
   }
-  const resStars = r => r.free ? ((+r.bestCombo || 1) >= 4 ? 3 : (+r.bestCombo || 1) >= 2 ? 2 : 1) : (SH().resStarsN ? SH().resStarsN(r) : 1);
   const daily = {
     onLand(app, name) {
       const D = cur();
       for (const x of D.list) if (!x.done && x.c.k === 'land' && app === x.c.app && key(name) === key(x.c.name)) progress(D, x, x.prog + 1);
     },
     onResult(r) {
+      if (r.lab || r.sandbox) return;
       const D = cur(), app = appOf(r.apparatus);
       for (const x of D.list) {
         if (x.done) continue; const c = x.c;
-        if (c.k === 'stars' && app === c.app && !r.free) progress(D, x, resStars(r) >= c.need ? c.need : x.prog);
+        if (c.k === 'stars' && app === c.app && !r.free) progress(D, x, SH().resStarsN(r) >= c.need ? c.need : x.prog);
         else if (c.k === 'combo' && r.free) progress(D, x, +r.bestCombo || 0);
         else if (c.k === 'any' && app === c.app && !r.free && !r.invalid) progress(D, x, 1);
       }
     },
   };
 
-  /* ---------- home: one pill, opens the three challenges ---------- */
-  const COL = { easy: '#38d39f', medium: '#ffd23f', hard: '#ff5a6a' };
-  function home() {
-    const side = document.querySelector('#home .side'), play = document.getElementById('playBtn'); if (!side || !play) return;
-    let b = document.getElementById('dailyBtn');
-    if (!st('ff', false) && !Object.keys(st('best', {})).length) { b?.remove(); return; } // brand-new player: PLAY only, first flip first
-    if (!b) { b = document.createElement('button'); b.id = 'dailyBtn'; b.className = 'daily'; play.insertAdjacentElement('afterend', b); b.onclick = openSheet; }
-    const D = cur(), k = nDone(D), all = k === 3;
-    const dots = D.list.map(x => `<i class="${x.done ? 'on' : ''}" style="--c:${COL[x.lvl]}"></i>`).join('');
-    b.classList.toggle('done', all);
-    b.innerHTML = `<span class="di">${all ? window.icon('check',23) : window.icon('star',23)}</span><span class="dt"><small>Today's challenges</small>${all ? `All done! ${D.streak > 1 ? `${window.icon('fire',18)} ${D.streak} days in a row` : 'More tomorrow!'}` : `${k} of 3 done`}</span><span class="dd">${dots}</span><span class="dg">${window.icon('play',18)}</span>`;
-    b.setAttribute('aria-label', `Today's challenges: ${k} of 3 done`);
-  }
-  function openSheet() {
-    let sh = document.getElementById('dailySheet');
-    if (!sh) { sh = document.createElement('div'); sh.className = 'sheet'; sh.id = 'dailySheet'; document.body.append(sh); sh.onclick = e => { if (e.target === sh) SH().sheet('dailySheet', false); }; }
-    const D = cur(), esc = SH().esc;
-    sh.innerHTML = `<div class="dbox"><h3>Today's challenges</h3>${D.list.map((x, i) => `<button class="dch ${x.lvl}${x.done ? ' done' : ''}" data-i="${i}" style="--c:${COL[x.lvl]}"><span class="dl">${LVL[i].n}</span><span class="dt">${esc(x.c.txt)}</span><span class="dp">${x.done ? window.icon('check',20) : x.c.need > 1 ? `${x.prog}/${x.c.need}` : window.icon('play',18)}</span></button>`).join('')}
-      ${D.streak > 1 ? `<p class="lbl" style="text-align:center">${window.icon('fire',18)} ${D.streak} days in a row</p>` : ''}<button class="btn" id="dClose">Back</button></div>`;
-    sh.querySelectorAll('.dch').forEach(b => b.onclick = () => go(+b.dataset.i));
-    sh.querySelector('#dClose').onclick = () => SH().sheet('dailySheet', false);
-    SH().sheet('dailySheet');
-  }
-  function go(i) {
-    const x = cur().list[i], S = SH().S; if (x.done) { SH().toast('Already won! Pick another.'); return; }
-    SH().sheet('dailySheet', false);
-    S.app = x.c.app; S.play = x.c.play; if ((x.c.k === 'land' || x.c.k === 'combo') && S.mode === 'real') S.mode = 'fun';
-    SH().saveS(); SH().setRun?.(null); SH().startGame();
-  }
-
   /* ---------- results: a progress line ---------- */
   function res(r) {
-    if (!r) return; process(r);
+    if (!r) return;
     const side = document.getElementById('resSide'); if (!side || r.lab || r.sandbox) return;
     const D = cur(), esc = SH().esc, just = D.list.filter(x => x.just);
     if (just.length) {
@@ -167,7 +116,5 @@
     b.insertAdjacentHTML('beforeend', n >= 3 ? '<span class="cardP g">COLLECTED</span>' : `<span class="cardP">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span>`);
   }
 
-  window.__daily = { ready: true, home, go, openSheet, res, skills, cur, cards, land, process };
-  const boot = () => { if (SH()) { if (document.getElementById('home')?.classList.contains('on')) home(); } else setTimeout(boot, 50); };
-  boot();
+  window.__daily = { res, skills, cur, land, process: daily.onResult };
 })();

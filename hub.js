@@ -9,7 +9,7 @@
     skills:()=>Mastery.open(),builder:()=>location.href='build.html',endless:()=>location.href='build.html#endless',
     first:()=>{sh.setRoute('training');S.app='floor';S.play='free';saveS();sh.firstFlip()},
     trophies:()=>show('trophies'),difficulty,lab:()=>{pick('lab');__lab.open()},party:()=>pick('party'),
-    crazy:()=>pick('crazy'),daily:()=>__daily.openSheet(),cup:()=>start(J.calendar().app,'routine','weekly'),
+    crazy:()=>pick('crazy'),cup:()=>start(J.calendar().app,'routine','weekly'),
     bonus:()=>start(J.calendar().featured,'routine'),next:()=>start(nextEvent(),S.play||'routine',sh.route()==='crazy'?'crazy':'training')};
   const cap=s=>s[0].toUpperCase()+s.slice(1);
   function nextEvent(){const keys=Object.keys(APP);return keys[(keys.indexOf(S.app)+1)%keys.length]}
@@ -52,7 +52,10 @@
     const key=e.target.closest('button[data-hub]')?.dataset.hub;
     if(key && Object.hasOwn(routes,key))routes[key]();
     const i=e.target.closest('[data-goal]')?.dataset.goal;
-    if(i!=null){sh.setRoute('training');__daily.go(Number(i));}
+    if(i!=null){
+      const goal=__daily.cur().list[Number(i)];
+      if(goal && !goal.done)start(goal.c.app,goal.c.play);
+    }
   });
   let outfit='';
   function refresh(){

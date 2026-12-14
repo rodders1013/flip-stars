@@ -1,7 +1,7 @@
 """Run with python tests/progress.py from the game root. Uses temporary browser storage."""
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
+import shutil
 from playwright.sync_api import sync_playwright
 
 class Quiet(SimpleHTTPRequestHandler):
@@ -12,19 +12,23 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 url='http://127.0.0.1:%d/'%server.server_port
 errors=[]
 with sync_playwright() as w:
-    import shutil
     b=w.chromium.launch(executable_path=shutil.which('chromium'),args=['--enable-unsafe-swiftshader'])
     p=b.new_page(viewport={'width':390,'height':844},reduced_motion='reduce',service_workers='block')
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.on('console',lambda m:errors.append(m.text) if 'Shader Error' in m.text else None)
-    # Expose the real result handler in this isolated test response only.
-    test=Path('index.html').read_text().replace('window.__shell={',"""window.fixture=m=>{lastRes=m;bankStars(m);Journey.record(m);show('results',false)};window.__shell={""")
-    p.route(url,lambda route:route.fulfill(content_type='text/html',body=test))
-    p.add_init_script("if(window===top)localStorage.setItem('gymui-ff','true')")
+    # Use the production result handler with a stand-in game frame. The six-event
+    # test exercises the actual renderer separately.
+    p.route("**/floor.html*", lambda route: route.fulfill(content_type="text/html", body="<body></body>"))
     p.goto(url,wait_until='domcontentloaded')
     def result(app,score,**kw):
         r=dict(apparatus=app,modeKey='arcade',final=score,d=.5,e=score-.5,**kw)
-        p.evaluate("m=>{show('pick',false);fixture(m)}",r)
+        p.evaluate("""m => {
+            __shell.show('pick',false);
+            const source = __shell.ensureFrame().contentWindow;
+            dispatchEvent(new MessageEvent('message', {
+                data: {...m, type:'gym:result'}, source, origin:location.origin
+            }));
+        }""", r)
         return p.locator('#resSide').inner_text()
     assert 'sprint' in result('vault',0,invalid='Run stopped')
     assert p.evaluate('starCount()')==0
@@ -39,7 +43,7 @@ with sync_playwright() as w:
         result(a,10)
     assert p.evaluate("starCount()===18 && __designs.unlocked().includes('champion')")
     assert p.locator('#earned').is_visible() and p.locator('#resNext').is_visible()
-    assert p.evaluate('Journey.state.runs===8 && Journey.state.bags.length>=3')
+    assert p.evaluate("Journey.state.runs===8 && Journey.state.bags.filter(b=>b==='champion').length===1")
     p.click('#tourResult')
     assert p.locator('#tourNext').inner_text()=='Wear Champion'
     p.click('#tourNext')
@@ -56,8 +60,21 @@ with sync_playwright() as w:
         assert p.evaluate("""()=>Array.from(document.querySelectorAll('#results .bar button')).every(el=>{
           const b=el.getBoundingClientRect();return b.top>0 && b.bottom<=innerHeight+1 && b.left>=0 && b.right<=innerWidth+1
         })""")
-    p.wait_for_timeout(1200)
+    # Resume a meet across a reload and verify that one win grants one bag.
+    p.click('#resHome')
+    p.click('#careerGo')
+    p.click('#crStart')
+    p.evaluate("Career.onResult({final:20})")
+    p.reload(wait_until='domcontentloaded')
+    p.click('#careerGo')
+    p.click('#crStart')
+    assert p.evaluate('Career.state.run.i===1')
+    p.evaluate("Career.onResult({final:20}); Career.onResult({final:20})")
+    before = p.evaluate('Journey.state.bags.length')
+    p.click('#cpGo')
+    assert p.evaluate('Journey.state.wins[1]===1 && Career.state.comp===1')
+    assert p.evaluate('Journey.state.bags.length') == before + 1
     assert not errors, errors
     b.close()
 server.shutdown()
-print('Passed: tips, stars, replay, modes, unlock, reload, phone and tablet controls')
+print('Passed: tips, stars, career, modes, unlock, reload, phone and tablet controls')

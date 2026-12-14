@@ -180,7 +180,7 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
     if (R.target != null && !R.drag) { R.turnT = Math.min(1, R.turnT + dtr / 0.8); R.yaw = R.turnFrom + (R.target - R.turnFrom) * ease(R.turnT); if (R.turnT >= 1) R.target = null; }
     if (!R.drag) { R.yaw += R.spinV; R.spinV *= 0.92; if (o.anim === 'turn' && Math.abs(R.spinV) < 0.001) R.yaw += 0.004; }
     S.root.rotation.set(0, 0, 0); S.root.position.set(0, 0, 0);
-    let fr = 'full', base = 'victory';
+    let base = 'victory';
     if (o.anim === 'skill') { animSkill(S, o.skill || {}, t); }
     else {
       // idle: breathe, sway, and every few seconds a wave or a flex
@@ -216,7 +216,7 @@ export function createPortraits(THREE, { createGymnastView, poseFK }) {
 
   // ---------- skill demo: a keyframed version of the move, shape picked from its name ----------
   function skillShape(sk) {
-    const n = (sk.name || '').toLowerCase(), app = sk.app || 'floor';
+    const n = (sk.name || '').toLowerCase();
     if (/cross|maltese|planche|l-sit|lever|press|handstand|scale|v-sit|support|hold/.test(n) && !/salto|flip|dismount|back|front/.test(n.replace(/back uprise|press to/, ''))) {
       const hold = /maltese/.test(n) ? 'planche' : /planche/.test(n) ? 'planche' : /cross/.test(n) ? 'cross' : /l-sit|v-sit/.test(n) ? 'lsit' : /scale/.test(n) ? 'scale' : 'handstand';
       return { hold, inv: /handstand|press/.test(n) || hold === 'handstand', hang: hold === 'cross' };

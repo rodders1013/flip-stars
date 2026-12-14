@@ -55,7 +55,7 @@
     tot.dataset.v = txt;
     nb.dataset.show = nb.style.display !== 'none' ? '1' : '0';
     const isNew = nb.dataset.show === '1';
-    const nStars = $$('#resStars path[fill="#ffd23f"]').length;
+    const nStars = $$('#resStars svg[data-earned="true"]').length;
     addReplayButton();
     if (reduce.matches) { finishNow(); play('score.reveal'); if (isNew) play('medal.fanfare'); else play('crowd.applause'); return; }
     celebrating = true; syncMusic();
@@ -74,7 +74,7 @@
     const after = dur + 120 * stars.length + 150;
     celebT.push(setTimeout(() => {
       if (isNew) { nb.style.display = 'inline-block'; nb.classList.add('in'); play('medal.fanfare'); play('crowd.cheer'); confetti(170); }
-      else if (nStars >= 4) { play('crowd.cheer'); confetti(70); }
+      else if (nStars === 3) { play('crowd.cheer'); confetti(70); }
       else play('crowd.applause');
     }, after));
     celebT.push(setTimeout(() => { celebrating = false; $('#results').classList.remove('celebrating'); syncMusic(); }, after + (isNew ? 3200 : 2200)));

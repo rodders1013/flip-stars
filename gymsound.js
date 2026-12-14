@@ -22,15 +22,6 @@
 
   function gainNode(v, dest) { const g = ctx.createGain(); g.gain.value = v; if (dest) g.connect(dest); return g; }
 
-  function makeIR(sec, decay) {
-    const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate);
-    for (let c = 0; c < 2; c++) {
-      const d = b.getChannelData(c);
-      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** decay;
-    }
-    return b;
-  }
-
   function makeIRChunked(sec, decay, done) {
     const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate);
     const ch = [b.getChannelData(0), b.getChannelData(1)], STEP = 12000; let i = 0;

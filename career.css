@@ -1,4 +1,4 @@
-/* Career mode (career thread) */
+/* Career mode */
 .cr-body{display:flex;flex-direction:column;gap:14px}
 .cr-age{background:var(--sun);color:var(--ink)}
 .cr-medals{display:flex;gap:14px;justify-content:center}
@@ -187,7 +187,7 @@
 @media(max-width:460px){.cr-preview{padding:10px 4px}.cr-eventstrip{gap:0}.cr-eventstrip small{font-size:11px}}
 
 .cp-apps:has(> :nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr));max-width:620px;width:100%;align-self:center}
-.cr-rows div.is-rival{background:#d5eeff}
+.cr-rows div.is-rival{background:#d5eeff;color:var(--ink)}
 .cr-rows div.is-rival small{color:#064397;font-weight:650}
 .cr-prize-bag{display:flex;align-items:center;gap:6px;font-size:16px;font-weight:600;color:#124698}
 #career .top,#career .bar{flex:none}

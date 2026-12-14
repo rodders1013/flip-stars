@@ -10,7 +10,7 @@
 // wip: true = not passing every mode yet; installed only with { wip: true }.
 // Values are working values from the FIG MAG Code of Points 2025-2028 element tables as far as we could verify them;
 // floor and vault saltos are valued by judge.js from the result itself (saltos, shape, twists), so a value here is display only.
-export const MOVES_VERSION = '1.11.0';
+export const MOVES_VERSION = '1.11.1';
 
 export const MOVE_POSES = {
   mv_split:   { sh: -2.6, ab: 0.75, el: -0.15, hipL: -1.45, knL: 0, hipR: 0.62, knR: 0, an: 1.2, spine: -0.05 },
@@ -130,6 +130,8 @@ export const MOVES = [
   S('pbHealy', 'pbars', { make: 'pbTurn', base: 'pbHandstand', turn: 1, healy: true, turnT: 1.0, name: 'Healy', fig: 'From handstand swing forward with 1/1 turn on one arm to support', v: 'D', g: 1, min: 'senior', lib: 'healy', named: 'Tim Healy (USA)', how: 'From handstand, swing down forward while spinning all the way round on one arm.' }),
   S('pbDoubleBack', 'pbars', { make: 'pbSalto', base: 'pbBackSalto', saltos: 2, shape: 'tuck', vy: 4.6, more: 0.7, name: 'Double back dismount', fig: 'Double salto backward tucked dismount', v: 'B', g: 4, dis: true, min: 'u14', lib: 'disTuck', how: 'Swing forward high and do two tucked back flips off the side.' }),
   S('pbDoublePike', 'pbars', { make: 'pbSalto', base: 'pbBackSalto', saltos: 2, shape: 'pike', vy: 5.0, more: 0.7, name: 'Double pike dismount', fig: 'Double salto backward piked dismount', v: 'C', g: 4, dis: true, min: 'junior', lib: 'disPike', how: 'Swing forward high and do two piked back flips off the side.' }),
+  S('pbFrontUprise1', 'pbars', { needs: 'apparatus', base: 'pbFrontUprise', name: 'Front uprise', fig: 'Front uprise to support', v: 'A', g: 2, min: 'u12', lib: 'frontUprise', how: 'Drop to your upper arms, swing forward and push back up into support.' }),
+  S('pbBackUprise1', 'pbars', { needs: 'apparatus', base: 'pbBackUprise', name: 'Back uprise', fig: 'Back uprise to support', v: 'A', g: 2, min: 'u12', lib: 'backUprise', how: 'Drop to your upper arms, swing back and push up into support.' }),
   S('pbBackPike', 'pbars', { base: 'pbBackSalto', shape: 'pike', name: 'Back pike dismount', fig: 'Salto backward piked dismount', v: 'A', g: 4, dis: true, min: 'u12', lib: 'pbPikeDis', how: 'Swing forward and flip backward off the bars in a pike.' }),
   S('pbBackLayout', 'pbars', { base: 'pbBackSalto', shape: 'layout', name: 'Back layout dismount', fig: 'Salto backward stretched dismount', v: 'A', g: 4, dis: true, min: 'u14', lib: 'pbLayoutDis', how: 'Swing forward and do a straight back flip off the bars.' }),
   S('pbHandstandLong', 'pbars', { base: 'pbHandstand', hold: 3, name: 'Handstand (3 s)', fig: 'Swing to handstand (3 s)', v: 'A', g: 1, min: 'sw2', lib: 'swingHs', how: 'Swing up to a handstand on the bars and hold it still.' }),
@@ -164,6 +166,8 @@ export const LIB_EXTRA = {
     { id: 'disFullInTuck', name: 'Full-in tuck flyaway', g: 4, v: 'D', dis: true, how: 'A double back tuck with a full twist on the first flip.' },
   ],
   pbars: [
+    { id: 'frontUprise', name: 'Front uprise', g: 2, v: 'A', how: 'Drop to your upper arms, swing forward and push back up into support.' },
+    { id: 'backUprise', name: 'Back uprise', g: 2, v: 'A', how: 'Drop to your upper arms, swing back and push up into support.' },
     { id: 'pbPikeDis', name: 'Back pike dismount', g: 4, v: 'A', dis: true, how: 'Swing forward and flip backward off the bars in a pike.' },
     { id: 'pbLayoutDis', name: 'Back layout dismount', g: 4, v: 'A', dis: true, how: 'Swing forward and do a straight back flip off the bars.' },
   ],
@@ -276,7 +280,7 @@ export const MAKERS = {
   // High bar release (Tkatchev family): giant swings, let go rising in front, fly backward over the bar straddled (def.shape 'straddle' | 'pike'),
   // catch on the far side and swing on down. The flight is ballistic; a light guide keeps the hands on course for the catch.
   barRelease: K => function* barRelease(def, o) {
-    const { as, st, cmd, joints, ARMS, expandPose, swingTick, giantE, barState, kickCue, hangAssist, grab, releaseAll, emit, finish, quality, face, handPos, com, spin, nudge, toLane, fromLane, math: { smooth, clamp, TAU } } = K, dt = K.dt, G = K.G;
+    const { as, st, cmd, joints, ARMS, expandPose, swingTick, giantE, barState, kickCue, hangAssist, grab, releaseAll, emit, finish, quality, face, handPos, com, spin, nudge, toLane, math: { smooth, TAU } } = K, dt = K.dt, G = K.G;
     const bar = K.hangBar, sg = face(); hangAssist(); st.phase = 'giant';
     const relAt = def.relAt ?? 2.05, Tf = def.tf ?? 0.62, Rc = def.rc ?? 0.86, psiC = Math.PI + (def.catchAt ?? 0.8);
     let t = 0, tops = 0, lastX = 0, prevTh = st.theta, b;
@@ -375,7 +379,7 @@ export const MAKERS = {
     st.phase = 'press'; const a0 = pb.th;
     for (t = 0; t < 0.55; t += dt) { supportShape(a0 + (PI - a0) * smooth(t / 0.5)); yield; }
     for (t = 0; t < 0.3; t += dt) { supportShape(PI); yield; }
-    const free = def.hand || 'R', ph0 = as.phiRef, turn = TAU * (def.turn ?? 1), T = def.turnT ?? 1.1, sd = free === 'R' ? 1 : -1;
+    const free = def.hand || 'R', ph0 = as.phiRef, turn = TAU * (def.turn ?? 1), T = def.turnT ?? 1.1;
     st.phase = 'turn'; armsCollide(false); release(free); emit('cue', { what: 'turn', in: 0 });
     let dev = 0;
     for (t = 0; t < T; t += dt) {
@@ -400,7 +404,7 @@ export const MAKERS = {
   },
   // Parallel bars salto dismount off the front swing to the side, any number of saltos (built-in pbDismount does one).
   pbSalto: K => function* pbSalto(def, o) {
-    const { as, st, pb, supportTick, pbCue, releaseAll, launch, flight, land, finish, recover, com, face, planSpin, poseInertia, math: { TAU } } = K, dt = K.dt, G = K.G;
+    const { st, pb, supportTick, pbCue, releaseAll, launch, flight, land, finish, recover, com, face, planSpin, poseInertia, math: { TAU } } = K, dt = K.dt, G = K.G;
     const d = face(), side = o.side ?? 1, shape = o.shape || def.shape || 'tuck', n = def.saltos || 2; let t = 0;
     st.phase = 'swing';
     while (t < 9) { const sw = supportTick(def.amp ?? 1.6); pbCue(sw); t += dt; if (pb.A > (def.amp ?? 1.6) - 0.1 && sw.cs < 0 && pb.th < -0.25) break; yield; }
@@ -443,8 +447,8 @@ export const MAKERS = {
   },
   // Aerial cartwheel: a cartwheel with no hands. Turn sideways in the step, kick the legs over in a straddle, land on one foot then the other.
   aerial: K => function* aerial(def, o, ctx) {
-    const { as, st, touch, setPose, wait, ground, launch, flight, land, finish, recover, face, upright, poseInertia, math: { smooth, TAU } } = K, dt = K.dt;
-    const d = face(), th0 = upright(st.theta), ph0 = as.phiRef;
+    const { as, st, setPose, wait, ground, launch, flight, land, finish, recover, face, poseInertia, math: { smooth, TAU } } = K, dt = K.dt;
+    const d = face(), ph0 = as.phiRef;
     st.phase = 'set'; ground(1.6); setPose('lunge', { blend: 0.25 });
     const Tt = ctx.entry === 'hurdle' ? 0.2 : 0.36;
     for (let t = 0; t < Tt; t += dt) { as.phiRef = ph0 + Math.PI / 2 * smooth(t / Tt); yield; } // turn sideways in the lunge

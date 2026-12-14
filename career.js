@@ -1,6 +1,4 @@
-/* Career mode (career thread): U8 to Olympic gold.
-   Loaded after the shell script in game/index.html. Uses window.__shell (exposed by the shell).
-   State lives in localStorage "gymui-career" via the shell's store helper. */
+/* Career progression from Under 8 to Champions League. */
 (() => {
 const SH = window.__shell;
 if (!SH) return;
@@ -68,7 +66,7 @@ const EURO = WORLD.filter(w => !['JPN', 'CHN', 'BRA', 'USA', 'KOR', 'CAN', 'AUS'
 
 
 /* ---------- state ---------- */
-const blank = () => ({ v: 1, mode: S.mode === 'real' ? 'real' : 'fun', season: 0, comp: 0, tries: 0, run: null, medals: { g: 0, s: 0, b: 0 }, log: [], won: false, seenNews: -1, landed: {}, stars: {}, crazy: 0 });
+const blank = () => ({ v: 1, mode: S.mode === 'real' ? 'real' : 'fun', season: 0, comp: 0, tries: 0, run: null, medals: { g: 0, s: 0, b: 0 }, log: [], won: false, landed: {}, stars: {}, crazy: 0 });
 let C = store.get('career', null);
 const save = () => store.set('career', C);
 const season = () => SEASONS[C.season];
@@ -86,9 +84,9 @@ function makeField() {
   const r = rng(compNo() * 7919 + C.tries * 104729 + 17);
   const pick = (arr) => arr.splice(Math.floor(r() * arr.length), 1)[0];
   let names;
-  if (tier === 'club') { const p = UK.filter(n => n !== RIVAL).slice(); names = Array.from({ length: FIELD - 1 }, () => [pick(p), 'Club']); }
-  else if (tier === 'region') { const p = UK.filter(n => n !== RIVAL).slice(), t = TOWNS.slice(); names = Array.from({ length: FIELD - 1 }, () => [pick(p), pick(t)]); }
-  else if (tier === 'nat' || tier === 'final') { const p = UK.filter(n => n !== RIVAL).slice(), t = UKX.slice(); names = Array.from({ length: FIELD - 1 }, () => [pick(p), pick(t)]); }
+  if (tier === 'club') { const p = UK.filter(n => n !== RIVAL); names = Array.from({ length: FIELD - 1 }, () => [pick(p), 'Club']); }
+  else if (tier === 'region') { const p = UK.filter(n => n !== RIVAL), t = TOWNS.slice(); names = Array.from({ length: FIELD - 1 }, () => [pick(p), pick(t)]); }
+  else if (tier === 'nat' || tier === 'final') { const p = UK.filter(n => n !== RIVAL), t = UKX.slice(); names = Array.from({ length: FIELD - 1 }, () => [pick(p), pick(t)]); }
   else { const p = (tier === 'intl' ? EURO : WORLD).filter(w=>w[0]!==RIVAL); names = Array.from({ length: FIELD - 1 }, () => pick(p)); }
   names.splice(Math.floor(r() * 3), 0, [RIVAL, tier === 'club' ? 'Club' : tier === 'region' || tier === 'nat' || tier === 'final' ? 'Your club' : WORLD.find(w=>w[0]===RIVAL)?.[1] || 'GBR']);
   // strength: the winner reaches lead x par; the field spreads below; kinder after each failed try
@@ -115,7 +113,7 @@ function table(run, all) {
   const sum = (sc) => done.reduce((t, a) => t + (sc[a] || 0), 0);
   const rows = run.field.map(f => ({ n: f.n, from: f.from, rival: f.rival, t: sum(f.scores) }));
   rows.push({ n: S.name || 'You', from: 'You', me: true, t: sum(run.mine) });
-  rows.sort((a, b) => b.t - a.t || (a.me ? -1 : 1));
+  rows.sort((a, b) => b.t - a.t || (a.me ? -1 : b.me ? 1 : 0));
   return rows;
 }
 const place = (rows) => rows.findIndex(r => r.me) + 1;
@@ -139,10 +137,10 @@ scr('comp', 'Competition', `<div class="top">${backBtn}<h2 id="cpTitle">Competit
 scr('podium', 'Competition result', `<div class="top"><h2 id="pdTitle">Finished!</h2></div>
   <div class="body cr-body pd-body" id="pdBody"></div>
   <div class="bar" id="pdBar"></div>`);
-// standings sheet and birthday sheet
+// standings sheet and season news
 const sh = (id, inner) => { const d = document.createElement('div'); d.className = 'sheet'; d.id = id; d.innerHTML = `<div>${inner}</div>`; document.body.append(d); d.addEventListener('click', e => { if (e.target === d) sheet(id, false); }); };
 sh('crTable', `<h3 id="tbTitle">Scores</h3><div class="cr-rows" id="tbRows"></div><button class="go" data-close-cr>OK</button>`);
-sh('crNews', `<div class="cr-news-top"><span class="cr-cake" aria-hidden="true"></span><h3 id="nwTitle">Happy birthday!</h3></div><div id="nwBody" class="cr-news"></div><button class="go" id="nwGo">Let's go!</button>`);
+sh('crNews', `<div class="cr-news-top"><span class="cr-cake" aria-hidden="true"></span><h3 id="nwTitle">Level up!</h3></div><div id="nwBody" class="cr-news"></div><button class="go" id="nwGo">Let's go!</button>`);
 $$('[data-close-cr]').forEach(b => b.onclick = () => b.closest('.sheet').classList.remove('on'));
 $$('#career .back,#comp .back').forEach(b => b.onclick = () => { SH.setHist([]); show(b.closest('#comp') ? 'career' : 'home', false); });
 
@@ -193,7 +191,7 @@ function drawCareer() {
   const preview = selected !== stage.id;
   const lockedStage = selected > stage.id;
   const nextMeet = meets[preview ? view.start : n];
-  const cap = stage.id === 12 ? 'Defend your league title' : STAGES[stage.id].name;
+  const cap = STAGES[stage.id]?.name;
   const targetText = lockedStage ? 'Finish Stage '+(view.id-1)+' to unlock' : preview ? 'Choose a rematch' :
     done ? 'League champion' : nextMeet.tier === 'olympic' || nextMeet.tier === 'league' ? 'Win gold' :
     nextMeet.comp === SEASONS[nextMeet.season].comps.length-1 ? 'Finish the season' : 'Place in the top four';
@@ -203,7 +201,7 @@ function drawCareer() {
   $('#crStart').textContent = preview ? 'My stage' : C?.run ? 'Resume' : done ? 'Defend title' : !C ? 'Start' : C.tries ? 'Try again' : 'Compete';
   $('#crGoalsBtn').hidden = !C;
   if (C) drawGoalsBtn();
-  const route = STAGES.map((s,i) => {
+  const route = STAGES.map(s => {
     const locked = s.id > stage.id, clear = s.id < stage.id || done;
     const cls = locked ? 'locked' : clear ? 'clear' : 'active';
     return `<button type="button" class="cr-node ${cls}" data-stage="${s.id}" aria-label="Stage ${s.id} · ${esc(s.name)}" aria-pressed="${s.id===selected}" ${locked||clear?'':'aria-current="step"'}>
@@ -227,7 +225,7 @@ function drawCareer() {
     <div class="cr-preview">
       <div class="cr-eventstrip">${nextMeet.apps.map(a=>`<span>${appSvg(a)}<small>${esc(APP[a].n)}</small></span>`).join('')}</div>
       <b>${targetText}</b>
-      ${preview || done || stage.id===12 ? '' : `<small>Up next · ${esc(cap)}</small>`}
+      ${preview || !cap ? '' : `<small>Up next · ${esc(cap)}</small>`}
     </div>
     ${C?.backTo && !preview ? '<button class="btn" id="crStopReplay">Leave rematch</button>':''}
     ${medalRow()}</section>`;
@@ -256,15 +254,15 @@ function playMeet(k) {
   if (!C) C = blank();
   if (k > current() || (k !== current() && C.run)) return;
   if (k < current()) {
-    C.backTo = {season:C.season,comp:C.comp,tries:C.tries,won:C.won,seenNews:C.seenNews};
-    Object.assign(C,{season:meets[k].season,comp:meets[k].comp,tries:0,won:false,seenNews:meets[k].season});
+    C.backTo = {season:C.season,comp:C.comp,tries:C.tries,won:C.won};
+    Object.assign(C,{season:meets[k].season,comp:meets[k].comp,tries:0,won:false});
   }
   if (!C.run) startComp();
   selected = null;
   show('comp');
 }
 function drawGoalsBtn() {
-  const b = $('#crGoalsBtn'); b.style.display = '';
+  const b = $('#crGoalsBtn');
   checkStars(true);
   const si = C.season, n = goalCount(si);
   b.innerHTML = `${ico('star',18)} Goals ${n}/4`;
@@ -286,14 +284,14 @@ $('#crStart').onclick = () => {
 };
 
 /* season start news */
-function news(first) {
+function news() {
   const sd = season();
-  $('#nwTitle').textContent = first ? 'Your first meet awaits!' : C.season === 8 ? 'Champions League!' : C.season === 7 ? 'Olympic year!' : 'Level up!';
+  $('#nwTitle').textContent = C.season === 7 ? 'Olympic year!' : 'Level up!';
   $('.cr-cake').innerHTML = ico('medal',46);
   $('#nwBody').innerHTML = `<div class="cr-newage"><span class="chip">${esc(sd.n)}</span></div><ul>${sd.news.map(t => `<li>${esc(t)}</li>`).join('')}</ul><div class="cr-newsk"><b>New skills to learn:</b> ${GOALS[C.season].skills.map(k => esc(k.n)).join(' and ')}</div>`;
   sheet('crNews');
 }
-$('#nwGo').onclick = () => { C.seenNews = C.season; save(); sheet('crNews', false); drawCareer(); };
+$('#nwGo').onclick = () => { sheet('crNews', false); };
 
 /* competition screen */
 function drawComp() {
@@ -421,16 +419,20 @@ const GOALS = [
   { skills: [SKILL('Tkatchev', 'highbar', /tkatchev/i), SKILL('Front lever', 'rings', /front lever/i)], bonus: ['crazy', CRAZY_T[2]] },
   { skills: [SKILL('Iron cross', 'rings', /cross/i), SKILL('Tsukahara layout', 'vault', /tsukahara (layout|full)/i)], bonus: ['endless', 500] },
   { skills: [SKILL('5 flairs on the horse', 'pommel', /5 flairs/i), SKILL('Tsukahara full', 'vault', /tsukahara full/i)], bonus: ['crazy', CRAZY_T[3]] },
-  { skills: [SKILL('Full twist', 'floor', /full twist/i), SKILL('Iron cross', 'rings', /iron cross/i)], bonus: ['endless', 600] },
+  { skills: [SKILL('Full twist', 'floor', /^(full twist|back full)$/i), SKILL('Iron cross', 'rings', /iron cross/i)], bonus: ['endless', 600] },
 ];
 const endlessBest = () => { try { return +localStorage.getItem('fs-endless-best') || 0; } catch (e) { return 0; } };
 const crazyBest = () => { let b = (C && C.crazy) || 0; const B = store.get('best', {}); for (const a in B) b = Math.max(b, +B[a]?.crazy || 0); return b; };
-const landedOk = (re) => C && Object.keys(C.landed || {}).some(n => re.test(n));
+// Legacy saves used bare move names. New records distinguish shared moves like L-sits.
+const landedOk = ({app,re}) => Object.keys(C.landed || {}).some(k => {
+  const i = k.indexOf('|');
+  return i < 0 ? re.test(k) : k.slice(0,i) === app && re.test(k.slice(i+1));
+});
 function goals(si = C.season) {
   const g = GOALS[si], sd = SEASONS[si];
-  const med = C.log.find(l => l.s === si && l.p <= 3);
-  const list = [{ k: 'medal', n: `Win a medal in ${sd.n}`, done: !!med, med: med && med.p }];
-  for (const sk of g.skills) list.push({ k: 'skill', n: `Land a ${sk.n}`, app: sk.app, done: landedOk(sk.re), sk });
+  const med = C.log.some(l => l.s === si && l.p <= 3);
+  const list = [{ k: 'medal', n: `Win a medal in ${sd.n}`, done: med }];
+  for (const sk of g.skills) list.push({ k: 'skill', n: `Land ${sk.n}`, app: sk.app, done: landedOk(sk), sk });
   const [kind, v] = g.bonus;
   if (kind === 'endless') { const b = endlessBest(); list.push({ k: 'endless', n: `Run ${v} m in Endless`, done: b >= v, prog: `Best ${Math.floor(b)} m` }); }
   else { const b = crazyBest(); list.push({ k: 'crazy', n: `Score ${v} in Crazy mode`, done: b >= v, prog: b ? `Best ${b.toFixed(1)}` : '' }); }
@@ -478,10 +480,12 @@ addEventListener('message', ev => {
   const m = ev.data; if (!C || !m || typeof m !== 'object' || ev.origin !== location.origin) return;
   if (m.sandbox || window.__party?.on?.() || SH.isLab?.()) return;
   if (m.type === 'gym:landed' && m.clean && m.name) {
-    const k = String(m.name).toLowerCase();
+    const name = String(m.name).toLowerCase();
+    const app = m.apparatus === 'hbar' ? 'highbar' : m.apparatus;
+    const k = app + '|' + name;
     if (!(C.landed ||= {})[k]) {
       C.landed[k] = 1; save();
-      const g = goals().find(x => x.k === 'skill' && x.sk.re.test(k));
+      const g = goals().find(x => x.k === 'skill' && x.app === app && x.sk.re.test(name));
       if (g) toast(`Goal done: ${g.sk.n}!`);
     }
   } else if (m.type === 'gym:result' && m.modeKey === 'crazy') {

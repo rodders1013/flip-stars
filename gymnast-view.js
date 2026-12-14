@@ -181,7 +181,6 @@ void main() {`)
   function buildLegs() {
     const rHip = 0.094, rKnee = 0.062, rAnk = 0.039;
     for (const sd of ['L', 'R']) {
-      const sx = sd === 'L' ? 1 : -1;
       // thigh: hip joint 0.19 above the centre, knee 0.21 below. Quads bulge at the front, a little to the inside.
       const th = [];
       piece(th, limb([[0.19, rHip], [0.12, 0.097], [0.03, 0.091], [-0.08, 0.08], [-0.16, 0.068], [-0.21, rKnee]], 22), 'skin', [0, 0, 0], [0, 0, 0], [1, 1, 1.04]);
@@ -522,7 +521,6 @@ void main() {`)
     if (fx.sweat.visible) { const b = (now / 400) % 1; fx.sweat.position.set(hp.x + 0.13, hp.y + 0.1 - b * 0.06, hp.z + 0.04); fx.sweat.material.opacity = 1 - b * 0.6; }
     fx.bang.visible = !rag && w > 0.75; if (fx.bang.visible) { fx.bang.position.set(hp.x, hp.y + 0.33, hp.z); fx.bang.scale.setScalar(0.2 * (1 + 0.15 * Math.sin(now / 60))); }
   }
-  function fxFall() { fx.wasRag = false; const st = gymnast.st; const keep = st && st.ragdoll; if (st) st.ragdoll = true; fxStep(); if (st) st.ragdoll = keep; }
 
   // ---------------- API ----------------
   function update() {
