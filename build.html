@@ -209,7 +209,7 @@ let SH = {}; try { SH = JSON.parse(localStorage.getItem('gymui-s')) || {}; } cat
 if (SH.lefty) document.documentElement.classList.add('lefty'); // left-handed: the top bar buttons swap sides
 const hex = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? parseInt(c.slice(1), 16) : undefined;
 const DRESS = Object.fromEntries(Object.entries({ top: hex(SH.top), shorts: hex(SH.pants), skin: hex(SH.skin), hair: hex(SH.hair) }).filter(([, v]) => v !== undefined));
-const GMODE = { fun: 'arcade', real: 'realistic', crazy: 'crazy' }[SH.mode] || 'arcade';
+const GMODE = SH.freeReal ? 'realistic' : 'arcade';
 const IN_GAME = /build\.html$/.test(location.pathname);
 try { await RAPIER.init(); } catch (e) { $('lmsg').textContent = 'The physics engine could not start on this browser: ' + e.message; throw e; }
 
@@ -469,6 +469,16 @@ function buildWorld() {
   try { installApparatus(gym); } catch (e) { console.warn('apparatus', e); }
   try { installMoves(gym, POSES); } catch (e) { console.warn('moves', e); }
   addEndlessSkills(gym);
+  // A little more lift for selectable jumps. Keep their range, and leave
+  // the measured platform leaps and apparatus approaches alone.
+  const lift=Math.sqrt(1.18);
+  for (const skill of Object.values(gym.SKILLS)) {
+    if (GMODE==='realistic' || skill.run!==gym.SKILLS.frontTuck.run || !skill.vy || skill.id.startsWith('leap')) continue;
+    skill.vyR=(skill.vyR ?? skill.vy+(skill.saltos ? .6 : .3))*lift;
+    skill.vy*=lift;
+    if (skill.vz) skill.vz/=lift;
+    if (skill.vzR) skill.vzR/=lift;
+  }
   gym.kit.opts.autoLink = !course.endless; // Endless: never turn round or round-off by himself, always straight on
   if (view) {
     view.bind(gym);
@@ -477,7 +487,7 @@ function buildWorld() {
     scene.add(view.group);
     view.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
   }
-  Object.assign(P, { practice:new FlipRush(), q: null, cur: null, station: null, chain: 0, flips: 0, idleOnApp: 0, got: new Set(), t0: 0, done: false, tramp: null });
+  Object.assign(P, { speed:1,airAge:0,decided:false,armed:null,zLand:null,practice:new FlipRush(), q: null, cur: null, station: null, chain: 0, flips: 0, idleOnApp: 0, got: new Set(), t0: 0, done: false, tramp: null });
 }
 
 // ====================================================================================
@@ -619,6 +629,9 @@ const trampNear = z => course.pieces.find(p => p.t === 'tramp' && z > p.c - 0.35
 
 // events from the gymnast
 function handle(ev) {
+  if (ev.type==='morph' || ev.type==='shape') P.decided=true;
+  if (ev.type==='fall' || ev.type==='skipped') { P.armed=null; P.q=null; P.pendingGo=false; }
+
   if (course.endless && E.timed) E.credit.event(ev);
   if (rush()) {
     if (ev.type==='skillStart' || ev.type==='skipped') E.chosen.clear();
@@ -630,7 +643,7 @@ function handle(ev) {
   }
   if (ev.type==='fall' && course.endless) E.run.fall();
   if (ev.type === 'skillStart') {
-    E.shape=null; E.open=false;
+    P.airAge=0; P.decided=false; E.shape=null; E.open=false;
     if (ev.id === 'leapS') { // aim the standing hop: forward speed so the feet come down on the target column
       const K = gym.SKILLS.leapS, z = comZ(), to = P.hopTo ?? z + 1.6, h = surf(to) - surf(z), vy = K.vy, T = (vy + Math.sqrt(Math.max(0.1, vy * vy - 2 * 9.81 * h))) / 9.81;
       K.vz = Math.max(0.4, Math.min(3.2, (to - z) / T)); P.hopTo = null;
@@ -639,7 +652,14 @@ function handle(ev) {
     P.cur = ev.id; if (P.q?.[0] === ev.id) P.q.shift();
     if (ev.id === 'run' && P.pendingGo && course.endless) { P.pendingGo = false; CONT = runOpts; go(false); CONT = null; } // the run out of a landing becomes the run-up to the next thing
     if (ev.id !== 'run' && !/Swing$/.test(ev.id)) { P.chain++; say(ev.name); combo(); }
-    if (!rush() && /Mount$/.test(ev.id) && P.station) P.station.phase = 'hang';
+    if (!rush() && /Mount$/.test(ev.id) && P.station) {
+      P.station.phase = 'hang';
+      if (!course.endless && P.station.armedTrick) {
+        const id=P.station.armedTrick;
+        P.station.armedTrick=null;
+        builderHang(id);
+      }
+    }
     if (/Mount$/.test(ev.id) && course.endless && P.station && /Giant|Swing/.test(P.armed || '')) { P.station.armedTrick = P.armed; P.armed = null; }
   } else if (ev.type === 'morph') { if (course.endless) gzFlash(window.icon('star',28), 'MORE!');
   } else if (ev.type === 'result') {
@@ -970,13 +990,63 @@ function rushHUD() {
   RushUI.update({visible:true, mode:controlMode(), timed:!!E.timed, flow:E.run.flow, combo:TR.combo,
     mult:mult(), metres:Math.floor(E.timed ? E.earnedMetres : E.dist)});
 }
+function queuedMove() {
+  if (!playing || P.done || gym.st.ragdoll) return '';
+  if (rush() && stations.active()) return stations.queued();
+  if (!course.endless && P.station?.phase==='vault' && !P.station.picked) return '';
+  const id = P.station?.armedTrick || P.armed || gym.kit.queue.find(item=>item.id && item.id!=='run')?.id;
+  if (!id || /^(run|leapS?|pbRunOn|mrPass)$|Mount$/.test(id)) return '';
+  if (course.endless) {
+    const selected=E.timed ? E.credit.pending?.ids[0]===id.replace(/^e_/,'') : E.planned?.[0]===id;
+    if (!selected) return '';
+  }
+  return NAME(id);
+}
+// Move only the simulation clock. The run timer, Flow and scoring windows
+// keep ticking while the player looks at the next choice.
+function courseSpeed(dt) {
+  if (GMODE==='realistic' || gym.st.ragdoll) return P.speed=1;
+  const air=inFlight(), station=P.station;
+  const approach=station && ['approach','vault'].includes(station.phase) && gym.st.phase!=='air' &&
+    (!station.p || station.p.c-comZ()<5);
+  // At a new station, ease into the first swing. Subsequent moves play
+  // at full speed when the player has already linked a trick.
+  const choosing = station && !station.exiting && !station.leaving &&
+    /^(hb|rg)(Flow)?Mount$|^pbRunOn$|^phCircles$/.test(P.cur) && station.phase!=='dismount';
+  let target=1;
+  if (air || approach || choosing) {
+    const ready=queuedMove() || E.shape || EIN.held || free.held || P.decided;
+    const flowing=course.endless ? TR.combo>=3 : P.chain>=3;
+    if (air || choosing) P.airAge+=dt;
+    // Give a player who hasn't picked yet a short window around the apex.
+    // Don't repeatedly slow a chain of linked skills or the final landing.
+    const waiting=air ? P.airAge>.12 && P.airAge<1.05 && com().v[1]>-2.6 : !choosing || P.airAge<.55;
+    target=flowing || ready ? 1 : waiting ? .6 : .85;
+  }
+  P.speed+=(target-P.speed)*(1-Math.exp(-dt*12));
+  return P.speed;
+}
+function queueLanding(id,label) {
+  // Never replace a mount, bed, obstacle approach or run-out with a floor move.
+  const z=P.zLand??comZ();
+  if (P.station || P.pendingGo || trampNear(z) || nextStop(z).at-z<3.4) return gzFlash('','Land first');
+  const key=course.endless && gym.SKILLS['e_'+id] ? 'e_'+id : id;
+  if (rush()) E.planned=[key];
+  else if (course.endless) E.credit.plan(id,'floor',gym.events);
+  queue({id:key,opts:{input:INP()}});
+  gzFlash('','Next · '+label);
+}
 function padHint() {
   if (!canPlay()) return '';
   if (gym.st.ragdoll) return 'Getting up';
   const station=rush() && stations.status();
   if (station) return Math.round(station.power*100)+'% · '+station.hint;
-  if (inFlight()) return 'Open on the way down';
-  if (!course.endless) return P.station?.phase==='hang'?'Fly off to land':'Run to the next obstacle';
+  if (inFlight()) return queuedMove() || com().v[1]<0 ? 'Open to land' : 'Tumble next · ↑ + Tumble to pike';
+  if (!course.endless) {
+    if (P.station?.phase==='vault') return 'Pick your vault';
+    if (P.station?.phase==='approach') return 'Choose your first move';
+    return P.station?.phase==='hang'?'Fly off to land':'Run to the next obstacle';
+  }
   if (E.timed && trickCtx()==='busy') return 'Get ready to land';
   if (E.timed) return E.run.active?'Keep the combo going':'Land tricks to earn metres';
   if (E.dist<5) return 'Add a direction for more moves';
@@ -985,40 +1055,55 @@ function padHint() {
   const ahead = course.pieces.find(p=>p.c > E.dist + 1);
   return ahead ? moveNames[ahead.t]+' · '+Math.ceil(ahead.c-E.dist)+' m' : E.challenge.label;
 }
+function builderHang(id) {
+  if (P.station.phase==='approach') { P.station.armedTrick=id; return; }
+  P.station.idle=0;
+  if (/Flyaway|DoubleBack/.test(id)) return appAct('flip',{id});
+  queue({id,opts:{swings:1,n:1}});
+}
 // The same action table drives button captions and input, including the
 // landing window, where the button meanings change in mid-flight.
 function padMoves(dir='') {
   const up=dir==='up', left=dir==='left', down=dir==='down';
   const station=rush() && stations.status(dir);
   if (station) return station.labels.map((label,index)=>[label,()=>stations.act('button',{index,dir,power:dir?1:0})]);
-  if (inFlight()) return [
-    ['Tuck',()=>airAction(0)],
-    ['Pike',()=>{ gym.shape('pike'); E.shape='pike'; E.open=false; }],
-    [left||dir==='right'?'Twist':down?'Next flip':'Flip',()=>{
-      if (left || dir==='right') return airAction(1);
-      if (down) {
-        if (P.station) return gzFlash('','Land first');
-        const id=course.endless?'e_frontTuck':'frontTuck';
-        if (rush()) E.planned=[id];
-        else if (course.endless) E.credit.plan('frontTuck','floor',gym.events);
-        queue({id,opts:{input:INP()}});
-        return gzFlash('','Front flip next');
-      }
-      if (!gym.interrupt(/back/i.test(P.cur)?'backTuck':'frontTuck')) gzFlash('','Flip earlier');
-    }],
-    ['Open',()=>airAction(2)]
-  ];
+  if (inFlight()) {
+    const twist=left||dir==='right';
+    if (down) return [
+      ['Next jump',()=>queueLanding('tuckJump','Jump')],
+      ['Next spring',()=>queueLanding('frontHandspring','Tumble')],
+      ['Next flip',()=>queueLanding('frontTuck','Flip')],
+      ['Open',()=>airAction(2)]
+    ];
+    return [
+      ['Tuck',()=>airAction(0)],
+      up ? ['Pike',()=>{ gym.shape('pike'); E.shape='pike'; E.open=false; }]
+        : ['Tumble',()=>queueLanding('frontHandspring','Tumble')],
+      [twist?'Twist':'Flip',()=>{
+        if (twist) return airAction(1);
+        if (!gym.interrupt(/back/i.test(P.cur)?'backTuck':'frontTuck')) queueLanding('frontTuck','Flip');
+      }],
+      ['Open',()=>airAction(2)]
+    ];
+  }
   if (!course.endless) {
     const phase=P.station?.phase;
-    if (phase==='hang') {
+    if (phase==='hang' || phase==='approach') {
       const bar=P.station.p.t==='bar';
-      const swing=id=>{ P.station.idle=0; queue({id,opts:{swings:1,n:1}}); };
-      return [['Swing',()=>swing(bar?'hbSwing':'rgSwing')],
-        [bar?'Giant':'Invert',()=>swing(bar?'hbGiant':'rgInverted')],
-        [up&&bar?'Double off':'Fly off',()=>act('flip',{loops:up?2:1})]];
+      return [['Swing',()=>builderHang(bar?'hbSwing':'rgSwing')],
+        [bar?'Giant':'Invert',()=>builderHang(bar?'hbGiant':'rgInverted')],
+        [up&&bar?'Double off':'Fly off',()=>builderHang(bar?(up?'hbDoubleBack':'hbFlyaway'):'rgFlyaway')]];
     }
-    if (phase==='vault') return [null,null,['Vault flip',()=>act('flip')]];
-    if (phase==='approach'||phase==='finish') return [];
+    if (phase==='vault') {
+      const vault=gym.kit.queue.find(item=>item.id.startsWith('vault'));
+      if (!vault) return [];
+      const pick=(label,id)=>[label,()=>{
+        vault.id=id; P.station.picked=true; P.q=gym.kit.queue.map(item=>item.id);
+        gzFlash('',label);
+      }];
+      return [pick('Spring','vaultHandspring'),pick('Pike','vaultPike'),pick('Flip','vaultFrontTuck')];
+    }
+    if (phase==='finish') return [];
     if (phase) return [['Run on',()=>act('go')]];
     return [
       up?['Jump',()=>act('jump')]:down?['Tuck jump',()=>act('tap')]:['Run',()=>act('go')],
@@ -1055,7 +1140,7 @@ function airAction(index) {
     if (E.shape==='tuck' && gym.interrupt(P.cur)) return;
     gym.shape('tuck'); E.shape='tuck'; E.open=false;
   } else if (index===1) {
-    if (!gym.interrupt('frontFull')) return gzFlash('','Twist earlier');
+    if (!gym.interrupt('frontFull')) return queueLanding('frontFull','Twist');
   } else { E.shape='layout'; E.open=true; gym.shape('layout'); }
   gzFlash('',airLabels[index]);
 }
@@ -1445,7 +1530,15 @@ function doTrick(t) {
   if (ids.some(i => !gym.SKILLS[i])) return;
   if (rush()) E.planned = ids.slice();
   const items = ids.map(i => ({ id: i, opts: { input: EIN.input } }));
-  if (gym.interrupt(items[0])) { if (items.length > 1) gym.perform(items.slice(1)); P.q = ids.slice(1); return; }
+  const morphing=inFlight();
+  if (gym.interrupt(items[0])) {
+    // A mid-air upgrade belongs to this landing. Only future takeoffs
+    // may earn credit as new moves.
+    if (morphing && rush()) E.planned.shift();
+    if (items.length > 1) gym.perform(items.slice(1));
+    P.q = ids.slice(1);
+    return;
+  }
   queue(...items);
 }
 // swipe & spin: same gestures as Free Play, tricks climb a ladder while the combo lasts
@@ -1817,8 +1910,7 @@ function frame(now) {
   }
   if (playing && !P.done) syncMode();
   if (playing) gestureTick();
-  const choosing = P.station?.phase === 'approach' || P.station?.phase === 'vault';
-  const scale = !rush() || P.done ? 1 : choosing || gym.canMorph ? .78 : 1;
+  const scale=playing && !P.done ? courseSpeed(dt) : 1;
   acc += dt * scale; let n = 0;
   while (acc >= DT && n < 6) {
     if (playing && !P.done) { groundTick(); if (rush()) stations.tick(DT); else trampTick(); }
@@ -1831,7 +1923,7 @@ function frame(now) {
     if (!rush()) stationTick(dt);
     starsTick();
     if (course.endless) {
-      endlessTick(dt*scale);
+      endlessTick(dt);
       if (!P.done) rushHUD();
     }
     if (!P.done) balloonTick(dt*scale);
@@ -1888,7 +1980,7 @@ GamePadUI.mount({
     const moves=padMoves(dir);
     return [0,1,2].map(i=>moves[i]?.[0]||'').concat(moves[3]?.[0] || 'Hold');
   },
-  hint:padHint, action:padAction, reset:resetInput
+  hint:padHint, queued:queuedMove, slow:()=>P.speed<.75, action:padAction, reset:resetInput
 });
 requestAnimationFrame(frame);
 window.__cam = { camera, V: THREE.Vector3 }; window.__build = { TR, stations, padAction, doTrick, trickCtx, E, encodeCourse, decodeCourse, startEndless,  get gym() { return gym; }, get P() { return P; }, act, enterPlay, enterBuild, get course() { return course; }, nextStop, surf };

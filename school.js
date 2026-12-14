@@ -10,6 +10,7 @@
   };
   const lines = [
     ['jump-line','First link',['jump','splitJump']],
+    ['air-link','Jump to flip',['backTuck','roundoff']],
     ['star-line','Jump trio',['tuckJump','starJump','straddleJump']],
     ['front-line','Going forward',['frontHandspring','frontTuck']],
     ['back-line','Classic tumble',['roundoff','backHandspring','backTuck']],
@@ -63,8 +64,8 @@
     return `<div class="sc-tabs" role="group" aria-label="Apparatus">${tabs}</div><div class="sc-moves">${moves}</div>`;
   }
   function combos(){
-    return lines.map(([,title,moves],i)=>tile(`data-combo="${i}"`,`<b>${i+1}</b>`,title,
-      moves.map(id=>window.Signatures.command(id).name).join(' · '))).join('');
+    return lines.map(([id,title,moves],i)=>tile(`data-combo="${i}"`,`<b>${i+1}</b>`,title,
+      id==='air-link'?'Jump · Flip in the air · Tumble':moves.map(id=>window.Signatures.command(id).name).join(' · '))).join('');
   }
   function techniques(){
     return Object.entries(drills).map(([event,[,title]])=>tile(`data-drill="${event}"`,shell().appSvg(event),title,shell().APP[event].n)).join('');

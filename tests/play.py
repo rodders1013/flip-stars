@@ -1,4 +1,4 @@
-"""Play all six routines and Free Play, or pass specific keys such as vault or free."""
+"""Play all six routines, Free Play and airtime training, or pass vault, free or air."""
 import math
 import os
 from pathlib import Path
@@ -125,6 +125,35 @@ def free_play():
     print('RESULT Free play', result['points'], 'points')
 
 
+def air_lesson():
+    p.goto(base, wait_until='domcontentloaded')
+    p.click('#playBtn')
+    p.click('[data-school=combo]')
+    p.get_by_role('button', name='Jump to flip', exact=False).click()
+    p.wait_for_selector('#play.ready')
+    frame = p.frame_locator('#frameBox iframe')
+    def tap(i):
+        frame.locator(f'#gymPad [data-pad="{i}"]').click()
+    def cue(text):
+        frame.locator('#lessonInfo').filter(has_text=text).wait_for()
+    cue('Tap Jump')
+    tap(0)
+    cue('Take your time')
+    # Wait well beyond a normal flight to test the indefinite decision point.
+    p.wait_for_timeout(3500)
+    cue('Take your time')
+    tap(2)
+    cue('Tap Tumble')
+    tap(1)
+    cue('Combo landed')
+    frame.locator('#lessonFinish').click()
+    p.wait_for_selector('#results.on')
+    result = p.evaluate('window.lastRoutine')
+    assert result['training']['complete'] and not result.get('freestyle'), result
+    assert [move['id'] for move in result['landed']] == ['backTuck','roundoff'], result
+    print('Passed guided Jump to flip and Tumble after a long pause')
+
+
 errors = []
 with sync_playwright() as w:
     b = w.chromium.launch(executable_path=shutil.which('chromium'), args=['--enable-unsafe-swiftshader'])
@@ -138,7 +167,7 @@ with sync_playwright() as w:
     p.goto(base, wait_until='domcontentloaded')
     shot('home', 0)
     for app in sys.argv[1:] or choices:
-        if app == 'free':
+        if app in ('free','air'):
             continue
         try:
             play(app)
@@ -150,5 +179,7 @@ with sync_playwright() as w:
             p.goto(base)
     if not sys.argv[1:] or 'free' in sys.argv[1:]:
         free_play()
+    if not sys.argv[1:] or 'air' in sys.argv[1:]:
+        air_lesson()
     b.close()
     assert not errors, errors

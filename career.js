@@ -75,6 +75,9 @@ const save = () => store.set('career', C);
 const season = () => SEASONS[C.season];
 const compDef = () => season().comps[C.comp];
 const compNo = () => SEASONS.slice(0, C.season).reduce((a, s) => a + s.comps.length, 0) + C.comp;
+// Rematches and goal practice use the selected meet's pace, even after a retry.
+const meetProgress = () => Math.min(1, Math.max(0, compNo() / (NCOMP - 1)));
+const setCareerRun = options => SH.setRun({...options, airProgress:meetProgress()});
 const gmode = () => (C.mode === 'real' ? 'realistic' : 'arcade');
 
 /* seeded random, so a competition's field is the same if you leave and come back */
@@ -99,7 +102,7 @@ function makeField(difficulty) {
   names.splice(Math.floor(r() * 3), 0, [RIVAL, tier === 'club' ? 'Club' : tier === 'region' || tier === 'nat' || tier === 'final' ? 'Your club' : WORLD.find(w=>w[0]===RIVAL)?.[1] || 'GBR']);
   // Start with a forgiving top-four cut. Rivals bunch closer together as
   // the player climbs. A failed meet gives a little help on the next try.
-  const progress = compNo() / (NCOMP - 1);
+  const progress = meetProgress();
   const retry = 0.05 * Math.min(C.tries, 4);
   const lead = Math.max(0.30, 0.49 + 0.46 * progress - (difficulty === 'easy' ? 0.09 : 0) - retry);
   const spread = 0.09 - 0.04 * progress;
@@ -381,7 +384,7 @@ $('#cpGo').onclick = () => {
   if (run.i >= run.apps.length) { finishComp(); return; }
   S.mode = C.mode;
   const a = run.apps[run.i], sd = season();
-  SH.setRun({ app: a, difficulty:meetDifficulty(), mode: gmode(), age: sd.age, appLevel: sd.kit, career: true, banner: `${compDef()[0]} · ${run.i + 1} of ${run.apps.length}` });
+  setCareerRun({ app: a, difficulty:meetDifficulty(), mode: gmode(), age: sd.age, appLevel: sd.kit, career: true, banner: `${compDef()[0]} · ${run.i + 1} of ${run.apps.length}` });
   SH.startGame();
 };
 $('#cpTable').onclick = () => { showTable(table(C.run), compDef()[0]); };
@@ -539,8 +542,8 @@ function tryGoal(g) {
   if (g.k === 'endless') { location.href = 'build.html#endless'; return; }
   const sd = season();
   practice = true;
-  if (g.k === 'crazy') SH.setRun({ app: 'floor', mode: 'crazy', age: sd.age, appLevel: sd.kit, play: 'routine', practice: true, banner: 'Crazy challenge' });
-  else SH.setRun({ app: g.app, mode: meetDifficulty()==='expert'?'realistic':'arcade', difficulty:meetDifficulty(), age: sd.age, appLevel: sd.kit, play: 'free', practice: true, banner: `Practice · ${g.sk.n}` });
+  if (g.k === 'crazy') setCareerRun({ app: 'floor', mode: 'crazy', age: sd.age, appLevel: sd.kit, play: 'routine', practice: true, banner: 'Crazy challenge' });
+  else setCareerRun({ app: g.app, mode: meetDifficulty()==='expert'?'realistic':'arcade', difficulty:meetDifficulty(), age: sd.age, appLevel: sd.kit, play: 'free', practice: true, banner: `Practice · ${g.sk.n}` });
   SH.startGame();
 }
 function endPractice() { practice = false; SH.setRun(null); SH.setHist(['home']); show('career', false); setTimeout(() => { checkStars(); drawCareer(); }, 50); }

@@ -238,7 +238,7 @@ export function createGymnast(R, world, opts = {}) {
   const mode = { ...(MODES[opts.mode] || MODES.arcade), ...(opts.modeOverrides || {}) };
   const dt = world.timestep;
   world.__g0 ??= Math.abs(world.gravity.y);
-  let G = Math.abs(world.gravity.y);
+  let G = Math.abs(world.gravity.y), airAssist = 0;
   const sb = { gravity: 1, bounce: 1, spin: 1, slowmo: 1, size: 1, air: 1 }; // sandbox multipliers, see setSandbox
   let groundY = opts.groundY ?? 0; // height of the surface he will land on (moves can change it, e.g. vault mats)
   const heading = opts.heading ?? 0;
@@ -586,7 +586,7 @@ export function createGymnast(R, world, opts = {}) {
   const [LW0, LW1, LK0, LK1] = opts.liveK ?? [0.3, 1.2, 0.2, 1.2]; // live play: steer window (rad) = LW0 + LW1 * forgive, steer strength = LK0 + LK1 * forgive
   const LAND_H = 0.93; // COM height when the feet reach the floor in the landing-ready shape
   // Airborne phase: hold a shape, twist, open at the right moment. Ends when the feet touch.
-  function* flight({ saltos = 0, twists = 0, shape = 'layout', aim = 0, input = null, from = null, morphable = false }) {
+  function* flight({ saltos = 0, twists = 0, shape = 'layout', aim = 0, input = null, from = null, morphable = false, spring = 0 }) {
     const T = timeTo(groundY + LAND_H), th0 = from ?? upright(st.theta); let target = th0 + TAU * saltos + aim;
     const ph0 = as.phiRef; let ph1 = ph0 + TAU * twists, sg = Math.sign(saltos), phA = ph0, tw0 = 0, twT = T * 0.74;
     as.att = 'air'; as.strength = 1; as.com = 0; as.lean = null;
@@ -614,6 +614,16 @@ export function createGymnast(R, world, opts = {}) {
       const plan = () => {
         const dir = Math.sign(add); if (sg && dir !== sg) return null;
         const tgt2 = (sg ? target : th0 + aim) + TAU * add, sh = nShape || shape, Is = poseInertia(sh === 'layout' && Math.abs(saltos + add) > 1 ? 'tuck' : sh);
+        // A single flip from a jump can start at the apex. Give the body enough time
+        // to tuck and open, but leave a late press for the next take-off.
+        if (spring && !sg && Math.abs(add) === 1 && !tw) {
+          if (c.v[1] < -0.8) return null;
+          const contact = tgt2 + (def.aim || 0) * face();
+          const duration = Math.max(tr, 0.55);
+          const vy = tr < duration ? (groundY + LAND_H - c.p[1]) / duration + G * duration / 2 : null;
+          const Lneed = dir * (contact - thB) * Is / (duration - 0.16);
+          return { dir, tgt2: contact, sh, Lneed, Lcur: 0, vy };
+        }
         const boost = mode.tol > 1 ? (mode.power > 1.2 ? 3 : 1.7) : 1.08, wMax = mode.tol > 1 ? (mode.power > 1.2 ? 18 : 15.5) : 0, Lcur = Math.max(0, dir * sp.L);
         let tA = tr - 0.14, vy = null;
         if (tA >= 0.2) { const Ln = dir * (tgt2 - thB) * Is / tA; if (Ln <= Lcur * boost || Ln / Is <= wMax) return { dir, tgt2, sh, Lneed: Ln, Lcur, vy }; }
@@ -627,6 +637,11 @@ export function createGymnast(R, world, opts = {}) {
       if (add) {
         const { dir, tgt2, sh, Lneed, Lcur, vy } = pl;
         if (Lneed > Lcur || vy !== null) { const v = toLane(c.v); nudge({ vx: v[0], vy: vy ?? v[1], vz: v[2], L: dir * Math.max(Lneed, Lcur) }, 1); if (vy !== null) res.T = t + timeTo(groundY + LAND_H); }
+        // Judge the flip by the shape used during rotation, even after a long straight jump.
+        if (spring && !sg) {
+          for (const pose in shapeT) delete shapeT[pose];
+          res.shapeTime = 0;
+        }
         saltos += add; target = tgt2; sg = dir; as.steer.target = target; res.extra = (res.extra || 0) + def.saltos;
         shape = sh === 'layout' && Math.abs(saltos) > 1 ? 'tuck' : sh; open = false; half = false; saved = false; res.ideal = undefined; res.opened = null;
       } else {
@@ -890,12 +905,33 @@ export function createGymnast(R, world, opts = {}) {
       vy = def.vy * P; vz = def.vz ?? (back ? -0.5 : 0.7); T = 0.11;
       st.phase = 'push'; setPose(back ? 'push' : 'pushF', { gain: 2.2, blend: 0.08 }); ground(1.0, 0); as.lean = back ? -0.15 : 0.1;
     }
-    void 0;
+    const spring = !saltos && !def.twists ? airAssist : 0;
+    if (spring) {
+      vy *= 1 + 0.065 * spring;
+      if (!vz) vz = 0.32 * spring;
+    }
     const need = TAU * saltos + aim - (st.theta - upright(st.theta));
     const flightT = (vy + Math.sqrt(vy * vy + 2 * G * 0.16)) / G;
     const L = def.saltos ? planSpin({ need, T: flightT, shape, I0: poseInertia('set') }) : 0;
     yield* launch({ vy, vz: vz * d, L }, T);
-    const res = yield* flight({ saltos, twists: def.twists || 0, shape, aim, input: o.input, morphable: true });
+    // Keep the controller's ballistic forecast and Rapier in sync. Restore gravity
+    // even when reset() or a fall closes the generator in mid-air.
+    const gravity = G;
+    let res;
+    try {
+      if (spring) {
+        const scale = 1 - 0.05 * spring;
+        G *= scale;
+        for (const p of list) p.body.setGravityScale(scale, true);
+      }
+      res = yield* flight({ saltos, twists: def.twists || 0, shape, aim, input: o.input, morphable: true, spring });
+    } finally {
+      if (spring) {
+        G = gravity;
+        fl = null; st.livePe = null;
+        for (const p of list) p.body.setGravityScale(1, true);
+      }
+    }
     res.saltos = def.saltos + (res.extra || 0);
     const turned = Math.round(((res.actual && res.actual.twists) ?? def.twists ?? 0) * 2) % 2 !== 0, backOut = back !== turned; // a half or one and a half twist leaves him facing the way he travels: that landing is a forward one
     const exit = backOut ? 'rebound' : 'punchF';
@@ -903,7 +939,8 @@ export function createGymnast(R, world, opts = {}) {
     yield* land(res);
     finish(def, res);
     if (res.landing === 'fall') return 'fall';
-    yield* recover(queue.length ? 'stand' : 'salute', queue.length ? 0.3 : 0.6);
+    const link = queue.length || spring;
+    yield* recover(link ? 'stand' : 'salute', link ? 0.3 : 0.6);
     return 'stand';
   }
   function* handspringBack(def, o, ctx) {
@@ -1955,6 +1992,10 @@ export function createGymnast(R, world, opts = {}) {
     useMushroom(m) { st.mushroom = m; },
     /** tell the gymnast which pommel horse to use (from createPommelHorse); stand him horse.standBack metres behind its centre, facing it */
     useHorse(h) { st.mushroom = h; },
+    /** Opt in before a Floor session. The base simulation stays competition-compatible. */
+    setAirAssist(intensity) {
+      airAssist = opts.mode === 'realistic' || !Number.isFinite(intensity) ? 0 : clamp(intensity, 0, 1.35);
+    },
     /** Sandbox for Fun and Crazy modes: multipliers, 1 = normal. Call before a run (not mid-move). gravity 0.2..2, bounce 0..3,
      *  spin 0.5..3, air 0.5..3 change the physics here. slowmo 0.25..1 and size 0.6..1.6 are returned for the caller to apply:
      *  step the simulation timeScale times as often per real second, and draw the gymnast (and apparatus) at drawScale. */

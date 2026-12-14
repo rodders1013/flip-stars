@@ -9,6 +9,8 @@ with sync_playwright() as w:
     page.on('pageerror', lambda err: errors.append(str(err)))
     page.add_init_script("""const raf = requestAnimationFrame;
       window.requestAnimationFrame = cb => cb.name === 'frame' ? (window.advance = cb, 1) : raf(cb);""")
+    # Expert career settings alone must not disable arcade assists.
+    page.add_init_script("if(!localStorage.getItem('gymui-s')) localStorage.setItem('gymui-s',JSON.stringify({mode:'real',difficulty:'expert',freeReal:false}))")
     page.goto('http://127.0.0.1:8765/build.html')
     page.wait_for_function('!!window.__build && !!window.advance')
     page.evaluate("""() => {
@@ -21,6 +23,24 @@ with sync_playwright() as w:
       for (let i = 0; i < 900 && !game.P.done; i++) stepGame();
     }""")
     assert page.evaluate('__build.P.done && !__build.TR.score && !__build.TR.tricks')
+    # Let the first jump reach the apex, then replace the queued choice.
+    # Replacing the buffered skill must never award extra takeoffs.
+    page.evaluate("""() => {
+      const a = __build;
+      window.tapMove = (i,dir='') => { a.padAction(i,dir,true); a.padAction(i,dir,false); };
+      a.startEndless(42); stepGame(); tapMove(0);
+      for (let i=0; i<15; i++) stepGame();
+    }""")
+    assert page.evaluate("__build.gym.st.phase==='air' && __build.P.speed<.7")
+    page.evaluate("tapMove(2,'down'); tapMove(1)")
+    assert page.evaluate("__build.gym.kit.queue[0]?.id==='frontHandspring'")
+    page.evaluate("tapMove(0,'down')")
+    assert page.evaluate("__build.gym.kit.queue.length===1 && __build.gym.kit.queue[0].id==='e_tuckJump' && !__build.TR.tricks")
+    page.wait_for_function("document.querySelector('.padQueue')?.textContent==='Tuck jump'")
+    page.evaluate('for(let i=0; i<5; i++)stepGame()')
+    assert page.evaluate('__build.P.speed>.9')
+    page.evaluate('for(let i=0; i<48; i++)stepGame()')
+    assert page.evaluate('__build.TR.tricks===2')
     # This seed exercises a grip after the previous rings have left the physics world.
     run = page.evaluate("""() => {
       const a = __build, stations = new Set();
@@ -46,7 +66,10 @@ with sync_playwright() as w:
           rushOptions.click();
           document.querySelector('[data-rush="'+key+'"]').click();
         }""", key)
-    setting('finish')
+    # A long run can naturally exhaust Flow. Never click the hidden menu
+    # after the result sheet has taken over.
+    if not page.evaluate('__build.P.done'):
+        setting('finish')
     page.wait_for_selector('#doneSheet.on')
     page.evaluate('dShare.click()')
     code = page.locator('#rsCode').text_content()
@@ -59,11 +82,35 @@ with sync_playwright() as w:
     setting('time')
     page.evaluate('stepGame()')
     assert page.evaluate('__build.E.timed && __build.E.time < 55')
+    page.evaluate('''() => {
+      __build.startEndless(42,true);
+      stepGame(); tapMove(0);
+      for (let i=0; i<15; i++) stepGame();
+    }''')
+    assert page.evaluate('Math.abs(__build.E.time - 54.2)<.001 && __build.P.speed<.7')
+    setting('finish')
+    page.wait_for_selector('#doneSheet.on')
+    page.evaluate('dSame.click()')
     page.evaluate('for(let i=0;i<1200 && !__build.P.done;i++)stepGame()')
     assert page.evaluate('__build.P.done && !__build.TR.score && !__build.TR.tricks && !__build.E.earnedMetres')
     page.wait_for_selector('#doneSheet.on')
     page.evaluate('dShare.click()')
     assert len(page.locator('#rsCode').text_content()) == 9
+    # Switching to Realistic Free Play removes assistance, even on Easy.
+    page.evaluate("localStorage.setItem('gymui-s',JSON.stringify({mode:'fun',difficulty:'easy',freeReal:true}))")
+    page.reload()
+    page.wait_for_function('!!window.__build && !!window.advance')
+    realistic = page.evaluate('''() => {
+      const a = __build;
+      let now = performance.now();
+      window.__perfB = {tick: () => false, setSun: () => {}};
+      a.enterPlay();
+      a.padAction(0,'up',true);
+      a.padAction(0,'up',false);
+      for(let n=0; n<14; n++) advance(now+=50);
+      return [a.gym.mode.name, a.gym.st.phase, a.P.speed];
+    }''')
+    assert realistic == ['Realistic','air',1], realistic
     assert not errors, errors
     print('Passed idle, long run, restart, share, ghost and clock checks', run)
     browser.close()

@@ -12,22 +12,22 @@ const S_SALUTE = { k: 'tap', t: 'Say hello!', s: 'Tap blue to salute the judges.
 const S_BEAT = (what) => ({ k: 'beat', t: 'Tap when the ring closes', s: `Tap on green to ${what}.` });
 const S_BAL = { k: 'drag', t: 'Stay steady', s: 'Hold and slide left or right. Keep the dot in the middle.' };
 const S_PICK = (what, cards) => ({ k: 'pick', t: 'Pick your move', s: `Pick your ${what}. More stars, more points!`, cards });
-const S_LAND = (first) => ({ k: 'hold', t: 'Hold, then let go', s: `${first}hold to tuck. Let go in the green to land.` });
+const S_LAND = { k: 'hold', t: 'Stick the landing', s: 'Hold to tuck. Let go on OPEN.' };
 const FLIPS = [['Back tuck', 1], ['Back pike', 2], ['Full twist', 3]], VAULTS = [['Handspring', 1], ['Handspring full', 2], ['Front tuck', 3]], ROUTINES = [['Easy routine', 1], ['Medium routine', 2], ['Hard routine', 3]];
 const STEPS = {
   'floor-y': [S_SALUTE, S_BEAT('punch into each move'), S_BAL],
-  'floor-o': [S_PICK('next flip', FLIPS), { ...S_BEAT('punch off the floor'), s: 'Hold to run. Tap on green to spring off the floor.' }, S_LAND('After the punch, '), S_BAL],
+  'floor-o': [S_PICK('next flip', FLIPS), { ...S_BEAT('punch off the floor'), s: 'Hold to run. Tap on green to spring off the floor.' }, S_LAND, S_BAL],
   'vault-y': [{ ...S_BEAT('hit the board, then the table'), s: 'Hold to sprint. Tap on green at the board, then again at the table.' }],
-  'vault-o': [S_PICK('vault', VAULTS), { ...S_BEAT('hit the board, then the table'), s: 'Hold to sprint. Tap on green at the board, then again at the table.' }, S_LAND('In the air, ')],
+  'vault-o': [S_PICK('vault', VAULTS), { ...S_BEAT('hit the board, then the table'), s: 'Hold to sprint. Tap on green at the board, then again at the table.' }, S_LAND],
   'pommel-y': [S_PICK('routine', ROUTINES), { ...S_BEAT('kick'), s: 'Tap to start. Tap on green each circle to keep spinning.' }],
 };
 STEPS['pommel-o'] = STEPS['pommel-y'];
-for (const a of ['rings', 'pbars', 'highbar']) STEPS[a + '-y'] = STEPS[a + '-o'] = [S_PICK('routine', ROUTINES), { ...S_BEAT('kick'), s: 'Tap to jump up. Tap on green to kick each swing.' }, S_BAL, S_LAND('For the dismount, ')];
+for (const a of ['rings', 'pbars', 'highbar']) STEPS[a + '-y'] = STEPS[a + '-o'] = [S_PICK('routine', ROUTINES), { ...S_BEAT('kick'), s: 'Tap to jump up. Tap on green to kick each swing.' }, S_BAL, S_LAND];
 
 /* controls thread: Free Play tricks lessons (swipe/circle, tuck/pike/layout, balloons, Crazy button, left-handed). A few seconds each. */
 const TRICKS = [
   { k: 'swipe', t: 'Swipe and draw', s: 'With Swipes on, swipe up to jump. Draw a circle to flip.' },
-  { k: 'air', t: 'Shapes in the air', s: 'Hold to tuck. Slide up to pike. Let go for a layout.' },
+  { k: 'air', t: 'Shapes in the air', s: 'With Swipes on, hold to tuck. Slide up to pike. Let go for a layout.' },
   { k: 'balloon', t: 'Pop a balloon', s: 'With Balloons on, tap a trick. Go for gold!' },
   { k: 'crazy', t: 'The Crazy button', s: 'In Crazy mode, clean moves fill the meter. When it glows, tap it for a crazy trick!' },
   { k: 'lefty', t: 'Left-handed?', s: 'Move the action buttons to the left. Switch sides in Controls.' },
@@ -78,12 +78,23 @@ const WIDGET = {
   },
   hold(el) {
     el.innerHTML = `<div class="tbar"><i class="zone"></i><i class="fill" id="tfill"></i></div>` + PAD('HOLD');
-    let t = 0, raf, holding = false;
-    const loop = () => { if (holding) { t = Math.min(1.05, t + 0.012); $('#tfill').style.width = Math.min(100, t * 100) + '%'; if (t >= 1.05) { holding = false; miss('Too long! Let go in the green.'); } } raf = requestAnimationFrame(loop); };
+    let t = 0, raf, holding = false, started;
+    const text = el.querySelector('#tpad span');
+    const loop = now => {
+      if (holding) {
+        // Keep the green release window just as long on a 120 Hz screen.
+        t = Math.max(0, Math.min(1.05, (now - started) / 1800));
+        $('#tfill').style.width = Math.min(100, t * 100) + '%';
+        const cue = t >= 0.6 && t <= 0.85 ? 'OPEN' : 'HOLD';
+        if (text.textContent !== cue) text.textContent = cue;
+        if (t >= 1.05) { holding = false; miss('Too late! Let go on OPEN.'); }
+      }
+      raf = requestAnimationFrame(loop);
+    };
     raf = requestAnimationFrame(loop);
     const pad = $('#tpad');
-    pad.onpointerdown = e => { e.preventDefault(); pad.setPointerCapture?.(e.pointerId); holding = true; t = 0; $('#tutFb').textContent = 'Tucking…'; };
-    pad.onpointerup = pad.onpointercancel = () => { if (!holding) return; holding = false;
+    pad.onpointerdown = e => { e.preventDefault(); pad.setPointerCapture?.(e.pointerId); holding = true; started = performance.now(); t = 0; $('#tutFb').textContent = 'Tucking…'; };
+    pad.onpointerup = pad.onpointercancel = () => { if (!holding) return; holding = false; text.textContent = 'HOLD';
       if (t >= 0.6 && t <= 0.85) win('Stuck the landing!'); else miss(t < 0.6 ? 'Let go a little later.' : 'Let go a little sooner.'); };
     return () => cancelAnimationFrame(raf);
   },

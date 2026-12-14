@@ -30,9 +30,13 @@ Practise on Easy or Normal to use your training bonuses. Competitions, Expert an
 
 Try First flip in Training to learn on the mat. Slide out from the centre of the action wheel or tap a labelled sector. Return to the centre before sliding again. On Floor, slide up to Jump, left to Tumble, right to Flip and down to Hold. Tap a direction on the other pad to preview variations for your next move, or keep it held.
 
-Try Tumble, then Left + Tumble, then Flip. In flight use Tuck, Pike or Open. Use Left or Right + Flip to twist while you still have height. During a handstand or a strength hold the centre becomes Balance. Keep your thumb there and slide gently to steady the dot. The Trick Book lets you pin a move, save a sequence of two to five landed skills, and replay a signature for practice without earning extra points.
+Try **Training → Combo Training → Jump to flip**. Jump, tap Flip in the air, then tap Tumble to queue a round-off. The lesson waits near the top of the jump until you choose. In assisted Free Play, a late Flip queues a back tuck after landing. Use Up + Tumble to pike in the air. Expert and Lab keep the direct Pike control.
+
+Try Tumble, then Left + Tumble, then Flip. Use Left or Right + Flip to twist while you still have height. During a handstand or a strength hold the centre becomes Balance. Keep your thumb there and slide gently to steady the dot. The Trick Book lets you pin a move, save a sequence of two to five landed skills, and replay a signature for practice without earning extra points.
 
 Controls lets you swap sides, change size and opacity, and choose landing help, grip help and tips. Swipes and Balloons are available on Floor and the course modes. Other apparatus keep their classic controls when the wheel is off. In routines follow the timing ring and blue action button. Scored meets keep their own assistance rules.
+
+Flips slow down briefly so you can choose a shape or time your landing. Hold to tuck and let go on **OPEN** when you see it. Expert physics and Lab keep their own pace. The Time Attack clock keeps ticking during slow motion.
 
 For the wheel use arrows or WASD and 1, 2, 3, Space. A standard gamepad uses the left stick or D-pad and A, X, B, right trigger.
 
@@ -48,13 +52,15 @@ A 5-move combo unlocks Quiff. Reach 15 for Crest. Equip them in Gymnast under St
 
 Compete in 25 meets across ten stages. The first club meet has three events. Later meets bring tougher routines, stronger rivals and closer scores. Finish in the top four to qualify, then complete each season final to move up. The Champions League Final and Legends Final both require gold.
 
+On Easy and Normal, early meets give you more time in the air. This help fades as you progress through the 25 meets. Career practice and rematches use the pace of the selected meet. Every event in that meet has the same level of help, even if you retry or resume later.
+
 A meet keeps its difficulty, equipment and rival scores when you leave and resume. After a missed qualification or title, rival scores ease a little on each of the next four tries. Your own scores still follow the same judging rules. Replay an earlier meet from the Career map to chase gold. A repeat after gold pays half the usual base XP and coins.
 
 ## All-around challenge
 
 In Arcade → Routines, tap the star counter on the event picker to see your best stars and jump into your weakest event. Earn three stars on each of the six apparatus in one mode and level to unlock the Champion kit. Your best run stays on your device. Free Play and Lab runs do not change the card.
 
-The smaller ring beside your gymnast follows the same timing as the blue button. Tap on NOW. On Easy, release on OPEN. The score breakdown shows the judges’ marks and missed moves.
+The smaller ring beside your gymnast follows the same timing as the blue button. Tap on NOW. When you see OPEN, let go. The score breakdown shows the judges’ marks and missed moves.
 
 ### Building again
 

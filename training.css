@@ -27,3 +27,7 @@ body[data-lesson="combo"] .padTip{visibility:hidden}
  #lessonInfo{order:0;flex:1;font-size:15px;min-height:42px}
  body[data-lesson="first"] #tray{top:calc(max(env(safe-area-inset-top),var(--sat,0px)) + 64px)!important}
 }
+/* Mark the next thumb direction without covering the moving gymnast. */
+body[data-air-cue="jump"] .padMoves .sector0,
+body[data-air-cue="flip"] .padMoves .sector2,
+body[data-air-cue="tumble"] .padMoves .sector1{stroke:#fff;stroke-width:5;filter:brightness(1.14)}

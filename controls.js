@@ -83,7 +83,7 @@
     if(isOpen())return;
     reset();dialog.fill(prefs);dialog.showModal();
   }
-  let keys=[],directions=[],tip,pad,puck,wheel,balance=0;
+  let keys=[],directions=[],tip,queue,pad,puck,wheel,balance=0;
   function reset(){
     held.clear();arrows.clear();strokes.clear();latched=dir='';
     balance=0;
@@ -188,6 +188,10 @@
   function paint(){
     if(!visible)return;
     const names=api.labels(dir);
+    const next=api.queued?.() || '';
+    if(queue.textContent!==next)queue.textContent=next;
+    const slow=!!api.slow?.();
+    if(wheel.classList.contains('slow')!==slow)wheel.classList.toggle('slow',slow);
     const balancing=!!api.balancing?.();
     if(wheel.classList.contains('balancing')!==balancing){
       wheel.classList.toggle('balancing',balancing);
@@ -268,11 +272,12 @@
     ui=document.createElement('div');ui.id='gymPad';ui.hidden=true;
     ui.innerHTML='<div class="padStick" role="group" aria-label="Direction">'+
       ['left','up','right','down'].map((v,i)=>'<button data-dir="'+v+'" aria-label="'+v+'"><svg viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate('+90*(i-1)+'deg)"><path d="M4 15L12 7L20 15" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>').join('')+
-      '<button data-dir="" aria-label="Centre"></button></div><div class="padTip"></div><div class="padMoves" role="group" aria-label="Slide from the centre or tap a move">'+wheelArt+
+      '<button data-dir="" aria-label="Centre"></button></div><div class="padTip"></div><div class="padQueue" role="status" aria-label="Next move"></div><div class="padMoves" role="group" aria-label="Slide from the centre or tap a move">'+wheelArt+
       [0,1,2,3].map(i=>'<button data-pad="'+i+'">'+window.icon('tap',26)+'<strong></strong></button>').join('')+'</div>';
     document.body.append(ui);
     keys=[...ui.querySelectorAll('[data-pad]')];
     directions=[...ui.querySelectorAll('[data-dir]')];
+    queue=ui.querySelector('.padQueue');
     tip=ui.querySelector('.padTip');pad=ui.querySelector('.padStick');
     const capture=e=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture(e.pointerId)};
     pad.onpointerdown=e=>{

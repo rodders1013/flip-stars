@@ -39,6 +39,12 @@ window.createRushStations = function createRushStations(api) {
     st = {p, type:p.t, phase:'approach', idle:0, power:.18, ready:false};
     player().station = st;
   }
+  function queued() {
+    const id=st?.buffer?.id || st?.choice?.id;
+    if (!id) return '';
+    if (id==='boing') return st.leaving || st.buffer?.exit ? 'Jump off' : 'Bounce';
+    return gym().SKILLS[id].name;
+  }
   function status(dir='') {
     if (!st || st.exiting) return null;
     const {type, power} = st;
@@ -57,11 +63,12 @@ window.createRushStations = function createRushStations(api) {
       if (type==='vault') buttons[1]='Full twist';
     }
     const hint = type === 'vault' ? 'Pick your vault' :
-      st.choice ? gym().SKILLS[st.choice.id].name :
+      st.leaving ? 'Open to land' :
       type === 'bar' && st.giant ? '↑ + Giant to catch' :
       type === 'rings' ? (power < .55 ? '↑ + Swing for L-sit' : '↑ + Invert for cross') :
       type === 'tramp' ? (power >= 1 ? '↑ + Double for triple' : power < .4 ? '↑ + Bounce to tuck' : '↑ + Flip to twist') :
-      type === 'mush' ? 'Link your moves' : 'Build your swing';
+      type === 'mush' ? '↑ + Scissors for flairs' :
+      type === 'pbars' ? '↑ + Handstand for L-sit' : 'Try a giant swing';
     return {type, power, labels:buttons, hint};
   }
   function move(id, exit=false) {
@@ -78,10 +85,11 @@ window.createRushStations = function createRushStations(api) {
       if (!st.originals.has(id)) st.originals.set(id,st.skills[id]);
       const base=st.originals.get(id), p=st.p, power=st.power;
       if (id==='boing') opts.shape='layout';
-      const vy = id==='boing' || id==='tuckJump' ? 4.5+power*2.1 : base.vy + .38*power;
+      const bounce=(4.5+power*2.1)*(gym().mode.tol>1 ? Math.sqrt(1.18) : 1);
+      const vy = id==='boing' || id==='tuckJump' ? bounce : base.vy + .38*power;
       st.skills[id] = {...base, *run(def,o,ctx) {
         const dist = p.c + (exit ? 3.1 : .95) - com().p[2];
-        const vz = Math.max(-1.6, Math.min(3.5, dist * 9.81 / (2 * vy)));
+        const vz = Math.max(-1.6, Math.min(3.5, dist * gym().kit.G / (2 * vy * gym().mode.power)));
         return yield* base.run({...base, vy, vyR:vy, vz, vzR:vz}, o, ctx);
       }};
     }
@@ -224,5 +232,5 @@ window.createRushStations = function createRushStations(api) {
     // directly into the next bounce or circle without standing up in between.
     if (!g.kit.queue.length && !st.choice) schedule(spec[st.type][0],false,false);
   }
-  return {enter,event,tick,act,status,active:()=>!!st,reset(){leave();lastBed=null;}};
+  return {enter,event,tick,act,status,queued,active:()=>!!st,reset(){leave();lastBed=null;}};
 };
