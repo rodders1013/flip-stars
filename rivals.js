@@ -43,7 +43,7 @@
     return {s,app:s.skill,difficulty,mode,stage,target};
   }
   const fmt=v=>Number(v).toFixed(2);
-  const tally=(n,word)=>n+' '+word+(n===1?'':word==='loss'?'es':'s');
+  const tally=(n,word)=>Number(n)+' '+word+(n===1?'':word==='loss'?'es':'s');
   function open(id=bestStage(),result=null){
     Journey.sync();
     const s=cast.find(s=>s.id===id)||cast[bestStage()-1];
@@ -54,9 +54,12 @@
     const last=p.recent?.at(-1);
     const worn=S.top===s.kit && S.pants===shorts[s.id-1];
     const summary=result ? result.win ? (result.first?'Crest won!':'You won!') : result.tie?'Draw!':s.rival+' wins' : s.rival;
+    const meet=Career.state?.log.filter(m=>m.opponent===s.rival).at(-1);
+    const memory=meet && Number.isFinite(meet.gap) && meet.gap!==0 ?
+      (meet.gap>0?'You beat me by ':'I beat you by ')+fmt(Math.abs(meet.gap))+'. Let’s try one event.' : line;
     const quote=result ? result.win ? (result.first?'You earned my colours. Wear them with pride!':'You got me again. Best of three?') :
       result.tie?'Level scores. Win the next one!':'Try again. Beat my '+fmt(result.target)+' on '+APP[s.skill].n+'.' :
-      last?.win ? 'Can you beat me again?' : last ? 'Ready for another round?' : line;
+      last?.win ? 'Can you beat me again?' : last && !last.tie ? 'You were '+fmt(last.target-last.mine)+' behind. Another round?' : last ? 'Can we break the tie?' : memory;
     const strip=cast.map(t=>'<button data-scout="'+t.id+'" aria-label="'+t.rival+' stage '+t.id+'" aria-pressed="'+(s===t)+'">'+
       Career.portrait(t)+(profile(t.id).wins?icon('medal',20):!reached(t.id)?icon('lock',20):'')+'</button>').join('');
     const history=(p.recent||[]).slice().reverse().map(x=>
