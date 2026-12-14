@@ -90,7 +90,6 @@ window.__game = {embed, impact(go, strip) {
     const pos=GY.com().p;
     if (GZ.returning || returning) {
       check(fo===origin && fs===direction && Math.hypot(pos[0]-last[0],pos[2]-last[2])<.09, 'teleported');
-      check(!$('fade').classList.contains('on'), 'unexpected fade');
       if (GY.st.phase==='cornerStep') {
         check(!pivot, 'stepped after turning');
         step++;

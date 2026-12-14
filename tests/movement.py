@@ -85,6 +85,11 @@ with game_url() as url, sync_playwright() as pw:
             step(10)
         stick = target('[data-dir=right]', 1)
         touch(stick)
+        # Starting a mount must leave the choice screen on this tick, with
+        # no intermediate blackout while the player holds the stick.
+        if app in ('hbar','rings','pbars','pommel'):
+            start = step(1)
+            assert start['phase']=='swing' and not page.locator('#fade').count(), (app,start)
         moving = step(180 if app in ('floor', 'vault') else 400)
         assert moving['axis'] > .5 and 'Kick' not in moving['labels'], (app, moving)
         if app == 'floor':

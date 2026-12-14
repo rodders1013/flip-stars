@@ -50,7 +50,6 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #flash[data-streak]::after{content:attr(data-streak);display:block;font-size:.65em;letter-spacing:.04em;color:white}
 #flash.show{opacity:1;transform:scale(1)}
 @media (max-height:520px){#flash{bottom:calc(max(env(safe-area-inset-bottom),0px) + 146px)}}
-#fade{position:fixed;inset:0;background:#05081a;opacity:0;pointer-events:none;transition:opacity .25s;z-index:2}#fade.on{opacity:1}
 #flash.good{color:var(--green)}#flash.ok{color:var(--acc)}#flash.bad{color:var(--red)}
 #bottom{margin-top:auto;display:flex;align-items:flex-end;gap:12px}
 #pads{display:flex;flex-direction:column;gap:10px}
@@ -218,7 +217,6 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
   </div>
   <div id="hype" hidden></div><div id="clock"></div>
   <div id="call"><div id="skill"></div><div id="fig"></div><div id="land" hidden></div></div>
-  <div id="fade"></div>
   <div id="flash"></div>
   <div id="bottom">
     <div id="pads">
@@ -2014,12 +2012,6 @@ function placeAt(go, runUp = false) {
   GY.events.length = 0;
   camInit = true;
 }
-function fadeCut(cb) {
-  const f = $('fade');
-  f.classList.add('on');
-  runDelay(() => { cb(); runDelay(() => f.classList.remove('on'), 40); }, 170);
-}
-
 /* live-play: in the air the blue button glows green while letting go now would land him (Fun and Crazy; Real has no glow) */
 let liveGlowCss = false;
 // Straight backs and layout vaults can miss the tuck window entirely.
@@ -2288,18 +2280,15 @@ function saltoRec(id, shape, r) {
   return { dir0: sa < 0 ? -1 : 1, n: Math.abs(sa) || 1, shape: shape || d.shape || 'tuck', halfTwists: Math.round((tw || 0) * 2), kind: 'ok' };
 }
 function stPass2(s) {
-  if (s.choice) return fadeCut(() => { placeAt(s.go, true); readyRun2(s, s.choice); });   // free play: move already picked
-  const go = () => {
-    placeAt(s.go, true);
-    const opts = passChoices(s);
-    G.phase = 'choose';
-    prompt('', `<b>${s.tip}</b>: pick your salto`);
-    const p = $('pick');
-    p.innerHTML = opts.map((o, i) => `<button data-i="${i}">${o.label}<small>${o.rec.letter || ''}${o.rec.letter ? ' · ' : ''}${o.sub || (o.moves.length ? (s.back ? 'round-off, flick' : 'handspring') : 'from a run')}${o.used ? ' · done before' : ''}</small></button>`).join('');
-    p.hidden = false; p.scrollTop = 0;
-    for (const b of p.querySelectorAll('button')) b.onclick = () => { sfx('ui.select'); p.hidden = true; readyRun2(s, opts[+b.dataset.i]); };
-  };
-  if (G.i <= 1) go(); else fadeCut(go);
+  placeAt(s.go, true);
+  if (s.choice) return readyRun2(s, s.choice);
+  const opts = passChoices(s);
+  G.phase = 'choose';
+  prompt('', `<b>${s.tip}</b>: pick your salto`);
+  const p = $('pick');
+  p.innerHTML = opts.map((o, i) => `<button data-i="${i}">${o.label}<small>${o.rec.letter || ''}${o.rec.letter ? ' · ' : ''}${o.sub || (o.moves.length ? (s.back ? 'round-off, flick' : 'handspring') : 'from a run')}${o.used ? ' · done before' : ''}</small></button>`).join('');
+  p.hidden = false; p.scrollTop = 0;
+  for (const b of p.querySelectorAll('button')) b.onclick = () => { sfx('ui.select'); p.hidden = true; readyRun2(s, opts[+b.dataset.i]); };
 }
 function readyRun2(s, choice) {
   if (choice.dance) return readyDance2(s, choice);
@@ -2409,24 +2398,22 @@ function endPass2() {
 
 // ---------- handstand (element group I) ----------
 function stHand2(s) {
-  fadeCut(() => {
-    placeAt(1);
-    G.phase = 'waitPress';
-    prompt('HOLD', '<b>Handstand</b> · Hold for 2 seconds');
-    G.onPress = () => {
-      G.onPress = null; G.phase = 'hold';
-      G.hand2 = { started: false, up: 0, let: 0, done: false };
-      GY.perform({ id: 'handstand', opts: { hold: 2 } });
-      prompt('HOLD', 'Keep holding to balance', 'main');
-      G.passTick = () => {
-        const H = G.hand2;
-        if (!H.done && GY.st.phase === 'support' && !input.main && !H.let) {
-          H.let = G.time;
-          if (modeKey === 'realistic') GY.fall('let go');
-        }
-      };
+  placeAt(1);
+  G.phase = 'waitPress';
+  prompt('HOLD', '<b>Handstand</b> · Hold for 2 seconds');
+  G.onPress = () => {
+    G.onPress = null; G.phase = 'hold';
+    G.hand2 = { started: false, up: 0, let: 0, done: false };
+    GY.perform({ id: 'handstand', opts: { hold: 2 } });
+    prompt('HOLD', 'Keep holding to balance', 'main');
+    G.passTick = () => {
+      const H = G.hand2;
+      if (!H.done && GY.st.phase === 'support' && !input.main && !H.let) {
+        H.let = G.time;
+        if (modeKey === 'realistic') GY.fall('let go');
+      }
     };
-  });
+  };
 }
 function endHand2(r) {
   const H = G.hand2; if (H.done) return; H.done = true; G.passTick = null;
@@ -2456,21 +2443,19 @@ function place2() {
 
 // ---------- balance holds (scale, press handstand): element group I ----------
 function stHold2(s) {
-  fadeCut(() => {
-    fs = 1; fo = -1.5; GY.reset([0, 0, 0]);
-    for (let i = 0; i < 20; i++) { physicsStep(); }
-    GY.events.length = 0; camInit = true;
-    G.phase = 'waitPress';
-    prompt('HOLD', `<b>${s.name}</b> · Hold, then slide to balance`);
-    G.onPress = () => {
-      G.onPress = null; G.phase = 'hold';
-      const H = G.hold2 = { s, on: false, done: false, t0: G.time };
-      const wob = modeKey === 'realistic' ? 1 : modeKey === 'crazy' ? 0.8 : 1; /* live-play: Fun 0.6 -> 1, his finger down still balances for him */
-      GY.perform({ id: s.move, opts: { hold: 2, wobble: wob, input: holdInput } });
-      prompt('HOLD', 'Keep holding', 'main');
-      G.passTick = () => { if (H.on && !H.done) { H.t = (H.t || 0) + DT; setWobble(GY.st.wobble || 0, Math.min(1, H.t / 2)); } };
-    };
-  });
+  fs = 1; fo = -1.5; GY.reset([0, 0, 0]);
+  for (let i = 0; i < 20; i++) { physicsStep(); }
+  GY.events.length = 0; camInit = true;
+  G.phase = 'waitPress';
+  prompt('HOLD', `<b>${s.name}</b> · Hold, then slide to balance`);
+  G.onPress = () => {
+    G.onPress = null; G.phase = 'hold';
+    const H = G.hold2 = { s, on: false, done: false, t0: G.time };
+    const wob = modeKey === 'realistic' ? 1 : modeKey === 'crazy' ? 0.8 : 1; /* live-play: Fun 0.6 -> 1, his finger down still balances for him */
+    GY.perform({ id: s.move, opts: { hold: 2, wobble: wob, input: holdInput } });
+    prompt('HOLD', 'Keep holding', 'main');
+    G.passTick = () => { if (H.on && !H.done) { H.t = (H.t || 0) + DT; setWobble(GY.st.wobble || 0, Math.min(1, H.t / 2)); } };
+  };
 }
 function endHold2(r) {
   const H = G.hold2; if (H.done) return; H.done = true; G.passTick = null;
@@ -3720,30 +3705,32 @@ function mvEvent(ev) {
 function mvEnd() { G.mv.live = false; G.mv = null; runDelay(nextStep, 150); }
 
 // one vault from the start of the runway
-function stFVault(s) { fadeCut(() => { placeAt(1); v2VaultReady(s.choice); }); }
+function stFVault(s) {
+  if (G.pass2) placeAt(1);
+  v2VaultReady(s.choice);
+}
 
 // bars, rings, pommel: reuse the routine runner; on the bars the stay is open-ended and the tray queues moves
 function stFApp(s) {
-  fadeCut(() => {
-    placeAt(1);
-    apReady({ ...s.choice, els: { ...s.choice.els, ...(movesExtra('freeEls')?.[APP] || {}) } });
-    if (!s.choice.free) return;
-    if(s.choice.pad && eventPad.wanted()){
-      G.onPress();
-      G.pass2.free=true;
-      eventPad.bars(G.pass2);
-      return;
-    }
-    const go = G.onPress;
-    G.onPress = () => {
-      go();
-      const P=G.pass2;
-      P.free=P.judged=true;
-      if(eventPad.wanted() || APP==='hbar')eventPad.bars(P);
-      else if(APP==='rings')liveBar();
-      else freeBarTray();
-    };
-  });
+  // The first mount starts from the live stance. Only reposition after a previous turn.
+  if (G.pass2) placeAt(1);
+  apReady({ ...s.choice, els: { ...s.choice.els, ...(movesExtra('freeEls')?.[APP] || {}) } });
+  if (!s.choice.free) return;
+  if(s.choice.pad && eventPad.wanted()){
+    G.onPress();
+    G.pass2.free=true;
+    eventPad.bars(G.pass2);
+    return;
+  }
+  const go = G.onPress;
+  G.onPress = () => {
+    go();
+    const P=G.pass2;
+    P.free=P.judged=true;
+    if(eventPad.wanted() || APP==='hbar')eventPad.bars(P);
+    else if(APP==='rings')liveBar();
+    else freeBarTray();
+  };
 }
 function freeBarTray() {
   const P = G.pass2, wob = modeKey === 'realistic' ? 1 : modeKey === 'crazy' ? 0.8 : 0.6;
@@ -6179,7 +6166,6 @@ function newRun(retry=false) {
   if(GZ.on){gzStop();blStop();}
   resetInput();
   $('pick').hidden = true;
-  $('fade').classList.remove('on');
   landingWave.visible = false;
   beat = null; flashT = callT = 0; LT.air=false; LT.last=null;
   $('flash').textContent = ''; $('flash').className = '';
