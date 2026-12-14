@@ -910,8 +910,6 @@ try {
 </script>
 <script src="designs.js"></script>
 <script src="gym.js"></script><script src="gear.js"></script><script src="mastery.js"></script><script src="hub.js"></script>
-<script>/* release build: offline cache + update */
-if('serviceWorker' in navigator&&location.protocol!=='file:'){addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(r=>{r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller){const t=document.getElementById('toast');if(t){t.textContent='Update ready! Play it next time.';t.classList.add('on');setTimeout(()=>t.classList.remove('on'),4000)}}})})}).catch(()=>{})})}
-</script>
+<script src="updates.js"></script>
 </body>
 </html>

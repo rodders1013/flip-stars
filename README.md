@@ -42,3 +42,9 @@ Run `node tests/scoring.mjs`, `node tests/training.mjs` and `node tests/journey.
 ### Measuring performance
 
 Run `python tools/benchmark.py http://127.0.0.1:8765/` with the game server running. Add a second local URL to compare builds in alternating order. Each run uses a fresh Chromium session with service workers blocked. Launch and restart timings run from the button click to the second animation callback with the game frame already loaded. Setup measures the synchronous part of that click. Frame intervals cover the next 36 frames, with the 95th percentile reported as `slow_frame`. Compare on the same machine and check touch response on a phone separately.
+
+### Publishing to GitHub Pages
+
+For now, publish completed, tested game updates to `main`. Run `python tools/cache.py` before committing, include the resulting `sw.js`, then verify the public `index.html`, `sw.js` and game assets against the commit once Pages has deployed. A push to another branch leaves the public game unchanged.
+
+The game checks for a new release on load, when returning to the tab, on reconnect and every five minutes while visible. It refreshes on the home screen. Players with an older cached build can [update Flip Stars](https://rodders1013.github.io/flip-stars/update.html) in the same browser without clearing saved progress.
