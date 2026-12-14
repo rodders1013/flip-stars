@@ -51,7 +51,8 @@ body.playing #build{display:none}
 #score{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 10px);transform:translateX(-50%);display:none;align-items:center;gap:8px;pointer-events:none;z-index:3}
 body.endless #score{display:flex}
 body.endless #combo{display:none}
-body.endless #pTime{white-space:nowrap}
+body.endless #pTime{white-space:nowrap}body.endless #pTime .m:before{content:'· '}
+@media (max-width:500px){body.endless #play .top{gap:6px}body.endless #pTime,body.endless #pStars{font-size:21px;padding:0 9px;min-height:50px}body.endless #pTime{flex-direction:column;justify-content:center;gap:0;line-height:1.05}body.endless #pTime .m{font-size:14px;opacity:.85}body.endless #pTime .m:before{content:''}body.endless #pCtl{font-size:20px;padding:0 3px}body.endless #pCtl span{padding:3px 4px}}
 @media (max-width:440px){body.endless #pStars{display:none}}
 @media (max-width:700px),(max-height:500px){#score{top:calc(env(safe-area-inset-top) + 70px)}#score b{font-size:26px}#streak{font-size:28px}#mult{font-size:19px}#race{top:calc(env(safe-area-inset-top) + 116px);font-size:15px}#pts{top:calc(env(safe-area-inset-top) + 156px)}}
 @media (max-height:500px){#score{top:calc(env(safe-area-inset-top) + 64px);left:calc(env(safe-area-inset-left) + 12px);transform:none}#race{top:calc(env(safe-area-inset-top) + 104px);left:calc(env(safe-area-inset-left) + 12px);transform:none}#pts{top:calc(env(safe-area-inset-top) + 70px)}body.endless #hint{display:none}}
@@ -781,7 +782,7 @@ function beginEndless(seed) {
   $('hint').innerHTML = CTL === 'pop' ? '<b>Tap a balloon</b> to do its trick! Gold ones are worth the most.<br>Be quick: they float away!' : '<b>Swipe ⬆</b> to jump · <b>draw ⟲</b> to flip · draw again in the air for <b>MORE!</b><br>Tricks in a row get cooler and score more';
   $('hint').classList.remove('off'); clearTimeout(beginEndless.h); beginEndless.h = setTimeout(() => $('hint').classList.add('off'), 4000); cam.z = cam.tz = 3; gzFlash('♾️', arenaById(ar).name + '!');
 }
-const updTime = () => { $('pTime').textContent = `⏱ ${Math.max(0, Math.ceil(E.time))} · ${Math.floor(E.dist)} m`; $('pTime').classList.toggle('low', E.time < 6); };
+const updTime = () => { $('pTime').innerHTML = `<span>⏱ ${Math.max(0, Math.ceil(E.time))}</span><span class="m">${Math.floor(E.dist)} m</span>`; $('pTime').classList.toggle('low', E.time < 6); };
 function endlessTick(dt) {
   const z = comZ(), d0 = E.dist;
   E.dist = Math.max(E.dist, z - 0.9);
@@ -1111,6 +1112,13 @@ function dodgeBubbles(dt) {
       else el.style.left = Math.max(bw / 2, Math.min(W - bw / 2, x + side * 520 * dt)) + 'px';
     }
   }
+  // and never on top of each other (labels would overlap)
+  const live = TR.wave.filter(el => !el.classList.contains('out') && !el.classList.contains('popped'));
+  for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+    const a = live[i], b = live[j], bw = parseFloat(a.style.getPropertyValue('--bw')) || 100;
+    const ax = parseFloat(a.style.left), ay = parseFloat(a.style.top), bx = parseFloat(b.style.left), by = parseFloat(b.style.top);
+    if (Math.abs(ax - bx) < bw * 1.1 && Math.abs(ay - by) < bw * 1.1) { const s = Math.sign(by - ay) || 1, st = 300 * dt; a.style.top = Math.max(bw / 2 + 60, ay - s * st) + 'px'; b.style.top = Math.min(innerHeight - bw / 2, by + s * st) + 'px'; }
+  }
 }
 function spawnWave(ctx) {
   const pool = poolFor(ctx); if (!pool.length) return;
@@ -1122,7 +1130,7 @@ function spawnWave(ctx) {
   // where he is on screen (head to feet, with room for a jump), so no bubble ever sits over him
   const { x: gx, top: gTop, bot: gBot, half: gHalf } = gymBox();
   const yTop = sb + bw / 2 + 8, yBot = H - bw / 2 - 10, xMin = bw / 2 + 8, xMax = W - bw / 2 - 8;
-  const clear = (x, y, others) => !(Math.abs(x - gx) < gHalf + bw / 2 && y > gTop - bw / 2 && y < gBot + bw / 2) && others.every(o => Math.hypot(o[0] - x, o[1] - y) > bw * 1.08);
+  const clear = (x, y, others) => !(Math.abs(x - gx) < gHalf + bw / 2 && y > gTop - bw / 2 && y < gBot + bw / 2) && others.every(o => Math.abs(o[0] - x) > bw * 1.15 || Math.abs(o[1] - y) > bw * 1.15);
   const spots = [];
   for (let k = 0; k < 400 && spots.length < n; k++) { const x = xMin + Math.random() * (xMax - xMin), y = yTop + Math.random() * Math.max(1, yBot - yTop); if (clear(x, y, spots)) spots.push([x, y]); }
   if (!spots.length) return; // no room right now: try again in a moment
