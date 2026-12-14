@@ -1,0 +1,45 @@
+#legacyHall{--navy:#10295d;width:min(94vw,780px);height:min(92dvh,820px);padding:0;border:2px solid #a9d9ff;border-radius:24px;background:linear-gradient(152deg,#1656ba 0%,#092a73 55%,#071f55);box-shadow:0 15px 50px #00164388;color:white;font:inherit;text-align:left;overflow:hidden;margin:auto}
+#legacyHall[open]{display:flex;flex-direction:column}
+#legacyHall::backdrop{background:#001036b8}
+#legacyHall header{display:flex;align-items:center;padding:9px 13px;gap:10px}
+#legacyHall :is(h2,h3,p){margin:0;color:inherit;text-shadow:none;line-height:1.2}
+#legacyHall h2{font-size:clamp(18px,5vw,24px)}
+#legacyHall h3{font-size:20px;display:flex;align-items:center;gap:8px}
+#legacyHall p{font-size:15px;font-weight:600}
+#legacyHall small{display:block;font-size:13px;font-weight:600}
+#legacyHall button,.lhNote{display:flex;align-items:center;justify-content:center;gap:7px;background:linear-gradient(#ffe681,#ffc128);color:var(--navy,#10295d);border:none;border-radius:14px;box-shadow:0 3px #c7801c;padding:7px 10px;min-height:44px;font:inherit;font-weight:700;font-size:16px;text-shadow:none;line-height:1.15;white-space:normal}
+#legacyHall button:active{transform:translateY(2px)}
+#legacyHall header button{background:#fff;box-shadow:0 3px #8db4f0;border-radius:50%;width:44px}
+#legacyHall .lhScroll{overflow:auto;overscroll-behavior:contain;padding:0 12px 20px;display:flex;flex-direction:column;gap:12px}
+#legacyHall .lhScroll>*{flex:none}
+#legacyHall .lhHero{display:flex;align-items:center;gap:10px;border-radius:18px;padding:12px;background:radial-gradient(circle at 16% 30%,#5455da,transparent 51%),linear-gradient(130deg,#222b94,#191756);border:1px solid #768dfa}
+#legacyHall .lhHero div+div{flex:1}
+#legacyHall .lhHero h3{font-size:22px;color:#fff1a9;margin:3px 0}
+#legacyHall .lhHero small{color:#95eaff;letter-spacing:1px;font-size:11px}
+#legacyHall .lhHero i{display:block;border-radius:10px;height:7px;background:#10124d;margin-top:7px}
+#legacyHall .lhHero i i{background:linear-gradient(90deg,#0de2c1,#95ffbf)}
+#legacyHall .lhShield{display:grid;place-items:center;width:72px;height:84px;background:linear-gradient(135deg,#ffd858,#fc6d18);clip-path:polygon(50% 0,100% 13%,95% 68%,72% 89%,50% 100%,28% 89%,5% 68%,0 13%)}
+#legacyHall .lhStats{display:grid;grid-template-columns:repeat(4,1fr);font-size:13px;color:#ccedff;text-align:center}
+#legacyHall .lhStats b{display:block;color:#fff;font-size:24px}
+#legacyHall .lhStats div+div{border-left:1px solid #9ec8ff55}
+#legacyHall .lhGrid{display:grid;gap:12px}
+#legacyHall .lhGrid section{display:flex;position:static;flex-direction:column;gap:10px;background:#f7fbff;color:var(--navy);padding:13px;border-radius:18px;box-shadow:0 4px #031b53}
+#legacyHall section small{color:#3f5888}
+#legacyHall .lhEvent button{background:#dfeeff;justify-content:space-between;text-align:left;box-shadow:0 3px #abc8ed}
+#legacyHall .lhApps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#legacyHall .lhApps button{flex-direction:column;font-size:14px;background:#e0efff;box-shadow:0 3px #abc8ed;padding:5px 1px}
+#legacyHall .lhApps svg{height:32px;width:52px}
+#legacyHall button:disabled{background:#ccf7eb;color:#145e50;box-shadow:none;opacity:1}
+#legacyHall .lhFoot{color:#b1d6ff;font-size:14px}
+#legacyHall .lhWin{background:#00c19c;color:#051e45;display:flex;align-items:center;justify-content:center;border-radius:16px;padding:9px;gap:10px}
+@media(min-width:650px){
+ #legacyHall .lhGrid{grid-template-columns:1fr 1fr;align-items:start}
+ #legacyHall .lhCrown{grid-column:1/-1}
+ #legacyHall .lhApps{grid-template-columns:repeat(6,1fr)}
+}
+@media(max-height:460px){
+ #legacyHall{height:96dvh}
+ #legacyHall header{padding:5px 10px}
+ #legacyHall .lhShield{width:60px;height:66px}
+ #legacyHall .lhHero{padding:8px 14px}
+}
