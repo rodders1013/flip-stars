@@ -51,6 +51,8 @@ function render() {
   let st = steps[i];
   if(st.k==='motion' && window.GamePadUI?.prefs().mode==='gestures')
     st={...S_BEAT('swing'),s:appK==='pommel'?'Tap on green to spin.':'Tap on green to swing higher.'};
+  if(st.k==='beat' && appK==='floor' && window.GamePadUI?.prefs().mode==='buttons')
+    st={...st,s:'Push the stick along the runway. Tap on green to spring up.'};
   if(st.k==='beat' && appK==='vault' && window.GamePadUI?.prefs().mode!=='gestures')
     st={...st,s:'Push the stick right to sprint. Tap Board, then hold Table.'};
   $('#tutApp').innerHTML = appK === 'tricks' ? TAPP.svg + `<b>${TAPP.n}</b>` : SH.appSvg(appK) + `<b>${SH.APP[appK].n}</b>`; /* controls thread: tricks header */
@@ -77,7 +79,8 @@ const WIDGET = {
       if(side!==directions[step])return;
       step++;
       mark();
-      if(step===directions.length)win(circle?'Smooth circle!':'Great swing! Try a trick on the other wheel.');
+      if(step===directions.length)win(circle?'Keep circling. Each turn counts!':
+        appK==='highbar'?'A full turn is a giant! Hold down to reverse.':'Your swing counts. Try a trick on the wheel.');
       else miss('Keep going · '+step+' / '+directions.length);
     };
     mark();

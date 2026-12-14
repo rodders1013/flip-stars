@@ -19,8 +19,16 @@ window.createRushStations = function createRushStations(api) {
     tramp: ['Bounce', 'Front flip', 'Jump off'],
     vault: ['Spring', 'Front flip', 'Tsuk']
   };
+  // Only the wheel assigns momentum to the stick. Gestures, balloons and
+  // older challenge codes keep their original explicit move bindings.
+  const wheel = {
+    bar: [['hbTkatchev','Tkatchev'],['hbKipCast','Kip']],
+    rings: [['rgInverted','Invert'],['rgLsit','L-sit']],
+    pbars: [['pbHandstand','Handstand'],['pbLsit','L-sit']],
+    mush: [['phFlairs','Flairs'],['phScissors','Scissors']]
+  };
   const allowed = {
-    bar: /^hb(Giant|Swing|Tkatchev|Flyaway|DoubleBack|FullTwist)/,
+    bar: /^hb(KipCast|Giant|Swing|Tkatchev|Flyaway|DoubleBack|FullTwist)/,
     rings: /^rg(Swing|Lsit|Cross|Inverted|PikeInverted|Flyaway|DoubleBack)/,
     pbars: /^pb(Swing|Handstand|Lsit|RunOff)$/,
     mush: /^ph(Circles|Scissors|Flairs|Pass)$/,
@@ -51,6 +59,14 @@ window.createRushStations = function createRushStations(api) {
     const buttons = labels[type].slice();
     if (type === 'bar' && power >= .9) buttons[2] = 'Double off';
     if (type === 'tramp' && power >= .8) buttons[1] = 'Double';
+    if (wheel[type] && api.motion?.()) {
+      buttons[0]=wheel[type][0][1];
+      buttons[1]=type==='rings' && dir?'Cross':wheel[type][1][1];
+      const hint = st.leaving ? 'Open to land' : st.driving ?
+        (type==='bar' && st.giant ? 'Giant · Pick a trick' : 'Pick a trick') :
+        type==='mush'?'Hold a side to circle':'Hold a side to swing';
+      return {type,power,labels:buttons,hint};
+    }
     if (dir) {
       if (type==='bar' && st.giant) buttons[1]='Release';
       if (type==='rings') { buttons[0]='L-sit'; buttons[1]='Cross'; }
@@ -126,6 +142,7 @@ window.createRushStations = function createRushStations(api) {
     return true;
   }
   function schedule(id,exit,chosen) {
+    st.auto=null;
     if (chosen) st.choice={id,power:st.power};
     if (exit) st.leaving=id;
     queue(move(id,exit));
@@ -138,7 +155,9 @@ window.createRushStations = function createRushStations(api) {
     let index=kind==='button'?a.index: kind==='go'||kind==='back'?2:
       ['flip','handstand','spin'].includes(kind)?1:0;
     let id=kind==='trick'?a.id:spec[t][index];
-    if (kind!=='trick') {
+    if (kind==='button' && index<2 && wheel[t] && api.motion?.()) {
+      id=t==='rings' && a.dir && index===1?'rgCross':wheel[t][index][0];
+    } else if (kind!=='trick') {
       if (t==='bar' && index===1 && st.giant && (a.power>=.5 || a.loops>1 || kind==='handstand')) id='hbTkatchev';
       const held=a.power>=.5;
       if (t==='tramp' && index===0 && held) id='tuckJump';
@@ -176,6 +195,16 @@ window.createRushStations = function createRushStations(api) {
       if (id==='run') return;
       if (!allowed[st.type].test(id) && !/FlowMount$|^pbRunOn$/.test(id)) return;
 
+      // Reserve a single reward per movement per station. The game still
+      // requires a successful physics result before paying it.
+      if (st.auto===id) {
+        st.auto=null;
+        st.pumped=true;
+        if (!st.paid.has(id)) {
+          st.paid.add(id);
+          award(id,st.power,st.type,false);
+        }
+      }
       if (st.choice?.id===id) {
         award(id,st.choice.power,st.type,id===st.leaving && st.type!=='vault');
         st.choice=null;
@@ -228,6 +257,28 @@ window.createRushStations = function createRushStations(api) {
     if (!st.ready) { if (!g.busy) leave(); return; }
     st.idle+=dt;
     if (st.leaving) return;
+    const stick=wheel[st.type] && api.motion?.();
+    if (stick) {
+      st.driving=Math.abs(stick.x)>.32;
+      if (st.driving) {
+        st.idle=0;
+        if (!g.kit.queue.length && !st.choice) {
+          const id=st.type==='bar' && st.pumped?'hbGiant':spec[st.type][0];
+          st.paid??=new Set();
+          st.auto=id;
+          queue(move(id));
+        }
+        return;
+      }
+      // Cancel only our own pending stroke. A trick chosen by the other
+      // thumb, or any skill already in progress, must finish normally.
+      if (st.auto && !st.choice && g.kit.queue[0]?.id===st.auto) {
+        g.clearQueue();
+        player().q=[];
+        st.auto=null;
+      }
+      if (st.idle<7) return;
+    }
     if (st.idle>=7) { schedule(spec[st.type][2],true,false); return; }
     // Queue ahead of touchdown and front support so the motor can transfer
     // directly into the next bounce or circle without standing up in between.

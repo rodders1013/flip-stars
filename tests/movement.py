@@ -13,7 +13,8 @@ HOOK = """window.__game = {embed, async advance(n){
     for(let i=0;i<n && !paused;i++)tick();
     await new Promise(requestAnimationFrame);
     const p=G.pass2;
-    return {phase:G.phase, pose:GY.st.phase, skill:GY.st.skill, kicks:p?.elKicks,
+    return {paid:(G.landed||[]).filter(m=>m.scored).map(m=>m.id),
+            motion:p?.motionLabel, phase:G.phase, pose:GY.st.phase, skill:GY.st.skill, kicks:p?.elKicks,
             speed:p?.speedK, board:p?.boardGraded, queue:queuedMove(),
             power:p?.motion?.power,live:GY.liveSwing?.()?.power, points:embed.points(), axis:GamePadUI.motion().x,
             labels:[...document.querySelectorAll('[data-pad]')].map(b=>b.dataset.move)};
@@ -82,14 +83,15 @@ with game_url() as url, sync_playwright() as pw:
             assert moving['speed'] > .8 and moving['labels'][0] == 'Board', moving
         elif app in ('hbar', 'rings'):
             # A held direction should build a big swing within ten seconds
-            # without awarding trick points or shuffling the action wheel.
+            # without shuffling the action wheel or paying unlimited points.
             assert moving['pose'] == 'liveSwing' and moving['live'] > .2, moving
             high = step(800)
             assert high['live'] > .8 and high['labels'] == moving['labels'], high
-            assert high['points'] == 0, high
+            assert high['points'] > 0, high
+            assert step(800)['points'] == step(500)['points']
         elif app == 'pbars':
             assert moving['pose'] == 'support' and moving['power'] > .35, moving
-            assert moving['points'] == 0, moving
+            assert 0 < step(500)['points'] == step(500)['points']
         else:
             assert moving['pose'] == 'circle' and moving['kicks'] >= 1, moving
         if app in ('hbar','pbars','rings'):
@@ -118,6 +120,26 @@ with game_url() as url, sync_playwright() as pw:
         state = step(450)
         assert state['axis'] == 0 and state['phase'] == initial['phase'], (app, state)
         touch()
+        if app=='pommel':
+            touch(stick)
+            circles=step(3600)
+            assert circles['paid']==['mrCircles','phCircles5'], circles
+            touch()
+        if app=='hbar':
+            touch(stick)
+            forward=step(1500)
+            assert forward['paid']==['hbSwing','hbGiant','hbGiant'], forward
+            def slide(point):
+                session.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[point]})
+            slide(target('[data-dir=down]',1))
+            page.wait_for_function('GamePadUI.motion().y > .9')
+            step(66)
+            slide(target('[data-dir=left]',1))
+            page.wait_for_function('GamePadUI.motion().x < -.9')
+            reverse=step(2300)
+            assert 'Reverse giant' in (reverse['motion'] or ''), reverse
+            assert reverse['points']==forward['points'], reverse
+            touch()
         print('Passed simultaneous movement, trick and restart on', app)
     assert not errors, errors
     browser.close()

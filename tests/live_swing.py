@@ -1,4 +1,4 @@
-"""Run High Bar and Rings through the actual pad and physics with a fixed clock."""
+"""Run Live swings through the actual pad and physics with a fixed clock."""
 import shutil
 import threading
 from http.server import ThreadingHTTPServer
@@ -14,18 +14,39 @@ HOOK = """window.__game = {test(app, difficulty, style) {
   GamePadUI.motion = () => ({x, y:0});
   embed.start({apparatus:app, mode:expert?'realistic':'arcade',
     difficulty, play:'free', sound:false});
-  if(style==='giant'){
-    const tips=[],wheel=new Set();
-    let bubbles=0, ready=0, borders=0;
-    for(let i=0;i<20/DT;i++){
-      if(i===Math.round(15/DT)) {
-        eventPad.action(0,'',true);
-        eventPad.action(0,'',false);
+  if(style==='line'){
+    const tap=i=>{eventPad.action(i,'',true);eventPad.action(i,'',false)};
+    let caught=false,selected=false,released=false;
+    for(let i=0;i<30/DT;i++){
+      if(GY.st.phase==='liveSwing'){
+        const s=GY.liveSwing();
+        x=s.dir;
+        if(!selected && (G.landed||[]).filter(m=>m.id==='hbGiant').length>=2){
+          selected=true;
+          tap(0);
+        }
+        const after=(G.landed||[]).findIndex(m=>m.id==='hbTkatchev' && m.success);
+        if(after!==-1 && G.landed.slice(after+1).some(m=>m.id==='hbGiant'))caught=true;
+        if(caught && s.release && s.x>1.1){
+          released=true;
+          tap(2);
+          x=0;
+        }
       }
       tick();
+      if(released && G.landed.at(-1)?.id==='hbLive')break;
+    }
+    return (G.landed||[]).map(m=>[m.id,m.success,m.scored]);
+  }
+  if(style==='giant'){
+    const tips=[],wheel=new Set();
+    let capped, bubbles=0, ready=0, borders=0;
+    for(let i=0;i<20/DT;i++){
+      tick();
+      if(i===Math.round(15/DT))capped=G.fp.points;
       if(G.phase!=='swing')continue;
       if(expert)x=eventPad.guide()?.dir==='left'?-1:1;
-      const text=eventPad.hint();
+      const text=eventPad.hint().replace(/ ×[0-9]+/,'');
       if(text!==tips.at(-1))tips.push(text);
       wheel.add(eventPad.labels().join('/'));
       if(eventPad.guide()?.release)ready++;
@@ -35,11 +56,15 @@ HOOK = """window.__game = {test(app, difficulty, style) {
         if(!timingCue.hidden)bubbles++;
       }
     }
-    return {tips,wheels:wheel.size,bubbles,ready,borders,
-      landed:G.landed.some(l=>l.id==='hbGiant' && l.success)};
+    // Feed the same result to the move book used by the main menu.
+    window.Journey={state:{mastery:{},bags:[]}};
+    Mastery.record({apparatus:app,free:true,landed:G.landed});
+    return {tips,wheel:[...wheel],bubbles,ready,borders,capped,points:G.fp.points,
+      medals:Object.keys(Journey.state.mastery),paid:(G.landed||[]).filter(l=>l.scored).map(l=>l.id)};
   }
   let top=0, pumps=0, mounted=false;
-  for(let i=0;i<13/DT && !G.landed?.length;i++){
+  const dismounted=()=>G.landed?.find(m=>m.id==='hbLive'||m.id==='rgLive');
+  for(let i=0;i<13/DT && !dismounted();i++){
     if(GY.st.phase==='liveSwing'){
       mounted=true;
       const s=GY.liveSwing();
@@ -55,7 +80,7 @@ HOOK = """window.__game = {test(app, difficulty, style) {
     if(expert && canOpen(GY.st.livePe))eventPad.action(2,'',false);
     tick();
   }
-  return {top,pumps,mounted,landed:!!G.landed?.[0]?.success};
+  return {top,pumps,mounted,landed:!!dismounted()?.success};
 }};"""
 
 
@@ -69,18 +94,30 @@ def run(url):
         page.route('**/floor.html*', lambda route: route.fulfill(content_type='text/html', body=html))
         page.goto(url+'floor.html#embed')
         page.wait_for_function('!!window.__game')
-        for app in ('hbar','rings'):
+        page.add_script_tag(path='mastery.js')
+        for app in ('hbar','rings','pbars'):
             def test(difficulty, style):
                 result = page.evaluate('args=>__game.test(...args)', [app,difficulty,style])
                 print(app, difficulty, style, result)
                 return result
 
             if app=='hbar':
-                for difficulty in ('easy','normal','expert'):
-                    giant=test(difficulty,'giant')
-                    assert giant['landed'] and giant['ready']>0
-                    assert giant['bubbles']==giant['borders']==0 and giant['wheels']==1
-                    assert len(giant['tips'])<=4 and any('Giant' in s for s in giant['tips'])
+                line=test('easy','line')
+                ids=[m[0] for m in line if m[1] and m[2]]
+                assert ids==['hbSwing','hbGiant','hbGiant','hbTkatchev','hbSwing','hbGiant','hbLive'],line
+            for difficulty in ('easy','normal','expert') if app=='hbar' else ('normal',):
+                giant=test(difficulty,'giant')
+                assert giant['bubbles']==giant['borders']==0 and len(giant['wheel'])==1
+                assert len(giant['tips'])<=4
+                assert 0 < giant['capped']==giant['points']
+                if app=='hbar':
+                    assert giant['ready']>0 and giant['wheel'][0].startswith('Tkatchev/')
+                    assert giant['paid']==['hbSwing','hbGiant','hbGiant']
+                    assert 'highbar|giant swing' in giant['medals']
+                else:
+                    assert giant['paid']==['pbSwing' if app=='pbars' else 'rgSwing']
+            if app=='pbars':
+                continue
             assert test('normal', 'idle')['pumps'] == 0
             manual = test('expert', 'hold')
             assert manual['mounted'] and not manual['top']

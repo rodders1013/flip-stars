@@ -10,15 +10,25 @@
     handstand:[1,'down','Handstand']
   };
   // On equipment the pad labels change as the gymnast mounts or takes off.
+  // Movement skills can be pinned like tricks. Their cue describes what
+  // to do with the stick and never refers to an action wheel sector.
+  const motion={
+    hbSwing:['highbar','High bar swing','Rock the stick'],
+    hbGiant:['highbar','Giant','Swing all the way around'],
+    rgSwing:['rings','Big swing','Rock the stick'],
+    pbSwing:['pbars','Support swing','Rock the stick'],
+    mrCircles:['pommel','Circle','Circle the stick'],
+    phCircles5:['pommel','5 circles','Keep circling the stick']
+  };
   const events={
     floor:{doubleBack:['','Flip, then Flip in air'],doublePike:['down','Flip, then Flip in air'],backFull:['','Flip, then Left + Flip']},
-    pommel:{mrCircles:['','5 circles'],mrFlairs3:['','Flairs'],phScissors2:['','Scissors on horse']},
-    rings:{rgSupport:['','Muscle-up'],rgFlyaway:['','Fly off'],rgInverted:['up','Invert'],rgCross:['up','Iron cross'],
+    pommel:{mrFlairs3:['','3 flairs'],phFlairs3:['','3 flairs'],phFlairs5:['','5 flairs'],phScissors2:['','Scissors'],phScissors4:['','4 scissors']},
+    rings:{rgSupport:['','Muscle-up'],rgFlyaway:['','Fly off'],rgInverted:['','Invert'],rgCross:['up','Iron cross'],
       rgDoubleBack:['up','Double'],rgFlyawayPike:['left','Pike'],rgFlyawayLayout:['right','Layout'],
       rgPikeInverted:['down','Pike'],rgLsit:['down','L-sit']},
-    highbar:{hbKipCast:['','Kip'],hbFlyaway:['','Fly off'],hbGiant:['up','Giant'],hbDoubleBack:['up','Double'],
-      hbFullTwist:['left','Full twist'],hbTkatchev:['right','Tkatchev'],hbFlyawayLayout:['right','Layout'],hbFlyawayPike:['down','Pike']},
-    pbars:{pbLsit:['','L-sit'],pbDismount:['','Jump off'],pbHandstand:['up','Handstand'],pbBackPike:['left','Pike'],
+    highbar:{hbKipCast:['','Kip'],hbFlyaway:['','Fly off'],hbDoubleBack:['up','Double'],
+      hbFullTwist:['left','Full twist'],hbTkatchev:['','Tkatchev'],hbFlyawayLayout:['right','Layout'],hbFlyawayPike:['down','Pike']},
+    pbars:{pbLsit:['','L-sit'],pbDismount:['','Jump off'],pbHandstand:['','Handstand'],pbBackPike:['left','Pike'],
       pbBackLayout:['right','Layout'],pbBackSalto:['down','Back tuck']},
     vault:{vaultHandspring:['','Handspring'],vaultFull:['','Full twist'],vaultFrontTuck:['','Front tuck'],vaultRoche:['up','Roche'],
       vaultTsuk:['left','Tsuk tuck'],vaultTsukPike:['left','Tsuk piked'],vaultYurchenkoTuck:['right','Yur tuck'],
@@ -28,6 +38,10 @@
   const valid=line=>Array.isArray(line)&&line.length>=2&&line.length<=5&&line.every(known);
   const actionNames=['Jump','Tumble','Flip'];
   function command(id){
+    if(Object.hasOwn(motion,id)){
+      const [app,name,input]=motion[id];
+      return {app,name,input,key:input,dir:'',button:null};
+    }
     const app=known(id)?'floor':Object.keys(events).find(k=>Object.hasOwn(events[k],id));
     if(!app)return;
     const [button,dir,name]=known(id)?controls[id]:[null,...events[app][id]];

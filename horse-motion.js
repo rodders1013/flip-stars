@@ -51,3 +51,28 @@ window.HorseMotion = class {
     return {dir,power,pulse,quality:this.quality};
   }
 };
+
+// Pair each rhythm grade with the corresponding physical revolution. The
+// grade may arrive on either side of the hand transfer. Neither alone counts.
+window.CircleSeries = class {
+  constructor(){
+    this.completed=0;
+    this.streak=0;
+    this.grades=[];
+    this.form=1;
+    this.paid=0;
+  }
+  advance(phi){
+    const turns=Math.floor((phi-Math.PI)/(2*Math.PI)+1e-6);
+    if(!(turns>this.completed) || this.completed>=this.grades.length)return;
+    const q=this.grades[this.completed++];
+    if(q<.3){this.streak=0;this.form=1;return;}
+    this.streak++;
+    this.form=Math.min(this.form,q);
+    if(this.streak<=this.paid || (this.streak!==1 && this.streak!==5))return;
+    this.paid=this.streak;
+    return {id:this.streak===1?'mrCircles':'phCircles5',
+      name:this.streak===1?'Double leg circle':'5 circles',
+      clean:this.form>=.65,form:this.form,linked:this.streak};
+  }
+};

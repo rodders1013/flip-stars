@@ -87,3 +87,25 @@ assert.equal(meet(true),'Diamond · Back pike');
 assert.equal(Mastery.record({apparatus:'hbar',landed:[{id:'hbDoubleBack',name:'Flyaway tucked',clean:true}]}),'Bronze · Flyaway tuck');
 assert.equal(Mastery.record({apparatus:'floor',landed:[{id:'doubleBack',name:'Double layout',clean:true}]}),'Bronze · Double layout');
 console.log('Passed Free Play repeats, gesture bonuses, timing, invalid attempts, actual shapes and mastery ranks');
+
+// One continuous hold cannot print giants indefinitely. Direction and form
+// do not create separate medals or bypass the movement limit.
+env.APP='hbar';
+env.TRICK=null;
+const giant=(form,linked=1,reverse=false)=>env.awardMotion({id:'hbGiant',form,clean:form>=.78,linked,reverse});
+const flight=start();
+env.G.pass2={live:true};
+giant(1);
+giant(1,2);
+assert.deepEqual(Array.from(flight.log,r=>r.pts),[100,50]);
+for(let i=3;i<=100;i++)giant(1,i,true);
+assert.equal(flight.points,150);
+assert.equal(env.G.landed.length,2);
+assert.equal(env.G.landed[0].id,'hbGiant');
+assert.equal(env.G.landed[0].automatic,true);
+move('Kip');
+giant(.3,1,true);
+assert.ok(flight.log.at(-1).pts<50);
+assert.equal(env.G.landed.at(-1).clean,false);
+assert.equal(env.G.landed.at(-1).reverse,true);
+console.log('Passed form deductions, repeat cap and renewed credit after a trick');

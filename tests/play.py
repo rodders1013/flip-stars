@@ -196,9 +196,9 @@ def air_lesson():
     assert not frame.locator('.padMoves').is_visible()
     frame.locator('#lessonFinish').filter(has_text='Next lesson').click()
     cue('Stick the landing')
-    cue('Press Hold to run')
+    cue('Push right to run')
     assert layout() == positions
-    assert frame.locator('[data-pad="3"]').inner_text() == 'Hold'
+    assert frame.locator('#gymPad [data-pad]:enabled').count() == 0
     assert p.evaluate("JSON.parse(localStorage.getItem('fs-pad-v1')).mode") == 'buttons'
     result = p.evaluate('window.lastRoutine')
     assert result['training']['complete'] and not result.get('freestyle'), result

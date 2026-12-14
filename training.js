@@ -157,12 +157,22 @@
       const stick=lefty?'Right stick':'Left stick';
       const arrow=dir=>PadCoach.point({button:document.querySelector('#gymPad [data-dir="'+dir+'"]')});
       const {x,y}=window.GamePadUI?.motion?.()||{x:0,y:0};
+      if(app==='floor' && g.runSide && ring && el('mainTxt').textContent==='PUNCH'){
+        PadCoach.point({pad:3,direct:true});
+        return el('approach').classList.contains('hot')?'Hold Punch now!':'Hold Punch on the ring';
+      }
+      if(app==='floor' && g.runSide && (starting || g.phase==='run' && !ring && !p?.inSalto && !p?.tookOff)){
+        const dir=g.runSide<0?'left':'right';
+        if(x*g.runSide<.3){arrow(dir);return stick+' · Push '+dir+' to run'}
+        PadCoach.point();return 'Keep running · Watch the ring';
+      }
       if(app==='vault' && (starting || g.phase==='run' && !ring && !p?.boardGraded)){
         if(x<.3){arrow('right');return stick+' · Push right to run'}
         PadCoach.point();return 'Keep running · Watch the board';
       }
       if(['pommel','pbars','rings','hbar'].includes(app) && !balance && !p?.inSalto &&
           !g.retry && !body.ragdoll && (starting || g.phase==='swing')){
+        if(starting && lesson.id==='hbGiant'){arrow('right');return stick+' · Swing all the way around'}
         if(starting){arrow('right');return stick+(app==='pommel'?' · Push to start':' · Push to swing')}
         PadCoach.point();
         if(app==='pommel')return manual?'Circle the stick with the glow':Math.hypot(x,y)>.3?'Keep circling the stick':'Circle the stick or hold a side';
@@ -224,14 +234,14 @@
       return el('approach').classList.contains('hot')?tap+' now!':tap+' when the ring closes';
     }
     if(p?.tookOff)return open?'Release now!':held?'Hold until the bar turns green':'Open out for the landing';
-    if(app==='pommel')return 'Follow the rhythm · One tap per ring';
+    if(app==='pommel')return gestures?'Follow the rhythm · One tap per ring':'Circle the stick';
     if(app==='vault')return p.boardGraded?'Press again at the table':'Hold for speed · Tap at the board';
     if(p?.inSalto)return 'Hold to spin';
     if(g.phase==='run')return 'Hold for speed · Tap each ring';
     if(g.phase==='hold')return 'Keep holding through the lift';
-    if(p?.choice?.dis)return 'Tap on the swing · Hold to dismount';
+    if(p?.choice?.dis)return gestures?'Tap on the swing · Hold to dismount':'Swing with the stick · Hold to dismount';
     if(app==='rings'||app==='pbars')return 'Get ready to hold and balance';
-    if(app==='hbar')return 'Tap at the bottom of each swing';
+    if(app==='hbar')return gestures?'Tap at the bottom of each swing':'Follow the stick arrows';
     return 'Watch the landing';
   }
   function draw(g,body,beat,open,held,manual){

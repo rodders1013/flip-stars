@@ -25,6 +25,18 @@ for(const id of new Set(Object.values(moves).flat())){
   const c=api.command(id);
   assert.equal(moves[c.dir][c.button],id);
 }
+for(const [id,app,cue] of [
+  ['hbGiant','hbar','Swing all the way around'],['hbSwing','highbar','Rock the stick'],
+  ['rgSwing','rings','Rock the stick'],['pbSwing','pbars','Rock the stick'],
+  ['mrCircles','pommel','Circle the stick'],['phCircles5','pommel','Keep circling the stick'],
+  ['hbTkatchev','highbar','Tkatchev']
+]){
+  const c=api.command(id);
+  assert.equal(c.dir,'');
+  assert.equal(c.button,null);
+  api.pin(id);
+  assert.equal(open().api.hint(app),'Pinned · '+cue);
+}
 api.pin('backPike');
 assert.equal(api.hint(),'Back pike · Down + Flip');
 assert.equal(api.hint('vault'),'');

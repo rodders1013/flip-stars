@@ -22,7 +22,8 @@ export function installApparatus(gym, cfg = {}) {
   function* circleSkill(def, o, ctx) {
     const G = K.G, M = st.mushroom; if (!M) throw new Error('no mushroom set: call gym.useMushroom(mushroom) first');
     const pass = !!(o.pass ?? def.pass); // course move: half a circle round the side and off the far side, facing the way he was going
-    const d = face(), th0 = upright(st.theta), n = o.n ?? def.n ?? 3, dirn = o.dir ?? 1;
+    const d = face(), th0 = upright(st.theta), dirn = o.dir ?? 1;
+    let n = o.n ?? def.n ?? 3;
     const a0 = M.horse ? M.lean : Math.acos(clamp((M.height - K.groundY + 0.56) / 1.38, 0.3, 0.98)), a1 = def.tilt ?? 1.33;
     const qF = qmul(laneQ, qaxis(0, 1, 0, as.phiRef)), G_ = { L: d > 0 ? M.L : M.R, R: d > 0 ? M.R : M.L }; // his left hand takes the grip on his left
     const tgt = { L: G_.L.p, R: G_.R.p }, mid = [M.p[0], M.p[1] + 0.02, M.p[2]];
@@ -149,6 +150,9 @@ export function installApparatus(gym, cfg = {}) {
       }
     }
     while (!sciss && tEnd < 0.4) {
+      // Finish the current revolution in front support when the player
+      // lets go or queues a trick. Fixed routines keep their original count.
+      if (o.stopCircles?.()) n = Math.min(n, Math.max(1, Math.ceil(turns)));
       const q = pass ? Math.max(kickOf(o), 0.5) : kickOf(o), going = turns < n - 1e-6; tc += dt; if (!going) tEnd += dt; // a course pass always gets round: poor timing only makes it lower
       const nd = flowNext(M) ? SKILLS[queue[0].id] : null, roll = !!nd && !(queue[0].opts?.scissors ?? nd.scissors) && (queue[0].opts?.dir ?? 1) === dirn; // circles or flairs next: keep swinging
       if (!going && roll) { onward = true; carry = { w, sciss: false }; break; }
@@ -280,7 +284,7 @@ export function installApparatus(gym, cfg = {}) {
   // a touch after the hips whichever way he is travelling.
   const bump = u => { u = Math.abs(u); return u >= 1 ? 0 : Math.cos(u * Math.PI / 2) ** 2; };
   let swAmp = 0;
-  K.over.swingTick = (bar, sg, Et, k = 1, tap = true) => {
+  K.over.swingTick = (bar, sg, Et, k = 1, tap = true, winding = 1) => {
     const G = K.G, b = barState(bar), x = (((b.psi * sg) % TAU) + TAU) % TAU; // 0 = bottom, pi = top, rising in front
     const big = Et > MASS * G * b.R * 1.2;
     const xw = x > Math.PI ? x - TAU : x; // signed angle from the bottom
@@ -296,9 +300,11 @@ export function installApparatus(gym, cfg = {}) {
     p.hipL += split; p.hipR -= split;
     cmd.pose = p; cmd.gain = 1.6; cmd.w = 6 / 0.1; st.pose = 'swing'; stiffen({});
     let push = clamp(1.4 * (Et - b.E), -380, 380) * k;
-    if (big && dirn !== sg) push = b.E > MASS * G * b.R * 1.5 && xw * b.w * sg > 0 ? -380 * k : Math.min(push, 0); // only build a giant in the wanted direction; brake a wrong-way one while it climbs, never hold him up against gravity as he drops back
+    // Brake on the climb and let gravity reverse the gymnast. Scripted
+    // routines keep the original winding, even after a Free Play reversal.
+    if (big && dirn !== sg*winding) push = b.E > MASS * G * b.R * 1.5 && xw * b.w * sg > 0 ? -380 * k : Math.min(push, 0);
     let tq = parked ? 0 : -dirn * push;
-    if (Math.abs(x - Math.PI) < 0.6 && Math.abs(b.w) < 0.7) tq = -sg * 200 * k * (Et > MASS * G * b.R * 2 ? 1 : -1); // never stall balanced on top: over for a giant, back down otherwise
+    if (Math.abs(x - Math.PI) < 0.6 && Math.abs(b.w) < 0.7) tq = -sg * winding * 200 * k * (Et > MASS * G * b.R * 2 ? 1 : -1); // never stall balanced on top: over for a giant, back down otherwise
     torqueBoth([eX[0] * tq / 1.8, eX[1] * tq / 1.8, eX[2] * tq / 1.8]);
     return b;
   };

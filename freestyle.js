@@ -150,6 +150,10 @@
   }
   function land(move) {
     if (!current) return;
+    // A setup swing between Kip and Giant must not break High voltage.
+    // The fifth circle extends the first, as a linked giant extends a giant.
+    if(move.automatic && move.success &&
+       (/Swing$/.test(move.id) || move.id==='phCircles5' || move.repeat))return;
     const recent = current.recent;
     current.suggestion=null;
     if (!move.scored || move.repeat || !move.success) { recent.length = 0; return; }

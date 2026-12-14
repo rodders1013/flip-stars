@@ -60,13 +60,19 @@ Try First flip in Training to learn on the mat. Slide out from the centre of the
 | Apparatus | Movement stick | Trick wheel |
 | --- | --- | --- |
 | Floor | Run left or right | Jump, tumble, flip or hold |
-| High Bar | Push to mount, then follow the glow | Giant, kip or fly off |
+| High Bar | Build your swing and turn all the way around for a giant | Tkatchev, kip or fly off |
 | Rings | Build swing and steer balance | Invert, muscle-up or fly off |
 | Parallel Bars | Swing in support | Handstand, L-sit or dismount |
-| Pommel Horse | Trace circles in either direction | Choose circles, flairs or scissors |
+| Pommel Horse | Trace circles in either direction | Flairs or scissors |
 | Vault | Push right to accelerate after choosing a vault | Tap Board, hold Table and release to land |
 
-In Free Play, **Switch** shows another group of tricks. **More** opens the list. On High Bar and Rings, release the stick to coast. On Easy and Normal you can hold a side for a steady swing or follow the glow for more power. On Expert and in judged competitions, move with the rhythm. Pommel also accepts a hold in assisted play. Training starts High Bar with **Build your swing**.
+In Free Play, the game recognises your swings on High Bar, Rings and Parallel Bars, and counts circles on Pommel Horse. Keep going around High Bar to link giants. To reverse, hold down on the movement stick briefly, then build your swing in the other direction. For a release and catch, slide up to **Tkatchev**. To dismount, tap **Fly off** on green.
+
+A big swing scores once. The first giant scores for form, the next earns half base points, and further turns keep the counter going. Score a different trick to earn movement points again. Forward and reverse giants share a medal. On Pommel, complete one circle and five in a row for two separate medals.
+
+See [all 148 skills and controls](docs/move-audit.md).
+
+**Switch** shows another group of tricks. **More** opens the list. On High Bar and Rings, release the stick to coast. On Easy and Normal you can hold a side for a steady swing or follow the glow for more power. On Expert and in judged competitions, move with the rhythm. Pommel also accepts a hold in assisted play. Training starts High Bar with **Build your swing**.
 
 Open Controls to swap hands, change hints or enable vibration on supported devices.
 
@@ -74,7 +80,7 @@ Try **Training → Combo Training → Jump to flip**. On the wheel, jump, tap Fl
 
 Try Tumble, then Left + Tumble, then Flip. Use Left or Right + Flip to twist while you still have height. During a handstand or a strength hold the centre becomes Balance. Keep your thumb there and slide gently to steady the dot. The Trick Book lets you pin a move, save a sequence of two to five landed skills, and replay a signature for practice without earning extra points.
 
-Controls lets you swap sides, change size and opacity, and choose landing help, grip help and tips. Gestures and Balloons are available on Floor and the course modes. Training uses the wheel when Balloons is selected. In Skill School and technique drills with gestures, tap the play area on green, hold to run or spin, slide to balance and lift to land. A second finger can tap a timing ring while you keep holding. Other apparatus keep their classic controls when the wheel is off. In routines follow the timing ring and blue action button. Scored meets keep their own assistance rules.
+Controls lets you swap sides, change size and opacity, and choose landing help, grip help and tips. Gestures and Balloons are available on Floor and the course modes. Training uses the wheel when Balloons is selected. In Skill School and technique drills with gestures, tap the play area on green, hold to run or spin, slide to balance and lift to land. A second finger can tap a timing ring while you keep holding. Other apparatus keep their classic controls when the wheel is off. In routines follow the stick arrows and timing cues. Scored meets keep their own assistance rules.
 
 Flips slow down briefly so you can choose a shape or time your landing. Hold to tuck and let go on **OPEN** when you see it. Expert physics and Lab keep their own pace. The Time Attack clock keeps ticking during slow motion.
 

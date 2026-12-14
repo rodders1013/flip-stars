@@ -689,13 +689,23 @@ function stationTick(dt) {
   if (course.endless && st.phase === 'hang' && !gym.st.ragdoll) { // Endless: no waiting about on it
     const g = gym.kit.grips;
     if (!gym.busy && (g.L || g.R)) {
+      // Timed crossings allow one stick-driven approach before the exit.
+      // A deliberate selection always takes priority over held movement.
+      if(!st.armedTrick && !P.armed && !st.driven && Math.abs(stationStick()?.x)>.4){
+        st.driven=true;
+        st.armedTrick=st.p.t==='bar'?'hbGiant':'rgSwing';
+        E.credit.plan(st.armedTrick,st.p.t,gym.events);
+      }
       const id = st.armedTrick; st.armedTrick = null;
       if (id) queue(id === 'hbGiant' ? { id, opts: { n: 1 } } : { id, opts: { swings: 2, amp: 1.3 } });
       else appAct('go', { auto: true, id: /Flyaway|Double(Back|Pike)/.test(P.armed || '') ? P.armed : undefined });
     }
   } else if (st.phase === 'hang' && !gym.st.ragdoll) {
-    if (!gym.busy || (P.cur && /Mount|Giant|Inverted/.test(P.cur) && !P.q?.length && gym.st.phase !== 'air')) {
-      if (!gym.busy) { st.idle = (st.idle || 0) + 1; queue({ id: st.p.t === 'bar' ? 'hbSwing' : 'rgSwing', opts: { swings: 1 } }); }
+    if (!gym.busy) {
+      const push=Math.abs(stationStick()?.x)>.4;
+      st.idle=push?0:(st.idle||0)+1;
+      const id=st.p.t==='bar'?(push?'hbGiant':'hbSwing'):'rgSwing';
+      queue({id,opts:{n:1,swings:1,amp:push?1.3:.8}});
     }
     if ((st.idle || 0) > 3) { appAct('go', { auto: true }); } // nothing pressed for a while: he dismounts by himself so the course keeps flowing
   }
@@ -964,7 +974,9 @@ function extendEndless(z) {
   for (const g of E.newG) drawGate(g);
 }
 const rush = () => course.endless && !E.timed;
+const stationStick=()=>GamePadUI.prefs().mode==='buttons'?GamePadUI.motion():null;
 const stations = window.createRushStations({
+  motion:stationStick,
   P:()=>P, gym:()=>gym, region:()=>course.endless && E.tour?.world.id, queue, com, surf, trampNear, vaultGeo, input:()=>INP(),
   bars:()=>bars, rings:()=>ringsOf, pbars:()=>pbOf, mush:()=>mushOf, say,
   flash:message=>gzFlash('',message), award:(id,power,station,dismount)=>E.chosen.set(id,{power,station,dismount})
@@ -1063,8 +1075,9 @@ function padHint() {
   if (!course.endless) {
     if (P.station?.phase==='vault') return 'Pick your vault';
     if (P.station?.phase==='approach') return 'Choose your first move';
-    return P.station?.phase==='hang'?'Fly off to land':'Run to the next obstacle';
+    return P.station?.phase==='hang'?'Hold a side to swing':'Run to the next obstacle';
   }
+  if (E.timed && ['bar','rings'].includes(trickCtx()))return 'Hold a side to swing';
   if (E.timed && trickCtx()==='busy') return 'Get ready to land';
   if (E.timed) return E.run.active?'Keep the combo going':'Land tricks to earn metres';
   if (E.tour?.intro && E.dist<12 && !TR.tricks && !E.planned.length)
@@ -1112,8 +1125,8 @@ function padMoves(dir='') {
     const phase=P.station?.phase;
     if (phase==='hang' || phase==='approach') {
       const bar=P.station.p.t==='bar';
-      return [['Swing',()=>builderHang(bar?'hbSwing':'rgSwing')],
-        [bar?'Giant':'Invert',()=>builderHang(bar?'hbGiant':'rgInverted')],
+      return [[bar?'Tkatchev':'Invert',()=>builderHang(bar?'hbTkatchev':'rgInverted')],
+        [bar?'Kip':'L-sit',()=>builderHang(bar?'hbKipCast':'rgLsit')],
         [up&&bar?'Double off':'Fly off',()=>builderHang(bar?(up?'hbDoubleBack':'hbFlyaway'):'rgFlyaway')]];
     }
     if (phase==='vault') {
@@ -1139,7 +1152,7 @@ function padMoves(dir='') {
     const ctx=trickCtx(), pool=poolFor(ctx);
     if (!pool.length) return [];
     const pick=(index,label)=>[label,()=>doTrick(pool[index])];
-    if (ctx==='bar'||ctx==='rings') return [pick(0,ctx==='bar'?'Giant':'Swing'),pick(2,'Pike off'),up?pick(3,'Double off'):pick(1,'Fly off')];
+    if (ctx==='bar'||ctx==='rings') return [pick(3,'Double off'),pick(2,'Pike off'),pick(1,'Fly off')];
     if (ctx==='vault') return [pick(0,'Spring'),dir?pick(4,'Full twist'):pick(1,'Pike'),up?pick(6,'Double'):left?pick(5,'Tuck full'):pick(2,'Front tuck')];
     return [pick(0,'Bounce'),dir?pick(5,'Double twist'):pick(4,'Twist'),up?pick(7,'Triple'):left?pick(6,'Double'):pick(1,'Flip')];
   }
@@ -1518,7 +1531,7 @@ function trickName(r, def) {
 }
 function addPoints(n, label) { if (P.done) return; TR.score += n; updScore(); const el = $('pts'); el.textContent = `+${fmt(n)}  ${label}`; el.className = ''; void el.offsetWidth; el.className = 'up'; }
 // a trick landed (or was cut into the next one): score it
-const extraPoints = {rgLsit:800,rgCross:1500,roundoff:350,backHandspring:450,frontHandspring:400,hbSwing:300,hbTkatchev:1800,
+const extraPoints = {rgLsit:800,rgCross:1500,roundoff:350,backHandspring:450,frontHandspring:400,hbSwing:300,hbKipCast:900,hbTkatchev:1800,
   rgInverted:1100,phCircles:600,phScissors:850,phPass:700,pbSwing:450,pbLsit:800,pbHandstand:1200,vaultTsuk:2000};
 function timedMove(id) {
   const station = id.startsWith('tramp') || id==='boing' ? 'tramp' :
@@ -2069,6 +2082,8 @@ else if (/^#c-[0-9A-Za-z]+$/.test(location.hash)) setTimeout(() => openShare(loc
 setArena(course.arena); buildWorld(); resetBuildCam();
 $('load').remove();
 GamePadUI.mount({
+  moving:dir=>(dir==='left'||dir==='right') &&
+    (rush()?['bar','rings','pbars','mush'].includes(P.station?.type):['bar','rings'].includes(P.station?.p?.t)),
   active:()=>canPlay() && controlMode()==='buttons',
   labels:dir=>{
     if (!canPlay()) return ['','','',''];

@@ -236,8 +236,9 @@
     if(gesture)return `<span class="ms-command ms-stroke" aria-hidden="true">${PadCoach.gestureArt(id)}${gesture}</span>`;
     const c=sig()?.command(id);
     if(!c)return '';
+    if(!c.dir || !c.input.includes(' + '))return '<span class="ms-command">'+esc(c.input)+'</span>';
     const dir=c.dir==='left'?'back':c.dir==='right'?'next':c.dir;
-    return `<span class="ms-command">${dir?art(dir,23)+c.input.split(' + ')[0]+' + ':''}${c.key}</span>`;
+    return `<span class="ms-command">${art(dir,23)}${esc(c.input)}</span>`;
   }
   function comboLine(line){
     return '<ol>'+line.map(id=>'<li>'+sig().command(id).name+'</li>').join('')+'</ol>';
