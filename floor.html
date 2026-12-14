@@ -1926,7 +1926,7 @@ function newRun2() {
   AP = null;
   if (BARS_APPS.has(APP)) apSetup();      // apparatus first, so the gymnast is never created inside it
   if (APP === 'vault') v2VaultSetup();
-  GY = GYM2.createGymnast(RAPIER, W2, { mode: modeKey, modeOverrides: selection.physics, position: AP ? AP.start : [0, 0, 0], heading: 0 });
+  GY = GYM2.createGymnast(RAPIER, W2, { mode: modeKey, modeOverrides: selection.physics, stopAtStand: floorBlocked, position: AP ? AP.start : [0, 0, 0], heading: 0 });
   if (AP && AP.use) GY[AP.use[0]](AP.use[1]);
   installApparatus(GY);
   MOVESMOD.installMoves(GY, GYM2.POSES);
@@ -1979,10 +1979,10 @@ function liveTakeoffFail(q, why = 'No push!', force) {
   return true;
 }
 const holdHint = () => 'Hold and <b>slide</b> to centre the dot';
-function placeAt(go) {
+function placeAt(go, inset = 0.4) {
   if (BARS_APPS.has(APP)) return apPlace();
   if (APP === 'vault') return v2VaultPlace();
-  fs = go; fo = -go * line.len + go * 0.4;
+  fs = go; fo = go * (inset - line.len);
   GY.reset([0, 0, 0]);
   for (let i = 0; i < 20; i++) { GY.step(); W2.step(); }
   GY.events.length = 0;
@@ -2044,6 +2044,7 @@ function tick2() {
   const c = GY.com();
   G.maxH = Math.max(G.maxH || 0, c.p[1]);
   for (const ev of GY.events.splice(0)) onGymEvent(ev);
+  if (G.mv?.gz && !GY.busy && GY.st.phase === 'idle') checkFloorReturn(c.p);
   const P2 = G.pass2;
   // free play on the bars: the stay lasts while he hangs or supports, until a dismount is picked (or he comes off)
   const staying = P2 && P2.free && !P2.salto && (GY.busy || GY.st.phase === 'hang' || GY.st.phase === 'support');
@@ -3749,7 +3750,7 @@ function liveTick() {
 // Free Play uses the same scoring step for the wheel and the two optional touch styles.
 
 const GZ = { on: false, ptr: null, padId: null, held: false, padHeld: false, pike: false, padY: 0, kind: null, kind2: null, extra: 0,
-  heldInAir: false, opened: false, twistTo: null, cur: null, pending: null, edgeT: 0, el: null };
+  heldInAir: false, opened: false, twistTo: null, cur: null, pending: null, returning: false, el: null };
 const GICON = { up: window.icon('up',28), down: window.icon('down',28), left: window.icon('back',28), right: window.icon('next',28), circle: window.icon('spin',28), circle2: window.icon('spin',20).repeat(2), circle3: window.icon('spin',20).repeat(3), hold: window.icon('tap',28), slide: window.icon('control',28), tap: window.icon('tap',28) };
 const GZ_BACK = new Set(['roundoff', 'backHandspring', 'backTuck', 'backPike', 'backLayout', 'backFull', 'backDoubleFull', 'doubleBack']);
 const GZ_FRONT = new Set(['frontHandspring', 'frontTuck', 'frontPike']);
@@ -3828,6 +3829,7 @@ function gzTip(kind) {
   if (!t[0]) { const n = GZ.tip; runDelay(() => { if (GZ.on && GZ.tip === n) { GZ.tip++; prompt('', ''); } }, 6000); }
 }
 function gzAct(kind, a = {}) {
+  if (floorBlocked() && !GY.canMorph) return;
   GZ.kind2 = kind; gzTip(kind);
   if (!GZ.on || GY.st.ragdoll || GY.st.phase === 'fall' || GY.st.phase === 'getup') { gzFlash('…', 'Getting up', 'hint'); return; }
   const st = gzEntry(), f = gzScreenFacing();
@@ -3850,6 +3852,7 @@ function gzAct(kind, a = {}) {
       if (GY.interrupt({ id: sid, opts })) { if (GZ_SALTO.has(GZ.cur)) GZ.saltos = (GZ.saltos || 1) + 1; gzFlash(icon, a.upgrade && a.loops > 2 ? 'Triple!' : GZ_SALTO.has(GZ.cur) ? 'Double!' : gzName(sid)); return; }
       if (a.upgrade) { gzFlash(icon, 'Not enough height!', 'bad'); return; }
     }
+    if (floorBlocked()) return;
     GY.clearQueue(); GY.perform({ id, opts }); GZ.pending = id; GZ.pendingKind = kind;
     gzFlash(icon, (label || gzName(id)) + ' next');
     return;
@@ -3863,7 +3866,7 @@ function gzAct(kind, a = {}) {
 // ---------- reading the finger ----------
 function gzDown(e) {
   if (floorButtons()) return;
-  if (!GZ.on || paused || e.target.closest('button, .ovl, #tray, #sheet')) return;
+  if (!GZ.on || GZ.returning || paused || e.target.closest('button, .ovl, #tray, #sheet')) return;
   if (GZ.padId === null && innerWidth > innerHeight && (GZ_LEFTY() ? e.clientX > innerWidth * 0.7 : e.clientX < innerWidth * 0.3)) {
     GZ.padId = e.pointerId; GZ.padHeld = true; GZ.padY = e.clientY; gzUI().pad.classList.add('on'); return;
   }
@@ -3977,7 +3980,7 @@ const floorControls = (() => {
     }
   }
   const ready = () => !!(floorButtons() && !paused && G?.phase === 'freeLive' && !waiting &&
-    !GY.st.ragdoll && GY.st.phase !== 'getup' && GZ.edgeT >= 0);
+    !GY.st.ragdoll && GY.st.phase !== 'getup' && !floorBlocked());
   function reset() {
     active = waiting = last = null;
     failed = holding = false;
@@ -4217,6 +4220,44 @@ function gzEvent(ev) {
     sfx('landing.fall'); GZ.pending = null;
   }
 }
+// Project local physics coordinates onto the marked square or strip. The
+// diagonal distance alone misses a gymnast travelling sideways by a corner.
+function beyondMarking(localX, localZ) {
+  const u = uOf(localZ), side = fs * localX;
+  const x = line.d.x * u + line.d.z * side;
+  const z = line.d.z * u - line.d.x * side;
+  return Math.abs(x) > 6 || Math.abs(z) > (rules.floor === 'strip' ? 1 : 6);
+}
+function footOutside(foot) {
+  if (!foot.touch) return false;
+  const p = foot.body.translation();
+  return beyondMarking(p.x, p.z);
+}
+function outsideFloor(p) {
+  return beyondMarking(p[0], p[2]) || footOutside(GY.parts.footL) || footOutside(GY.parts.footR);
+}
+function floorBlocked() {
+  return APP === 'floor' && G?.mv?.gz && (GZ.returning || outsideFloor(GY.com().p));
+}
+function checkFloorReturn(p) {
+  GZ.cur = null;
+  if (GZ.returning || !outsideFloor(p)) return;
+  const session = G.mv, go = uOf(p[2]) > 0 ? -1 : 1;
+  GZ.returning = true;
+  GZ.pending = GZ.ptr = GZ.padId = null;
+  GZ.held = GZ.pike = false;
+  floorControls.reset();
+  if (window.Signatures?.playing()) {
+    Signatures.reset();
+    Signatures.mount();
+  }
+  gzFlash(GICON[go > 0 ? 'right' : 'left'], 'Back to the mat', 'hint');
+  fadeCut(() => {
+    if (G.mv !== session || G.phase !== 'freeLive') return;
+    placeAt(go, 2);
+    GZ.returning = false;
+  });
+}
 let gzFrame;
 function gzTick() {
   if (!GZ.on) return;
@@ -4225,13 +4266,6 @@ function gzTick() {
   const t = GZ.ptr ? GZ.ptr.trail : [];
   gzUI().line.setAttribute('points', t.map(p => p.join(',')).join(' '));
   if (!GZ.ptr && t.length) t.shift();
-  // standing still near the end of the floor: pop back to a corner facing in, so he never tumbles off
-  if (!GY.busy && GY.st.phase === 'idle') {
-    GZ.edgeT += 1 / 60; GZ.cur = null;
-    const u = fo + fs * GY.com().p[2];
-    // only once he has moved off the corner he was put on (that corner is itself near the end: re-placing there looped the fade, Chris 18:41)
-    if (GZ.edgeT > 0.6 && Math.abs(u) > line.len - 1.2 && Math.abs(u - GZ.homeU) > 0.6) { GZ.edgeT = -99; fadeCut(() => { placeAt(-Math.sign(u)); GZ.edgeT = 0; GZ.homeU = fo + fs * GY.com().p[2]; }); }
-  } else if (GZ.edgeT > 0) GZ.edgeT = 0;
   gzFrame=requestAnimationFrame(gzTick);
 }
 function gzStop() {
@@ -4255,7 +4289,7 @@ function freeGestures() {
   trayShow([]); // just the End button
   // results go through showCall (points, combo, HUD) via our own event handler; t0 Infinity keeps the step open
   G.mv = { gz: true, id: 'jump', live: true, done: false, t0: Infinity };
-  Object.assign(GZ, { on: true, cur: null, pending: null, edgeT: 0, homeU: fo + fs * GY.com().p[2] });
+  Object.assign(GZ, { on: true, cur: null, pending: null, returning: false });
   document.body.classList.add('gzOn');
   gzFrame=requestAnimationFrame(gzTick);
 }
@@ -4410,7 +4444,7 @@ function blClear(popped) {
   BL.wave = [];
 }
 function blPop(el, t, e) {
-  if (!BL.on || el.classList.contains('pop') || el.classList.contains('gone')) return;
+  if (!BL.on || GZ.returning || el.classList.contains('pop') || el.classList.contains('gone')) return;
   const tr = getComputedStyle(el).transform; el.style.setProperty('--at', tr === 'none' ? 'none' : tr);
   el.classList.add('pop'); setTimeout(() => el.remove(), 350);
   blClear(el); BL.waveT = 0.9; BL.pops++;
@@ -4441,6 +4475,7 @@ function blRoom() {
   return dir > 0 ? line.len - u : line.len + u;
 }
 function blDo(t) {
+  if (floorBlocked() && !GY.canMorph) return;
   if (!GZ.on || GY.st.ragdoll || GY.st.phase === 'fall' || GY.st.phase === 'getup') { gzFlash('…', 'Getting up', 'hint'); return; }
   const { seq, travel } = blItems(t);
   const icon = t[2] === 2 ? window.icon('star',28) : window.icon('balloon',28);
@@ -4451,6 +4486,7 @@ function blDo(t) {
   // in the air: a salto balloon changes the flight (more somersaults / twists); anything else is next, on landing
   if (GY.canMorph) {
     if (seq.length === 1 && GZ_SALTO_ANY(last) && GY.interrupt(items[0])) { GZ.pending = last; gzFlash(icon, t[0] + '!'); return; }
+    if (floorBlocked()) return;
     GY.clearQueue(); GY.perform(items); GZ.pending = seq[0]; gzFlash(icon, t[0] + ' next'); return;
   }
   // standing near the end of the floor and the trick travels: turn round first so he never runs off the mat
@@ -4546,7 +4582,7 @@ function applyFloorStyle() {
   // sessions (including Lab) need the same moves without a profile.
   const more=()=>trayShow([{label:'Back',go:compact}, ...floorCards().map(o=>({
     label:o.label,go:()=>{
-      if(GY.busy || GY.st.ragdoll)return flash('Finish this move first');
+      if(GY.busy || GY.st.ragdoll || floorBlocked())return flash('Finish this move first');
       gzStop();blStop();trayHide();placeAt(1);
       G.steps.splice(G.i+1,0,floorStep(o),{kind:'free',label:'Free play'});
       nextStep();
@@ -4970,7 +5006,7 @@ const CRAZY = (() => {
   }
   // ---------- the Crazy button ----------
   function canTrick() {
-    return typeof APP !== 'undefined' && APP === 'floor' && G.free && typeof GZ !== 'undefined' && GZ.on && GY && !GY.st.ragdoll &&
+    return typeof APP !== 'undefined' && APP === 'floor' && G.free && typeof GZ !== 'undefined' && GZ.on && GY && !floorBlocked() && !GY.st.ragdoll &&
       !['air', 'fall', 'getup'].includes(GY.st.phase) && !GY.busy;
   }
   function burst() {

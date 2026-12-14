@@ -1892,6 +1892,9 @@ export function createGymnast(R, world, opts = {}) {
   const idleFor = () => entry === 'hang' ? (kit.idles.hang || hangIdle)() : entry === 'support' ? (kit.idles.support || supportIdle)() : idle();
   function startNext() {
     st.allowBody = false;
+    // A standing transition can consume the queue in this same physics step.
+    // Let the host stop here without interrupting a rebound, punch or hurdle.
+    if (queue.length && entry === 'stand' && opts.stopAtStand?.()) queue.length = 0;
     if (queue.length) {
       const nd = SKILLS[queue[0].id];
       if (nd && !nd.apparatus && (entry === 'rebound' || entry === 'punchF' || entry === 'hurdle')) { // keep the momentum: link moves that travel opposite ways
