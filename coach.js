@@ -111,8 +111,10 @@
     misses = 0;
     if (index === lessons[mode].length) {
       window.Training?.firstComplete();
-      skip.textContent = 'Done';
-      skip.setAttribute('aria-label','Finish lesson');
+      const guided = window.Training?.kind === 'first';
+      skip.textContent = guided ? 'Next lesson' : 'Done';
+      skip.setAttribute('aria-label',guided ? 'Next lesson' : 'Finish lesson');
+      if (guided) skip.onclick = Training.next;
     }
   }
   function hint() {
@@ -122,8 +124,9 @@
     if (!mode) return '';
     const steps = lessons[mode], step = steps[index];
     if (!skip.isConnected) document.getElementById('tray').prepend(skip);
-    // Let the player read the last tip until they choose Done.
+    // Let the player read the last tip until they continue.
     if (!step) {
+      if (window.Training?.kind === 'first') return 'You did it! Tap Next lesson';
       if (mode !== 'buttons') return 'You did it! Mix your moves';
       return prefs.landing ? 'You did it! Try Hold + Flip. Release on green' : 'You did it! Try Left + Tumble';
     }

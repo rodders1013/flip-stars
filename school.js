@@ -67,7 +67,7 @@
     done.add(key(event,plan.kind,plan.id));
     shell().store.set('lessons',[...done]);
   }
-  function nextLesson(){
+  function nextLesson(launch=false){
     // Start with the guided midair link, then mix floor combos with
     // apparatus drills. Visit each apparatus before moving up a skill level.
     const combos=lines.map(([id,title],index)=>({id,title,index}));
@@ -77,22 +77,23 @@
     for(let i=0;i<Math.max(combos.length,events.length);i++){
       const line=combos[i], event=events[i];
       if(line && !done.has(key('floor','combo',line.id)))
-        return tile('data-combo="'+line.index+'"',icon('endless',48),line.title,
+        return launch ? combo(line.index) : tile('data-combo="'+line.index+'"',icon('endless',48),line.title,
           line.id==='air-link'?'Up next · Jump, flip, tumble':'Up next · Floor combo','sc-first');
       if(!event)continue;
       const [move,title]=drills[event];
       if(!done.has(key(event,'technique',move)))
-        return tile('data-drill="'+event+'"',icon('technique',48),title,'Up next · '+shell().APP[event].n,'sc-first');
+        return launch ? technique(event) : tile('data-drill="'+event+'"',icon('technique',48),title,'Up next · '+shell().APP[event].n,'sc-first');
     }
     const skills=events.map(event=>Mastery.lessons(event));
     for(let i=0;i<Math.max(...skills.map(group=>group.length));i++){
       for(const [j,event] of events.entries()){
         const move=skills[j][i];
         if(move && move.tier==='Start' && !done.has(key(event,'skill',move.id)))
-          return tile('data-skill="'+move.id+'" data-event="'+event+'"',icon('training',48),move.title,
+          return launch ? skill(event,move.id,move.title) : tile('data-skill="'+move.id+'" data-event="'+event+'"',icon('training',48),move.title,
             'Up next · '+shell().APP[event].n,'sc-first');
       }
     }
+    if(launch)return shell().show('school',false);
     return tile('data-hub="arcade"',icon('trophy',48),'Training complete!','Try your moves in Arcade.','sc-first');
   }
   function home(){
@@ -150,5 +151,5 @@
     list().querySelector(`[data-school="${prev}"]`).focus();
     return true;
   }
-  window.School={draw,back,skill,complete};
+  window.School={draw,back,skill,complete,advance:()=>nextLesson(true)};
 })();

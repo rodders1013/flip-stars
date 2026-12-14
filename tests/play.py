@@ -128,14 +128,27 @@ def free_play():
 def air_lesson():
     p.goto(base, wait_until='domcontentloaded')
     p.click('#playBtn')
-    p.click('[data-school=combo]')
-    p.get_by_role('button', name='Jump to flip', exact=False).click()
+    p.click('#quickFlip')
     p.wait_for_selector('#play.ready')
     frame = p.frame_locator('#frameBox iframe')
     def tap(i):
         frame.locator(f'#gymPad [data-pad="{i}"]').click()
     def cue(text):
         frame.locator('#lessonInfo').filter(has_text=text).wait_for()
+    def guide(text):
+        frame.locator('.padTip').filter(has_text=text).wait_for()
+    guide('1/4')
+    tap(0)
+    guide('2/4')
+    frame.locator('[data-dir="up"]').click()
+    guide('Tap Star jump')
+    tap(0)
+    guide('3/4')
+    tap(1)
+    guide('4/4')
+    tap(2)
+    frame.get_by_role('button',name='Next lesson').click()
+    cue('Jump to flip')
     cue('Tap Jump')
     tap(0)
     cue('Take your time')
@@ -146,8 +159,9 @@ def air_lesson():
     cue('Tap Tumble')
     tap(1)
     cue('Combo landed')
+    assert frame.locator('#lessonFinish').inner_text().strip() == 'Next'
     frame.locator('#lessonFinish').click()
-    p.wait_for_selector('#results.on')
+    cue('Stick the landing')
     result = p.evaluate('window.lastRoutine')
     assert result['training']['complete'] and not result.get('freestyle'), result
     assert [move['id'] for move in result['landed']] == ['backTuck','roundoff'], result

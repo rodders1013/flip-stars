@@ -12,13 +12,15 @@
   const title=bar.querySelector('b'), line=bar.querySelector('#lessonInfo span');
   const write=(node,s)=>{if(node.textContent!==s)node.textContent=s};
   const alias=id=>({phCircles:'mrCircles',phFlairs3:'mrFlairs3'})[id]||id;
-  let lesson, app, slow, index, completed, hit, feedback, attempts, lastGrade;
+  let lesson, advance, finish, app, slow, index, completed, hit, feedback, attempts, lastGrade;
   function speed(value){
     slow=value;
     el('lessonSlow').setAttribute('aria-pressed',String(value));
     el('lessonSlow').querySelector('span').textContent=value?'0.5×':'Slow';
   }
   function reset(){
+    advance=false;
+    el('lessonFinish').lastChild.textContent='End';
     index=0;hit=false;feedback='';lastGrade='';
     bar.classList.remove('nailed');
     delete document.body.dataset.airCue;
@@ -33,14 +35,20 @@
     reset();
     if(!lesson)return;
     el('lessonRetry').onclick=()=>{reset();retry()};
-    el('lessonFinish').onclick=end;
+    finish=end;
+    el('lessonFinish').onclick=finishLesson;
     write(title,lesson.title||'First flip');
     write(line,'');
   }
   el('lessonSlow').onclick=()=>speed(!slow);
+  function finishLesson(){
+    advance=hit;
+    finish();
+  }
   function success(){
     if(!completed)parent.postMessage({type:'gym:lessonComplete',apparatus:app,kind:lesson.kind,id:lesson.id},location.origin);
     hit=completed=true;
+    el('lessonFinish').lastChild.textContent='Next';
     bar.classList.add('nailed');
   }
   function land(move,started){
@@ -94,7 +102,7 @@
 
       return hit?'Lesson complete!':guide?'Follow the move guide':'Try a flip or tap Retry';
     }
-    if(hit)return feedback+'  ·  Retry or End';
+    if(hit)return feedback+'  ·  Retry or Next';
     if(lesson.kind==='combo'){
       if(body.ragdoll)return 'Back up in a moment';
       if(lesson.id==='air-link'){
@@ -150,9 +158,10 @@
     get kind(){return lesson?.kind},
     get scale(){return slow?0.5:1},
     get drill(){return lesson && ['skill','technique'].includes(lesson.kind)?lesson.steps?.[0]?.id||lesson.id:null},
+    next(){if(hit)finishLesson()},
     firstComplete(){if(lesson?.kind==='first')success()},
     start,draw,land,waitForFlip,
     attempt(){attempts++;reset()},
-    result:()=>({id:lesson.id,kind:lesson.kind,title:lesson.title,complete:completed,attempts})
+    result:()=>({id:lesson.id,kind:lesson.kind,title:lesson.title,complete:completed,advance,attempts})
   };
 })();

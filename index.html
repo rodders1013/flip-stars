@@ -723,7 +723,11 @@ addEventListener('message',ev=>{
     Journey.record(m,{competition:!!(RUN&&!RUN.practice)||route==='weekly',weekly:route==='weekly'&&!RUN,tour});
     if(RUN&&m.reward?.bags.length)toast('Gym bag earned!');
     if(RUN&&window.Career){E()?.pause?.();window.Career.onResult(m);return}
-    lastRes=m;show('results',false);
+    if(m.training?.complete && m.training.advance){
+      School.advance();
+    }else{
+      lastRes=m;show('results',false);
+    }
     document.dispatchEvent(new CustomEvent('journey-result',{detail:m}));
   }
 },true);

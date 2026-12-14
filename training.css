@@ -31,3 +31,8 @@ body[data-lesson="combo"] .padTip{visibility:hidden}
 body[data-air-cue="jump"] .padMoves .sector0,
 body[data-air-cue="flip"] .padMoves .sector2,
 body[data-air-cue="tumble"] .padMoves .sector1{stroke:#fff;stroke-width:5;filter:brightness(1.14)}
+/* Keep the way forward distinct from Retry and End. */
+body[data-lesson] #lessonBar.nailed #lessonFinish,
+body[data-lesson="first"]:has(#lessonBar.nailed) #tray #coachSkip{
+ background:#ffd949;color:#121e47;border-color:#fff3ab
+}
