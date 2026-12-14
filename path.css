@@ -18,13 +18,20 @@
  #home .duo.three .hubAction{padding:4px 0;gap:2px}
  #pathGo small{font-size:13px}
 }
-#games .pathLocked{position:relative}
-#games .pathLocked i{
+#games .pathBadge{position:relative}
+#games .pathBadge i{
  position:absolute;right:7px;top:6px;display:grid;place-items:center;
  border-radius:50%;width:27px;height:27px;background:#122966
 }
-#games .gameTile.pathLocked i svg:first-child{display:block;width:20px;height:20px}
-#games .pathLocked>svg:last-of-type{visibility:hidden}
+#games .gameTile.pathBadge i svg:first-child{display:block;width:20px;height:20px}
+#games .pathBadge>svg:last-of-type{visibility:hidden}
+#games .pathBadge i.newMode{
+ border-radius:14px;background:#104389;color:white;width:auto;
+ padding:0 7px;font-size:13px;font-weight:600;font-style:normal
+}
+@media(max-height:440px) and (max-width:690px){
+ #games .pathBadge i.newMode{right:0;top:-4px;height:22px;font-size:12px}
+}
 #clubInvite{
  margin:auto;color:#10275f;text-align:center;border:0;border-radius:28px;
  width:min(390px,92vw);max-height:92dvh;overflow:auto;

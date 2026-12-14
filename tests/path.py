@@ -18,7 +18,9 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=shutil.which('chromium'), args=['--enable-unsafe-swiftshader'])
     page = browser.new_page(viewport={'width': 390, 'height': 844}, reduced_motion='reduce', service_workers='block')
     page.set_default_timeout(20000)
-    page.add_init_script('WebGL2RenderingContext.prototype.drawElements = function(){}')
+    page.route('**/portrait.js*', lambda r: r.fulfill(content_type='text/javascript', body="""
+        export function createPortraits(){return {picture(){},live(){},stopLive(){},spin(){}}}
+    """))
     page.on('pageerror', lambda e: errors.append(str(e)))
     # The real wheel lesson is exercised by play.py air. Here isolate the shell,
     # so we can repeat deliveries and reject unrelated lesson completions.
@@ -53,8 +55,13 @@ with sync_playwright() as pw:
     assert page.evaluate("Journey.state.bags.join()==='training'")
     page.goto(url+'index.html#home', wait_until='domcontentloaded')
     assert 'Open your bag' in page.inner_text('#pathGo')
+    page.click('#pathGo')
+    page.locator('.gbChoice button').first.click()
+    page.click('[data-act=equip]')
+    assert page.evaluate('Journey.state.path.opened && !Journey.state.bags.length')
+    assert 'Jump to flip' in page.inner_text('#pathGo')
     page.click('.arcadeAction')
-    assert not page.locator('[data-hub=crazy].pathLocked').count()
+    assert page.locator('[data-hub=crazy] .newMode').is_visible()
     assert page.locator('[data-hub=timed].pathLocked').count()
     page.evaluate("localStorage.setItem('fs-rush-best','1')")
     page.reload(wait_until='domcontentloaded')
@@ -84,12 +91,21 @@ with sync_playwright() as pw:
     assert 'Sunset Bay' in page.inner_text('#venueTag')
     assert page.evaluate("Venues.current(Journey.state).id==='bay'")
     assert page.evaluate("Venues.current({mastery:{},path:{venue:'city'}}).id==='club'")
+    # A pinned goal should direct players to an eligible apparatus.
+    page.evaluate("Gear.open()")
+    page.locator('.gbCard.locked[data-act^="item:top-"]').first.click()
+    page.click('[data-act=pin]')
+    page.evaluate("document.querySelector('.gbBack').closest('dialog').close()")
+    assert 'Play ' in page.inner_text('#pathGo')
+    page.click('#pathGo')
+    page.wait_for_selector('#play.ready')
+    assert page.evaluate("config.freestyle && __shell.S.app===Journey.calendar().featured")
     # Saves predating the new journey keep Career, every Arcade mode and existing loot.
     page.evaluate("""()=>{
       localStorage.clear();
       localStorage.setItem('gymui-journey', JSON.stringify({coins:42,bags:['gold']}));
     }""")
-    page.reload(wait_until='domcontentloaded')
+    page.goto(url, wait_until='domcontentloaded')
     assert page.evaluate("Journey.state.coins===42 && Journey.state.bags.join()==='gold'")
     assert page.is_visible('#careerGo.heroAction')
     page.click('.arcadeAction')

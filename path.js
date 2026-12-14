@@ -7,24 +7,33 @@
     returning=Object.keys(localStorage).some(k=>k.startsWith('gymui-') || k.startsWith('fs-rush-'));
   } catch {}
   const $=id=>document.getElementById(id);
-  const state=()=>Journey.state.path;
+  function state(){
+    // A second tab may restore a save from before the club path existed.
+    const path=Journey.state.path;
+    if(!path || typeof path!=='object' || Array.isArray(path))
+      return Journey.state.path={returning:true};
+    return path;
+  }
   const intro='floor/first/first', link='floor/combo/air-link';
-  const history=()=>new Set(window.__shell.store.get('lessons',[]));
+  function history(){
+    const entries=window.__shell.store.get('lessons',[]);
+    return new Set(Array.isArray(entries)?entries:[]);
+  }
   function start(){
-    if(!state()){
+    if(!Journey.state.path){
       Journey.state.path={returning};
       Journey.save();
     }
   }
   function firstBag(){
     Journey.sync();
-    Gear.open(Gear.dream && Journey.state.bags.includes('training')?'firstBag':'bags');
+    Gear.open(Journey.state.bags.includes('training')?'firstBag':'bags');
   }
   function complete(event,plan){
     if(event!=='floor' || plan.kind!=='first' || plan.id!=='first')return;
     Journey.sync();
     const path=state();
-    if(!path || path.bag)return;
+    if(path.bag)return;
     path.bag=true;
     Journey.state.bags.push('training');
     Journey.save();
@@ -47,7 +56,7 @@
   };
   function gate(key){
     const path=state();
-    if(!path || path.returning || path.skip || !Object.hasOwn(modes,key))return;
+    if(path.returning || path.skip || !Object.hasOwn(modes,key))return;
     if(key==='crazy' && (history().has(intro) || Venues.medals(Journey.state)>=2))return;
     if(key==='timed'){
       if(history().size>=2)return;
@@ -59,15 +68,24 @@
     for(const key of Object.keys(modes)){
       const tile=document.querySelector('#games [data-hub="'+key+'"]');
       const mode=gate(key);
-      if(!tile || !mode)continue;
-      tile.classList.add('pathLocked');
-      tile.querySelector('small').textContent=mode.tip;
-      tile.insertAdjacentHTML('beforeend', '<i>'+icon('lock',22)+'</i>');
+      const path=state();
+      if(!tile || path.skip || path.returning || path.played?.[key])continue;
+      tile.classList.add('pathBadge');
+      if(mode)tile.querySelector('small').textContent=mode.tip;
+      tile.insertAdjacentHTML('beforeend',mode?'<i>'+icon('lock',22)+'</i>':'<i class="newMode">New</i>');
+      tile.classList.toggle('pathLocked',!!mode);
     }
   }
   function play(key,routes){
     const mode=gate(key);
-    if(!mode)return routes[key]();
+    if(!mode){
+      const path=state();
+      if(Object.hasOwn(modes,key) && !path.returning && !path.skip && !path.played?.[key]){
+        path.played={...path.played,[key]:true};
+        Journey.save();
+      }
+      return routes[key]();
+    }
     const panel=document.createElement('dialog');
     panel.id='clubInvite';
     panel.setAttribute('aria-labelledby','clubActivity');
@@ -113,8 +131,8 @@
     if($('venueMap'))return;
     Journey.sync();
     const d=Journey.state, count=Venues.medals(d), top=topVenue(count);
-    if(top.need>(d.path.seen||0)){
-      d.path.seen=top.need;
+    if(top.need>(state().seen||0)){
+      state().seen=top.need;
       Journey.save();
     }
     const current=Venues.current(d);
@@ -149,23 +167,37 @@
     panel.showModal();
     if(top.need>12)panel.querySelector('[data-venue="'+top.id+'"]').scrollIntoView({block:'nearest'});
   }
+  const action=(art,title,tip,run,intro=false)=>({art,title,tip,run,intro});
   function invitation(){
-    const path=state(), d=Journey.state;
-    if(!path)return;
-    if(Gear.dream?.()?.ready) return ['gift','Prize ready','Collect your dream gear',()=>Gear.open('dream')];
-    if(path.skip)return;
-    if(path.bag && !path.opened && d.bags.includes('training'))
-      return ['bag','Open your bag','Pick your first prize',firstBag];
-    if(path.returning || Career.state)return;
-    const won=history();
-    if(!won.has(intro))return ['spin','First flip','Learn 4 moves. Win a bag.',()=>Hub.lesson('floor',{kind:'first',id:'first',title:'First flip'})];
-    if(!won.has(link))return ['endless','Jump to flip','Link your first combo',()=>School.advance()];
-    if(!d.freestyle?.floor?.score)return ['play','Show your moves','Try Floor in Free Play',()=>Hub.train('floor')];
+    const path=state(), d=Journey.state, dream=Gear.dream();
+    if(dream?.ready)return action('gift','Prize ready','Collect '+dream.name,()=>Gear.open('dream'));
+    if(!path.skip && path.bag && !path.opened && d.bags.includes('training'))
+      return action('bag','Open your bag','Pick your first prize',firstBag,!path.returning);
+    if(Career.state)return;
+    if(!path.skip && !path.returning){
+      const won=history();
+      if(!won.has(intro))return action('spin','First flip','Learn 4 moves. Win a bag.',
+        ()=>Hub.lesson('floor',{kind:'first',id:'first',title:'First flip'}),true);
+      if(!won.has(link))return action('endless','Jump to flip','Link your first combo',()=>School.advance(),true);
+      const venue=topVenue(Venues.medals(d));
+      if(venue.need>(path.seen || 0))return action('gym',venue.name,'New venue unlocked!',venues,true);
+      if(!d.freestyle?.floor?.score)return action('play','Show your moves','Try Floor in Free Play',()=>Hub.train('floor'),true);
+      if(!path.prizeShown && !dream)return action('gear','Pick a prize','Choose gear to play for',()=>{
+        state().prizeShown=true;
+        Journey.save();
+        Gear.open('dream');
+      },true);
+    }
+    if(dream){
+      const featured=Journey.calendar().featured;
+      const app=dream.nextEvent && dream.places.includes(featured)?dream.nextEvent:featured;
+      return action('gear','Play '+window.__shell.APP[app].n,dream.name+' · '+dream.next,()=>Hub.train(app));
+    }
   }
   function home(){
     const next=invitation(), hero=$('pathGo'), career=$('careerGo'), row=$('playBtn').parentElement;
     const skip=$('pathSkip');
-    skip.hidden=!next || state().returning || state().skip || next[0]==='gift';
+    skip.hidden=!next?.intro;
     venueTag(!skip.hidden);
     skip.onclick=()=>{
       state().skip=true;
@@ -180,8 +212,9 @@
     }
     if(career.parentElement!==row)row.prepend(career);
     career.innerHTML=icon('career',32)+'<span>Career</span>';
-    const [art,title,tip,run]=next;
-    hero.innerHTML=icon(art,46)+'<span>'+title+'<small>'+tip+'</small></span>'+icon('play',36);
+    const {art,title,tip,run}=next;
+    const {esc}=window.__shell;
+    hero.innerHTML=icon(art,46)+'<span>'+esc(title)+'<small>'+esc(tip)+'</small></span>'+icon('play',36);
     hero.onclick=run;
   }
   window.ClubPath={start,home,complete,play,arcade,venues};
