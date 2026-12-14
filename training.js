@@ -33,6 +33,7 @@
     offerBag(null);
     index=0;hit=false;feedback='';lastGrade='';
     bar.classList.remove('nailed');
+    window.StudioRun?.start(lesson);
     PadCoach.reset();
   }
   function start(plan,event,retry,end){
@@ -46,7 +47,7 @@
     if(!lesson)return;
     el('lessonAgain').onclick=el('lessonRetry').onclick=retry;
     finish=end;
-    write(el('lessonFinish'),lesson.fromMeet?'Back to meet':'Next lesson');
+    write(el('lessonFinish'),lesson.studio?'See results':lesson.fromMeet?'Back to meet':'Next lesson');
     el('lessonFinish').onclick=finishLesson;
     write(title,lesson.title||'First flip');
     write(line,'');
@@ -57,7 +58,7 @@
     finish();
   }
   function success(){
-    if(!completed)parent.postMessage({type:'gym:lessonComplete',apparatus:app,kind:lesson.kind,id:lesson.id},location.origin);
+    if(!completed && !lesson.studio)parent.postMessage({type:'gym:lessonComplete',apparatus:app,kind:lesson.kind,id:lesson.id},location.origin);
     hit=completed=true;
     revealAt=performance.now()+400;
     bar.classList.add('nailed');
@@ -128,6 +129,11 @@
         return (feedback?feedback+' · ':'')+'Tap Jump';
       }
       const next=lesson.steps[index];
+      if(lesson.studio && floorPad.balancing()){
+        if(gestures)PadCoach.gesture('hold');else PadCoach.point({pad:3,direct:true});
+        return gestures?'Hold and slide to balance':'Hold centre to balance';
+      }
+      if(lesson.studio && StudioRun.performing){PadCoach.point();return StudioRun.tip(index,feedback)}
       if(!floorPad.idle()){PadCoach.point();return 'Watch the landing'}
       if(gestures)return (feedback?feedback+' · ':'')+PadCoach.gesture(next.id);
       const target=PadCoach.point(next);

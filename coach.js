@@ -57,6 +57,7 @@
     flip:['Draw a circle','M53 21 A32 32 0 1 0 69 24'],
     backTuck:['Circle anticlockwise','M53 21 A32 32 0 1 0 69 24'],
     frontTuck:['Circle clockwise','M59 21 A32 32 0 1 1 43 24'],
+    backPike:['Circle anticlockwise, then down','M30 49 A28 28 0 1 0 28 40 L28 98'],
     backLayout:['Circle anticlockwise, then up','M82 62 A28 28 0 1 0 84 71 L84 14'],
     tap:['Tap anywhere'], hold:['Touch and hold'], release:['Lift your finger'],
     left:['Slide left','M89 54 L20 54'], right:['Slide right','M20 54 L89 54']

@@ -64,6 +64,7 @@
       <p>${S.freeReal?'Realistic physics · ':''}Pick an event. Make your own combos.</p>
       <div class="freeChoices">${choices}</div></section>`+
       games.map(([key,name,tip,art])=>`<button class="gameTile" data-hub="${key}">${button(art,name,tip,50)}${icon('next',22)}</button>`).join('');
+    window.Studio?.tile();
     $('#games [data-controls]').onclick=()=>GamePadUI.open();
   }
   $('#games').onclick=e=>{

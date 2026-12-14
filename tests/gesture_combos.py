@@ -105,6 +105,8 @@ def run(base):
         page.goto(base+'floor.html#embed')
         page.wait_for_function('() => !!window.__game', timeout=90000)
         assert page.evaluate('GamePadUI.prefs().mode') == 'gestures'
+        plans.append({"id":"studio", "kind":"combo", "studio":{"action":"learn"},
+                      "steps":[{"id":"backPike","pad":2,"dir":"down"},{"id":"jump","pad":0,"dir":""}]})
         for plan in plans:
             result = page.evaluate('plan=>__game.play(plan)', plan)
             print(plan['id'], result)

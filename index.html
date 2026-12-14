@@ -664,7 +664,7 @@ function pauseGame(){
   // Once there are points to keep, give Free Play a single scoring exit.
   const points=free && !attempt.training && !labRun && E()?.points?.();
   $('#finishSession').hidden=!free;
-  $('#finishSession').textContent=attempt.training?'End lesson':points?'Finish · '+points.toLocaleString()+' points':'Finish & score';
+  $('#finishSession').textContent=attempt.training?.studio?'End routine':attempt.training?'End lesson':points?'Finish · '+points.toLocaleString()+' points':'Finish & score';
   $('#quit').hidden=!!points;
   $('#quit').textContent=party?'End match':free?'Leave':'End routine';
   sheet('pause');
@@ -709,6 +709,7 @@ addEventListener('message',ev=>{
   if(m.type==='gym:menu'||m.type==='gym:replayEnd'){
     if(attempt)return ev.stopImmediatePropagation();
     E()?.hideSheet?.();
+    if(window.Studio?.returnFromReplay())return ev.stopImmediatePropagation();
     show('results',false);
     return;
   }
@@ -740,6 +741,12 @@ addEventListener('message',ev=>{
     replayOptions=attempt;
     attempt=null;
     sheet('pause',false);
+    if(replayOptions.training?.studio){
+      ev.stopImmediatePropagation();
+      E()?.pause?.();
+      Studio.finish(m,replayOptions.training);
+      return;
+    }
     if(window.__party?.on()){ev.stopImmediatePropagation();E()?.pause?.();window.__party.onResult(m);return}
     if(!RUN && !m.training && !m.practiceOnly){saveBest(m);bankStars(m);}
     if(!m.training&&!m.practiceOnly)window.__daily?.process(m);
@@ -764,6 +771,7 @@ function returnScreen(){
 }
 function leaveGame(){
   if(route==='training' && lesson?.fromMeet)return Career.backFromDrill();
+  if(route==='training' && lesson?.studio){Studio.back();return}
   const screen=returnScreen();
   hist=screen==='pick'?['home','arcade']:['home'];
   show(screen,false);
@@ -1118,6 +1126,7 @@ try {
 </script>
 <script src="designs.js"></script>
 <script src="gym.js"></script><script src="gear.js"></script><script src="signatures.js"></script><script src="mastery.js"></script><script src="records.js"></script><script src="school.js"></script><script src="hub.js"></script>
+<link rel="stylesheet" href="studio.css"><script src="studio.js"></script>
 <script src="updates.js"></script>
 </body>
 </html>

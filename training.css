@@ -34,7 +34,7 @@ body[data-lesson]:not([data-lesson=""]) #score #st{min-width:56px}
  border-radius:22px;border:1px solid #8abaff;background:#081d50f7;box-shadow:0 6px 24px #04103866
 }
 #lessonComplete strong{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;font-size:19px}
-#lessonComplete[hidden],body:has(#lessonComplete:not([hidden])) :is(#lessonActions,#gymPad,#coachGesture,#mid){display:none!important}
+body.studioPerform #lessonSlow,#lessonComplete[hidden],body:has(#lessonComplete:not([hidden])) :is(#lessonActions,#gymPad,#coachGesture,#mid){display:none!important}
 
 body[data-lesson]:not([data-lesson=""]) :is(#wob,#landingGuide:not([hidden])){
  position:fixed;bottom:calc(var(--pad-gap) + 56px);left:50%;transform:translateX(-50%);margin:0
