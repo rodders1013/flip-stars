@@ -8,25 +8,29 @@
   const el = id => document.getElementById(id);
   let run, body, shadow, targets;
   const material = [];
-  // Compact signed millimetres and unit quaternions. Store at most 30 seconds
-  // per line and skip rendering malformed or obsolete shadow data.
+  // Positions in millimetres, components of unit quaternions in thousandths.
+  // New recordings use centiseconds, so kids can pause between tricks.
+  // Accept the original millisecond recordings already saved on devices.
   function unpack(code) {
     if (typeof code !== 'string' || !code || code.length > maxFrames*stride*3) return;
     try {
-      const bytes = Uint8Array.from(atob(code), c => c.charCodeAt(0));
+      const long=code.startsWith('2.');
+      const bytes = Uint8Array.from(atob(long?code.slice(2):code), c => c.charCodeAt(0));
       if (!bytes.length || bytes.length % (stride*2)) return;
-      const clip = new Int16Array(bytes.buffer);
+      const clip = Int32Array.from(new Int16Array(bytes.buffer));
       for(let i=0;i<clip.length;i+=stride) {
+        if(long)clip[i]*=10;
         if(clip[i]<0 || i && clip[i]<=clip[i-stride])return;
       }
       return clip;
     } catch { return; }
   }
   function pack(track) {
-    const bytes = new Uint8Array(Int16Array.from(track).buffer);
+    if(!track.length || track[track.length-stride]>327670)return '';
+    const bytes = new Uint8Array(Int16Array.from(track,(n,i)=>i%stride?n:Math.round(n/10)).buffer);
     let s='';
     for (let i=0;i<bytes.length;i+=8192) s+=String.fromCharCode(...bytes.subarray(i,i+8192));
-    return btoa(s);
+    return '2.'+btoa(s);
   }
   function start(plan) {
     if (body) body.visible=false;
@@ -45,6 +49,7 @@
     if (!run.steps.length) {
       run.start=time;
       run.track=[];
+      run.interval=80;
       run.at=0;
     }
   }
@@ -52,11 +57,17 @@
     if (!run || run.done || !run.move) return;
     const {steps,plan}=run;
     if (!m.success || m.fall || plan.steps[steps.length].id!==m.id) {
+      const restartAt=Math.round((run.move.time-run.start)*1000);
       steps.length=0;
       run.start=undefined;
       if (body) body.visible=false;
       if (!m.success || m.fall || plan.steps[0].id!==m.id) return;
-      run.track=[]; run.at=0; run.start=run.move.time;
+      // Starting again with the first trick keeps the frames just recorded.
+      let first=0;
+      while(first<run.track.length && run.track[first]<restartAt)first+=stride;
+      run.track=run.track.slice(first);
+      for(let i=0;i<run.track.length;i+=stride)run.track[i]-=restartAt;
+      run.interval=80; run.at=0; run.start=run.move.time;
     }
     steps.push({id:m.id,clean:!!m.clean,points:m.clean?100:60,
       start:run.move.frame,end:frame,ms:Math.round((time-run.start)*1000)});
@@ -80,8 +91,15 @@
   }
   function sample(ms,rig,gymnast) {
     const {track}=run;
-    if (ms>30000 || track.length>=maxFrames*stride ||
-       track.length && ms-track[track.length-stride]<80) return;
+    const elapsed=track.length?ms-track[track.length-stride]:Infinity;
+    if (elapsed<run.interval || !run.move && elapsed<500) return;
+    if (track.length>=maxFrames*stride) {
+      // Keep the whole line within the same storage limit, even during a
+      // long pause. Decimate only when the recording fills up.
+      for(let i=0;i<track.length;i+=stride*2)track.copyWithin(i/2,i,i+stride);
+      track.length/=2;
+      run.interval*=2;
+    }
     const save=v=>Math.round(v*1000);
     track.push(ms,save(rig.position.x),save(rig.position.y),save(rig.position.z),save(rig.rotation.y));
     for(const name of parts) {

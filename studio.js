@@ -266,13 +266,14 @@
   }
   function codes(send) {
     const value=send?encode(draft.line,draft.best?.score||0):'';
+    const back=send?($('[data-studio=watch]')?'results':'return'):'back';
     draw(send?'Challenge a friend':'Enter a code','<div class="studioCode">'+icon('friends',66)+
       '<h3>'+(send?'Share the moves':'Play a friend’s routine')+'</h3><p>'+
       (send?'The code includes the moves and best score. Your name stays private.':'Paste a Floor routine code here.')+
       '</p><input id="studioCode" aria-label="Routine code" maxlength="20" autocomplete="off" spellcheck="false" autocapitalize="characters" '+
       (send?'readonly':'')+' value="'+value+'" placeholder="F1-…"></div>',
       send?button('copy','copy','Copy code','studioGold'):button('load','play','Open routine','studioGold'),
-      send?'return':'back');
+      back);
     $('#studioCode').onclick=e=>e.target.select();
   }
   dialog.onclick=async e=>{
@@ -297,6 +298,7 @@
       case 'import':return codes(false);
       case 'share':return codes(true);
       case 'return':return view();
+      case 'results':return results();
       case 'copy':{
         const code=$('#studioCode');
         code.select();
