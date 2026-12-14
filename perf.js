@@ -4,15 +4,25 @@
 //   (2 -> 1.5 -> 1.25 -> 1x), then halve the shadow map, then switch shadows off. Below 30 fps, allow the 3D scene to drop to 0.8x. It steps back up after 8 s of
 //   smooth 57+ fps, and stops trying to step up if the step up made it slow again.
 // - Battery: nothing is drawn while the page is hidden or the frame is not on screen (0 px wide, e.g. the game frame
-//   behind the menus); idle moments (opts.idle(), e.g. paused with no replay) draw at 30 fps.
+//   behind the menus); idle moments (opts.idle(), e.g. paused with no replay) redraw at most eight times a second.
 // - Debug: add "fps" to the URL hash to see fps / resolution / shadows in the corner.
 (function () {
   if (typeof window === 'undefined' || window.FSPerf) return;
   window.FSPerf = function (renderer, o = {}) {
     const top = Math.min(window.devicePixelRatio || 1, o.maxPR || 2);
     const steps = [top, ...[1.5, 1.25, 1].filter(x => x < top - 0.01)];
-    let reduced = false, lvl = 0, avg = 1 / 60, slowT = 0, fastT = 0, shadow = 2, lockUp = false, lastUpT = -1e9, t = 0, odd = false;
+    let reduced = false, lvl = 0, avg = 1 / 60, slowT = 0, fastT = 0, shadow = 2, lockUp = false, lastUpT = -1e9, t = 0, idleAt = -1;
     let fps = 60, fc = 0, fT = 0, hud = null;
+    // Keep real frame times separate from the capped physics clock.
+    const samples=new Float32Array(600);
+    let cursor=0, previous;
+    document.addEventListener('visibilitychange',()=>{previous=undefined});
+    function timing(){
+      const sorted=Array.from(samples.subarray(0,Math.min(cursor,samples.length))).sort((a,b)=>a-b);
+      const pct=n=>Math.round(sorted[Math.ceil(sorted.length*n/100)-1]||0);
+      return {frames:sorted.length,p50:pct(50),p95:pct(95),p99:pct(99),worst:pct(100),
+        hitches:sorted.filter(t=>t>50).length};
+    }
     let sun = o.sun;
     function setShadow(s) {
       if (!sun) return;
@@ -44,18 +54,28 @@
         setShadow(shadow);
         if (sun && !shadow) renderer.shadowMap.needsUpdate = true;
       },
+      timing,
       tick(dt) {
         if (document.hidden || window.innerWidth === 0) return false;
         t += dt;
         const idle = o.idle?.();
-        if (dt > 0 && dt < 0.25 && !idle) {                       // ignore resumes after a pause / tab switch
+        const now=performance.now();
+        if(idle){
+          previous=undefined;
+          if(now-idleAt<125 && idleAt>=0)return false;
+          idleAt=now;
+          return true;
+        }
+        idleAt=-1;
+        if(previous!=null)samples[cursor++%samples.length]=now-previous;
+        previous=now;
+        if (dt > 0 && dt < 0.25) {                       // ignore resumes after a pause / tab switch
           avg += (dt - avg) * 0.06;
           if (avg > 1 / 45) { slowT += dt; fastT = 0; if (slowT > (avg > 1 / 30 ? 0.65 : 1.5)) down(); }
           else if (avg < 1 / 57) { fastT += dt; slowT = Math.max(0, slowT - dt); if (fastT > 8) up(); }
           else { slowT = Math.max(0, slowT - dt); fastT = 0; }
         }
         fc++; fT += dt; if (fT >= 1) { fps = fc / fT; fc = 0; fT = 0; if (hud) hud.textContent = `${fps.toFixed(0)} fps · ${reduced ? 0.8 : steps[lvl]}x · shadows ${['off', 'low', 'on'][shadow]}`; }
-        if (idle) { odd = !odd; if (odd) return false; }
         return true;
       },
       get stats() { return { fps, pixelRatio: reduced ? 0.8 : steps[lvl], shadows: ['off', 'low', 'on'][shadow], lockUp }; },
