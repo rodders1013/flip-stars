@@ -194,6 +194,11 @@
     if(wheel.classList.contains('slow')!==slow)wheel.classList.toggle('slow',slow);
     const balancing=!!api.balancing?.();
     if(wheel.classList.contains('balancing')!==balancing){
+      // A hold can start on the lower sector and become a balance mid-press.
+      // Keep the same finger down as the centre becomes the balance surface.
+      if(balancing){
+        for(const [id,stroke] of strokes)if(held.get(id)?.i===3)stroke.balance=true;
+      }
       wheel.classList.toggle('balancing',balancing);
       balance=0;
     }
@@ -212,7 +217,7 @@
       const on=b.dataset.dir===dir;
       if(b.classList.contains('picked')!==on){b.classList.toggle('picked',on);b.setAttribute('aria-pressed',on);}
     }
-    const text=prefs.hints||api.forceHint?.()?api.hint?.()||'':'';
+    const text=prefs.hints?api.hint?.()||'':'';
     if(text!==tip.textContent)tip.textContent=text;
   }
   function padFrame(){

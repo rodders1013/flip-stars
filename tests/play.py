@@ -126,6 +126,10 @@ def free_play():
 
 
 def air_lesson():
+    # A saved Free Play style must never switch a lesson away from the wheel.
+    p.evaluate('''localStorage.setItem('fs-pad-v1',JSON.stringify({
+        mode:'gestures', hints:false, landing:false
+    }))''')
     p.goto(base, wait_until='domcontentloaded')
     p.click('#playBtn')
     p.click('#quickFlip')
@@ -135,20 +139,26 @@ def air_lesson():
         frame.locator(f'#gymPad [data-pad="{i}"]').click()
     def cue(text):
         frame.locator('#lessonInfo').filter(has_text=text).wait_for()
-    def guide(text):
-        frame.locator('.padTip').filter(has_text=text).wait_for()
-    guide('1/4')
+    def layout():
+        assert not frame.locator('#tray').is_visible()
+        assert not frame.locator('#main').is_visible()
+        return [frame.locator(sel).bounding_box() for sel in
+                ['#lessonSlow','#lessonRetry','#lessonFinish','.padMoves','.padStick']]
+    cue('1/4')
+    positions = layout()
+    assert all(positions)
     tap(0)
-    guide('2/4')
+    cue('2/4')
     frame.locator('[data-dir="up"]').click()
-    guide('Tap Star jump')
+    cue('Tap Star jump')
     tap(0)
-    guide('3/4')
+    cue('3/4')
     tap(1)
-    guide('4/4')
+    cue('4/4')
     tap(2)
-    frame.get_by_role('button',name='Next lesson').click()
+    frame.locator('#lessonFinish').filter(has_text='Next').click()
     cue('Jump to flip')
+    assert layout() == positions
     cue('Tap Jump')
     tap(0)
     cue('Take your time')
@@ -162,6 +172,10 @@ def air_lesson():
     assert frame.locator('#lessonFinish').inner_text().strip() == 'Next'
     frame.locator('#lessonFinish').click()
     cue('Stick the landing')
+    cue('Press Hold to run')
+    assert layout() == positions
+    assert frame.locator('[data-pad="3"]').inner_text() == 'Hold'
+    assert p.evaluate("JSON.parse(localStorage.getItem('fs-pad-v1')).mode") == 'gestures'
     result = p.evaluate('window.lastRoutine')
     assert result['training']['complete'] and not result.get('freestyle'), result
     assert [move['id'] for move in result['landed']] == ['backTuck','roundoff'], result

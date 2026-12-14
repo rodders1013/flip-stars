@@ -1,12 +1,12 @@
 // The school teaches one skill, one technique or one sequence at a time.
 (() => {
   const drills = {
-    floor: ['backTuck','Stick the landing','Open before your feet touch down.'],
-    pommel: ['mrCircles','Find the rhythm','Tap in time with each circle.'],
-    rings: ['rgSupport','Steady support','Keep the rings still as you rise.'],
-    vault: ['vaultHandspring','Time the push','Hit the board, then the table.'],
-    pbars: ['pbLsit','Hold the L-sit','Stay centred until the hold ends.'],
-    highbar: ['hbFlyaway','Time the release','Let go at the top of the swing.']
+    floor: ['backTuck','Stick the landing'],
+    pommel: ['mrCircles','Find the rhythm'],
+    rings: ['rgSupport','Steady support'],
+    vault: ['vaultHandspring','Time the push'],
+    pbars: ['pbLsit','Hold the L-sit'],
+    highbar: ['hbFlyaway','Time the release']
   };
   const lines = [
     ['jump-line','First link',['jump','splitJump']],
@@ -23,27 +23,19 @@
   let page='home', app='floor';
 
   function skill(event,id,title){
-    let tip='Tap to start. Follow the rings.';
-    if(event==='vault')tip='Hold to sprint. Tap at the board.';
-    if(event==='pommel')tip='Tap in time with the swing.';
-    if(event==='floor'){
-      if(id==='handstand')tip='Hold and slide to balance.';
-      else if(['jump','starJump','splitJump','roundoff','cartwheel','backHandspring','frontHandspring','forwardRoll','straddleJump','tuckJump'].includes(id))tip='Tap blue to start the move.';
-      else tip='Hold to run. Tap when the ring closes.';
-    }
-    window.Hub.lesson(event,{kind:'skill',id,title,steps:[{id,text:tip}]});
+    window.Hub.lesson(event,{kind:'skill',id,title});
   }
   function combo(index){
     const [id,title,moves]=lines[index];
     const steps=moves.map(id=>{
-      const {name,input}=window.Signatures.command(id);
-      return {id,text:name+' · '+input};
+      const {button,dir}=window.Signatures.command(id);
+      return {id,pad:button,dir};
     });
     window.Hub.lesson('floor',{kind:'combo',id,title,steps});
   }
   function technique(event){
-    const [id,title,text]=drills[event];
-    window.Hub.lesson(event,{kind:'technique',id,title,steps:[{id,text}]});
+    const [id,title]=drills[event];
+    window.Hub.lesson(event,{kind:'technique',id,title});
   }
   function tile(action,art,title,description,style=''){
     return `<button class="sc-tile ${style}" ${action}>

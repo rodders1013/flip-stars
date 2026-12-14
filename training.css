@@ -13,9 +13,7 @@ body[data-lesson]:not([data-lesson=""]) #lessonSlow[aria-pressed="true"]{backgro
 #lessonInfo{flex:1;min-height:48px;display:flex;justify-content:center;flex-direction:column;align-items:center;border-radius:16px;padding:5px 8px;background:#0c225aee;text-align:center;line-height:1.13;font-size:clamp(15px,2.2vw,20px);font-weight:600}
 #lessonInfo b{font-size:.91em;color:#ffdf5b}
 #lessonBar.nailed #lessonInfo{background:#004b41ed;color:#a3ffcf}
-body:is([data-lesson="technique"],[data-lesson="skill"],[data-lesson="combo"]) #tray{display:none!important}
-body[data-lesson="first"] #lessonFinish,body[data-lesson="first"] #tray button:not(#coachSkip):not(.end){display:none!important}
-body[data-lesson="combo"] .padTip{visibility:hidden}
+body[data-lesson]:not([data-lesson=""]) :is(#tray,#main,#pads,#hint,#gzPad,.padTip){display:none!important}
 @media(max-width:660px){
  body[data-lesson]:not([data-lesson=""]) #top{flex-wrap:wrap;justify-content:space-between;gap:4px}
  body[data-lesson]:not([data-lesson=""]) #top button:not([hidden]){min-width:42px;height:42px;width:42px}
@@ -25,14 +23,8 @@ body[data-lesson="combo"] .padTip{visibility:hidden}
  body[data-lesson]:not([data-lesson=""]) #top{flex-wrap:nowrap;gap:3px}
  body[data-lesson]:not([data-lesson=""]) #top button:not([hidden]){min-width:42px;height:42px;width:42px}
  #lessonInfo{order:0;flex:1;font-size:15px;min-height:42px}
- body[data-lesson="first"] #tray{top:calc(max(env(safe-area-inset-top),var(--sat,0px)) + 64px)!important}
 }
-/* Mark the next thumb direction without covering the moving gymnast. */
-body[data-air-cue="jump"] .padMoves .sector0,
-body[data-air-cue="flip"] .padMoves .sector2,
-body[data-air-cue="tumble"] .padMoves .sector1{stroke:#fff;stroke-width:5;filter:brightness(1.14)}
 /* Keep the way forward distinct from Retry and End. */
-body[data-lesson] #lessonBar.nailed #lessonFinish,
-body[data-lesson="first"]:has(#lessonBar.nailed) #tray #coachSkip{
+body[data-lesson] #lessonBar.nailed #lessonFinish{
  background:#ffd949;color:#121e47;border-color:#fff3ab
 }

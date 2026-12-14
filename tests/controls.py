@@ -49,8 +49,15 @@ with sync_playwright() as pw:
     page.keyboard.press('3')
     page.keyboard.up('ArrowLeft')
     assert events()==[[2,'left',True],[2,'left',False]]
+    # Continue from Hold into balance without lifting the same thumb.
+    page.mouse.move(x,y+s*.32)
+    page.mouse.down()
     page.evaluate('window.testingBalance=true')
     page.wait_for_selector('.balancing')
+    page.mouse.move(x+s*.25,y)
+    assert page.evaluate('GamePadUI.balance()')>.6
+    page.mouse.up()
+    assert events()==[[3,'',True],[3,'',False]]
     page.mouse.move(x,y)
     page.mouse.down()
     page.mouse.move(x+s*.25,y)
@@ -65,30 +72,22 @@ with sync_playwright() as pw:
     page.click('[value=save]')
     wheel.wait_for(state="visible")
     assert wheel.bounding_box()['x']<page.locator('.padStick').bounding_box()['x']
-    # First Flip should wait for successful landings and an explicit Done.
+    # First Flip should wait for successful landings and keep the final instruction visible.
     page.add_style_tag(path='coach.css')
     page.add_script_tag(path='coach.js')
     page.clock.install()
-    page.evaluate("""()=>{
-      document.body.insertAdjacentHTML('beforeend','<div id="tray"></div><div id="landingGuide" hidden></div>');
-      PadCoach.start();
-    }""")
+    page.evaluate('PadCoach.start()')
     first=page.evaluate('PadCoach.hint()')
     assert '1/4' in first
     page.evaluate("PadCoach.input(0,'',true)")
     assert page.evaluate('PadCoach.hint()')==first
     page.evaluate("PadCoach.input(0,'',false);PadCoach.land('jump',false)")
     assert page.evaluate('PadCoach.hint()')==first
-    page.evaluate("""()=>{
-      document.querySelector('.padTip').textContent=PadCoach.hint();
-      document.querySelector('#landingGuide').hidden=false;
-    }""")
-    assert page.evaluate("getComputedStyle(document.querySelector('.padTip')).visibility=='visible'")
     for move in ['jump','starJump','roundoff','backTuck']:
         page.evaluate('id=>PadCoach.land(id,true)',move)
     page.clock.fast_forward(30000)
     assert 'You did it' in page.evaluate('PadCoach.hint()')
-    page.click('#coachSkip')
+    page.evaluate('PadCoach.reset()')
     assert not page.evaluate('PadCoach.hint()')
     assert not errors,errors
     print('Passed neutral centre, four slides, direct tap, direction latch, keyboard, layouts and hand switch')

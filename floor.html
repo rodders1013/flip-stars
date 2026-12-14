@@ -1940,10 +1940,10 @@ function steadyHold(steer, easy) {
   return { balance, steady: easy ? 1 : .65 };
 }
 function holdInput() {
-  if(eventPad.active()){
+  if(eventPad.active() || Training.drill){
     // Give beginners a moment to move from the skill sector to the centre.
     if(!competition && modeKey==='arcade' && selection.difficulty!=='normal' &&
-        G.pass2?.holding && G.pass2.holdT<.48 && !input.main)return {};
+        ((G.pass2?.holding && G.pass2.holdT<.48) || (G.hold2?.on && G.hold2.t<.48)) && !input.main)return {};
     const dir=window.GamePadUI.direction?.();
     dragX=dir==='left'?-0.65:dir==='right'?0.65:GamePadUI.balance();
   }
@@ -3885,7 +3885,7 @@ addEventListener('pointerup', gzUp); addEventListener('pointercancel', gzUp);
 // One waiting move, separate from the active flight. The physics runner
 // chooses the rebound or standing entry when it receives the feet again.
 // Combo prompts name wheel actions. Use the wheel only for this lesson.
-function floorStyle(){return Training.kind==='combo'?'buttons':GamePadUI.prefs().mode}
+function floorStyle(){return Training.active?'buttons':GamePadUI.prefs().mode}
 function floorButtons() {
   return GZ.on && !BL.on && floorStyle() === 'buttons';
 }
@@ -4057,7 +4057,7 @@ const floorControls = (() => {
     if (!ready()) return false;
     const id = inAir && !tumble ? 'backTuck' : moves[dir || '']?.[i];
     if (!id || !GY.SKILLS[id]) return false;
-    const manual = i === 2 && !playback && (holding || competition || modeKey === 'realistic' || !window.GamePadUI.prefs().landing);
+    const manual = i === 2 && !playback && (holding || competition || modeKey === 'realistic' || (!Training.active && !window.GamePadUI.prefs().landing));
     const move = {id, gymnast:GY, buffered:!!active, jump:i === 0, manual, held:manual, playback, release:holding ? 3 : 2};
     const opts = {quick:true, power:1};
     if (i === 0 || i === 2) opts.input = () => flight(move);
@@ -4160,13 +4160,11 @@ function gzEvent(ev) {
     else showCall(rec, { landing: cap1(r.landing === 'rebound' ? 'flowing' : r.landing || 'done'), ded: r.landing === 'rebound' ? 0 : r.ded || 0, kind: fell ? 'fall' : 'ok' });
     if (G.fp.log.length > count) gestureBonus(rec, r);
     if (buttons) floorControls.result(r.id, !fell && !r.lost, G.lastResId);
-    else window.PadCoach?.land(r.id, !fell && !r.lost);
     if (!fell && !r.lost && r.landing !== 'rebound') sfx('crowd.applause');
   } else if (ev.type === 'fall') {
     if (GZ.reportedFall || buttons && floorControls.failed) { sfx('landing.fall'); return; }
     const preview = buttons && floorControls.playback;
     if (buttons) floorControls.result(GZ.cur, false);
-    else window.PadCoach?.land(GZ.cur, false);
     if (!preview) showCall({ name: gzName(GZ.cur || 'jump'), fig: '', letter: '' }, { landing: 'Fall', ded: 1, kind: 'fall' });
     sfx('landing.fall'); GZ.pending = null;
   }
@@ -4176,10 +4174,6 @@ function gzTick() {
   if (!GZ.on) return;
   if (!G || G.phase !== 'freeLive') return gzStop();
   if (floorButtons())floorControls.meter();
-  if (!floorButtons()) {
-    const hint=PadCoach.hint();
-    if(hint && $('hint').textContent!==hint)$('hint').textContent=hint;
-  }
   const t = GZ.ptr ? GZ.ptr.trail : [];
   gzUI().line.setAttribute('points', t.map(p => p.join(',')).join(' '));
   if (!GZ.ptr && t.length) t.shift();
@@ -4497,6 +4491,7 @@ function applyFloorStyle() {
   } else if(currentStyle==='gestures'){
     GZ.tip=0;gzTip();
   }
+  if(Training.active){trayHide();return;}
   trayShow([{label:'Controls',cls:'blTog',go:()=>{
     resumeAfterOptions=!paused;
     pauseRun();GamePadUI.open();
@@ -5419,7 +5414,7 @@ function flightCue() {
   const pe = GY.st.livePe;
   if (!Number.isFinite(pe) || pe === 0) return;
   // Scored meets keep their original OPEN cue, without extra practice guidance.
-  if (competition || (!floorFlight && window.GamePadUI?.prefs().landing === false)) {
+  if (competition || (!Training.active && !floorFlight && window.GamePadUI?.prefs().landing === false)) {
     if (liveHeld() && canOpen(pe)) return { opening:true, hold:false, size:1 };
     return;
   }
@@ -5773,7 +5768,7 @@ function bindPad(el, key) {
 // during a balance hold a finger anywhere on the screen (not on a button) holds and slides too
 let slideAny = null;
 addEventListener('pointerdown', e => {
-  if ($('wob').hidden || e.target.closest('button, .ovl')) return;
+  if ($('wob').hidden || e.target.closest('button, .ovl, #gymPad')) return;
   slideAny = { id: e.pointerId, x: e.clientX }; dragStart = null; dragX = 0; press('main', true);
 });
 addEventListener('pointermove', e => { if (slideAny && e.pointerId === slideAny.id) dragX = Math.max(-1, Math.min(1, (e.clientX - slideAny.x) / 90)); });
@@ -6135,15 +6130,33 @@ const embed = {
   replay(opts) { return REPLAY.play(opts || {}); }, /* polish thread */
   hideSheet() { $('sheet').hidden = true; },
 };
+// Scripted drills use the same wheel as open floor lessons. Only the
+// actions used by the current phase are available.
+const drillBalance=()=>!!(G.hold2?.on && !G.hold2.done || G.pass2?.holding);
+function drillLabels(){
+  if(drillBalance())return ['','','','Balance'];
+  if(G.retry || G.phase==='after')return ['','','',''];
+  if(G.onPress || G.onTap)return $('mainTxt').textContent==='HOLD'
+    ? ['','','','Hold'] : ['Start','','',''];
+  return ['Tap','','',APP==='pommel'?'':'Hold'];
+}
 GamePadUI.mount({
   queued:queuedMove,
   slow:()=>AirTime.slow() || Training.scale<1,
-  balancing:()=>APP==='floor' ? floorPad.balancing() : !!G?.pass2?.holding && !G.pass2.salto,
-  active:()=>!paused && G?.free && (APP==='floor' ? G.phase==='freeLive' && floorButtons() : eventPad.active()),
-  labels:d=>APP==='floor'?floorPad.labels(d):eventPad.labels(d),
-  hint:()=>APP==='floor'?PadCoach.hint() || floorPad.hint():eventPad.hint(),
-  forceHint:()=>APP==='floor' && !!document.getElementById('coachSkip'),
+  balancing:()=>Training.drill ? drillBalance() : APP==='floor' ? floorPad.balancing() : !!G?.pass2?.holding && !G.pass2.salto,
+  active:()=>!paused && G?.free && (Training.drill ? G.phase!=='end' : APP==='floor' ? G.phase==='freeLive' && floorButtons() : eventPad.active()),
+  labels:d=>Training.drill ? drillLabels() : APP==='floor'?floorPad.labels(d):eventPad.labels(d),
+  hint:()=>Training.active?'':APP==='floor'?floorPad.hint():eventPad.hint(),
   action(i,d,down){
+    if(Training.drill){
+      // Timing taps must not release a held sprint or tuck.
+      if(i===3)press('main',down);
+      if(i===0 && down){
+        const key=input.main?'alt':'main';
+        press(key,true);press(key,false);
+      }
+      return;
+    }
     if(APP==='floor'){
       PadCoach.input(i,d,down);
       floorPad.action(i,d,down);

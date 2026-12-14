@@ -23,7 +23,7 @@
     el('lessonFinish').lastChild.textContent='End';
     index=0;hit=false;feedback='';lastGrade='';
     bar.classList.remove('nailed');
-    delete document.body.dataset.airCue;
+    PadCoach.reset();
   }
   function start(plan,event,retry,end){
     lesson=['skill','technique','combo','first'].includes(plan?.kind)?plan:null;
@@ -97,37 +97,47 @@
   }
   function tip(g,body,beat,open,held){
     const p=g.pass2;
-    if(lesson.kind==='first'){
-      const guide=el('coachSkip');
-
-      return hit?'Lesson complete!':guide?'Follow the move guide':'Try a flip or tap Retry';
-    }
-    if(hit)return feedback+'  ·  Retry or Next';
+    if(lesson.kind==='first')return PadCoach.hint();
+    if(hit){PadCoach.point();return feedback+' · Tap Next'}
     if(lesson.kind==='combo'){
-      if(body.ragdoll)return 'Back up in a moment';
+      if(body.ragdoll){PadCoach.point();return 'Back up in a moment'}
       if(lesson.id==='air-link'){
-        if(floorPad.queued() || body.skill==='roundoff' && !floorPad.idle())return 'Watch your combo';
-        if(index || floorPad.flipped())return 'Tap Tumble to link the next move';
-        if(floorPad.air())return 'Tap Flip · Take your time';
+        if(floorPad.queued() || body.skill==='roundoff' && !floorPad.idle()){
+          PadCoach.point();return 'Watch your combo';
+        }
+        if(index || floorPad.flipped()){PadCoach.point({pad:1});return 'Tap Tumble'}
+        if(floorPad.air()){PadCoach.point({pad:2});return 'Tap Flip · Take your time'}
+        PadCoach.point({pad:0});
         return (feedback?feedback+' · ':'')+'Tap Jump';
       }
-      const next=lesson.steps?.[index];
-      if(next && /Tuck|Layout/.test(next.id) && !GamePadUI.prefs().landing){
-        if(held)return open?'Release now!':'Hold until green';
-        return next.text.replace('Flip','Hold Flip');
-      }
-      return (feedback?feedback+' · ':'')+(next?.text||'Choose your next move');
+      const next=lesson.steps[index];
+      if(!floorPad.idle()){PadCoach.point();return 'Watch the landing'}
+      const target=PadCoach.point(next);
+      const direction=target?.dataset.dir;
+      const label=direction===undefined?target?.dataset.move:direction?direction[0].toUpperCase()+direction.slice(1):'Centre';
+      return (feedback?feedback+' · ':'')+(label?'Tap '+label:'Get ready');
     }
+    const starting=g.onPress || g.onTap;
+    const hold=el('mainTxt').textContent==='HOLD';
+    const ring=beat && !beat.done && beat.at-g.time<=beat.lead;
+    const balance=p?.holding || g.hold2?.on;
+    let pad=null;
+    if(starting)pad=hold?3:0;
+    else if(balance && !held)pad=3;
+    else if(ring)pad=app==='vault' && p.boardGraded && !held?3:0;
+    PadCoach.point(pad===null?null:{pad,direct:true});
     if(g.retry || body.ragdoll || g.phase==='after')return correction(g);
-    if(g.phase==='ready'||g.phase==='prep'||g.phase==='waitPress'){
-      return lesson.steps?.[0]?.text || (app==='vault'?'Hold to sprint':'Tap to begin');
+    if(starting){
+      if(hold)return g.phase==='waitPress'?'Press Hold to balance':'Press Hold to run';
+      return 'Tap Start';
     }
-    if(p?.holding||g.hold2?.on){
+    if(g.phase==='prep')return 'Get ready';
+    if(balance){
       const x=body.wobble||0;
-      return Math.abs(x)<.32?'Hold steady for two seconds':x>0?'Slide left a little':'Slide right a little';
+      return Math.abs(x)<.32?'Hold the centre':x>0?'Slide left a little':'Slide right a little';
     }
-    if(beat&&!beat.done && beat.at-g.time<=beat.lead){
-      const tap=app==='vault'&&p.boardGraded?'Press and hold':'Tap';
+    if(ring){
+      const tap=app==='vault'&&p.boardGraded&&!held?'Press and hold':'Tap';
       return el('approach').classList.contains('hot')?tap+' now!':tap+' when the ring closes';
     }
     if(p?.tookOff)return open?'Release now!':held?'Hold until the bar turns green':'Open out for the landing';
@@ -147,18 +157,12 @@
     const count=lesson.kind==='combo'?Math.min(index+1,lesson.steps.length)+' / '+lesson.steps.length+' · ':'';
     write(title,count+(lesson.title||'First flip'));
     write(line,tip(g,body,beat,open,held));
-    if(lesson.id==='air-link'){
-      const cue=hit||floorPad.queued()||body.skill==='roundoff'&&!floorPad.idle()?''
-        :index||floorPad.flipped()?'tumble':floorPad.air()?'flip':'jump';
-      if(document.body.dataset.airCue!==cue)document.body.dataset.airCue=cue;
-    }
   }
   window.Training={
     get active(){return !!lesson},
     get kind(){return lesson?.kind},
     get scale(){return slow?0.5:1},
-    get drill(){return lesson && ['skill','technique'].includes(lesson.kind)?lesson.steps?.[0]?.id||lesson.id:null},
-    next(){if(hit)finishLesson()},
+    get drill(){return lesson && ['skill','technique'].includes(lesson.kind)?lesson.id:null},
     firstComplete(){if(lesson?.kind==='first')success()},
     start,draw,land,waitForFlip,
     attempt(){attempts++;reset()},
