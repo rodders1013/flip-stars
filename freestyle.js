@@ -45,7 +45,28 @@
   chip.append(swap, label, count);
   let current, fp, noticeTimer, daily;
 
+  // An exhibition goal replaces the optional stamp goal, including in Crazy.
+  let exhibition=null;
+  function cup(spec,hits=[],best){
+    if(!spec&&!exhibition)return;
+    exhibition=spec;
+    if(!spec){attach(fp);return}
+    const valid=hits.filter(m=>m.success&&!m.fall&&m.scored!==false);
+    const progress=spec.kind==='different'?new Set(valid.map(m=>m.name)).size:
+      spec.kind==='clean'?valid.filter(m=>m.clean).length:
+      spec.kind==='combo'?Math.min(best,valid.length):Number(valid.some(m=>m.id===spec.id));
+    const done=progress>=spec.need;
+    chip.hidden=false;
+    swap.hidden=true;
+    chip.disabled=true;
+    chip.title='';
+    label.textContent=done?'Cup goal hit':spec.label;
+    count.textContent=done?'Pause to finish':progress+'/'+spec.need;
+    chip.classList.toggle('won',done);
+    chip.setAttribute('aria-label',label.textContent+' '+count.textContent);
+  }
   function paint() {
+    if(exhibition)return;
     if (!current) return;
     if(daily){
       const combo=daily.k==='combo';
@@ -87,7 +108,7 @@
     clearTimeout(noticeTimer);
     fp = f;
     current = fp?.arcade;
-    chip.hidden = !current;
+    chip.hidden = !current && !exhibition;
     if (current) { current.notice = null; paint(); }
   }
   function start(f, app, previous = {}, target=null) {
@@ -158,9 +179,9 @@
   }
   function result() {
     if (!current) return;
-    const goal = daily ? null : goals[current.index];
+    const goal = daily || exhibition ? null : goals[current.index];
     return {score:fp.points, combo:fp.best, challenge:goal?.label || '',
       completed:!!goal && goal.read(fp) >= goal.target, secrets:current.discoveries.slice()};
   }
-  window.Freestyle = {start, attach, update, land, result, goal(target){daily=target;paint()}};
+  window.Freestyle = {cup,start, attach, update, land, result, goal(target){daily=target;paint()}};
 })();

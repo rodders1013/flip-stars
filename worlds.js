@@ -2,10 +2,10 @@
 // record but cannot pay twice or qualify a different stop in the same chapter.
 (() => {
   'use strict';
-  const clean=(app,need=1)=>({app,goal:'Land '+need+' clean '+(need===1?'move':'moves'),test:h=>h.filter(m=>m.clean).length>=need});
-  const variety=(app,n)=>({app,goal:'Land '+n+' different moves',test:h=>new Set(h.map(m=>m.name)).size>=n});
-  const combo=(n,crazy=false)=>({app:'floor',crazy,goal:(crazy?'Crazy · ':'')+'Link ×'+n,test:(h,m)=>h.length>=n && m.bestCombo>=n});
-  const signature=(app,id,title)=>({app,id,title,goal:'Land '+title,test:h=>h.some(m=>m.id===id)});
+  const clean=(app,need=1)=>({app,need,kind:'clean',goal:'Land '+need+' clean '+(need===1?'move':'moves'),test:h=>h.filter(m=>m.clean).length>=need});
+  const variety=(app,n)=>({app,need:n,kind:'different',goal:'Land '+n+' different moves',test:h=>new Set(h.map(m=>m.name)).size>=n});
+  const combo=(n,crazy=false)=>({app:'floor',kind:'combo',need:n,crazy,goal:(crazy?'Crazy · ':'')+'Link ×'+n,test:(h,m)=>h.length>=n && m.bestCombo>=n});
+  const signature=(app,id,title)=>({app,id,title,kind:'signature',need:1,goal:'Land '+title,test:h=>h.some(m=>m.id===id)});
   function cup(name,rival,kit,top,pants,steps,app,target){
     return {name,rival,kit,top,pants,steps:[...steps,{app,target,goal:'Beat '+rival+' · '+target.toFixed(1),test:(h,m)=>m.final>target}]};
   }
@@ -49,6 +49,7 @@
     if(route!==(s.target?'routines':s.crazy?'crazy':'free') || (c.apparatus==='hbar'?'highbar':c.apparatus)!==s.app)return;
     c.world=ticket;
     c.banner=s.goal;
+    if(!s.target)c.cupGoal={kind:s.kind,need:s.need,id:s.id,label:s.goal};
     if(s.id)c.trick={id:s.id,loop:true};
   }
   function record(m,options={}){
@@ -100,7 +101,10 @@
     const def=cups[id],count=won(id),champ=complete(id),v=world(id);
     const panel=document.createElement('dialog');
     panel.id='worldCup';panel.setAttribute('aria-label',def.name);
-    const avatar=__shell.gym({skin:'#ce8857',hair:'#271934',hs:'spiky',top:def.top,pants:def.pants,design:'classic'});
+    const vIndex=Object.keys(cups).indexOf(id);
+    const avatar=__shell.gym({skin:['#ce8857','#f4bc86','#824831','#ab6429','#562f26','#ffcbab'][vIndex],
+      hair:['#271934','#fae379','#180f0c','#7a3b26','#180e13','#76493f'][vIndex],
+      hs:['spiky','short','curly','buzz','spiky','short'][vIndex],top:def.top,pants:def.pants,design:'classic'});
     panel.innerHTML='<div class="wcHero" style="background-image:linear-gradient(90deg,#06153cee 0%,#071d5470 75%),url('+Venues.postcard(v)+')">'+
       '<button aria-label="Back">'+icon('back',24)+'</button><div class="wcRival">'+avatar+'</div>'+
       '<small>'+v.name+'</small><h2>'+def.name+'</h2><b>'+(champ?'Cup won! · Best '+Journey.state.exhibitions[id].best.toFixed(2):'Final against '+def.rival)+'</b></div>'+

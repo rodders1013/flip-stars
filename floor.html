@@ -2928,6 +2928,7 @@ const barCards = () => [...FREE_BARS[APP], ...(movesExtra('free')[APP] || [])].f
 const circleCounts = () => eligible({min:'u12'})?[5,10,20]:[5,10];
 const pommelCards = () => (movesAdapt().freePommel || []).filter(f=>eligible(f) && (!careerRun || f.on===(AP.mush?'mush':'horse')));
 // Pick a specific Free Play move using the same cards, physics and judging as the tray.
+let cupGoal=null;
 let freestyleEnabled = false, dailyGoal=null;
 let BOOK=false, TRICK=null;
 function bookSession(){
@@ -2944,6 +2945,7 @@ function practise(id,loop){
   fp.qi=0;fp.extra=0;
   G.fp=fp;G.landed=landed;
   Freestyle.attach(fp);
+  if(G.cupGoal)Freestyle.cup(G.cupGoal,G.landed,G.fp.best);
   updateScore();
 }
 const floorCards = () => [...FREE_FLOOR,...(movesExtra('free').floor || [])];
@@ -5757,6 +5759,8 @@ function newRun(retry=false) {
   GY.setAirAssist(APP==='floor'?spring:0);
   Freestyle.start(freestyleEnabled ? G.fp : null, APP,
     readPlayer('journey').freestyle?.[APP === 'hbar' ? 'highbar' : APP],dailyGoal);
+  G.cupGoal=cupGoal;
+  Freestyle.cup(cupGoal,G.landed,G.fp.best);
   $('steps').hidden = FREE;
   if (rules.setworks && APP === 'floor') G.parts = steps.flatMap(s => s.parts || (s.part ? [s.part] : [])).map(p => ({ ...p, got: false }));
   fs = 1; yawX = 0; rollX = 0;
@@ -5823,6 +5827,7 @@ function landedPost(rec, verdict) {
   const move = { id:G.lastResId || '', name:rec.name, ...verdict };
   (G.landed ||= []).push(move);
   if (G.fp.arcade) Freestyle.land(move);
+  if(G.cupGoal)Freestyle.cup(G.cupGoal,G.landed,G.fp.best);
   post({ type:'gym:landed', apparatus:APP, ...move });
   if (!move.repeat && typeof CRAZY !== 'undefined') CRAZY.landed(rec, move.clean, move.fall);
 }
@@ -6390,6 +6395,7 @@ const embed = {
     Training.start(EMBED&&FREE&&!cfg.career&&!competition&&!SANDBOX?cfg.training:null,APP,retryLesson,finishFreeSession);
     BOOK=EMBED && FREE && !cfg.career && !competition && !SANDBOX && !Training.active;
     freestyleEnabled = !!cfg.freestyle && BOOK && !cfg.training && !cfg.first;
+    cupGoal=cfg.cupGoal||null;
     dailyGoal=cfg.daily||null;
     TRICK=Training.drill?{id:Training.drill,loop:true}:BOOK?cfg.trick||null:null;
     // These skills have no direct ground input. Launch their existing
