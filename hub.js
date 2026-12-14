@@ -111,7 +111,7 @@
   function challenges(){
     J.sync();
     const {day,w,collection,quarter,app,featured,left}=J.calendar(),total=w.scores.reduce((a,b)=>a+b,0);
-    const sea=Gear.season(quarter),D=__daily.cur();
+    const sea=Gear.season(quarter),D=__daily.cur(),deadline=J.calendar().deadline;
     fill('#evtGear','bag',d.bags.length);
     $('#eventFeed').innerHTML=`
       <article class="questCard todayCard"><h3>${icon('daily',34)}Today</h3>
@@ -125,6 +125,7 @@
       <article class="questCard"><h3>${icon('calendar',32)}Weekly bonus</h3><p>${w.days.length>=3?'Silver Bag earned!':'Play on any 3 days for a Silver Bag.'}</p>
       <div class="days">${['M','T','W','T','F','S','S'].map((n,i)=>'<b>'+ (w.days.some(day=>(day+3)%7===i)?icon('check',22):n)+'</b>').join('')}</div></article>
       <article class="questCard seasonCard"><div>${Gear.art(sea)}</div><h3>${esc(Gear.item(sea).name)}</h3><p>${collection.claimed?'Season reward earned!':d.items.includes(sea)?'Finish 12 routines for 100 coins.':'Finish 12 routines this season.'}</p>
+      <p>${collection.claimed?'Next prize after '+deadline:'Ends '+deadline+' · Progress carries over'}</p>
       <button data-hub="${collection.claimed?'gear':'bonus'}">${collection.claimed?'View gear':collection.count+' / 12 · Play'}</button></article>`;
   }
   function result(m){
@@ -157,7 +158,7 @@
   sh.draw.events=challenges;
   sh.draw.arcade=arcade;
   sh.draw.school=()=>School.draw();
-  window.Hub={lesson,refresh,pick,result,difficulty,train:a=>start(a,'free'),gallery:()=>show('skills'),customize:()=>show('my-gymnast')};
+  window.Hub={start,lesson,refresh,pick,result,difficulty,train:a=>start(a,'free'),gallery:()=>show('skills'),customize:()=>show('my-gymnast')};
   if($('#arcade.on'))arcade();
   if($('#school.on'))School.draw();
   if($('#events.on'))challenges();

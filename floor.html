@@ -5516,7 +5516,10 @@ function dressGymnast() {
     const VM = view2.materials;
     for (const k in col) if (VM[k]) { VM[k].color.set(col[k]); if (VM[k].emissive) VM[k].emissive.set(look === 'neon' ? col[k] : 0x000000); VM[k].emissiveIntensity = look === 'neon' ? (k === 'skin' ? 0.12 : 0.6) : 0; }
   }
-  trail.visible = L.glow;
+  const crystal=!!readPlayer('journey').diamond && !reducedMotion.matches;
+  trail.visible = L.glow || crystal;
+  trail.material.color.setHex(crystal ? 0xa7efff : 0x29f3ff);
+  trail.material.opacity = crystal ? 0.36 : 0.7;
 }
 // neon trail behind the body
 const TRAIL_N = 46;
@@ -6423,6 +6426,8 @@ const embed = {
     else finishFreeSession();
   },
   resume() { if (G && G.steps && G.steps.length) { paused = false; last = performance.now(); try { if (soundOn) SND.ambience(true); } catch {} } },
+  lessonPrize:xp=>Training.showXP(xp),
+  lessonMoves:()=>Training.active ? G?.landed?.slice() : null,
   tricks:bookSession, practise,
   restart(kit) { if (kit) Object.assign(KIT, kit); $('sheet').hidden = true; newRun(); },
   showSheet() { $('sheet').hidden = false; },

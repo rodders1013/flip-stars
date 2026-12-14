@@ -87,7 +87,7 @@
     const hints = {combo:'Link the moves in order.',skill:'Try the move again and stick the landing.',
       technique:'Follow the timing cues.',first:'Try your first flip again.'};
     $('#resSide').innerHTML = '<div class="info tip"><span><b>' +
-      esc(m.lessonMastery || (complete?'Nice work!':'Keep practising')) + '</b><br>' +
+      esc(m.lessonMastery || (complete?'Nice work!':'Keep practising')) + (m.lessonXP?' · +'+m.lessonXP+' XP':'') + '</b><br>' +
       (complete?'Pick another lesson or play again.':hints[kind] || 'Follow the move tips.') + '</span></div>';
   }
   // Reset scores preserves already earned items, secrets and challenge claims.

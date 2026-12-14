@@ -188,6 +188,13 @@
         if(competition && !m.free && item.clean>=10)item.diamond=true;
       }
       const tier=rank(item);
+      // Rank crossings are irreversible. A retry can improve form but never repays a tier.
+      if(m.training?.complete){
+        const gain=(before===0?5:0)+(move.clean && item.clean===1?5:0)+
+          (before<2 && tier>=2?10:0)+(before<3 && tier>=3?25:0);
+        m.lessonXP=(m.lessonXP||0)+gain;
+      }
+      if(before<4 && tier===4)m.newDiamond=true;
       if(tier>before && tier>top){top=tier; msg=labels[top]+' · '+name}
     }
     const reward='bag:'+app;

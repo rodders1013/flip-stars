@@ -66,7 +66,14 @@
     const season=d.getFullYear()+'-'+quarter;
     const w=state.weeks[week]??={days:[],scores:[],won:false};
     const collection=state.seasons[season]??={count:0,claimed:false};
-    return {day,week,w,collection,quarter,season,app:names[week%6],featured:names[day%6],left:7-(day+3)%7};
+    // Carry unfinished routines across one season boundary. Previous snapshots stay intact.
+    if(!collection.claimed && collection.carry==null){
+      const old=state.seasons[(d.getFullYear()-Number(!quarter))+'-'+((quarter+3)%4)];
+      collection.carry=old && !old.claimed ? Math.min(11,Math.max(0,Number(old.count)||0)) : 0;
+      collection.count=Math.min(11,collection.count+collection.carry);
+    }
+    const deadline=new Date(Date.UTC(d.getFullYear(),quarter*3+3,0)).toLocaleDateString('en-GB',{day:'numeric',month:'short',timeZone:'UTC'});
+    return {day,week,w,collection,quarter,season,deadline,app:names[week%6],featured:names[day%6],left:7-(day+3)%7};
   }
   // One prize per meet, even across career resets. Old logs already paid these.
   function creditHistory(log){
@@ -149,6 +156,19 @@
     if(!goal.places.includes(app))track.places=goal.places.concat(app);
     return dreamStatus();
   }
+  function attend(){
+    const {w,day}=calendar();
+    if(w.days.includes(day))return;
+    w.days.push(day);
+    if(w.days.length===3)state.bags.push('silver');
+  }
+  function remember(app,mode,m){
+    const log=state.playLog||=[];
+    log.push({app,mode,day:calendar().day,score:m?.points||0,
+      step:m?.landed?.find(t=>t.success && !t.clean && !t.fall)?.name});
+    if(log.length>16)log.splice(0,log.length-16);
+  }
+  const lessons=new WeakSet();
   function record(m,options={}){
     sync();
     if(!m || m.invalid || m.practiceOnly || m.reward || m.lab || m.sandbox || options.party)return;
@@ -157,8 +177,19 @@
     const counted=(Array.isArray(m.landed)?m.landed:[]).filter(l=>l?.success && !l.fall && l.scored!==false);
     const good=counted.filter(l=>l.clean).length;
     if(m.training){
-      if(m.training.complete)creditDream(app,counted.length,good,m.training);
+      if(lessons.has(m))return;
+      lessons.add(m);
+      const prev=level();
+      m.lessonXP=0;
       m.lessonMastery=window.Mastery?.record(m,false)||'';
+      if(m.training.complete){
+        creditDream(app,counted.length,good,m.training);
+        state.xp+=m.lessonXP;
+        if(level()>prev)state.bags.push('training');
+        attend();
+        remember(app,'training',m);
+        window.Legacy?.record(m,options);
+      }
       save();
       return;
     }
@@ -194,10 +225,7 @@
     });
     const bag = t=>state.bags.push(t);
     if(!m.free && ++state.runs%3===0)bag('training');
-    if(!w.days.includes(day)){
-      w.days.push(day);
-      if(w.days.length===3)bag('silver');
-    }
+    attend();
     if(options.weekly && !m.free && app===cup && !w.won){
       w.scores.push(stars);
       w.scores.sort((a,b)=>b-a);
@@ -218,6 +246,15 @@
       state.tours[options.tour]=true;bag('champion');
     }
     reward.mastery=window.Mastery?.record(m,!!options.competition)||'';
+    remember(app,options.weekly?'cup':options.competition?'career':m.free?'free':'routine',m);
+    window.Worlds?.record(m,options);
+    window.Rivals?.record(m,options);
+    window.Sets?.record(m,options);
+    window.Legacy?.record(m,options);
+    if(m.newDiamond && !state.diamond){
+      state.diamond=true;
+      reward.mastery='Diamond · Crystal trail unlocked!';
+    }
     reward.level=level();
     if(reward.level>prev)bag('training');
     reward.bags=state.bags.slice(bagsBefore);
@@ -234,8 +271,9 @@
     const prev=level();
     state.xp+=xp;state.coins+=coins;
     if(prev<level())state.bags.push('training');
-    const {day,w}=calendar();
-    if(!w.days.includes(day)){w.days.push(day);if(w.days.length===3)state.bags.push('silver');}
+    attend();
+    remember('rush','rush');
+    window.Legacy?.course(moves,score,details);
     save();
     const caption=dream?' · '+(dream.ready?'Gear ready!':'Gear '+dream.progress+'/'+dream.need):'';
     return ' · +'+xp+' XP'+(coins?' · +'+coins+(coins===1?' coin':' coins'):'')+caption;

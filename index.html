@@ -653,6 +653,7 @@ function cfg(){const c={mode:MODE_MAP[S.mode],look:S.auto?'auto':S.look,kit:{top
   c.competition=!!(RUN&&!RUN.practice)||route==='weekly'||!!window.__party?.on();
   if(route==='weekly')c.banner='Weekly cup';
   labRun=!RUN&&route==='lab';if(labRun)c.sandbox=window.__lab.values();
+  if(!RUN)window.Worlds?.configure(c,route);
   return c}
 let labRun=false, attempt=null, replayOptions=null;
 function pauseGame(){
@@ -720,8 +721,16 @@ addEventListener('message',ev=>{
   }
   if(m.type==='gym:lessonComplete'){
     const plan=attempt.training;
-    if(plan && m.apparatus===attempt.apparatus && m.kind===plan.kind && m.id===plan.id)
+    if(plan && m.apparatus===attempt.apparatus && m.kind===plan.kind && m.id===plan.id && !attempt.lessonPaid){
       School.complete(attempt.apparatus,plan);
+      const landed=E()?.lessonMoves?.();
+      if(landed?.length && !plan.studio && !attempt.sandbox){
+        const earned={apparatus:m.apparatus,training:{...plan,complete:true},landed};
+        Journey.record(earned);
+        attempt.lessonPaid={lessonXP:earned.lessonXP,lessonMastery:earned.lessonMastery};
+        if(earned.lessonXP)E().lessonPrize(earned.lessonXP);
+      }
+    }
     return;
   }
   if(m.type==='gym:pause')pauseGame();
@@ -739,6 +748,7 @@ addEventListener('message',ev=>{
     m.difficulty=attempt.mode==='crazy'?'crazy':attempt.mode==='realistic'?'expert':attempt.difficulty==='normal'?'normal':'easy';
     if(!attempt.freestyle)delete m.freestyle;
     m.training=attempt.training?{...attempt.training,...m.training}:null;
+    if(attempt.world)m.world=attempt.world;else delete m.world;
     replayOptions=attempt;
     attempt=null;
     sheet('pause',false);
@@ -753,7 +763,8 @@ addEventListener('message',ev=>{
     if(!m.training&&!m.practiceOnly)window.__daily?.process(m);
     if(replayOptions.daily)m.daily=window.__daily.target(replayOptions.daily.index,replayOptions.daily.date);
     const tour=!RUN&&!m.free&&m.gain&&starCount(scoreMode(m))===18?cardKey(scoreMode(m)):null;
-    Journey.record(m,{competition:!!(RUN&&!RUN.practice)||route==='weekly',weekly:route==='weekly'&&!RUN,tour});
+    if(m.training && replayOptions.lessonPaid)Object.assign(m,replayOptions.lessonPaid);
+    else Journey.record(m,{competition:!!(RUN&&!RUN.practice)||route==='weekly',weekly:route==='weekly'&&!RUN,tour});
     if(RUN&&m.reward?.bags.length)toast('Gym bag earned!');
     if(RUN&&window.Career){E()?.pause?.();window.Career.onResult(m);return}
     if(m.training?.fromMeet){
@@ -794,6 +805,7 @@ $('#finishSession').onclick=()=>{
 $('#resume').onclick=()=>{if(!attempt)return;sheet('pause',false);E()?.resume();frame.focus()};
 $('#restart').onclick=()=>{
   if(!attempt||window.__party?.on())return;
+  delete attempt.lessonPaid;
   if(attempt.daily)attempt.daily=window.__daily.target(attempt.daily.index,attempt.daily.date);
   sheet('pause',false);E().start(attempt);frame.focus();
 };
@@ -918,6 +930,7 @@ function drawRes(){
   drawRes0();
   if(!lastRes?.training)window.__daily?.res(lastRes);
   window.Hub?.result(lastRes);
+  window.Worlds?.result(lastRes);
 }
 function drawRes0(){
   $('#tourSheet').classList.remove('on');
@@ -964,6 +977,7 @@ function retryRoutine(){
   show('play',false);
   $('#play').classList.add('ready');
   const options={...replayOptions,kit:cfg().kit};
+  delete options.lessonPaid;
   if(options.daily)options.daily=window.__daily.target(options.daily.index,options.daily.date);
   E().start(options);
   attempt=options;
