@@ -1,4 +1,4 @@
-// Daily goals and gallery cards. Each clean landing counts once, even in unfinished runs.
+// Daily goals and gallery cards. Scoring landings count even in unfinished runs.
 (() => {
   const SH = () => window.__shell;
   const st = (k, d) => SH().store.get(k, d), put = (k, v) => SH().store.set(k, v);
@@ -8,12 +8,12 @@
     'back full': 'full twist', 'double back tuck': 'double back', 'straight jump': 'straight jump', 'handstand 2 s': 'handstand' };
   const key = n => { const k = norm(n); return ALIAS[k] || k; };
   const APPK = { hbar: 'highbar' }; // game id -> shell key
-  const appOf = a => APPK[a] || a || 'floor';
+  const appOf = a => APPK[a] || a;
 
   /* ---------- move cards ---------- */
   const cards = () => st('cards', {});
   function land(app, name, clean) {
-    if (!name || !clean) return null;
+    if (!name || clean !== true || !Object.hasOwn(NAMES, appOf(app))) return null;
     const C = cards(), k = appOf(app) + '|' + key(name);
     const c = C[k] || { n: 0, name: String(name), app: appOf(app) };
     c.n++; C[k] = c; put('cards', C);
@@ -38,12 +38,14 @@
     const k = kinds[((hash(n) >>> 0) + li) % 3], app = apps[(h >>> 4) % apps.length]; // the three levels always get three different kinds
     if (k === 'stars') return { k, app, need: L.stars, txt: `Get ${L.stars} stars on ${NAMES[app]}`, play: 'routine' };
     if (k === 'any') return { k, app, need: 1, txt: `Finish a routine on ${NAMES[app]}`, play: 'routine' };
-    if (k === 'land') { const nm = L.land[(h >>> 8) % L.land.length]; return { k, app: 'floor', name: nm, need: 3, txt: `Land 3 ${plural(nm.toLowerCase())}`, play: 'free' }; }
+    if (k === 'land') { const nm = L.land[(h >>> 8) % L.land.length]; return { k, app: 'floor', name: nm, need: 3, txt: `Score 3 clean ${plural(nm.toLowerCase())}`, play: 'free' }; }
     return { k: 'combo', app: 'floor', need: L.combo, txt: `Get a ×${L.combo} combo in Free play`, play: 'free' };
   }
   function cur() {
-    const n = today(); let D = st('daily', {});
-    if (D.date !== n || !Array.isArray(D.list)) {
+    const n = today(); let D = st('daily', {}) || {};
+    // Never treat an empty or partial saved list as a clean sweep.
+    if (D.date !== n || !Array.isArray(D.list) || D.list.length !== LVL.length ||
+        !LVL.every((l,i) => D.list[i]?.lvl === l.k && D.list[i].c?.need > 0)) {
       D = { date: n, list: LVL.map((L, i) => ({ lvl: L.k, c: pick(n, i), prog: 0, done: false })), streak: D.streak || 0, last: D.last || 0 };
       put('daily', D);
     }
@@ -55,7 +57,7 @@
     x.prog = Math.max(x.prog, Math.min(x.c.need, v));
     if (x.prog >= x.c.need) {
       x.done = true; x.just = true;
-      if (D.last !== D.date) { D.streak = (D.last && dayNum(D.date) - dayNum(D.last) === 1 ? D.streak : 0) + 1; D.last = D.date; }
+      if (D.last < D.date) { D.streak = (D.last && dayNum(D.date) - dayNum(D.last) === 1 ? D.streak : 0) + 1; D.last = D.date; }
       if (!document.querySelector('#results.on')) SH().toast(`${LVL.find(l => l.k === x.lvl).n} challenge done!`);
     }
     put('daily', D);
@@ -63,16 +65,22 @@
   const daily = {
     onLand(app, name) {
       const D = cur();
-      for (const x of D.list) if (!x.done && x.c.k === 'land' && app === x.c.app && key(name) === key(x.c.name)) progress(D, x, x.prog + 1);
+      const goal = D.list.find(x => !x.done && x.c.k === 'land' && app === x.c.app && key(name) === key(x.c.name));
+      if (!goal) return;
+      progress(D, goal, goal.prog + 1);
+      // The last clean landing counts even if the player leaves before results.
+      if (goal.done && nDone(D) === LVL.length && window.Journey?.dailyBonus()) SH().toast('Daily goals complete! Silver Bag earned.');
     },
     onResult(r) {
-      if (r.lab || r.sandbox) return;
+      if (!r || r.invalid || r.lab || r.sandbox || r.reward || !Object.hasOwn(NAMES, appOf(r.apparatus))) return;
+      const score = r.free ? r.points : r.final;
+      if (!Number.isFinite(score) || score <= 0) return;
       const D = cur(), app = appOf(r.apparatus);
       for (const x of D.list) {
         if (x.done) continue; const c = x.c;
-        if (c.k === 'stars' && app === c.app && !r.free) progress(D, x, SH().resStarsN(r) >= c.need ? c.need : x.prog);
-        else if (c.k === 'combo' && r.free) progress(D, x, +r.bestCombo || 0);
-        else if (c.k === 'any' && app === c.app && !r.free && !r.invalid) progress(D, x, 1);
+        if (c.k === 'stars' && app === c.app && !r.free) progress(D, x, SH().resStarsN(r));
+        else if (c.k === 'combo' && r.free && Number.isInteger(r.bestCombo) && r.bestCombo <= Math.min(5, r.scoredMoves ?? 5)) progress(D, x, r.bestCombo);
+        else if (c.k === 'any' && app === c.app && !r.free) progress(D, x, 1);
       }
     },
   };
@@ -80,7 +88,7 @@
   /* ---------- results: a progress line ---------- */
   function res(r) {
     if (!r) return;
-    const side = document.getElementById('resSide'); if (!side || r.lab || r.sandbox) return;
+    const side = document.getElementById('resSide'); if (!side || r.lab || r.sandbox || r.invalid) return;
     const D = cur(), esc = SH().esc, just = D.list.filter(x => x.just);
     if (just.length) {
       just.forEach(x => delete x.just); put('daily', D);

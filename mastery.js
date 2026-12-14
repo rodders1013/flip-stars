@@ -25,6 +25,8 @@
   const esc = value => shell().esc(value);
   const art = (name, size=24) => window.icon(name, size);
   const rank = entry => !entry?.won ? 0 : entry.clean >= 10 ? (entry.diamond ? 4 : 3) : entry.clean >= 3 ? 2 : 1;
+  // Live releases and downgraded dismounts use the judged shape.
+  const flyaways={'flyaway tucked':'Flyaway tuck','flyaway piked':'Flyaway pike','flyaway stretched':'Flyaway layout'};
   const canonical = {
     floor: {
       'back handspring':'Back flick', 'back flip':'Back tuck', 'back full':'Full twist',
@@ -33,9 +35,10 @@
       'liukin':'Triple back', 'triple back tuck':'Triple back'
     },
     pommel: {'circles':'Double leg circle','double leg circles':'Double leg circle','flairs':'Flair','scissor forward':'Scissors'},
-    rings: {'muscle up to support':'Kip to support','pike inverted':'Pike inverted hang'},
+    rings: {...flyaways,'muscle up to support':'Kip to support','pike inverted':'Pike inverted hang'},
     pbars: {'jump off':'Dismount','side dismount':'Dismount'},
     highbar: {
+      ...flyaways,'double back tucked':'Double back tuck flyaway',
       'full twist flyaway':'Full twisting flyaway', 'full twist dismount':'Full twisting flyaway',
       'double back':'Double back tuck flyaway', 'double back dismount':'Double back tuck flyaway'
     }
@@ -64,7 +67,7 @@
       trampFull:'Super twister',trampDoubleFull:'Super double twist',trampDoubleF:'Super double front',
       trampTriple:'Triple front',trampBack:'Super back flip',trampDouble:'Super double back'}
   };
-  function rush(id) {
+  function rush(id, clean=false) {
     j().sync?.();
     let best='', changed=false;
     for (const part of String(id).split('+')) {
@@ -72,7 +75,7 @@
       const app=Object.keys(ids).find(a=>Object.hasOwn(ids[a],k)||Object.hasOwn(rushOnly[a]||{},k));
       if(!app)continue;
       const name=ids[app][k]||rushOnly[app][k];
-      best=record({apparatus:app,free:true,landed:[{id:k,name,clean:true}]})||best;
+      best=record({apparatus:app,free:true,landed:[{id:k,name,success:true,clean:clean===true}]})||best;
       changed=true;
     }
     if(changed)j().save();
@@ -94,7 +97,8 @@
     if (byName) return byName;
     const alias=canonical[app]?.[n];
     if(typeof alias==='string')return alias;
-    // A downgraded dismount carries the original id. Prefer its scored name.
+    // A downgraded or reshaped skill can carry the original id.
+    if(app==='floor' && /^(back |front |double |triple |quad )/.test(n))return label;
     const byId=/^(hb|rg|pb).*?(Flyaway|DoubleBack|BackSalto|BackLayout|BackPike|FullTwist)/.test(move.id)?null:ids[app]?.[move.id];
     return typeof byId==='string'?byId:label;
   }

@@ -79,21 +79,22 @@
     $('#questsBtn').innerHTML=button('daily','Challenges',done===3?'Daily goals complete':done+' of 3 daily goals',32)+'<i class="dots">'+D.list.map(g=>'<i class="'+(g.done?'done':'')+'"></i>').join('')+'</i>'+icon('next',21);
   }
   function challenges(){
-    const {w,collection,quarter,app,featured,left}=J.calendar(),total=w.scores.reduce((a,b)=>a+b,0);
+    J.sync();
+    const {day,w,collection,quarter,app,featured,left}=J.calendar(),total=w.scores.reduce((a,b)=>a+b,0);
     const sea=Gear.season(quarter),D=__daily.cur();
     fill('#evtGear','bag',d.bags.length);
     $('#eventFeed').innerHTML=`
       <article class="questCard todayCard"><h3>${icon('daily',34)}Today</h3>
-      <p>Finish all three for a Silver Bag.</p>
+      <p>${d.daily[day]?'Silver Bag earned!':'Finish all three for a Silver Bag.'}</p>
       ${D.list.map((v,i)=>`<button data-goal="${i}" ${v.done?'disabled':''}>${icon(v.done?'check':'play',26)}<span>${esc(v.c.txt)}</span>${v.done?'Done':v.prog+' / '+v.c.need}</button>`).join('')}
       <button data-hub="bonus">${icon('xp',28)}<span>${APP[featured].n}</span>+15 XP</button></article>
       <article class="questCard cupCard"><h3>${icon('trophy',34)}${APP[app].n} Cup</h3>
       <p>Get 7 stars across your best 3 runs for a Gold Bag. ${left===1?'Last day!':left+' days left.'}</p>
       <div class="cupMarks">${[0,1,2].map(i=>'<span>'+icon('star',20)+(w.scores[i]??'–')+'</span>').join('')}</div>
       <button data-hub="cup">${icon('play',26)}${w.won?'Cup won! Play again':'Enter cup · '+total+' / 7'}</button></article>
-      <article class="questCard"><h3>${icon('calendar',32)}Weekly bonus</h3><p>Play on any 3 days for a Silver Bag.</p>
+      <article class="questCard"><h3>${icon('calendar',32)}Weekly bonus</h3><p>${w.days.length>=3?'Silver Bag earned!':'Play on any 3 days for a Silver Bag.'}</p>
       <div class="days">${['M','T','W','T','F','S','S'].map((n,i)=>'<b>'+ (w.days.some(day=>(day+3)%7===i)?icon('check',22):n)+'</b>').join('')}</div></article>
-      <article class="questCard seasonCard"><div>${Gear.art(sea)}</div><h3>${esc(Gear.item(sea).name)}</h3><p>${collection.claimed?'Season reward earned!':'Finish 12 routines this season.'}</p>
+      <article class="questCard seasonCard"><div>${Gear.art(sea)}</div><h3>${esc(Gear.item(sea).name)}</h3><p>${collection.claimed?'Season reward earned!':d.items.includes(sea)?'Finish 12 routines for 100 coins.':'Finish 12 routines this season.'}</p>
       <button data-hub="${collection.claimed?'gear':'bonus'}">${collection.claimed?'View gear':collection.count+' / 12 · Play'}</button></article>`;
   }
   function result(m){
@@ -105,7 +106,7 @@
     if(!m?.reward)return;
     const r=m.reward,b=J.bar(),bag=d.bags.length;
     const stats=Object.entries(r.stats).map(([k,n])=>cap(k)+' +'+n).join(' · ');
-    const goal=r.cupWin?'Cup won!':r.cup!=null?'Weekly cup · '+r.cup+' / 7':r.season?Gear.item(r.season).name+' unlocked!':r.mastery||stats;
+    const goal=r.cupWin?'Cup won!':r.cup!=null?'Weekly cup · '+r.cup+' / 7':r.seasonCoins?'Season complete! Bonus coins earned.':r.season?Gear.item(r.season).name+' unlocked!':r.mastery||stats;
     const earned=document.createElement('div');earned.id='earned';
     earned.innerHTML=`<div>${icon('xp',22)} +${r.xp} ${icon('coin',22)} +${r.coins}</div>
       <small>${r.level>r.prev?'Level up! ':''}Lv ${b.level} · ${b.level===50?'Max level':b.into+' / '+b.need+' XP'}</small>

@@ -27,7 +27,7 @@
 
   // count results as they come in from the game
   addEventListener('message', e => {
-    const m = e.data; if (!m || m.type !== 'gym:result' || m.sandbox || m.lab) return;
+    const m = e.data; if (!m || m.type !== 'gym:result' || m.sandbox || m.lab || m.practiceOnly || m.invalid || !(m.final>0)) return;
     const before = unlocked(), p = Object.assign({ runs: 0, stars: 0, crazy: 0 }, store.get('look', {}));
     p.runs++;
     if (m.modeKey === 'crazy') p.crazy++;

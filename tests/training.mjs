@@ -42,3 +42,21 @@ assert.deepEqual(configure('realistic',true,false,profile(500)),expert);
 assert.equal(expert.settings.name,'Expert');
 assert.deepEqual(configure('crazy',false,false,profile(500)),configure('crazy',false,false,{}));
 console.log('Passed training caps, fresh profiles, timing, competition parity and Expert isolation.');
+
+// Each attribute should improve exactly its intended part of execution.
+for(const normal of [false,true]) {
+  const blank=configure('arcade',normal,false,profile(0));
+  for(const [stat,effects] of Object.entries({
+    power:['lift'],strength:['balanceLoad'],swing:['swing'],control:['assist','tol'],
+    flexibility:['forgive'],technique:[]
+  })) {
+    const trained=configure('arcade',normal,false,{stats:{[stat]:500}});
+    const changed=Object.keys(trained.physics).filter(k=>trained.physics[k]!==blank.physics[k]);
+    assert.deepEqual(changed,effects);
+    assert.equal(trained.timing.some((v,i)=>v!==blank.timing[i]),stat==='technique');
+    assert.equal(trained.settings.eHalf,blank.settings.eHalf);
+    assert.deepEqual(configure('arcade',normal,true,{stats:{[stat]:500}}),
+      configure('arcade',normal,true,{}));
+  }
+}
+console.log('Passed independent attribute checks in Easy and Normal.');

@@ -68,6 +68,9 @@ const EURO = WORLD.filter(w => !['JPN', 'CHN', 'BRA', 'USA', 'KOR', 'CAN', 'AUS'
 /* ---------- state ---------- */
 const blank = () => ({ v: 1, mode: S.mode === 'real' ? 'real' : 'fun', season: 0, comp: 0, tries: 0, run: null, medals: { g: 0, s: 0, b: 0 }, log: [], won: false, landed: {}, stars: {}, crazy: 0 });
 let C = store.get('career', null);
+window.Journey?.creditHistory(C?.log||[]);
+const meetKey=(m=C)=>m.season+'-'+m.comp;
+const repeatGold=()=>!!(C?.run && Journey.state.meetClaims[meetKey()]?.gold);
 const save = () => store.set('career', C);
 const season = () => SEASONS[C.season];
 const compDef = () => season().comps[C.comp];
@@ -242,8 +245,9 @@ function drawCareer() {
     const best = (C?.log || []).filter(l=>l.s===m.season && l.c===m.comp).sort((a,b)=>a.p-b.p)[0];
     const title = k>n ? 'Locked' : k===n && C?.run ? 'Resume' : best ? nth(best.p) : 'Play';
     const locked = k>n || (k!==n && !!C?.run);
+    const paid=Journey.state.meetClaims[meetKey(m)]?.gold;
     return `<button class="cr-meet" data-meet="${k}" ${locked?'disabled':''}>
-       <span><b>${esc(m.name)}</b><small>${seasonName(k)} · ${m.apps.length} events</small></span>
+       <span><b>${esc(m.name)}</b><small>${seasonName(k)} · ${m.apps.length} events${paid?' · Gold bag claimed':''}</small></span>
        ${best?.p<=3 ? medal(best.p,32) : ''}<span>${title}</span></button>`;
   }).join('');
   const prevScroll = $('#crRoute')?.scrollTop;
@@ -342,7 +346,7 @@ function drawComp() {
     $('#cpLast').innerHTML = `<div class="cp-pop"><span class="lbl">${APP[l.a].n}</span><b>${fmt(l.v)}</b>${l.reward ? `<span class="cr-prize">+${l.reward.xp} XP · +${l.reward.coins} coins</span>` : ''}<div class="stars">${[1, 2, 3, 4, 5].map(i => star(i <= n)).join('')}</div></div>`;
   } else {
     const rule = ['olympic','league'].includes(compDef()[1]) ? 'Win gold to take the title!' : C.comp === season().comps.length-1 ? 'Finish to reach the next season.' : 'Top four go through!';
-    $('#cpLast').innerHTML = `<div class="cp-pop cp-hint"><b>${rule}</b><span>All ${run.apps.length} scores count.</span></div>`;
+    $('#cpLast').innerHTML = `<div class="cp-pop cp-hint"><b>${rule}</b><span>${repeatGold()?'Replay · Half XP and coins':'All '+run.apps.length+' scores count.'}</span></div>`;
   }
   if (opponent) {
     const next = run.apps[run.i];
@@ -368,10 +372,14 @@ function showTable(rows, title) {
 }
 
 /* a routine finished in the game */
+const processed=new WeakSet();
 function onResult(m) {
+  if(!m || typeof m!=='object' || processed.has(m))return false;
+  processed.add(m);
   if (practice) { endPractice(); return true; }
   const run = C && C.run; if (!run || run.i >= run.apps.length) return false;
   const a = run.apps[run.i];
+  if(m.apparatus && (m.apparatus==='hbar'?'highbar':m.apparatus)!==a)return false;
   run.mine[a] = Math.round((+m.final || 0) * 1000) / 1000;
   run.last = { a, v: run.mine[a], reward:m.reward && {xp:+m.reward.xp || 0, coins:+m.reward.coins || 0} };
   run.i++;
@@ -396,7 +404,7 @@ function finishComp() {
   if (p === 1) C.medals.g++; else if (p === 2) C.medals.s++; else if (p === 3) C.medals.b++;
   const rival = rows.find(r => r.rival);
   const beatRival = rows.indexOf(rival) > p - 1;
-  const firstBeat = beatRival && !C.log.some(l=>l.s===C.season && l.c===C.comp && l.beat);
+  const key=meetKey();
   Object.assign(C.log[C.log.length-1], {opponent:rival?.n,beat:beatRival});
   let msg, next;
   if (replay) {
@@ -416,14 +424,13 @@ function finishComp() {
   const unlocked = !replay && stageAt(current()).id !== stage.id;
   if (unlocked && !olympic) msg = stageAt(current()).name + ' unlocked!';
   save();
-  if (p === 1) window.Journey?.win?.(stage.id, tierReward);
-  if (firstBeat) Journey.rivalBonus();
+  const {gold,rival:firstBeat}=Journey.win(stage.id,p===1?tierReward:null,key,beatRival);
   const prize=window.Gear?.grantStages(cleared());
   $('#pdTitle').textContent = name;
   const top = rows.slice(0, 5); if (p > 5) top.push(rows[p - 1]);
   $('#pdBody').innerHTML = `<div class="pd-main${p === 1 ? ' gold' : ''}">${p === 1 ? `<div class="cr-confetti" aria-hidden="true">${Array.from({length:24},(_,i)=>`<i style="left:${(i*41)%100}%;animation-delay:-${(i*0.37)%2.6}s"></i>`).join('')}</div>` : ''}
       <div class="pd-place">${p <= 3 ? medal(p, 96) : `<span class="pd-num">${nth(p)}</span>`}<b>${p <= 3 ? MEDAL[p][2] + '!' : nth(p) + ' place'}</b><span class="pd-tot">${fmt(rows[p - 1].t,sd)}</span></div>
-      <div class="pd-msg"><b>${esc(msg)}</b>${p===1?`<span class="cr-prize-bag">${ico('bag',24)} ${tierReward==='gold'?'Gold bag':'Legendary bag'}</span>`:''}${rival && !rival.me ? `<span>${beatRival ? `Beat ${esc(rival.n)}!${firstBeat?' +50 coins':''}` : `${esc(rival.n)} beat you this time.`}</span>` : ''}</div></div>
+      <div class="pd-msg"><b>${esc(msg)}</b>${gold?`<span class="cr-prize-bag">${ico('bag',24)} ${tierReward==='gold'?'Gold bag':'Legendary bag'}</span>`:''}${rival && !rival.me ? `<span>${beatRival ? `Beat ${esc(rival.n)}!${firstBeat?' +50 coins':''}` : `${esc(rival.n)} beat you this time.`}</span>` : ''}</div></div>
     <div class="cr-rows pd-rows">${top.map(r => `<div class="${r.me ? 'me' : r.rival ? 'is-rival' : ''}"><i>${rows.indexOf(r) + 1}</i><span class="nm">${esc(r.n)}<small>${r.rival ? 'Rival · ' : ''}${esc(r.from)}</small></span><b>${fmt(r.t,sd)}</b></div>`).join('')}</div>`;
   if(prize){
     $('.pd-main').insertAdjacentHTML('beforeend',`<button class="cr-loot" id="pdPrize">${Gear.art(prize.id)}<span>${esc(prize.name)}<small>Unlocked · Try it on</small></span>${ico('next')}</button>`);
@@ -542,7 +549,7 @@ function fieldFor(si, ci, mode) {
   const keep = C; C = { ...blank(), season: si, comp: ci, mode: mode === 'realistic' || mode === 'real' ? 'real' : 'fun' };
   try { return { apps: compDef()[2], age: season().age, kit: season().kit, name: compDef()[0], field: makeField() }; } finally { C = keep; }
 }
-window.Career = { STAGES, cleared, goal, openMap: () => { selected=null; show('career'); }, _par: par, _low: low, fieldFor, onResult, onQuit, active: () => !!(C && C.run), get state() { return C; }, SEASONS, setPar: (m, a, app, v) => { ((PAR_APP[m] ||= {})[a] ||= {})[app] = v; } };
+window.Career = { STAGES, cleared, goal, repeatGold, openMap: () => { selected=null; show('career'); }, _par: par, _low: low, fieldFor, onResult, onQuit, active: () => !!(C && C.run), get state() { return C; }, SEASONS, setPar: (m, a, app, v) => { ((PAR_APP[m] ||= {})[a] ||= {})[app] = v; } };
 migrateChampion();
 if ($('#career').classList.contains('on')) drawCareer();
 })();

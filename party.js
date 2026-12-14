@@ -71,7 +71,7 @@
     // places with ties: equal scores share a place
     order.forEach((p, i) => { p.place = i && p.v === order[i - 1].v ? order[i - 1].place : i + 1; });
     const blk = (p, h) => p ? `<div class="pod p${p.place}" style="--c:${p.col}"><span class="pav">${p.place}</span><b>${esc(p.name)}</b><span class="pv">${fmt(p.v)}</span><div class="ped" style="height:${h}px">${p.place}</div></div>` : '<div class="pod empty"></div>';
-    s.innerHTML = `<div class="top"><h2>${esc(order[0].name)} wins!</h2></div>
+    s.innerHTML = `<div class="top"><h2>${order[1].place===1?'It’s a tie!':esc(order[0].name)+' wins!'}</h2></div>
       <div class="podium">${blk(order[1], 90)}${blk(order[0], 140)}${blk(order[2], 60)}</div>
       ${order[3] ? `<div class="pfourth"><i style="background:${order[3].col}"></i>${order[3].place}. ${esc(order[3].name)} <b>${fmt(order[3].v)}</b></div>` : ''}
       <div class="bar"><button class="btn" id="pHome">Home</button><button class="btn" id="pNew">New players</button><button class="go" id="pAgain">Rematch!</button></div>`;
@@ -84,6 +84,7 @@
 
   /* ---------- called by the shell's game listener ---------- */
   function onResult(m) {
+    if(!P.on || P.turn >= P.players.length || !document.querySelector('#play.on'))return;
     const v = +(m.free ? (m.points ?? m.final) : m.final) || 0, p = P.players[P.turn];
     P.scores[P.turn] = v; P.last = { name: p.name, col: p.col, v }; P.turn++;
     SH().show('party', false);
@@ -91,7 +92,7 @@
   function onQuit() { SH().show('party', false); } // back to the same player's turn screen
 
   SH() && (SH().draw.party = drawParty);
-  window.__party = { on: () => P.on, cur: () => P.on && P.turn < P.players.length ? P.players[P.turn] : null, onResult, onQuit, openSetup, P };
+  window.__party = { on: () => P.on, cur: () => P.on && P.turn < P.players.length ? P.players[P.turn] : null, onResult, onQuit, stop, openSetup, P };
   const boot = () => { if (!SH() || !document.getElementById('play')) return setTimeout(boot, 50); section(); SH().draw.party = drawParty; addBtn(); };
   boot();
 })();

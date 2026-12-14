@@ -155,7 +155,7 @@ window.createRushStations = function createRushStations(api) {
       if (!allowed[st.type].test(id) && !/FlowMount$|^pbRunOn$/.test(id)) return;
 
       if (st.choice?.id===id) {
-        award(id,st.choice.power);
+        award(id,st.choice.power,st.type,id===st.leaving && st.type!=='vault');
         st.choice=null;
       }
       if (id===st.leaving || st.type==='vault') {

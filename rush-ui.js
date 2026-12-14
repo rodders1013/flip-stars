@@ -169,8 +169,8 @@
         pop:'Tap a balloon to perform its trick.',
         swipe:'Swipe up to jump. Circle to flip. Swipe right to leave equipment.'
       }[mode]);
-      put(byId('rushType'), timed ? 'Beat the clock. Changing run type starts a new run.' :
-        'Keep your combo alive. Time Attack starts a new run.');
+      put(byId('rushType'), timed ? 'Land tricks to earn metres. Changing run type starts a new run.' :
+        'Mix moves for Flow. Stick 5 in a row for 3,000 bonus points! Time Attack starts a new run.');
     }
     put(ui.distance, Math.floor(Number(state.metres)||0)+' m');
     const flow = Math.round(clamp(state.flow/100)*100);
@@ -185,7 +185,7 @@
     const heat = mult >= 8 ? 'hot' : mult >= 4 ? 'warm' : 'cool';
     if (document.body.dataset.rushHeat !== heat) document.body.dataset.rushHeat = heat;
     if (mode !== 'buttons') return;
-    const next = state.hint || 'Hold for power';
+    const next = state.hint === 'Land a trick for Flow' ? 'Mix moves for Flow' : state.hint || 'Hold for power';
     put(ui.hint, next);
     put(ui.hint.previousElementSibling, /[0-9] m$/.test(next) ? 'Next' : 'Tip');
     const power = Math.round(clamp(state.power)*100);

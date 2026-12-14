@@ -55,7 +55,9 @@ with sync_playwright() as w:
     setting('time')
     page.evaluate('stepGame()')
     assert page.evaluate('__build.E.timed && __build.E.time < 55')
-    setting('finish')
+    page.evaluate('for(let i=0;i<1200 && !__build.P.done;i++)stepGame()')
+    assert page.evaluate('__build.P.done && !__build.TR.score && !__build.TR.tricks && !__build.E.earnedMetres')
+    page.wait_for_selector('#doneSheet.on')
     page.evaluate('dShare.click()')
     assert len(page.locator('#rsCode').text_content()) == 9
     assert not errors, errors

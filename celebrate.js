@@ -138,10 +138,10 @@
     lastGym = playing ? B.gym : null;
     if (!endless || !E || !P) return;
     if (playing && !P.done) startChalk(B);
-    if (playing && !P.done && E.timed && !banner && startBest >= 15 && E.dist > startBest) { banner = true; FSCelebrate({ kind: 'record', title: 'New record!', banner: true, quiet: true }); }
+    if (playing && !P.done && E.timed && !banner && startBest >= 15 && E.earnedMetres > startBest) { banner = true; FSCelebrate({ kind: 'record', title: 'New record!', banner: true, quiet: true }); }
     if (P.done && !doneSeen) {
       doneSeen = true;
-      const m = Math.floor(E.dist), pts = num(E.timed ? 'fs-trick-best' : 'fs-rush-best');
+      const m = Math.floor(E.earnedMetres), pts = num(E.timed ? 'fs-trick-best' : 'fs-rush-best');
       const far = E.timed && m > startBest && startBest > 0, trick = pts > startTrick && startTrick > 0;
       if (far || trick) setTimeout(() => P.done && FSCelebrate({ kind: 'record', title: 'New record!', quiet: true, sub: far && trick ? `${m} m and ${pts.toLocaleString()} points` : far ? `You went ${m} m!` : `${pts.toLocaleString()} points!` }), 1250);
     }

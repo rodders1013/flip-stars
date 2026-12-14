@@ -1,0 +1,90 @@
+"""Run python tests/locker.py from the game root. No network or real player saves."""
+import shutil
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
+    context = browser.new_context(reduced_motion='reduce')
+    context.route('http://locker.test/**', lambda route: route.fulfill(content_type='text/html', body='<body></body>'))
+    errors = []
+
+    def player():
+        p = context.new_page()
+        p.on('pageerror', lambda e: errors.append(str(e)))
+        p.goto('http://locker.test/')
+        p.evaluate("""window.__shell={
+          S:{snd:false},toast(){},resStarsN:r=>r.stars,
+          store:{get:(k,d)=>JSON.parse(localStorage.getItem(k))??d,
+                 set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))}
+        }""")
+        for file in ['icons.js', 'journey.js', 'daily.js', 'gear.js']:
+            p.add_script_tag(path=file)
+        return p
+
+    a = player()
+    # Every day has one landing, one combo and one scored routine goal.
+    a.evaluate("""()=>{
+      const goals=__daily.cur().list.map(x=>x.c);
+      const other=goals.find(c=>c.k==='stars'||c.k==='any');
+      const routine={apparatus:other.app,stars:3,final:10};
+      const combo={apparatus:'floor',points:400,free:true,bestCombo:5};
+      for(const r of [routine,combo])for(const flag of ['invalid','lab','sandbox'])__daily.process({...r,[flag]:true});
+      __daily.process({...combo,points:0});
+      __daily.process({...combo,scoredMoves:1});
+      __daily.process({...routine,final:0});
+      if(__daily.cur().list.some(x=>x.done))throw Error('Invalid result counted');
+      __daily.process(routine);__daily.process(combo);
+      const land=goals.find(c=>c.k==='land');
+      __daily.land('floor',land.name,false);
+      __daily.land('rings',land.name,true);
+      for(let i=0;i<2;i++)__daily.land('floor',land.name,true);
+      if(Journey.dailyBonus())throw Error('Paid early');
+      __daily.land('floor',land.name,true);
+    }""")
+    assert a.evaluate("Journey.state.bags.join()==='silver' && !Journey.dailyBonus()")
+    a.close()
+    a, b = player(), player()
+    assert not a.evaluate('Journey.dailyBonus()')
+    # A stale offer from a smaller collection cannot turn a new bag into cash.
+    a.evaluate("""()=>{
+      Object.assign(Journey.state,{coins:1000,gearOffers:{silver:[]}});
+      Journey.save();Gear.open('bags');
+    }""")
+
+    def click(p, action):
+        p.locator('[data-act="'+action+'"]').click(timeout=3000)
+
+    click(a, 'bag:silver')
+    picks = a.evaluate('Journey.state.gearOffers.silver')
+    assert len(set(picks)) == 3
+    click(a, 'back')
+    click(a, 'collection')
+    click(a, 'item:'+picks[0])
+    click(a, 'buy')
+    assert a.evaluate("Journey.state.coins===750")
+    click(a, 'back')
+    click(a, 'bags')
+    click(a, 'bag:silver')
+    fresh = a.evaluate('Journey.state.gearOffers.silver')
+    assert fresh[:2] == picks[1:] and picks[0] not in fresh
+    b.evaluate("Gear.open('bags')")
+    click(b, 'bag:silver')
+    click(a, 'claim:'+fresh[0])
+    b.wait_for_function("!document.querySelector('.gbChoice')",timeout=3000)
+    assert b.evaluate("Journey.state.items.length===2 && !Journey.state.bags.length")
+    # Career kit never drops again, even across tabs and reloads.
+    assert a.evaluate('Gear.grantStages(3).stage') == 3
+    assert not b.evaluate('Gear.grantStages(3)')
+    assert b.evaluate('new Set(Journey.state.items).size===5')
+    # Fill the bag pool, then verify exactly one payout for the last bag.
+    a.evaluate("""()=>{
+      Journey.sync(); Gear.open();
+      Journey.state.items=[...document.querySelectorAll('[data-act^="item:"]')].map(b=>b.dataset.act.slice(5));
+      Journey.state.bags=['gold']; Journey.save(); Gear.open('bags');
+    }""")
+    click(a, 'bag:gold')
+    click(a, 'cash')
+    assert a.evaluate('Journey.state.coins===850 && !Journey.state.bags.length')
+    assert not errors, errors
+    browser.close()
+print('Passed daily goals, one-time rewards, stale offers, cross-tab claims and completed collections')

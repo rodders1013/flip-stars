@@ -8,7 +8,7 @@ const fn = name => {
   assert.ok(start>=0,name);
   return html.slice(start,html.indexOf('\n}',start)+2);
 };
-const env = {modeKey:'arcade',mode:{eHalf:true},updateScore(){},setPower(){},prompt(){},nextStep(){},setTimeout(){}};
+const env = {modeKey:'arcade',mode:{eHalf:true},updateScore(){},setPower(){},prompt(){},nextStep(){},runDelay(){}};
 const addDed=html.match(/^const addDed = .*$/m)[0];
 vm.runInNewContext([addDed,...['eScore','endPass2','scoreVault','vaultReason','cleanCall','canOpen','releaseWindow'].map(fn)].join('\n'),env);
 for (let seed=1;seed<500;seed++) {
@@ -43,3 +43,104 @@ assert.equal(env.canOpen(-1.6),false);
 env.G.pass2={roVault:true};
 assert.equal(env.canOpen(-1.6),true);
 console.log('Passed: clean routines, missed beats, spam, credit, invalid vault and release timing');
+
+// The engine emits both result and fall for the same missed grip, in either order.
+const events = {APP_HOLDS:new Set(), prompt(){}, sfx(){}, apResult(id){events.falls.push(id)}};
+vm.runInNewContext(['app2Event','cancelPendingKick'].map(fn).join('\n'),events);
+const result = {type:'result',result:{id:'hbSwing',landing:'fall'}};
+const fall = {type:'fall'};
+for (const order of [[result,fall],[fall,result]]) {
+  events.falls=[];
+  events.G={pass2:{cur:'hbSwing',salto:'hbFlyaway'}};
+  for(const event of order) events.app2Event(event);
+  assert.deepEqual(events.falls,['hbSwing']);
+}
+
+// The dismount takes over the controls, so a future kick cannot steal HOLD.
+events.G={time:1,pass2:{salto:'pbDismount',kicks:4}};
+events.beat={at:1.5,done:false};
+events.app2Event({type:'skillStart',id:'pbDismount'});
+assert.equal(events.beat,null);
+assert.equal(events.G.pass2.kicks,3);
+assert.equal(events.G.pass2.inSalto,true);
+
+// Callbacks are scoped to the current attempt. A paused or restarted run
+// cannot advance its old salute, open a picker or post an extra result.
+const clock={paused:false,G:{time:0}};
+vm.runInNewContext(['runDelay','advanceDelays'].map(fn).join('\n'),clock);
+let transitions=0;
+clock.runDelay(()=>{transitions++;clock.runDelay(()=>transitions++,200)},600);
+clock.G.time=0.6;
+clock.paused=true;
+clock.advanceDelays();
+assert.equal(transitions,0);
+clock.paused=false;
+clock.advanceDelays();
+assert.equal(transitions,1);
+clock.G={time:1};
+clock.advanceDelays();
+assert.equal(transitions,1);
+
+// Extra presses on a menu or during the salute are harmless. Active swing
+// spam is recorded, and a fresh press while paused cannot queue a beat.
+const pad={paused:false,G:{phase:'salute',v2:true,time:0},GY:{st:{}},beat:null,
+  input:{main:false},pressQ:[],dragX:1,slideAny:{},dragStart:15,
+  $(){return {classList:{toggle(){}}}}};
+vm.runInNewContext([html.match(/^function liveLegitPress.*$/m)[0],
+  ...['beatPress','press','resetInput','pauseRun'].map(fn)].join('\n'),pad);
+pad.beatPress();
+assert.equal(pad.G.spamN,undefined);
+pad.G.phase='swing';
+pad.beatPress();
+assert.equal(pad.G.spamN,1);
+pad.press('main',true);
+assert.equal(pad.pressQ.length,1);
+pad.pauseRun();
+pad.press('main',true);
+assert.equal(pad.input.main,false);
+assert.equal(pad.pressQ.length,0);
+assert.equal(pad.dragX,0);
+console.log('Passed fall, hold transition, pause, restart and input isolation checks.');
+
+// Board power is sampled at the end of the hurdle. An on-time tap may
+// arrive a frame after contact. Both rings must still resolve independently.
+const vault = {G:{time:0},rules:{setworks:true},VAULT_LIB:[{move:'vaultHandspring'}],
+  modeKey:'arcade',DT:1/120,input:{main:true},AP:{v:{boardZ:-2}},beat:null,
+  vaultRec:()=>({family:'hs'}),prompt(label){vault.action=label},sfx(){},setPower(){},
+  GY:{st:{phase:'run'},perform(run,m){vault.opts=m.opts}},
+  setBeat(delay,cb){vault.beat={delay,cb}},liveTakeoffFail:q=>q<.3};
+vm.runInNewContext(['v2VaultReady','vaultEvent'].map(fn).join('\n'),vault);
+vault.v2VaultReady(vault.VAULT_LIB[0]);
+vault.G.onPress();
+for(let i=0;i<120;i++) vault.G.passTick();
+vault.GY.st.phase='hurdle';
+vault.input.main=false;
+for(let i=0;i<30;i++) vault.G.passTick();
+assert.equal(vault.G.pass2.speedK,1);
+vault.vaultEvent({type:'cue',what:'punch',in:.34});
+assert.ok(vault.beat.delay<.26);
+assert.equal(vault.opts.power(),1);
+const board=vault.beat;
+vault.vaultEvent({type:'skillStart',id:'vaultHandspring'});
+vault.vaultEvent({type:'cue',what:'hands',in:.41});
+assert.equal(vault.beat,board);
+board.cb(.8);
+assert.equal(vault.opts.power(),1);
+assert.notEqual(vault.beat,board);
+vault.vaultEvent({type:'hands'});
+vault.vaultEvent({type:'takeoff'});
+assert.equal(vault.action,'TABLE');
+vault.beat.cb(0);
+assert.equal(vault.G.pass2.noBlock,true);
+console.log('Passed handspring board and table timing checks.');
+
+// Exercise the same result message the menus receive.
+const shell = {G:{}, selection:{}, EMBED:false, sandboxOn:()=>false};
+vm.runInNewContext(html.slice(html.indexOf('const post = (m)'),html.indexOf('// sandbox (Fun')),shell);
+for (const [qs,spamN,practiceOnly] of [[[0,0],0,true],[[.15,.15],50,true],[[1,1],40,true],[[0,.5],1,false]]) {
+  shell.G = {qs,spamN};
+  shell.m = {type:'gym:result',final:3.15,dedsV:[]};
+  vm.runInNewContext('post(m)',shell);
+  assert.equal(shell.m.practiceOnly,practiceOnly);
+}
+console.log('Passed unattended, spam and beginner reward checks');

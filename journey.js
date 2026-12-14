@@ -8,7 +8,7 @@
   };
   const defaults = () => ({
     xp:0,coins:0,runs:0,stats:{strength:0,power:0,swing:0,technique:0,control:0,flexibility:0},
-    bags:[],items:[],equipped:{},wins:{},mastery:{},tours:{},weeks:{},seasons:{},daily:{}
+    bags:[],items:[],equipped:{},wins:{},meetClaims:{},mastery:{},tours:{},weeks:{},seasons:{},daily:{}
   });
   // Rush and the main menu can be open together. Read the latest snapshot before
   // awarding progress, keeping the state object used by the menu and gear locker.
@@ -23,6 +23,8 @@
       Object.assign(fresh.stats,data.stats);
       for(const k of Object.keys(state))delete state[k];
       Object.assign(state,fresh,data,{stats:fresh.stats});
+      // Keep future and limited-edition IDs even if this build lacks their art.
+      state.items=[...new Set((Array.isArray(state.items)?state.items:[]).filter(id=>typeof id==='string' && id.trim()))];
       snapshot=raw;
       return true;
     }catch{return false}
@@ -66,32 +68,83 @@
     const collection=state.seasons[season]??={count:0,claimed:false};
     return {day,week,w,collection,quarter,season,app:names[week%6],featured:names[day%6],left:7-(day+3)%7};
   }
-  function rivalBonus(){
-    state.coins+=50;
-    save();
+  // One prize per meet, even across career resets. Old logs already paid these.
+  function creditHistory(log){
+    sync();
+    let changed=false;
+    for(const row of log){
+      const key=row.s+'-'+row.c;
+      if(row.p!==1 && !row.beat)continue;
+      const claim=state.meetClaims[key]??={};
+      if(row.p===1 && !claim.gold){claim.gold=true;changed=true;}
+      if(row.beat && !claim.rival){claim.rival=true;changed=true;}
+    }
+    if(changed)save();
   }
-  function win(stage,tier){
-    state.wins[stage]=(state.wins[stage]||0)+1;
-    state.bags.push(tier);
-    state.coins+=tier==='legendary'?150:65;
+  function win(stage,tier,key='stage-'+stage,beat=false){
+    sync();
+    const claim=state.meetClaims[key]??={};
+    const gold=!!tier && !claim.gold, rival=beat && !claim.rival;
+    if(tier)state.wins[stage]=(state.wins[stage]||0)+1;
+    if(gold){
+      claim.gold=true;
+      state.bags.push(tier);
+      state.coins+=tier==='legendary'?150:65;
+    }
+    if(rival){claim.rival=true;state.coins+=50;}
+    if(tier || rival)save();
+    return {gold,rival};
+  }
+  function claimDaily(day){
+    const goals=window.__daily?.cur().list;
+    if(state.daily[day] || !goals?.length || !goals.every(x=>x.done))return false;
+    state.daily[day]=true;
+    state.bags.push('silver');
+    return true;
+  }
+  function dailyBonus(){
+    sync();
+    if(!claimDaily(calendar().day))return false;
     save();
+    return true;
+  }
+  const count=(v,limit)=>Number.isFinite(v)?Math.max(0,Math.min(limit,Math.floor(v))):0;
+  // A trick earns 1 XP, plus 1 for a clean landing. Three tricks open run bonuses.
+  function trickPay(n,score,d){
+    const clean=count(d.clean,n);
+    if(n<3)return {xp:n+clean,coins:0};
+    const variety=Math.max(0,count(d.unique,Math.min(n,8))-1);
+    const milestones=count(d.checkpoints,4)*2+count(d.challenges,3)*4+(d.personalBest===true?5:0);
+    const xp=Math.min(80,Math.min(n,30)+Math.min(20,clean)+variety*2+milestones);
+    const coins=Math.min(40,Math.floor(n/3)+Math.floor(clean/3)+variety+Math.floor(milestones/2)+count(score/2000,4));
+    return {xp,coins};
   }
   function record(m,options={}){
     sync();
-    if(!m || m.invalid || m.reward || m.lab || m.sandbox || options.party)return;
+    if(!m || m.invalid || m.practiceOnly || m.reward || m.lab || m.sandbox || options.party)return;
     const app=m.apparatus==='hbar'?'highbar':m.apparatus;
     if(!names.includes(app))return;
     const {day,w,collection,quarter,featured,app:cup}=calendar();
     const prev=level(), bagsBefore=state.bags.length;
     const stars=m.free?0:window.__shell.resStarsN(m);
-    const active=!m.free || m.points>0 || m.landed?.length;
-    if(!active)return;
-    const boost=app===featured, clean=(m.landed||[]).filter(l=>l.clean).length;
+    const landed=Array.isArray(m.landed)?m.landed.filter(l=>l&&!l.fall&&l.success!==false):[];
+    const clean=landed.filter(l=>l.clean && l.scored!==false).length;
+    const moves=count(m.scoredMoves??(m.points>0?Math.max(1,landed.length):0),60);
+    if(m.free && !moves){
+      // Unscored practice can still teach a skill.
+      if(landed.length){window.Mastery?.record(m,false);save();}
+      return;
+    }
+    if(!m.free && m.final!=null && !(m.final>0))return;
+    const repeat=options.competition && !options.weekly && window.Career?.repeatGold?.();
+    const boost=app===featured && (!m.free || moves>=3);
     const merit=m.free?Math.min(3,Math.floor((m.bestCombo||1)/2)):stars;
-    const reward=m.reward={xp:25+merit*10+Math.min(10,clean*2)+(boost?15:0),
-      coins:10+merit*7+(m.mine?10:0),stats:{},bags:[],mastery:'',prev,boost};
+    const pay=m.free?trickPay(moves,m.points,{clean,unique:m.differentMoves}):
+      {xp:25+merit*10+Math.min(10,clean*2),coins:10+merit*7+(m.mine?10:0)};
+    if(repeat){pay.xp=Math.floor(pay.xp/2);pay.coins=Math.floor(pay.coins/2);}
+    const reward=m.reward={xp:pay.xp+(boost?15:0),coins:pay.coins,stats:{},bags:[],mastery:'',prev,boost};
     state.xp+=reward.xp;state.coins+=reward.coins;
-    pairs[app].forEach((k,i)=>{
+    if(!m.free || moves>=3)pairs[app].forEach((k,i)=>{
       const v=Math.min(500-state.stats[k],i?1:2+Number(merit>=2));
       if(v>0){reward.stats[k]=v;state.stats[k]+=v;}
     });
@@ -108,15 +161,13 @@
       reward.cup=w.scores.reduce((a,b)=>a+b,0);
       if(w.scores.length===3 && reward.cup>=7){w.won=true;bag('gold');reward.cupWin=true;}
     }
-    if(window.__daily?.cur().list.every(x=>x.done) && !state.daily[day]){
-      state.daily[day]=true;bag('silver');
-    }
+    claimDaily(day);
     if(!m.free && !collection.claimed && ++collection.count>=12){
       const id=window.Gear?.season(quarter);
       if(id){
-        if(!state.items.includes(id))state.items.push(id);
-        else {state.coins+=100;reward.coins+=100;}
-        collection.claimed=true;reward.season=id;
+        if(!state.items.includes(id)){state.items.push(id);reward.season=id;}
+        else {state.coins+=100;reward.coins+=100;reward.seasonCoins=100;}
+        collection.claimed=true;
       }
     }
     if(options.tour && !state.tours[options.tour]){
@@ -130,17 +181,18 @@
     return reward;
   }
   // Build and Flip Rush run on their own page with the same storage.
-  function course(tricks,score){
-    if(!tricks)return '';
+  function course(tricks,score,details={}){
+    const moves=count(tricks,60);
+    if(!moves)return '';
     sync();
-    const xp=20+Math.min(40,tricks*3),coins=8+Math.min(22,Math.floor(score/100));
+    const {xp,coins}=trickPay(moves,score,details);
     const prev=level();
     state.xp+=xp;state.coins+=coins;
     if(prev<level())state.bags.push('training');
     const {day,w}=calendar();
     if(!w.days.includes(day)){w.days.push(day);if(w.days.length===3)state.bags.push('silver');}
     save();
-    return ' · +'+xp+' XP · +'+coins+' coins';
+    return ' · +'+xp+' XP'+(coins?' · +'+coins+(coins===1?' coin':' coins'):'');
   }
-  window.Journey={state,sync,record,save,win,rivalBonus,level,bar,calendar,course};
+  window.Journey={state,sync,record,save,win,creditHistory,dailyBonus,level,bar,calendar,course};
 })();

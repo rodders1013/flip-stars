@@ -253,7 +253,7 @@
       const s = Math.ceil(E.time);
       if (s <= 5 && s >= 1 && s < lastTick) play('bs.tick', { last: s === 1 });
       lastTick = s > 5 ? 99 : Math.min(lastTick, s);
-      if (E.timed && !bestRung && bestAt >= 15 && E.dist > bestAt) { bestRung = true; play('bs.newbest'); }
+      if (E.timed && !bestRung && bestAt >= 15 && E.earnedMetres > bestAt) { bestRung = true; play('bs.newbest'); }
     }
     if (done && !wasDone) {
       wasDone = true;

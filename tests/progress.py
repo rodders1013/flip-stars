@@ -18,18 +18,30 @@ with sync_playwright() as w:
     p.on('console',lambda m:errors.append(m.text) if 'Shader Error' in m.text else None)
     # Use the production result handler with a stand-in game frame. The six-event
     # test exercises the actual renderer separately.
-    p.route("**/floor.html*", lambda route: route.fulfill(content_type="text/html", body="<body></body>"))
+    p.route("**/floor.html*", lambda route: route.fulfill(content_type="text/html", body="""<body><script>window.__game={embed:{start(){},pause(){}}};parent.postMessage({type:"gym:ready"},"*");</script></body>"""))
     p.goto(url,wait_until='domcontentloaded')
+    p.evaluate('__shell.ensureFrame()')
+    p.wait_for_function('!!__shell.E()')
     def result(app,score,**kw):
         r=dict(apparatus=app,modeKey='arcade',final=score,d=.5,e=score-.5,**kw)
         p.evaluate("""m => {
             __shell.show('pick',false);
+            __shell.S.app=m.apparatus==='hbar'?'highbar':m.apparatus;
+            __shell.S.play=m.free?'free':'routine';
+            __shell.startGame();
             const source = __shell.ensureFrame().contentWindow;
-            dispatchEvent(new MessageEvent('message', {
+            const send=()=>dispatchEvent(new MessageEvent('message', {
                 data: {...m, type:'gym:result'}, source, origin:location.origin
             }));
+            send();
+            const runs=Journey.state.runs, looks=__shell.store.get('look',{}).runs;
+            send();
+            if(Journey.state.runs!==runs || __shell.store.get('look',{}).runs!==looks)
+                throw Error('Duplicate result counted twice');
         }""", r)
         return p.locator('#resSide').inner_text()
+    assert 'Find your rhythm' in result('floor',3.15,practiceOnly=True)
+    assert p.evaluate('Journey.state.xp===0 && Journey.state.runs===0 && starCount()===0')
     assert 'sprint' in result('vault',0,invalid='Run stopped')
     assert p.evaluate('starCount()')==0
     assert 'bottom' in result('pbars',8.2,dedsV=[{'label':'Missed every beat','v':2}])

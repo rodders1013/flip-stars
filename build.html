@@ -189,7 +189,7 @@ html.lefty #play .top{flex-direction:row-reverse}
 
 <script src="journey.js"></script><script src="icons.js"></script><script src="gymsound.js"></script><script src="buildsound.js"></script>
 <script src="celebrate.js"></script><script src="perf.js"></script>
-<script src="mastery.js"></script><script src="rush.js"></script>
+<script src="mastery.js"></script><script src="timed-credit.js"></script><script src="rush.js"></script>
 <script src="rush-ui.js"></script><script src="rush-stations.js"></script>
 <script type="module">
 import * as THREE from 'three';
@@ -475,7 +475,7 @@ function buildWorld() {
     scene.add(view.group);
     view.group.traverse(o => { if (o.isMesh) o.castShadow = true; });
   }
-  Object.assign(P, { q: null, cur: null, station: null, chain: 0, flips: 0, idleOnApp: 0, got: new Set(), t0: 0, done: false, tramp: null });
+  Object.assign(P, { practice:new FlipRush(), q: null, cur: null, station: null, chain: 0, flips: 0, idleOnApp: 0, got: new Set(), t0: 0, done: false, tramp: null });
 }
 
 // ====================================================================================
@@ -617,14 +617,17 @@ const trampNear = z => course.pieces.find(p => p.t === 'tramp' && z > p.c - 0.35
 
 // events from the gymnast
 function handle(ev) {
+  if (course.endless && E.timed) E.credit.event(ev);
   if (rush()) {
+    if (ev.type==='skillStart' || ev.type==='skipped') E.chosen.clear();
     stations.event(ev);
     if (ev.type==='skillStart') {
       E.shape=null; E.open=false;
-      if (E.planned?.[0] === ev.id) { E.chosen.set(ev.id,0); E.planned.shift(); }
+      if (E.planned?.[0] === ev.id) { E.chosen.set(ev.id,{station:'floor',power:0}); E.planned.shift(); }
     }
-    if (ev.type==='fall') { E.run.fall(); E.chosen.clear(); E.planned=[]; }
+    if (ev.type==='fall' || ev.type==='skipped') { E.chosen.clear(); E.planned=[]; }
   }
+  if (ev.type==='fall' && course.endless) E.run.fall();
   if (ev.type === 'skillStart') {
     if (ev.id === 'leapS') { // aim the standing hop: forward speed so the feet come down on the target column
       const K = gym.SKILLS.leapS, z = comZ(), to = P.hopTo ?? z + 1.6, h = surf(to) - surf(z), vy = K.vy, T = (vy + Math.sqrt(Math.max(0.1, vy * vy - 2 * 9.81 * h))) / 9.81;
@@ -640,7 +643,10 @@ function handle(ev) {
   } else if (ev.type === 'result') {
     const r = ev.result; window.__onResult?.(r, gym);
     if (course.endless && !P.done) trickResult(r);
-    if (SALTO.test(r.id) || r.saltos) P.flips++;
+    if (!course.endless && !r.link && !r.missed && r.landing!=='fall' && (SALTO.test(r.id) || r.saltos)) {
+      const fresh = P.practice.land(r.id,r.landing==='stuck',{clean:!r.ded});
+      if (!fresh.repeat) P.flips++;
+    }
     if (r.landing === 'stuck' && !gym.busy) grade('Stuck it!', 'var(--acc)');
     if (r.landing === 'fall') grade('Oops!', 'var(--red)');
     const st = P.station;
@@ -704,11 +710,12 @@ function groundTick() {
   }
 }
 function starsTick() {
+  if (course.endless && !E.run.active) return;
   const c = com().p, hd = gym.parts.head.body.translation();
   for (const m of starVis) {
     const s = m.userData.star; if (P.got.has(s)) continue;
     const d = Math.min(Math.hypot(c[1] - s.y, c[2] - s.z), Math.hypot(hd.y - s.y, hd.z - s.z));
-    if (d < 0.65) { P.got.add(s); grade('Star!', 'var(--acc)'); updStars(); if (course.endless) { if (E.timed) E.time += 2; if (E.timed || TR.combo) addPoints(250, E.timed?'Star +2 s':'Star'); } }
+    if (d < 0.65) { P.got.add(s); grade('Star!', 'var(--acc)'); updStars(); if (course.endless) { if (E.timed) E.time += 2; addPoints(250, E.timed?'Star +2 s':'Star'); } }
   }
 }
 const updStars = () => { $('pStars').innerHTML = course.endless ? `${window.icon('star',22)} ${P.got.size}` : `${window.icon('star',22)} ${P.got.size}/${course.stars.length}`; };
@@ -719,7 +726,7 @@ function finish() {
   $('dTitle').textContent = N && n === N ? 'All the stars!' : 'Course complete!';
   $('dInfo').textContent = `${P.flips} flip${P.flips === 1 ? '' : 's'} · ${t.toFixed(1)} seconds`;
   $('dSame').hidden = $('dShare').hidden = true;
-  $("dInfo").textContent+=Journey.course(P.flips,P.flips*100);
+  $("dInfo").textContent+=Journey.course(P.flips,P.flips*100,{unique:P.practice.unique.size,clean:P.practice.clean});
   setTimeout(() => $('doneSheet').classList.add('on'), 900);
 }
 
@@ -803,7 +810,8 @@ function genRush(put, star) {
 }
 function rushChallenge(k) {
   const previous = E.challenge;
-  if (previous && (previous.stars ? P.got.size : TR.tricks) >= previous.target) {
+  if (previous && E.run.active && (previous.stars ? P.got.size : TR.tricks) >= previous.target) {
+    E.run.challenges++;
     addPoints(1000, 'Challenge clear!');
   }
   const stars = k % 2 === 0, n = Math.min(stars ? 10 : 6, (stars ? 4 : 3) + Math.floor(k / 2));
@@ -928,7 +936,7 @@ const rush = () => course.endless && !E.timed;
 const stations = window.createRushStations({
   P:()=>P, gym:()=>gym, queue, com, surf, trampNear, vaultGeo, input:()=>INP(),
   bars:()=>bars, rings:()=>ringsOf, pbars:()=>pbOf, mush:()=>mushOf, say,
-  flash:message=>gzFlash('',message), award:(id,power)=>E.chosen.set(id,power || 0)
+  flash:message=>gzFlash('',message), award:(id,power,station,dismount)=>E.chosen.set(id,{power,station,dismount})
 });
 const moveNames = { block:'Steps', tramp:'Trampoline', bar:'High bar', mush:'Pommel', pbars:'P-bars', vault:'Vault', rings:'Rings' };
 const airLabels = ['Tuck','Twist','Open'];
@@ -939,12 +947,12 @@ function rushHUD() {
   const timedPool = E.timed && poolFor(trickCtx());
   const air = gym.canMorph && gym.st.phase === 'air';
   const ahead = course.pieces.find(p=>p.c > E.dist + 1);
-  const hint = air ? 'Open as you come down' : E.dist < 5 ? 'Hold for power' :
+  const hint = air ? 'Open as you come down' : E.timed && !E.run.active ? 'Land tricks to earn metres' : E.dist < 5 ? 'Hold for power' :
     E.dist < 10 && !E.timed ? E.challenge.label :
     E.run.flow < 30 && !E.timed ? 'Land a trick for Flow' :
     ahead ? moveNames[ahead.t] + ' · ' + Math.ceil(ahead.c - E.dist) + ' m' : E.challenge?.label;
   RushUI.update({visible:true, mode:CTL, timed:!!E.timed, flow:E.run.flow, combo:TR.combo,
-    mult:mult(), metres:Math.floor(E.dist), power:station?.power || 0,
+    mult:mult(), metres:Math.floor(E.timed ? E.earnedMetres : E.dist), power:station?.power || 0,
     labels:station?.labels || (air ? airLabels : E.timed && trickCtx()!=='floor' && timedPool.length ?
       [timedPool[0][1],timedPool.at(-2)[1],timedPool.at(-1)[1]] : floorLabels), hint:station?.hint || hint});
 }
@@ -999,7 +1007,7 @@ function beginEndless(seed) {
   document.title = E.timed ? 'Flip Stars · Time Attack' : 'Flip Stars · Flip Rush';
   stations.reset();
   backT=0; lastPh=''; CONT=null; P.pendingGo=false; P.after=null; P.zLand=null;
-  Object.assign(E,{run:new FlipRush(),chosen:new Map(),planned:[],falls:[],stall:0,unstick:false,shape:null,open:false});
+  Object.assign(E,{run:new FlipRush(),credit:new TimedCredit(),earnedMetres:0,chosen:new Map(),planned:[],falls:[],stall:0,unstick:false,shape:null,open:false});
   E.timed = !!E.timed;
   E.startCombo=0;
   try { E.startCombo=+localStorage.getItem('fs-rush-combo')||0; } catch {}
@@ -1020,26 +1028,26 @@ function beginEndless(seed) {
   $('hint').innerHTML = CTL === 'pop' ? '<b>Tap a balloon</b> to do its trick! Gold ones are worth the most.<br>Pop them before they float away!' : '<b>Swipe up</b> to jump · <b>draw a circle</b> to flip · draw again in the air for <b>MORE!</b><br>Tricks in a row get cooler and score more';
   $('hint').classList.toggle('off',CTL==='buttons'); clearTimeout(beginEndless.h); beginEndless.h = setTimeout(() => $('hint').classList.add('off'), 4000); cam.z = cam.tz = 3; gzFlash(window.icon('endless',28), arenaById(ar).name + '!');
 }
-const updTime = () => { const seconds = String(Math.max(0, Math.ceil(E.time))), metres = Math.floor(E.dist) + ' m';
+const updTime = () => { const seconds = String(Math.max(0, Math.ceil(E.time))), metres = Math.floor(E.earnedMetres) + ' m';
   if ($('timerSeconds').textContent !== seconds) $('timerSeconds').textContent = seconds;
   if ($('timerMetres').textContent !== metres) $('timerMetres').textContent = metres;
   $('pTime').classList.toggle('low', E.time < 6); };
 function endlessTick(dt) {
   const z = comZ(), d0 = E.dist;
   E.dist = Math.max(E.dist, z - 0.9);
-  if (E.timed && E.dist > d0) { TR.mpts += (E.dist - d0) * 10 * mult(); if (TR.mpts >= 10) { const k = Math.floor(TR.mpts / 10) * 10; TR.mpts -= k; TR.score += k; updScore(); } } // metres score too, times the streak
+  if (E.timed && E.run.active && E.dist > d0) { E.earnedMetres += E.dist - d0; TR.mpts += (E.dist - d0) * 10 * mult(); if (TR.mpts >= 10) { const k = Math.floor(TR.mpts / 10) * 10; TR.mpts -= k; TR.score += k; updScore(); } } // metres score too, times the streak
   GH.tick(dt);
-  if (Math.floor(E.dist / 100) > E.mile) milestone(++E.mile);
+  if (Math.floor((E.timed ? E.earnedMetres : E.dist) / 100) > E.mile) milestone(++E.mile);
   // safety: if he has not got any further for 7 s (stuck somewhere odd), pop him onto clear floor just ahead
   const up = !gym.st.ragdoll && gym.st.phase !== 'getup';
   if (E.unstick && up) { E.unstick = false; E.stall = 99; }
   if (E.stall !== 99 && ((rush() && stations.active()) || E.dist > d0 + 0.01 || !up)) E.stall = 0; else if ((E.stall = (E.stall || 0) + dt) > 7) {
     let z2 = Math.ceil(E.dist + 2); while (course.pieces.some(p => z2 > p.c - 0.5 && z2 < p.c + TYPES[p.t].w + 0.3)) z2++;
-    E.stall = 0; gym.reset([0, 0, z2 + 0.5]); gym.setGround(surf(z2 + 0.5)); P.station = null; P.q = null; gzFlash(window.icon('star',28), 'Back on track!');
+    E.stall = 0; E.credit.reset(); gym.reset([0, 0, z2 + 0.5]); gym.setGround(surf(z2 + 0.5)); P.station = null; P.q = null; gzFlash(window.icon('star',28), 'Back on track!');
   }
   if (E.timed) E.time -= dt;
-  else E.run.tick(dt,stations.active());
-  for (const g of E.gates) if (!g.hit && z > g.z) { g.hit = true; E.time += g.bonus; gzFlash(window.icon('time',26), `+${g.bonus} seconds!`); addPoints(500, 'Gate'); }
+  E.run.tick(dt,stations.active());
+  for (const g of E.gates) if (!g.hit && z > g.z) { g.hit = true; if (!E.run.active) continue; E.run.checkpoints++; E.time += g.bonus; gzFlash(window.icon('time',26), `+${g.bonus} seconds!`); addPoints(500, 'Gate'); }
   if (z > E.genTo - 60) extendEndless(z);
   if ((E.cullT += dt) > 1) { E.cullT = 0; recycleCourse(z); }
   if (E.timed) updTime();
@@ -1047,8 +1055,10 @@ function endlessTick(dt) {
 }
 // every 100 m: a party, 8 more seconds and a big bonus (times the streak)
 function milestone(k) {
+  if (E.timed && !E.run.active) return;
   if (E.timed) E.time += 8;
-  if (E.timed || TR.combo) addPoints(1000 * k * mult(), `${k * 100} m!`);
+  if (E.run.active) E.run.checkpoints++;
+  if (E.run.active) addPoints(1000 * k * mult(), `${k * 100} m!`);
   const el = $('mile'); el.querySelector('b').textContent = `${k * 100} m!`; el.querySelector('i').textContent = ['Amazing!', 'Unstoppable!', 'Superstar!', 'Legend!', 'Out of this world!'][Math.min(4, k - 1)] + '  +8 s';
   el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
   if (!E.timed) el.querySelector('i').textContent = rushChallenge(k);
@@ -1060,7 +1070,7 @@ function milestone(k) {
 }
 function endEndless(banked=false) {
   if (P.done) return; P.done = true; P.station = null; E.time = 0; updTime();
-  const m = Math.floor(E.dist), isBest = TR.score > TR.best;
+  const m = Math.floor(E.timed ? E.earnedMetres : E.dist), isBest = TR.score > TR.best;
   if (E.timed && m > E.best) { E.best = m; try { localStorage.setItem('fs-endless-best', String(m)); } catch {} }
   if (isBest) { TR.best = TR.score; try { localStorage.setItem(E.timed?'fs-trick-best':'fs-rush-best', String(TR.score)); } catch {} }
   clearBalloons();
@@ -1085,7 +1095,10 @@ function endEndless(banked=false) {
   gzFlash(window.icon(E.timed?'time':'endless',26), banked?'Run complete!':E.timed?'Time!':'Out of Flow', banked?'':'bad');
   rushHUD();
   $('dSame').hidden = $('dShare').hidden = false;
-  $("dInfo").textContent+=Journey.course(TR.tricks,TR.score);
+  $("dInfo").textContent+=Journey.course(TR.tricks,TR.score,{
+    unique:E.run.unique.size, clean:E.run.clean, checkpoints:E.run.checkpoints,
+    personalBest:isBest, challenges:E.run.challenges
+  });
   clearTimeout(E.resultTimer); E.resultTimer = setTimeout(() => $('doneSheet').classList.add('on'), banked ? 0 : 850);
 }
 
@@ -1129,7 +1142,7 @@ const GH = {
     const parts = [];
     if (!E.timed && GH.data) parts.push('Ghost · '+raceMark(GH.m));
     else if (GH.data) { if (gz === undefined) parts.push(`Ghost · Race your best: ${GH.m} m`); else { const d = Math.round(comZ() - gz); parts.push(d >= 0 ? `Ghost · You're ${d} m ahead` : `Ghost · ${-d} m behind`); } }
-    if (E.friend) parts.push((E.timed?E.dist:E.run.best) > E.friend ? 'Friend beaten!' : 'Friend · '+raceMark(E.friend));
+    if (E.friend) parts.push((E.timed?E.earnedMetres:E.run.best) > E.friend ? 'Friend beaten!' : 'Friend · '+raceMark(E.friend));
     el.textContent = parts.join(' · ');
   },
   tick(dt) {
@@ -1164,7 +1177,7 @@ const GH = {
 };
 function openRunSheet(show) {
   const on = !!show; $('rsTitle').textContent = on ? 'Race a friend' : "Friend's run code"; $('rsMsg').textContent = '';
-  const mark = Math.min(1023,E.timed ? Math.floor(E.dist) : E.run.best);
+  const mark = Math.min(1023,E.timed ? Math.floor(E.earnedMetres) : E.run.best);
   $('rsInfo').textContent = on ? 'Can your friend beat your '+raceMark(mark)+'?' : 'Enter their code to race on their course.';
   $('rsCode').textContent = on ? (E.timed?'':'R-')+encodeRun(E.seed, mark) : ''; $('rsCode').hidden = !on; $('rsIn').hidden = on; $('rsGo').hidden = on; $('rsIn').value = '';
   $('rsBack').textContent = on ? 'OK' : 'Back'; $('runSheet').classList.add('on'); if (!on) setTimeout(() => $('rsIn').focus(), 50);
@@ -1251,8 +1264,8 @@ PTS.mrPass = 600; PTS.pbRunOff = 700; // flowing over the pommel and off the p-b
 Object.assign(PTS, { mrCircles: 400, frontTuck: 500, backTuck: 500, doubleBack: 1500, frontPike: 600, hbMount: 100, rgMount: 100 });
 const fmt = n => n.toLocaleString();
 function updScore() { $('scoreN').textContent = fmt(TR.score); const m = $('mult'); const x = mult(); m.textContent = 'x' + x; if (x > 1 && !m.classList.contains('on')) m.classList.add('on'); else if (x <= 1) m.classList.remove('on'); }
-// streak: clean landings and catches in a row (a fall resets it); every 3 in a row adds x1 to points and metres, up to x5
-const mult = () => rush()? E.run.mult : Math.min(5, 1 + Math.floor(TR.combo / 3));
+// FlipRush owns the multiplier for both modes.
+const mult = () => E.run?.mult || 1;
 function updStreak(bump) { const el = $('streak'); $('streakN').textContent = TR.combo; el.classList.toggle('on', TR.combo > 0); if (bump) { el.classList.remove('bump', 'out'); void el.offsetWidth; el.classList.add('bump'); } }
 function breakStreak() { if (!TR.combo) return; TR.combo = 0; updScore(); const el = $('streak'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('out'); setTimeout(() => updStreak(), 450); }
 // the trick he really did: shape from the player's hold, saltos and twists from the flight
@@ -1272,24 +1285,35 @@ function addPoints(n, label) { if (P.done) return; TR.score += n; updScore(); co
 // a trick landed (or was cut into the next one): score it
 const extraPoints = {rgLsit:800,rgCross:1500,roundoff:350,backHandspring:450,frontHandspring:400,hbSwing:300,hbTkatchev:1800,
   rgInverted:1100,phCircles:600,phScissors:850,phPass:700,pbSwing:450,pbLsit:800,pbHandstand:1200,vaultTsuk:2000};
-function rushResult(r) {
-  const selected = E.chosen.has(r.id);
-  const power = E.chosen.get(r.id) || 0;
-  E.chosen.delete(r.id);
-  EIN.reset();
-  if (r.landing === 'fall' || r.missed || !selected) return;
+function timedMove(id) {
+  const station = id.startsWith('tramp') || id==='boing' ? 'tramp' :
+    id.startsWith('hb') ? 'bar' : id.startsWith('rg') ? 'rings' :
+    id.startsWith('vault') ? 'vault' : 'floor';
+  return {station,power:0,dismount:/Flyaway|DoubleBack|DoublePike/.test(id)};
+}
+function trickResult(r) {
   const id = r.id.replace(/^e_/,'');
-  const stuck = r.landing === 'stuck';
-  const earned = E.run.land(id,stuck);
-  if (earned.repeat) return gzFlash('',earned.title);
+  const move = E.timed ? (E.credit.take(r) && timedMove(id)) : E.chosen.get(r.id);
+  E.chosen.delete(r.id);
+  const def = gym.SKILLS[r.id] || {name:r.name || 'Trick'};
+  const display = E.timed ? trickName(r,def) : {name:id==='boing'?'Bounce':def.name,x:1};
+  EIN.reset();
+  if (!move || r.landing==='fall' || r.missed || r.ok===false || r.link) return;
+  const clean = (r.landing==='stuck' || r.landing==='rebound') && !r.ded;
+  const stuck = clean && r.landing==='stuck';
+  const earned = E.run.land(move.dismount && id==='boing' ? 'leaveBed' : id,stuck,{...move,clean});
   TR.combo = E.run.chain.length;
-  TR.tricks++;
   const base = PTS[id] || extraPoints[id] || 500;
-  const pts = Math.round((base + (r.morph?.length||0)*800 + power*100)*mult()*(stuck?1.25:1)/10)*10;
-  const name = r.id==='boing' ? 'Bounce' : gym.SKILLS[r.id]?.name || 'Trick';
-  updStreak(true);
-  addPoints(pts+earned.bonus, earned.title || (stuck ? name+' · Stuck!' : name));
-  window.Mastery?.rush?.(id);
+  // One flight earns at most one upgrade. Shape changes cannot stack points.
+  const upgraded = r.morph?.length ? 800 : 0;
+  const quality = stuck ? 1.25 : clean ? 1 : .55;
+  const pts = Math.round((base+upgraded+move.power*100)*display.x*earned.points*quality*(earned.repeat?1:mult())/10)*10;
+  updStreak(clean && !earned.repeat);
+  addPoints(pts+earned.bonus, earned.title || (stuck ? display.name+' · Stuck!' : display.name));
+  if (earned.repeat) return;
+  TR.tricks++;
+  window.Mastery?.rush?.(id,clean && !r.interrupted);
+  if (E.timed) return;
   try {
     if (TR.combo > +(localStorage.getItem('fs-rush-combo')||0)) localStorage.setItem('fs-rush-combo',TR.combo);
     if (earned.bonus) {
@@ -1297,17 +1321,6 @@ function rushResult(r) {
       localStorage.setItem('fs-rush-links',JSON.stringify([...new Set([...links,...E.run.discovered])]));
     }
   } catch {}
-}
-function trickResult(r) {
-  if (rush()) return rushResult(r);
-  if (r.landing === 'fall') { breakStreak(); EIN.reset(); return; }
-  const base = PTS[r.id.replace(/^e_/, '')]; if (!base) { EIN.reset(); return; }
-  TR.combo++; TR.tricks++; updStreak(true);
-  const def = gym.SKILLS[r.id] || { id: r.id, name: r.id }, nm = trickName(r, def); EIN.reset();
-  let pts = (base + (r.morph ? 800 * r.morph.length : 0)) * nm.x;
-  const stuck = r.landing === 'stuck';
-  pts = Math.round(pts * mult() * (stuck ? 1.25 : 1) / 10) * 10;
-  addPoints(pts, nm.name + (stuck ? ', stuck!' : '') + (mult() > 1 ? ` x${mult()}` : ''));
 }
 // what the course around him calls for
 function trickCtx() {
@@ -1331,11 +1344,17 @@ const poolFor = ctx => rush() && apparatusBalloons[ctx] ? apparatusBalloons[ctx]
 // do a chosen trick now (or as soon as it can be done)
 function doTrick(t) {
   const [id, name] = t, ctx = trickCtx(), st = P.station;
+  if (E.timed) E.credit.plan(id,ctx,gym.events);
   if (rush() && stations.act(id==='leaveBed'?'go':'trick',{id})) return;
+  // Leave room for the run-up instead of interrupting it with another floor skill.
+  if (rush()) {
+    const z = comZ(), stop = nextStop(z);
+    if (stop.kind !== "hop" && stop.at-z < 5) return gzFlash("", "Get ready!");
+  }
   hintSeen(); gzFlash(t[3] === 2 ? window.icon('star',28) : t[0].includes('Jump') || t[0].includes('jump') ? window.icon('up',28) : window.icon('spin',28), name);
   if (ctx === 'bar' || ctx === 'rings') {
     const dis = /Flyaway|Double(Back|Pike)/.test(id);
-    if (st && st.phase === 'hang') { if (dis) appAct('flip', { id }); else { queue(id === 'hbGiant' ? { id, opts: { n: 1 } } : { id, opts: { swings: 2, amp: 1.3 } }); st.idle = 0; } }
+    if (st && st.phase === 'hang') { st.armedTrick = null; if (dis) appAct('flip', { id }); else { queue(id === 'hbGiant' ? { id, opts: { n: 1 } } : { id, opts: { swings: 2, amp: 1.3 } }); st.idle = 0; } }
     else P.armed = id; // used when he gets there
     return;
   }
@@ -1367,6 +1386,7 @@ function swipeTrick(kind, a) {
 // Endless never turns him round: if a landing leaves him facing back, he is set straight on the spot (standing, facing forward)
 let backT = 0;
 function straighten() {
+  E.credit.reset();
   const z = comZ(), y = surf(z); gym.reset([0, y, z]); gym.setGround(y); P.q = null; P.station = null; P.pendingGo = false; P.cur = null;
 }
 let landT = 0, lastPh = '';

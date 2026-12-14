@@ -106,6 +106,7 @@ h1,h2,h3{margin:0;font-weight:700;line-height:1.05}
 .pausebox{background:#fff;color:var(--ink);border-radius:30px;padding:22px;display:flex;flex-direction:column;gap:12px;width:min(420px,92vw);margin:auto;align-self:center}
 #pause{align-items:center}
 #pause .go{align-self:stretch}
+#pause [hidden]{display:none}
 
 /* results */
 .res{flex:1;display:flex;gap:18px;align-items:center;justify-content:center;flex-wrap:wrap}
@@ -597,7 +598,17 @@ function cfg(){const c={mode:MODE_MAP[S.mode],age:AGE_MAP[S.level]||'sw2',look:S
   if(route==='weekly'){delete c.size;c.banner='Weekly cup';}
   labRun=!RUN&&route==='lab';if(labRun)c.sandbox=window.__lab.values();
   return c}
-let labRun=false;
+let labRun=false, attempt=null, replayOptions=null;
+function pauseGame(){
+  if(!attempt || !$('#play.on') || $('dialog[open]'))return;
+  E()?.pause?.();
+  const party=!!window.__party?.on();
+  $('#pauseBook').hidden=!E()?.tricks?.();
+  $('#restart').hidden=party;
+  $('#quit').textContent=party?'End match':'Menu';
+  sheet('pause');
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame()});
 function startGame(){
   if(!RUN&&route!=='crazy'&&route!=='lab')S.mode=baseMode();
 
@@ -619,24 +630,46 @@ function launch(){
     options.trick=nextTrick;
     nextTrick=null;
   }
-  try{e.start(options);intro=false;$('#play').classList.add('ready');frame.focus()}catch(err){$('#ldT').textContent='Oops';$('#ldS').textContent='The game did not start: '+err.message}
+  try{e.start(options);attempt=options;intro=false;$('#play').classList.add('ready');frame.focus()}catch(err){$('#ldT').textContent='Oops';$('#ldS').textContent='The game did not start: '+err.message}
 }
 addEventListener('message',ev=>{
-  if(!frame||ev.source!==frame.contentWindow||!ev.data||typeof ev.data!=='object')return;
   const m=ev.data;
-  if(m.type==='gym:ready'){ready=true;if(pending)launch()}
-  else if(m.type==='gym:pause'){
-    $('#pauseBook').hidden=!E()?.tricks?.();
-    sheet('pause');
+  if(typeof m?.type!=='string'||!m.type.startsWith('gym:'))return;
+  // Other listeners unlock outfits and goals. Only forward messages from the live attempt.
+  if(!frame || ev.source!==frame.contentWindow || ev.origin!==location.origin)return ev.stopImmediatePropagation();
+  if(m.type==='gym:ready'){
+    ready=true;
+    const retry=frame.contentDocument?.getElementById('again');
+    if(retry)retry.onclick=retryRoutine;
+    if(pending)launch();
+    return;
   }
+  if(!$('#play.on'))return ev.stopImmediatePropagation();
+  if(m.type==='gym:menu'||m.type==='gym:replayEnd'){
+    if(attempt)return ev.stopImmediatePropagation();
+    E()?.hideSheet?.();
+    show('results',false);
+    return;
+  }
+  if(!attempt)return ev.stopImmediatePropagation();
+  if(m.type==='gym:result'||m.type==='gym:landed'){
+    if(m.apparatus!==attempt.apparatus)return ev.stopImmediatePropagation();
+  }
+  if(m.type==='gym:pause')pauseGame();
   else if(m.type==='gym:book')openPlayBook();
   else if(m.type==='gym:landed'){
-    if(!labRun && !m.sandbox && !window.__party?.on())window.__daily?.land(m.apparatus,m.name,m.clean && !m.fall);
+    if(!labRun && !m.sandbox && !window.__party?.on())window.__daily?.land(m.apparatus,m.name,m.scored!==false && m.clean && !m.fall);
   }
   else if(m.type==='gym:result'){
-    if(window.__party?.on()){E()?.pause?.();window.__party.onResult(m);return}
-    if(!RUN){saveBest(m);bankStars(m);}
-    window.__daily?.process(m);
+    if(m.modeKey!==attempt.mode || !!m.free!==(attempt.play==='free') || !Number.isFinite(m.final))return ev.stopImmediatePropagation();
+    // Credit the chosen difficulty even if another tab changed the saved preference.
+    m.difficulty=attempt.mode==='crazy'?'crazy':attempt.mode==='realistic'?'expert':attempt.difficulty==='normal'?'normal':'easy';
+    replayOptions=attempt;
+    attempt=null;
+    sheet('pause',false);
+    if(window.__party?.on()){ev.stopImmediatePropagation();E()?.pause?.();window.__party.onResult(m);return}
+    if(!RUN && !m.practiceOnly){saveBest(m);bankStars(m);}
+    if(!m.practiceOnly)window.__daily?.process(m);
     const tour=!RUN&&!m.free&&m.gain&&starCount(scoreMode(m))===18?cardKey(scoreMode(m)):null;
     Journey.record(m,{competition:!!(RUN&&!RUN.practice)||route==='weekly',weekly:route==='weekly'&&!RUN,tour});
     if(RUN&&m.reward?.bags.length)toast('Gym bag earned!');
@@ -644,8 +677,7 @@ addEventListener('message',ev=>{
     lastRes=m;show('results',false);
     document.dispatchEvent(new CustomEvent('journey-result',{detail:m}));
   }
-  else if(m.type==='gym:menu'){E()?.hideSheet?.();if(RUN&&window.Career){E()?.pause?.();window.Career.onQuit();return}if(window.__party?.on()){E()?.pause?.();window.__party.onQuit();return} /* party */show('results',false)}
-});
+},true);
 $('#ldBack').onclick=()=>{nextTrick=null;pending=false;if(RUN&&window.Career){window.Career.onQuit();return}if(window.__party?.on()){window.__party.onQuit();return} /* party */show('pick',false)};
 function openPlayBook(){
   const session=E()?.tricks?.();
@@ -655,9 +687,12 @@ function openPlayBook(){
   Mastery.open('skills',session);
 }
 $('#pauseBook').onclick=openPlayBook;
-$('#resume').onclick=()=>{sheet('pause',false);E()?.resume()};
-$('#restart').onclick=()=>{sheet('pause',false);E()?.restart()};
-$('#quit').onclick=()=>{sheet('pause',false);if(RUN&&window.Career){E()?.pause?.();window.Career.onQuit();return}if(window.__party?.on()){E()?.pause?.();window.__party.onQuit();return} /* party */hist=['home'];show('pick',false)};
+$('#resume').onclick=()=>{if(!attempt)return;sheet('pause',false);E()?.resume();frame.focus()};
+$('#restart').onclick=()=>{
+  if(!attempt||window.__party?.on())return;
+  sheet('pause',false);E().start(attempt);frame.focus();
+};
+$('#quit').onclick=()=>{attempt=null;sheet('pause',false);if(RUN&&window.Career){E()?.pause?.();window.Career.onQuit();return}if(window.__party?.on()){E()?.pause?.();window.__party.stop();return}hist=['home'];show('pick',false)};
 function drawPlay(){}
 
 /* ---------- results ---------- */
@@ -671,7 +706,7 @@ function scoreMode(r={}){
 function saveBest(r){if(labRun||r.sandbox){r.lab=true;r.mine=false;r.best=false;return}const a=resApp(r),k=(r.free?'free-':'')+scoreMode(r);BEST[a]=BEST[a]||{};const v=+r.final||0;r.mine=v>(BEST[a][k]||0);if(r.mine){BEST[a][k]=v;store.set('best',BEST)}}
 
 function resStarsN(r){
-  if(r.invalid || !(r.final>0))return 0;
+  if(r.invalid || r.practiceOnly || !(r.final>0))return 0;
   // A missed part must count even if the other moves had clean form.
   const neat=r.setworks?+r.final:Math.min(+r.final, +r.e||0);
   return neat>=9?3:neat>=7?2:1;
@@ -736,6 +771,7 @@ function resTip(r){
   const first=faults[0]?.label||r.deds?.[0]?.label||r.deds?.[0];
   const app=resApp(r);
   if(r.invalid)return '<b>'+esc(r.invalid)+'</b><br>'+kidTip(r.invalid==='Feet didn’t land first'&&r.releaseTip||r.invalid,app);
+  if(r.practiceOnly)return '<b>Find your rhythm</b><br>Tap once as the ring closes to earn rewards.';
   if(r.releaseTip && !/extra taps|missed .*beat/i.test(first||''))return '<b>Open out</b><br>'+kidTip(r.releaseTip,app);
   if(r.missed?.length && !(faults[0]?.v>=1))return '<b>Try again · '+esc(r.missed[0])+'</b><br>Tap on NOW to link your moves.';
   if(first){
@@ -792,7 +828,16 @@ function drawRes0(){
   if(r.lab)$('#resSide').insertAdjacentHTML('afterbegin','<div class="info"><span><b>Lab run.</b> Just for fun, so it isn\'t saved as a best.</span></div>');
   $('#judges').onclick=()=>{hist=['home','pick'];show('play',false);$('#play').classList.add('ready');E()?.showSheet()};
 }
-$('#againBtn').onclick=()=>{show('play',false);$('#play').classList.add('ready');E()?.restart(cfg().kit)};
+function retryRoutine(){
+  if(!replayOptions || attempt)return;
+  show('play',false);
+  $('#play').classList.add('ready');
+  const options={...replayOptions,kit:cfg().kit};
+  E().start(options);
+  attempt=options;
+  frame.focus();
+}
+$('#againBtn').onclick=retryRoutine;
 $('#resHome').onclick=()=>{hist=[];show('home',false)};
 $('#resChange').onclick=()=>{hist=['home'];show(route==='weekly'?'events':'pick',false)};
 
@@ -913,7 +958,11 @@ const valid=['home','arcade','events','pick','my-gymnast','age','skills','trophi
 const start=valid.includes(location.hash.slice(1))?location.hash.slice(1):'home';
 show(start,false);
 if(start!=='home')hist=['home'];
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(valid.includes(h))show(h)});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);if($('#play.on')||window.__party?.on()){
+    history.replaceState(null,'','#'+$('.scr.on').id);
+    return;
+  }
+  if(valid.includes(h))show(h)});
 }
 </script>
 <script src="career.js"></script>

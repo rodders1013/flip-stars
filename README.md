@@ -22,6 +22,8 @@ Practice on Easy or Normal to use your training bonuses. Competitions, Expert an
 
 [Start a run](https://rodders1013.github.io/flip-stars/build.html#endless). Tap a move or press 1, 2 or 3. Hold for a stronger variation. On the floor, a fully charged Handspring links a round-off, back handspring and back tuck. Try different moves to refill Flow. Equipment lets you stay and build momentum before you choose a dismount. Choose Controls to switch to balloons or swipes, enter a friend code, or finish a run early and collect rewards.
 
+Repeating a move pays less. A third use in the last eight breaks the combo. Change apparatus, land new skills and stick the dismount for bonuses. Time Attack counts metres for five seconds after each qualifying trick.
+
 A 5-move combo unlocks Quiff. Reach 15 for Crest. Equip them in Gymnast under Style. Flip Rush codes start with R- and challenge friends to beat your best combo on the same course. Original codes still open Time Attack, which tracks distance. Both modes retain their own score records.
 
 ## Trick Book and Career

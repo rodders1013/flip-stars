@@ -67,6 +67,7 @@
     return catalogue[id]={id,slot,name,color,stage,rarity:6};
   });
   function grantStages(count){
+    Journey.sync();
     let last;
     for(const it of prizes){
       if(it.stage<=count && !owned(it.id)){
@@ -156,21 +157,24 @@
   function offer(tier){
     const d=state();
     const saved=d.gearOffers?.[tier];
-    if(saved?.every(id=>catalogue[id]&&!owned(id)))return saved;
-    const pool=Object.values(catalogue).filter(it=>it.rarity<5&&!owned(it.id));
-    const ids=[],target=tiers.indexOf(tier);
-    for(let j=0;j<3&&pool.length;j++){
+    // Buying one choice between visits keeps the other two available. Older
+    // saves may contain duplicate picks or an empty offer from a smaller pool.
+    const ids=Array.isArray(saved)?[...new Set(saved.filter(id=>catalogue[id]?.rarity<5&&!owned(id)))].slice(0,3):[];
+    const pool=Object.values(catalogue).filter(it=>it.rarity<5&&!owned(it.id)&&!ids.includes(it.id));
+    const target=tiers.indexOf(tier);
+    while(ids.length<3&&pool.length){
       const best=Math.min(...pool.map(item=>Math.abs(item.rarity-target)));
       const candidates=pool.filter(it=>Math.abs(it.rarity-target)===best);
       const pick=candidates[Math.floor(Math.random()*candidates.length)];
       ids.push(pick.id);pool.splice(pool.indexOf(pick),1);
     }
+    if(Array.isArray(saved)&&saved.length===ids.length&&ids.every((id,i)=>id===saved[i]))return saved;
     d.gearOffers ||= {};d.gearOffers[tier]=ids;Journey.save();
     return ids;
   }
   const box=document.createElement('dialog');
   box.id='gearBook';box.setAttribute('aria-label','Gear locker');document.body.append(box);
-  let tab,slot,detail,opening,claim,scroll;
+  let tab,slot,detail,opening,claim,scroll,shownOffer;
   const sound=n=>{if(__shell.S.snd!==false)window.GymSound?.play(n)};
   const button=(action,text,cls='',disabled=false)=>'<button class="'+cls+'" data-act="'+action+'" '+(disabled?'disabled':'')+'>'+text+'</button>';
   const itemCard=(it,choice=false)=>{
@@ -193,6 +197,7 @@
         (owned(it.id)?button('equip',active?'Take off':'Equip','gbGo'):button('buy',buy,'gbGo',!cost||d.coins<cost))+'</div></article>';
     }else if(opening){
       const ids=offer(opening);
+      shownOffer=ids;
       html='<section class="gbReveal"><div class="gbBurst">'+ic('bag',86)+'</div>'+(ids.length?
         '<div class="gbChoice">'+ids.map(id=>itemCard(catalogue[id],true)).join('')+'</div>':
         '<h2>All bag gear collected!</h2>'+button('cash','Collect '+coin(100),'gbGo'))+'</section>';
@@ -216,18 +221,28 @@
     if(box.open)(box.querySelector('.gbGo:not(:disabled),.gbChoice button,nav .selected')||box.querySelector('button')).focus({preventScroll:true});
   }
   function open(t='collection'){
+    Journey.sync();
     tab=t==='bags'?'bags':'collection';slot='';scroll=0;opening=detail=null;claim=false;
     render();if(!box.open)box.showModal();
   }
   function preview(id){
+    Journey.sync();
     if(!catalogue[id])return;
     tab='collection';slot='career';scroll=0;opening=null;detail=id;claim=false;
     render();if(!box.open)box.showModal();
   }
+  window.addEventListener('storage',e=>{
+    if(!box.open||(e.key!==null&&e.key!=='gymui-journey'))return;
+    Journey.sync();
+    if(opening && (!state().bags.includes(opening)||!state().gearOffers?.[opening]))opening=null;
+    if(!detail&&!opening)scroll=box.querySelector('.gbBody')?.scrollTop||0;
+    render();
+  });
   box.onchange=e=>{slot=e.target.value;scroll=0;render();box.querySelector('select').focus()};
   box.onclick=e=>{
     const btn=e.target.closest('button');if(!btn||btn.disabled)return;
     const [cmd,id]=btn.dataset.act.split(':');
+    Journey.sync();
     const d=state();
     if(cmd==='back'){
       if(!detail&&!opening){box.close();return}
@@ -239,9 +254,13 @@
     if(cmd==='claim'||cmd==='cash'){
       const n=d.bags.indexOf(opening);
       const ids=d.gearOffers?.[opening];
-      if(n<0||!ids)return;
+      // A second tab can spend this bag while the choices are still on screen.
+      // Never apply the old tap to the next bag, even on the all-coins screen.
+      if(n<0||!ids||ids!==shownOffer||(cmd==='claim'&&owned(id))){
+        opening=null;render();return;
+      }
       if(cmd==='claim'){
-        if(!ids.includes(id)||owned(id))return;
+        if(!ids.includes(id)||!(catalogue[id]?.rarity<5))return;
         d.items.push(id);detail=id;claim=true;
       }else if(ids.length===0)d.coins+=100;
       else return;
@@ -249,7 +268,7 @@
     }
     if(cmd==='buy'){
       const cost=price[catalogue[detail].rarity];
-      if(!cost||d.coins<cost||owned(detail))return;
+      if(!cost||d.coins<cost||owned(detail)){render();return}
       d.coins-=cost;d.items.push(detail);claim=true;Journey.save();sound('score.reveal');
     }
     if(cmd==='equip'){

@@ -1954,7 +1954,7 @@ function placeAt(go) {
 function fadeCut(cb) {
   const f = $('fade');
   f.classList.add('on');
-  setTimeout(() => { cb(); setTimeout(() => f.classList.remove('on'), 40); }, 170);
+  runDelay(() => { cb(); runDelay(() => f.classList.remove('on'), 40); }, 170);
 }
 
 /* live-play: in the air the blue button glows green while letting go now would land him (Fun and Crazy; Real has no glow) */
@@ -2077,7 +2077,7 @@ function stSalute2() {
     G.onTap = null; prompt('', ''); sfx('judge.ready'); sfx('crowd.applause');
     G.clock = true; G.phase = 'salute';
     GY.setPose(SALUTE1, { blend: 0.3 }); /* gymnast look thread: one arm up, chest proud */
-    setTimeout(() => { GY.setPose('stand', { blend: 0.35 }); setTimeout(nextStep, 200); }, 600);
+    runDelay(() => { GY.setPose('stand', { blend: 0.35 }); runDelay(nextStep, 200); }, 600);
   };
 }
 // gymnast look thread: while waiting for the salute tap he chalks up (claps, a puff of chalk), every few seconds
@@ -2089,9 +2089,9 @@ function chalkUp() {
     if (G !== run || G.phase !== 'waitTap' || !GY) return;
     const k = n++ % 9;
     try { if (k < 6) GY.setPose(k % 2 ? CLAP_A : CLAP_B, { blend: 0.1 }); else if (k === 6) { GY.setPose('stand', { blend: 0.3 }); view2?.puff?.(); } } catch (e) {}
-    setTimeout(tick, k < 6 ? 170 : k === 6 ? 400 : 2600);
+    runDelay(tick, k < 6 ? 170 : k === 6 ? 400 : 2600);
   };
-  setTimeout(tick, 700);
+  runDelay(tick, 700);
 }
 function stFinish2(s) {
   prompt('', '');
@@ -2107,7 +2107,7 @@ function stFinish2(s) {
   GY.setPose(pose, { blend: last?.clean ? 0.24 : 0.38 });
   sfx('crowd.cheer');
   G.clock = false;
-  setTimeout(showResults, 900);
+  runDelay(showResults, 900);
 }
 
 // ---------- pass: pick, run, rings, hold / let go ----------
@@ -2213,7 +2213,7 @@ function judgeSalto2(r) {
   }
   const kind = fell ? 'fall' : 'ok';
   showCall(rec, { landing: fell ? 'Fall' : cap1(r.landing || 'landed'), ded: fell ? 1 : r.ded || 0, kind });
-  if (el.credited && G.elements.slice(0, -1).some(e => e.credited && e.name === rec.name)) flash('REPEAT: NO VALUE', 'bad');
+  if (!G.free && el.credited && G.elements.slice(0, -1).some(e => e.credited && e.name === rec.name)) flash('REPEAT: NO VALUE', 'bad');
   if (!fell) sfx(!r.ded ? 'crowd.cheer' : 'crowd.applause'); else sfx('crowd.ooh');
   updateScore();
 }
@@ -2236,9 +2236,13 @@ function endPass2() {
   }
   if (P.app2 && P.choice && P.choice.els && !G.free) { const lib = apLib(), done = new Set(G.elements.map(e => e.id)); for (const [sid, eid] of Object.entries(P.choice.els)) if (sid !== P.salto && lib[eid] && !done.has(lib[eid].id)) addDed(`${lib[eid].name}: not performed`, 1.0); }
   if (P.vault2) { v2VaultEnd(); if (!P.judged) v2VaultResult({ landing: 'fall' }); }
-  else if (!P.judged && P.salto !== null) (P.app2 ? (id, r) => apResult(P.salto, r) : judgeSalto2)({ id: P.salto, landing: 'fall', ded: 1 }, { landing: 'fall' });
+  else if (!P.judged && P.salto !== null) {
+    if (!P.app2) judgeSalto2({ id: P.salto, landing: 'fall', ded: 1 });
+    else if (P.fellOn && !P.inSalto) addDed('Dismount not performed', 1);
+    else apResult(P.salto, { landing: 'fall' });
+  }
   G.phase = 'after'; prompt('', '');
-  setTimeout(nextStep, 300);
+  runDelay(nextStep, 300);
 }
 
 // ---------- handstand (element group I) ----------
@@ -2276,8 +2280,8 @@ function endHand2(r) {
   showCall({ name, fig: 'Element group I', letter: got ? 'A' : '' }, null, fell ? 'Fall' : short ? 'Too short' : 'Held!');
   sfx(got ? 'crowd.applause' : 'crowd.ooh');
   updateScore();
-  const wait = () => { if (GY.busy) return setTimeout(wait, 150); G.hand2 = null; setTimeout(nextStep, 150); };
-  setTimeout(wait, 150);
+  const wait = () => { if (GY.busy) return runDelay(wait, 150); G.hand2 = null; runDelay(nextStep, 150); };
+  runDelay(wait, 150);
 }
 
 // place the 3D meshes from the physics bodies; returns the centre of mass in local {y, z}
@@ -2319,8 +2323,8 @@ function endHold2(r) {
   sfx(got ? 'crowd.applause' : 'crowd.ooh');
   prompt('', '', 'main');
   updateScore();
-  const wait = () => { if (GY.busy) return setTimeout(wait, 150); G.hold2 = null; setTimeout(nextStep, 150); };
-  setTimeout(wait, 150);
+  const wait = () => { if (GY.busy) return runDelay(wait, 150); G.hold2 = null; runDelay(nextStep, 150); };
+  runDelay(wait, 150);
 }
 
 // ---------- U10 Setworks Level 2 floor on the 3D gymnast ----------
@@ -2396,7 +2400,7 @@ function swEnd() {
   showCall({ name: s.label, fig: 'Setworks part' }, null, S.fell ? 'Fall' : got ? 'Done!' : 'Missed');
   sfx(S.fell ? 'crowd.ooh' : 'crowd.applause');
   G.phase = 'after'; prompt('', '');
-  setTimeout(nextStep, 250);
+  runDelay(nextStep, 250);
 }
 
 // High bar and parallel bars on the physics thread's gymnast (gymnast.js v0.6+).
@@ -2507,25 +2511,37 @@ function apReady(choice) {
       if (P.holding) { P.holdT += DT; setWobble(GY.st.wobble || 0, Math.min(1, P.holdT / 2)); } };
   };
 }
+// A swing may cue its next kick just before a dismount or hold begins.
+// Drop that future beat when the controls change to holding.
+function cancelPendingKick(P) {
+  if (beat && !beat.done && beat.at > G.time && P.kicks > 0) {
+    beat = null;
+    P.kicks--;
+    P.elCues = Math.max(0, (P.elCues || 0) - 1);
+  }
+}
 function app2Event(ev) {
   const P = G.pass2;
   if (ev.type === 'skillStart') {
     P.cur = ev.id; P.elKicks = 0; P.elCues = 0; /* live-play: kicks counted per element */
-    if (ev.id === P.salto) { P.inSalto = true; P.holding = false; prompt('HOLD', '<b>Hold</b> to tuck · <b>Release</b> to land', 'main'); }
+    if (ev.id === P.salto) { cancelPendingKick(P); P.inSalto = true; P.holding = false; prompt('HOLD', '<b>Hold</b> to tuck · <b>Release</b> to land', 'main'); }
   } else if (ev.type === 'cue') {
     if ((ev.what === 'kick' || ev.what === 'circle') && ev.in < 2 && !P.inSalto && !P.holding) { P.kicks++; P.elCues = (P.elCues || 0) + 1; setBeat(ev.in, q => { P.kickQ = q; if (q >= 0.3) P.elKicks = (P.elKicks || 0) + 1; if (q < 0.3) P.kickMiss++; /* live-play: kicks nobody taps let the swing die and he comes off */ P.missRun = q <= 0 ? (P.missRun || 0) + 1 : q < 0.3 ? (P.missRun || 0) + 0.5 : 0; if (modeKey !== 'crazy' && P.missRun >= (modeKey === 'realistic' ? 2 : 3) && !GY.st.ragdoll) { P.missRun = 0; GY.clearQueue(); GY.fall('no swing'); flash(APP === 'pommel' ? 'Lost the rhythm!' : 'No kicks: lost the swing!', 'bad'); } if (modeKey === 'crazy' && q >= 1) G.hype = Math.min(3, G.hype + 0.05); }); }
-    if (ev.what === 'hold') { P.holding = true; P.holdT = 0; prompt('HOLD', (P.cur === 'pbHandstand' ? 'Handstand · ' : P.cur === 'pbLsit' ? 'L-sit · ' : '') + holdHint(), 'hold'); }
+    if (ev.what === 'hold') { cancelPendingKick(P); P.holding = true; P.holdT = 0; prompt('HOLD', (P.cur === 'pbHandstand' ? 'Handstand · ' : P.cur === 'pbLsit' ? 'L-sit · ' : '') + holdHint(), 'hold'); }
   } else if (ev.type === 'takeoff') {
     if (P.inSalto && !P.tookOff) { P.tookOff = true; P.toT = G.time; /* live-play */ prompt('LET GO', '<b>Let go</b> to open out', 'main'); }
   } else if (ev.type === 'touchdown') {
     sfx(ev.impact > 6 ? 'landing.wobble' : 'landing.stick');
   } else if (ev.type === 'result') {
     const r = ev.result;
-    if (r.landing === 'fall' && P.fellOn === r.id) return;   // already judged from the fall event
+    if (r.landing === 'fall') {
+      if (P.fellOn === r.id) return;
+      P.fellOn = r.id;
+    }
     if (APP_HOLDS.has(r.id)) { P.holding = false; prompt('KICK', 'Tap as the ring closes to <b>kick</b>', 'main'); }
     apResult(r.id, r);
   } else if (ev.type === 'fall') {
-    if (!P.judged) { P.fellOn = P.inSalto ? P.salto : P.cur; apResult(P.fellOn, { landing: 'fall' }); }
+    if (!P.judged && !P.fellOn) { P.fellOn = P.inSalto ? P.salto : P.cur; apResult(P.fellOn, { landing: 'fall' }); }
     sfx('landing.fall');
   }
 }
@@ -2550,7 +2566,7 @@ function apResult(id, r) {
   let noKick=false;
   if (s) {
     /* live-play: a swing element he never kicked (rings came and went, no good tap) was not his: no value, 0.5 off */
-    noKick = !isDis && !APP_HOLDS.has(id) && modeKey !== 'crazy' && (P.elCues || 0) > 0 && !(P.elKicks > 0) && !G.free;
+    noKick = !isDis && !APP_HOLDS.has(id) && modeKey !== 'crazy' && (P.elCues || 0) > 0 && !(P.elKicks > 0);
     if (noKick && !fell) { addDed(`${s.name}: no kick, not done`, 1.0); flash('No kick!', 'bad'); }
     const got = !fell && !noKick && !(r.lost && (r.held ?? 0) < 1);
     G.elements.push({ id: s.id, name: s.name, fig: GY.SKILLS[id]?.fig, letter: s.v, value: letterVal(s.v) * 10, group: s.g, credited: got, kind: isDis ? 'dismount' : 'element' });
@@ -2661,7 +2677,9 @@ function v2VaultReady(choice) {
     const vmax = modeKey === 'crazy' ? 8.5 : 7.5;
     const P = G.pass2 = { vault2: true, choice, salto: choice.move, live: true, t0: G.time, speed: 5, speedK: 0, bq: 0.5, tq: 0.5, inSalto: false, judged: false, pow: 1 };
     G.passTick = () => {
-      if (GY.st.skill === 'run') {
+      // Once the hurdle starts the sprint is over. Releasing for the board
+      // must not drain the speed already carried into the jump.
+      if (GY.st.phase === 'run') {
         P.speed = input.main ? Math.min(vmax, P.speed + 4 * DT) : Math.max(5, P.speed - 2 * DT);
         /* live-play: nobody holding HOLD = he slows and balks at the board (no vault, 0) */
         if (!input.main) P.idle = (P.idle || 0) + DT; else P.idle = 0;
@@ -2682,8 +2700,14 @@ function v2VaultReady(choice) {
       const op = offTable && !input.main; return { live: true, open: op, shape: op ? 'layout' : undefined }; };
     Object.defineProperty(vOpts, 'input', { get: () => roVault ? roIn : playerIn }); /* live-play: no auto-open in Fun */
 
-    const fair = q => modeKey === 'realistic' ? q : Math.max(0.3, q); /* live-play: was 0.45 */
-    vOpts.power = () => fair(P.bq * 0.7 + P.speedK * 0.3); vOpts.block = () => fair(P.tq);
+    // On the basic handspring the block starts inside the green window.
+    // Reserve enough clearance while a tap is pending. The ring callback
+    // still voids missed inputs and the sprint still supplies its own power.
+    const basic = choice.move === VAULT_LIB[0].move;
+    const contact = (q, tapped) => basic && (!tapped || q >= 0.8) ? 1 : q;
+    const fair = q => modeKey === 'realistic' ? q : Math.max(0.3, q);
+    vOpts.power = () => fair(contact(P.bq, P.boardGraded) * 0.7 + P.speedK * 0.3);
+    vOpts.block = () => fair(contact(P.tq, P.tableGraded));
     GY.perform({ id: 'run', opts: { to: AP.v.boardZ, speed: () => P.speed } }, { id: choice.move, opts: vOpts }, ...(rules.setworks && choice.move === VAULT_LIB[0].move ? [{ id: 'diveRoll', opts: { power: 0.6 } }] : []));
     prompt('FASTER', 'Hold for speed!');
   };
@@ -2695,13 +2719,26 @@ function vaultEvent(ev) {
     if (ev.id === 'diveRoll') { P.roll = true; prompt('', 'Dive roll!'); }
   } else if (ev.type === 'cue') {
     /* live-play: the table cue arrives while the board ring is still open; it used to replace it, so the board tap was never graded. Now the table ring waits its turn. */
-    const tableRing = () => { prompt('TABLE', 'Tap at the table · <b>Hold</b> to tuck', 'main'); setBeat(Math.max(0.05, P.tableAt - G.time), q => { P.tq = q; if (liveTakeoffFail(q, 'No push off the table!', true)) P.noBlock = true; }); };
-    if (ev.what === 'punch') { prompt('BOARD', 'Tap as your feet hit the board', 'main'); setBeat(ev.in, q => { P.bq = q; if (liveTakeoffFail(q, 'No board!', true)) P.noBoard = true; else if (P.tableAt && !P.tableSet) { P.tableSet = true; tableRing(); } }); }
+    const tableRing = () => {
+      prompt('TABLE', 'Tap at the table · <b>Hold</b> to tuck', 'main');
+      setBeat(Math.max(0.05, P.tableAt - G.time), q => {
+        P.tableGraded = true;
+        P.tq = q;
+        if (liveTakeoffFail(q, 'No push off the table!', true)) P.noBlock = true;
+        else if (P.tookOff) prompt('LET GO', '<b>Let go</b> to land', 'main');
+      });
+    };
+    // The raised board meets a handspring entry before the generic floor
+    // hurdle estimate. Close the ring before vaultSkill samples board power.
+    if (ev.what === 'punch') { prompt('BOARD', 'Tap as your feet hit the board', 'main'); setBeat(P.roVault ? ev.in : Math.max(0.15, ev.in - 0.1), q => { P.boardGraded = true; P.bq = q; if (liveTakeoffFail(q, 'No board!', true)) P.noBoard = true; else if (P.tableAt && !P.tableSet) { P.tableSet = true; tableRing(); } }); }
     else if (ev.what === 'hands' && P.inSalto) { P.tableAt = G.time + ev.in; if (!beat || beat.done) { P.tableSet = true; tableRing(); } }
   } else if (ev.type === 'hands') {
     if (P.inSalto && !P.blocked) { P.blocked = true; sfx('vault.hands'); }
   } else if (ev.type === 'takeoff') {
-    if (P.inSalto && P.blocked && !P.tookOff) { P.tookOff = true; prompt('LET GO', '<b>Let go</b> to land', 'main'); }
+    if (P.inSalto && P.blocked && !P.tookOff) {
+      P.tookOff = true;
+      if (P.tableGraded || !P.tableSet) prompt('LET GO', '<b>Let go</b> to land', 'main');
+    }
   } else if (ev.type === 'touchdown') {
     sfx(ev.impact > 6 ? 'landing.wobble' : 'landing.stick');
   } else if (ev.type === 'result') {
@@ -2740,7 +2777,7 @@ function v2VaultResult(r) {
   }
   showCall({ name: rec.name, fig: rec.fig, letter: rules.setworks ? '' : rec.value.toFixed(1) }, { landing: fell ? 'Fall' : cap1(r.landing || 'landed'), ded: fell ? 1 : r.ded || 0, kind: fell ? 'fall' : 'ok' });
   sfx(fell ? 'crowd.ooh' : !r.ded ? 'crowd.roar' : 'crowd.applause');
-  if (G.stuck && !rules.setworks && rec.n >= 1) flash('STUCK! +0.1', 'good');
+  if (!G.free && G.stuck && !rules.setworks && rec.n >= 1) flash('STUCK! +0.1', 'good');
   updateScore();
 }
 function v2VaultEnd() {
@@ -2816,6 +2853,8 @@ function practise(id,loop){
   if(id==='phScissors2')APP_LEVEL='senior';
   gzStop();blStop();
   newRun();
+  // A change of trick keeps the scorecard, but starts a fresh timing log.
+  fp.qi=0;fp.extra=0;
   G.fp=fp;G.landed=landed;
   updateScore();
 }
@@ -2925,14 +2964,15 @@ function mvEvent(ev) {
   else if (ev.type === 'touchdown') sfx(ev.impact > 6 ? 'landing.wobble' : 'landing.stick');
   else if (ev.type === 'result' && !M.done) {   // any result: after an interrupt the move may have changed
     M.done = true; const r = ev.result, d = GY.SKILLS[r.id] || GY.SKILLS[M.id];
-    showCall({ name: d.name, fig: d.fig, letter: '' }, { landing: cap1(r.landing || 'done'), ded: r.ded || 0, kind: 'ok' });
-    sfx('crowd.applause');
+    const fell = r.landing === 'fall';
+    showCall({ name: d.name, fig: d.fig, letter: '' }, { landing: cap1(r.landing || 'done'), ded: fell ? 1 : r.ded || 0, kind: fell ? 'fall' : 'ok' });
+    sfx(fell ? 'landing.fall' : 'crowd.applause');
   } else if (ev.type === 'fall') {
     if (!M.done) { M.done = true; const d = GY.SKILLS[M.id]; showCall({ name: d.name, fig: d.fig, letter: '' }, { landing: 'Fall', ded: 1, kind: 'fall' }); }
     sfx('landing.fall');
   }
 }
-function mvEnd() { G.mv.live = false; G.mv = null; setTimeout(nextStep, 150); }
+function mvEnd() { G.mv.live = false; G.mv = null; runDelay(nextStep, 150); }
 
 // one vault from the start of the runway
 function stFVault(s) { fadeCut(() => { placeAt(1); v2VaultReady(s.choice); }); }
@@ -2962,31 +3002,78 @@ function freeBarTray() {
   } })));
 }
 
-// ---------- points: every called skill scores; clean moves in a row build the combo ----------
+// The judges, points, daily goals and mastery all use the same landing.
 function cleanCall(text) { return text === 'Held!' || text === 'Done!' || text === 'Nice!'; }
+function moveVerdict(rec, r, landingTxt) {
+  const fall = r?.kind === 'fall' || /^fall$/i.test(r?.landing || landingTxt);
+  const invalid = rec.name === 'Drop off' || rec.name === 'No score' || (APP === 'vault' && G.vault?.void);
+  const success = !invalid && !fall && (r ? r.kind === 'ok' : cleanCall(landingTxt));
+  return {fall, success, clean: success && !r?.ded};
+}
 function freePoints(rec, r, landingTxt) {
   if (!G?.free || !rec || G.steps[G.i]?.kind === 'salute2') return;
-  const fell = r ? r.kind === 'fall' : landingTxt === 'Fall';
-  const clean = r ? r.kind === 'ok' : cleanCall(landingTxt);
+  const F = G.fp, verdict = moveVerdict(rec,r,landingTxt);
+  const qs = (G.qs || []).slice(F.qi || 0);
+  F.qi = (G.qs || []).length;
+  const extra = (G.spamN || 0) - (F.extra || 0);
+  F.extra = G.spamN || 0;
+  const mashed = qs.length > 0 && extra > qs.length + 2;
+  const missed = qs.length > 0 && qs.every(q => q < 0.3);
+  if (mashed || missed) verdict.success = false;
+  if (!verdict.success || qs.some(q => q < 0.5)) verdict.clean = false;
+
+  // A chain holds at most five different clean moves. A repeat starts a
+  // shorter chain, so alternating two easy tricks can never earn x5.
+  const name = rec.name;
+  const chain = F.chain ||= [];
+  if (!verdict.clean) chain.length = 0;
+  else {
+    const last = chain.indexOf(name);
+    if (last !== -1) chain.splice(0, last + 1);
+    chain.push(name);
+    if (chain.length > 5) chain.shift();
+  }
+  F.combo = chain.length;
+  F.best = Math.max(F.best, F.combo);
+  if (!verdict.success) {
+    const how = verdict.fall ? 'Fall' : mashed ? 'Extra taps' : missed ? 'Missed timing' : landingTxt || 'Missed';
+    F.log.push({name, pts:0, how});
+    if (mashed || missed) flash(how, 'bad');
+    updateScore();
+    return {...verdict, repeat:false, scored:false};
+  }
+
+  // Rehearsing a skill still counts for mastery. The first repeat pays
+  // half, then the player needs to land another move to score again.
+  F.copies = F.lastSkill === name ? F.copies + 1 : 1;
+  F.lastSkill = name;
+  const repeat = F.copies > 1;
+  if (F.copies > 2) {
+    F.log.push({name,pts:0,how:'Practice'});
+    flash('Try a new move to score', 'ok');
+    updateScore();
+    return {...verdict, repeat, scored:false};
+  }
   const L = String(rec.letter || '');
   const base = /^[A-J]$/.test(L) ? letterVal(L) * 1000 : /^\d/.test(L) ? parseFloat(L) * 100 : 50;
-  const F = G.fp;
-  if (fell || !clean) { F.qi = (G.qs || []).length; F.combo = 0; F.log.push({ name: rec.name, pts: 0, how: fell ? 'Fall' : landingTxt || 'missed' }); updateScore(); return; }
-  F.combo++; F.best = Math.max(F.best, F.combo);
-  const mult = Math.min(5, F.combo), stuck = r && !r.ded;
-  const repeat = F.log.length && F.log[F.log.length - 1].name === rec.name;
-  // timing: taps since the last scored move. All perfect = full points, misses cut them (down to 40%)
-  const qs = (G.qs || []).slice(F.qi || 0); F.qi = (G.qs || []).length;
-  const tq = qs.length ? qs.reduce((a, b) => a + b, 0) / qs.length : 1, perfectT = qs.length && qs.every(q => q >= 1);
-  const pts = Math.round(base * (stuck ? 1.5 : 1) * (repeat ? 0.5 : 1) * (0.4 + 0.6 * tq)) * mult;
-  F.points += pts; F.log.push({ name: rec.name, pts, how: (perfectT ? 'Perfect timing! ' : '') + (stuck ? 'Stuck! ' : '') + (mult > 1 ? '×' + mult : '') });
-  flash(`+${pts}${mult > 1 ? '  ×' + mult : ''}${stuck ? '  STUCK!' : ''}`, 'good');
+  const mult = Math.max(1,F.combo);
+  const stuck = verdict.clean && /^stuck!?$/i.test(r?.landing);
+  const tq = qs.length ? qs.reduce((a,b)=>a+b,0)/qs.length : 1;
+  const pts = Math.round(base * (stuck ? 1.5 : 1) * (repeat ? 0.5 : 1) *
+    (verdict.clean ? 1 : 0.5) * (0.4 + 0.6 * tq) * mult);
+  const how = [repeat ? 'Repeat' : '', stuck ? 'Stuck!' : '', mult > 1 ? '×'+mult : ''].filter(Boolean).join(' ');
+  F.points += pts;
+  F.log.push({name,pts,how,repeat,clean:verdict.clean});
+  F.scoredMoves = (F.scoredMoves || 0) + 1;
+  (F.different ||= new Set()).add(name);
+  flash('+'+pts+(how ? '  '+how : ''), 'good');
   updateScore();
+  return {...verdict, repeat, scored:true};
 }
 function freeHud() {
   const F = G.fp;
   $('sa').innerHTML = `<small>Combo</small>×${Math.max(1, Math.min(5, F.combo))}`;
-  $('sb').innerHTML = `<small>Moves</small>${F.log.filter(l => l.pts).length}`;
+  $('sb').innerHTML = `<small>Moves</small>${F.scoredMoves || 0}`;
   $('st').innerHTML = `<small>Points</small>${F.points}`;
   $('hype').hidden = true;
   $('rulesTag').textContent = mode.name;   // the step chip already says Free play
@@ -2996,7 +3083,7 @@ function freeEnd() {
   prompt('', '');
   try { GY.setPose('salute', { blend: 0.3 }); } catch {}
   sfx('crowd.cheer');
-  setTimeout(showFreeResults, 700);
+  runDelay(showFreeResults, 700);
 }
 function showFreeResults() {
   paused = true;
@@ -3008,11 +3095,11 @@ function showFreeResults() {
   let h = `${isBest ? '<div class="pb">New best!</div>' : ''}<h2>Free play</h2><div class="sub">${APPS[APP]} · ${mode.name}</div>`;
   h += `<div class="big">${F.points}</div><div class="sumrow"><span><b>Best combo</b> ×${Math.min(5, F.best)}</span><span><b>Best ever</b> ${best}</span></div>`;
   h += '<table><tr><th>Move</th><th></th><th>Points</th></tr>' + F.log.map(l => `<tr class="${l.pts ? '' : 'miss'}"><td>${l.name}</td><td>${l.how}</td><td>${l.pts}</td></tr>`).join('') + '</table>';
-  h += '<p class="note">Free play: any moves, any order. Clean landings build the combo (up to ×5), a stuck landing scores half as much again, missed timing taps cut the points, a fall resets the combo.</p>';
+  h += '<p class="note">Link different clean moves for up to ×5. Stick the landing for 50% more. Repeat once for half points, then switch moves to score again.</p>';
   $('st').innerHTML = '<small>Final</small>'+F.points;
   $('sheetBody').innerHTML = h;
   if (!EMBED) { $('sheet').hidden = false; sfx('score.reveal'); }
-  post({ type: 'gym:result', apparatus: APP, free: true, points: F.points, final: F.points, bestCombo: Math.min(5, F.best), best: isBest, label: 'Free play', modeKey, deds: [] });
+  post({ type: 'gym:result', apparatus: APP, free: true, points: F.points, final: F.points, scoredMoves: F.scoredMoves || 0, differentMoves: F.different?.size || 0, bestCombo: Math.min(5, F.best), best: isBest, label: 'Free play', modeKey, deds: [] });
 }
 
 // ---------- the moves thread's library (physics/moves.js): turned into pass cards, vaults, bar cards, skills and free-play chips ----------
@@ -3323,7 +3410,7 @@ function gzTip(kind) {
   const t = GZ_TIPS[GZ.tip];
   if (!t) return;
   prompt('', t[1]);
-  if (!t[0]) { const n = GZ.tip; setTimeout(() => { if (GZ.on && GZ.tip === n) { GZ.tip++; prompt('', ''); } }, 6000); }
+  if (!t[0]) { const n = GZ.tip; runDelay(() => { if (GZ.on && GZ.tip === n) { GZ.tip++; prompt('', ''); } }, 6000); }
 }
 function gzAct(kind, a = {}) {
   GZ.kind2 = kind; gzTip(kind);
@@ -3706,7 +3793,7 @@ function blLetter(r) {
 // Apply the gesture bonus to the move that produced this result.
 function gestureBonus(rec, result) {
   const F = G.fp, e = F.log.at(-1);
-  if (!e?.pts) {
+  if (!e?.pts || !e.clean) {
     if (rec.name === BL.want?.name) BL.want = null;
     return;
   }
@@ -3717,7 +3804,8 @@ function gestureBonus(rec, result) {
   const w = BL.want, bb = BL.on && w && rec && rec.name === w.name ? BL_PTS[w.tier] * m : 0;
   if (bb) BL.want = null;
   if (!fb && !bb) return;
-  e.pts += fb + bb; F.points += fb + bb; if (bb) e.how = (e.how || '') + ' Pop';
+  const bonus = Math.round((fb + bb) * (e.repeat ? 0.5 : 1));
+  e.pts += bonus; F.points += bonus; if (bb) e.how = (e.how || '') + ' Pop';
   flash(`+${e.pts}${m > 1 ? '  ×' + m : ''}${bb ? (w.tier === 2 ? '  GOLD!' : '  Pop') : ''}`, 'good');
   updateScore();
 }
@@ -4332,7 +4420,14 @@ const $ = id => document.getElementById(id);
 const EMBED = /embed/.test(location.hash);
 const post = (m) => {
   if (m && (m.type === 'gym:result' || m.type === 'gym:landed') && sandboxOn()) m.sandbox = true;
-  if (m?.type === 'gym:result') m.difficulty = selection?.difficulty;
+  if (m?.type === 'gym:result') {
+    m.difficulty = selection?.difficulty;
+    // Keep the judges' score visible. Automatic routines and sustained mashing
+    // cannot earn progression. Early and late hits still count for beginners.
+    if (!m.free && G?.qs?.length) {
+      m.practiceOnly = !G.qs.some(q => q >= .5) || G.spamN > Math.max(10, 4 * G.qs.length);
+    }
+  }
   if (m && m.type === 'gym:result' && !m.landed) m.landed = G && G.landed ? G.landed.slice() : [];
   // points actually lost per deduction (after Fun's halving), plus neutral deductions, for the shell's stars and tips
   if (m && m.type === 'gym:result' && !m.dedsV) m.dedsV = m.free || !G ? [] : [...G.deds.map(d => ({ label: d.label, v: +(d.v * (mode.eHalf ? 0.5 : 1)).toFixed(3) })), ...(m.neutral || G.neutral).map(n => ({ label: n.label, v: n.v, neutral: true }))]; if (EMBED) try { parent.postMessage(m, '*'); } catch {} };
@@ -4619,6 +4714,7 @@ function gradeBeat(dt) {
 /* live-play: presses that are part of the move (holds, tucking in the air) are never mashing */
 function liveLegitPress() { return !G.v2 || G.phase === 'hold2' || G.phase === 'hold' || !!(G.pass2 && (G.pass2.holding || G.pass2.inSalto)) || !!(G.sw && G.sw.holding) || (GY && GY.st && GY.st.livePe != null); }
 function beatPress() {
+  if (!G.free && ['salute','prep','choose','after'].includes(G.phase)) return false;
   if (!beat || beat.done) { if (!G.onTap && !G.onPress && !liveLegitPress()) { G.spamT = G.time; G.spamN = (G.spamN || 0) + 1; } return false; } /* live-play: presses with no ring showing are remembered */
   const dt = G.time - beat.at;
   if (dt < -beat.lead) { if (!G.onTap && !G.onPress && !liveLegitPress()) { G.spamT = G.time; G.spamN = (G.spamN || 0) + 1; } return false; } // ring not showing yet: ignore (but remember it)
@@ -4682,14 +4778,31 @@ function flash(txt, cls) {
  const f = $('flash'); delete f.dataset.streak; if (txt === 'MISS' && G) G.rhythm = 0; f.textContent = txt; f.className = 'show ' + cls; flashT = 0.7; }
 
 // ================= run control =================
+// Keep routine transitions on the simulation clock. Pausing freezes them,
+// and a restart drops the old run together with its pending callbacks.
+function runDelay(callback, ms) {
+  (G.delays ||= []).push({at: G.time + ms / 1000, callback});
+}
+function advanceDelays() {
+  const run = G;
+  if (!run.delays?.length) return;
+  for (let i = 0; i < run.delays.length && !paused && G === run;) {
+    if (run.delays[i].at > run.time + 1e-8) { i++; continue; }
+    const [task] = run.delays.splice(i, 1);
+    task.callback();
+  }
+}
 function newRun() {
+  resetInput();
+  $('pick').hidden = true;
+  $('fade').classList.remove('on');
   landingWave.visible = false;
   beat = null; flashT = callT = 0; LT.air=false; LT.last=null;
   $('flash').textContent = ''; $('flash').className = '';
   $('call').classList.add('gone'); $('skill').textContent = $('fig').textContent = $('land').textContent = '';
   ringEl.style.opacity = 0; ringEl.classList.remove('hot');
   REPLAY.clear(); /* polish thread */
-  modeKey = store.get('mode', 'arcade');
+  if (!EMBED) modeKey = store.get('mode', 'arcade');
   selection = playerSetup(modeKey, EMBED && (runDifficulty || readPlayer('s').difficulty) === 'normal', competition, readPlayer('journey'));
   mode = selection.settings;
   rules = modeKey === 'crazy' ? RULESETS.crazy : RULESETS[ageId];
@@ -4766,15 +4879,12 @@ function renderChecklist() {
   });
 }
 // every finished move (routine or Free Play, any apparatus): tell the shell, for gold move cards and daily challenges
-function landedPost(rec, r, landingTxt) {
-  if (!G || !rec || !rec.name) return;
-  const fall = r ? r.kind === 'fall' : landingTxt === 'Fall';
-  const clean = !fall && (r ? r.kind === 'ok' : cleanCall(landingTxt));
-  const id = G.lastResId || '';
-  const success = !fall && !['Missed', 'Lost balance', 'Too short'].includes(landingTxt);
-  (G.landed = G.landed || []).push({ id, name: rec.name, clean, fall, success });
-  post({ type: 'gym:landed', apparatus: APP, id, name: rec.name, clean, fall, success });
-  if (typeof CRAZY !== 'undefined') CRAZY.landed(rec, clean, fall); /* menus thread: crazy meter */
+function landedPost(rec, verdict) {
+  if (!G || !rec?.name) return;
+  const move = { id:G.lastResId || '', name:rec.name, ...verdict };
+  (G.landed ||= []).push(move);
+  post({ type:'gym:landed', apparatus:APP, ...move });
+  if (!move.repeat && typeof CRAZY !== 'undefined') CRAZY.landed(rec, move.clean, move.fall);
 }
 function showCall(rec, r, landingTxt) {
   const sk = $('skill'), fig = $('fig'), land = $('land');
@@ -4783,8 +4893,8 @@ function showCall(rec, r, landingTxt) {
   if (/^(MISS|GOOD|PERFECT|EARLY|LATE|TOO EARLY|TOO LATE)$/.test($('flash').textContent)) {
     $('flash').className = ''; $('flash').textContent = ''; flashT = 0;
   }
-  freePoints(rec, r, landingTxt);
-  landedPost(rec, r, landingTxt);
+  const verdict = freePoints(rec, r, landingTxt) || moveVerdict(rec, r, landingTxt);
+  landedPost(rec, verdict);
   sk.innerHTML = rec.name + (rec.letter ? ` <span class="letter">${rec.letter}</span>` : '');
   fig.textContent = rec.fig || '';
   land.hidden = false;
@@ -4877,7 +4987,19 @@ function saveBest(v) {
 }
 
 // ================= input =================
+function resetInput() {
+  pressQ.length = 0;
+  for (const key of Object.keys(input)) press(key, false);
+  dragX = 0;
+  slideAny = dragStart = null;
+}
+function pauseRun() {
+  paused = true;
+  resetInput();
+  try { SND.ambience(false); } catch {}
+}
 function press(key, v) {
+  if (v && paused) return;
   if (v && !input[key]) {
     pressQ.push(key);
     try { SND.unlock(); } catch {}
@@ -4912,7 +5034,7 @@ addEventListener('pointerup', slideEnd); addEventListener('pointercancel', slide
 bindPad($('main'), 'main'); bindPad($('alt'), 'alt'); bindPad($('tw'), 'twist');
 const keyMap = { Space: 'main', KeyJ: 'main', KeyK: 'alt', ShiftLeft: 'alt', KeyL: 'twist', KeyT: 'twist' };
 addEventListener('keydown', e => {
-  if (e.repeat) return;
+  if (paused || e.repeat) return;
   if (keyMap[e.code]) { e.preventDefault(); press(keyMap[e.code], true); }
   if (e.code === 'ArrowLeft') dragX = -0.8; if (e.code === 'ArrowRight') dragX = 0.8;
 });
@@ -4955,7 +5077,7 @@ $('sndBtn').onclick = () => { soundOn = !soundOn; store.set('sound', soundOn); t
 $('camBtn').onclick = () => cycleCam();
 $('again').onclick = () => { $('sheet').hidden = true; sfx('ui.select'); newRun(); };
 $('toMenu').onclick = () => { $('sheet').hidden = true; if (EMBED) post({ type: 'gym:menu' }); else openMenu(); };
-$('menuBtn').onclick = () => { if (EMBED) { paused = true; post({ type: 'gym:pause' }); } else openMenu(); };
+$('menuBtn').onclick = () => { if (EMBED) { pauseRun(); post({ type: 'gym:pause' }); } else openMenu(); };
 function openMenu() { paused = true; renderMenu(); $('menu').hidden = false; try { SND.ambience(false); } catch {} sfx('ui.back'); }
 
 // ================= loop =================
@@ -4969,6 +5091,7 @@ function tick() {
   while (pressQ.length) handleFresh(pressQ.shift());
   beatTick();
   tick2();
+  advanceDelays();
 }
 function render(dt) {
   env?.userData.animateCrowd?.();
@@ -5185,7 +5308,7 @@ function frame(now) {
   if (!G || document.hidden || !innerWidth || !innerHeight) return;
   if (!paused) {
     acc += dt * (SBR.timeScale || 1); let n = 0;
-    while (acc >= DT && n < 16) { tick(); acc -= DT; n++; }
+    while (!paused && acc >= DT && n < 16) { tick(); acc -= DT; n++; }
     if (n === 16) acc = 0;
   }
   REPLAY.update(dt); /* polish thread: instant replay */
@@ -5200,7 +5323,7 @@ function frame(now) {
 if (EMBED) {
   $('menu').hidden = true;
 } else {
-  modeKey = store.get('mode', 'arcade');
+  if (!EMBED) modeKey = store.get('mode', 'arcade');
   rules = RULESETS[ageId]; look = lookFor(); setLine(rules);
   sim = createSim(RAPIER, 'arcade');
   makeGymnast(sim.list); buildEnv(rules);
@@ -5237,7 +5360,7 @@ const embed = {
     newRun();
     try { if (soundOn) SND.ambience(true); } catch {}
   },
-  pause() { paused = true; try { SND.ambience(false); } catch {} },
+  pause: pauseRun,
   resume() { if (G && G.steps && G.steps.length) { paused = false; last = performance.now(); try { if (soundOn) SND.ambience(true); } catch {} } },
   tricks:bookSession, practise,
   restart(kit) { if (kit) Object.assign(KIT, kit); $('sheet').hidden = true; newRun(); },
