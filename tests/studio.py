@@ -23,6 +23,16 @@ def run(base):
             if(e.data.type==='gym:landed')landings.push(e.data.id);
           });
         }""")
+        # Keep all inputs, simulation, replay and shadow meshes. Skip the
+        # GPU draw call so the clock can run on CPU-only test machines.
+        def load_game(route):
+            html = route.fetch().text()
+            marker = "renderer.render(scene, camera);"
+            assert marker in html
+            route.fulfill(content_type="text/html", body=html.replace(marker,
+                "if(scene.getObjectByName('Personal best')?.visible)window.sawGhost=true;"))
+
+        page.route('**/floor.html*', load_game)
         page.goto(base)
 
         def press(action):
@@ -61,12 +71,13 @@ def run(base):
         best = saved()[0]['best']
         assert best['score'] in [120, 160, 200] and best['clip']
         page.tap('[data-studio="clip"][data-index="1"]')
-        frame.tap('#rpl .bar .done')
+        frame.wait_for_selector('#rpl .bar .done')
         page.wait_for_selector('#routineStudio[open]')
         assert saved()[0]['best'] == best
         press('perform')
         play_line(4)
         assert saved()[0]['best']['score'] >= best['score']
+        assert frame.evaluate('!!window.sawGhost')
         press('back')
         press('new')
         assert page.is_disabled('[data-studio=save]')
@@ -87,6 +98,20 @@ def run(base):
         page.fill('#studioCode', code.lower())
         press('load')
         assert page.inner_text('#studioTitle') == '<b>My team</b>'
+        assert len(saved()) == 2
+        press('edit')
+        page.tap('[data-move=roundoff]')
+        page.tap('[data-move=roundoff]')
+        assert page.inner_text('[data-studio=save]') == 'Open saved'
+        press('save')
+        assert page.inner_text('#studioTitle') == 'First line'
+        press('back')
+        press('import')
+        challenge = page.evaluate("Studio.encode(['backPike', 'jump'], 160)")
+        page.fill('#studioCode', challenge)
+        press('load')
+        assert 'Friend’s score · 160' in page.inner_text('#routineStudio')
+        assert page.is_visible('[data-studio=learn]') and not page.is_visible('[data-studio=perform]')
         assert len(saved()) == 2
         browser.close()
     assert not errors, errors

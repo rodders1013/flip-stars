@@ -3469,7 +3469,7 @@ function freePoints(rec, r, landingTxt) {
   F.log.push({name,pts,how,repeat,clean:verdict.clean});
   F.scoredMoves = (F.scoredMoves || 0) + 1;
   (F.different ||= new Set()).add(name);
-  flash('+'+pts+(how ? '  '+how : ''), 'good');
+  if(!StudioRun.performing)flash('+'+pts+(how ? '  '+how : ''), 'good');
   updateScore();
   return {...verdict, repeat, scored:true};
 }
@@ -3478,7 +3478,7 @@ function freeHud() {
   Freestyle.update(F);
   $('sa').innerHTML = `<small>Combo</small>×${Math.max(1, Math.min(5, F.combo))}`;
   $('sb').innerHTML = `<small>Moves</small>${F.scoredMoves || 0}`;
-  $('st').innerHTML = `<small>Points</small>${F.points}`;
+  $('st').innerHTML = `<small>Points</small>${StudioRun.performing?StudioRun.score():F.points}`;
   $('hype').hidden = true;
   $('rulesTag').textContent = mode.name;
 }
@@ -5335,7 +5335,13 @@ if(EMBED){
 const post = (m) => {
   if(globalThis.Training?.active){
     if(m?.type==='gym:landed'){
-      if(StudioRun.active)StudioRun.land(m,G.time,REPLAY.cursor);
+      if(StudioRun.active){
+        const points=StudioRun.land(m,G.time,REPLAY.cursor);
+        if(StudioRun.performing){
+          if(points)flash('+'+points+(m.clean?' Clean':' Step'),'good');
+          freeHud();
+        }
+      }
       Training.land(m,GZ.cur);
     }
     if(m?.type==='gym:result'){
@@ -6000,6 +6006,7 @@ function saveBest(v) {
 
 // ================= input =================
 function resetInput() {
+  if(GZ.steady){GZ.steady=null;floorPad.action(3,'',false)}
   eventPad.reset();
   pressQ.length = 0;
   for (const key of Object.keys(input)) press(key, false);

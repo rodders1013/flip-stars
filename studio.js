@@ -55,7 +55,7 @@
   const $=s=>dialog.querySelector(s);
   const button=(action,art,label,style='')=>
     '<button type="button" class="'+style+'" data-studio="'+action+'">'+(art?icon(art,22):'')+label+'</button>';
-  let draft,last,watching=false,ghost=true;
+  let draft,last,editing,watching=false,ghost=true;
   const linked=(line)=>line.map(id=>esc(name(id))).join(' · ');
   const fresh=()=>({name:'My routine',line:[]});
   const metadata=r=>(r.best?'Best '+r.best.score+' · ':'')+r.line.length+' moves';
@@ -113,8 +113,9 @@
       (rows.length===6?'<p>Six saved. Remove one to make space.</p>':''),
       button('import','share','Enter code')+(rows.length<6?button('new','build','New routine','studioGold'):''),'close');
   }
-  function edit() {
-    const skills=earned();
+  function edit(saved=false) {
+    editing=saved?draft.line.slice():null;
+    const skills=earned(),rows=library();
     draw('Build a routine',
       '<div class="studioGrid"><div class="studioHero">'+
       '<div class="studioView"></div><label>Routine name<input id="studioName" maxlength="22" autocomplete="off" value="'+esc(draft.name)+'"></label>'+
@@ -137,7 +138,15 @@
         el.disabled=i<0 && draft.line.length>=5;
       }
       $('.studioLine').textContent=draft.line.length?draft.line.map(name).join(' · '):'Pick your first move';
-      $('[data-studio=save]').disabled=!valid(draft.line);
+      const saveButton=$('[data-studio=save]');
+      const changed=!same(editing,draft.line);
+      const duplicate=changed && rows.some(row=>same(row.line,draft.line));
+      const full=changed && !duplicate && rows.length>=6;
+      saveButton.disabled=!valid(draft.line)||full;
+      saveButton.lastChild.textContent=duplicate?'Open saved':editing && changed?'Save copy':'Save routine';
+      $('.studioHelp').textContent=full?'Remove a routine to make room.':duplicate?'You’ve already saved this line.':
+        editing && changed?'Your original routine stays saved.':
+        skills.length===ids.length?'All 13 moves landed!':'Land more Floor moves with the wheel or gestures.';
       preview(active);
     }
     update(draft.line.at(-1)||skills[0]);
@@ -146,6 +155,7 @@
     if(!valid(draft.line) || !draft.line.every(id=>earned().includes(id)))return;
     const input=$('#studioName');
     const rows=library(), old=rows.find(r=>same(r.line,draft.line));
+    if (old && !same(editing,draft.line)){draft=old;return view()}
     if (rows.length>=6 && !old)return error('Six routines saved. Remove one first.');
     draft={...old,line:draft.line,name:title(input?.value || old?.name || draft.name)};
     if(!write([draft,...rows.filter(r=>r!==old)]))return error('Storage full. Free some space to save.');
@@ -276,7 +286,7 @@
       case 'view':draft=library()[i];if(draft)view();else open();return;
       case 'preview':return select(i);
       case 'save':return save();
-      case 'edit':return edit();
+      case 'edit':return edit(true);
       case 'learn':case 'perform':case 'unlock':return launch(action);
       case 'watch':case 'clip':return replay(i);
       case 'delete':return draw('Remove routine?','<h3>'+esc(draft.name)+'</h3><p>Your personal best for this routine will also be removed.</p>',
@@ -304,6 +314,10 @@
       }
     }
   };
+  document.getElementById('yesReset')?.addEventListener('click',()=>{
+    const rows=library();
+    if(rows.some(r=>r.best))write(rows.map(({best,...item})=>item));
+  });
   window.Studio={open,tile,finish,back,returnFromReplay,encode,decode};
   if(document.querySelector('#arcade.on'))tile();
 })();

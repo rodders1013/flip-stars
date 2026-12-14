@@ -62,14 +62,13 @@
       start:run.move.frame,end:frame,ms:Math.round((time-run.start)*1000)});
     run.done=steps.length===plan.steps.length;
     run.move=null;
+    return steps.at(-1).points;
   }
   const score=()=>run.steps.reduce((sum,x)=>sum+x.points,0);
   function tip(index,feedback) {
     if (!run?.performing) return;
-    const {steps,plan}=run;
+    const {plan}=run;
     const previous=plan.studio.best;
-    const handstand=floorPad.balancing();
-    if (handstand) return 'Hold centre and slide to balance';
     if (feedback && !index) return 'Start with '+Signatures.command(plan.steps[0].id).name;
     if (!floorPad.idle()) return 'Watch your landing';
     return Signatures.command(plan.steps[index].id).name +
@@ -116,8 +115,6 @@
   function render(time,rig,gymnast,THREE,scene,geometry,camera) {
     if (body) body.visible=false;
     if (!run?.performing) return;
-    const points=String(score()), target=el('st');
-    if (target.lastChild?.textContent!==points) target.innerHTML='<small>Points</small>'+points;
     if (run.start===undefined || run.done) return;
     const ms=Math.round((time-run.start)*1000);
     sample(ms,rig,gymnast);
@@ -142,6 +139,6 @@
     }
     body.visible=true;
   }
-  window.StudioRun={start,move,land,render,tip,result,get active(){return !!run},
+  window.StudioRun={start,move,land,render,tip,result,score,get active(){return !!run},
     get performing(){return !!run?.performing}};
 })();

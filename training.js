@@ -225,7 +225,7 @@
   window.Training={
     offerBag,
     get active(){return !!lesson},
-    get finished(){return !panel.hidden},
+    get finished(){return !panel.hidden || !!(lesson?.studio && hit)},
     end(){advance=false;finish()},
     get kind(){return lesson?.kind},
     get airLink(){return lesson?.id==='air-link'},
