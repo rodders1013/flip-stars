@@ -28,6 +28,7 @@
     training:r(white,6,5,20,24,3)+r(sky,11,3,10,6)+p('none','M10 14l2 2 3-4m3 2h4m-12 7 2 2 3-4m3 2h4'),
     arcade:p(blue,'M8 8h16q4 0 5 8l1 8q-1 7-10-2h-8q-9 9-10 2l1-8q1-8 5-8Z')+p(white,'M9 12h3v3h3v3h-3v3H9v-3H6v-3h3Z')+c(gold,20,17,2)+c(pink,25,14,2),
     calendar:calendar+p('none','M9 18h2m4 0h2m4 0h2M9 23h2m4 0h2'),daily:calendar+'<g transform="translate(9 13) scale(.45)">'+check+'</g>',
+    finish:r(ink,5,3,3,26)+p(ink,'M9 4h20l-5 7 5 7H9Z')+p(white,'M11 6h13l-4 5 4 5H11Z'),
     medal:p(pink,'M4 3h8l4 8 4-8h8L19 18h-6Z')+c(gold,16,20,10)+p(white,'M13 18l4-3v10m-3 0h6'),
     lock:r(sky,8,3,16,20,8)+r(white,12,7,8,10,4)+r(gold,4,13,24,16,4)+c(ink,16,20,2)+p('none','M16 21v3'),
     pause:r(white,6,4,8,24,3)+r(white,18,4,8,24,3),

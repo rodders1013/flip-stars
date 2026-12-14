@@ -37,25 +37,15 @@ for(const [id,app,cue] of [
   api.pin(id);
   assert.equal(open().api.hint(app),'Pinned · '+cue);
 }
-// A pin must keep pointing to the right move as the player cycles pages.
-const html=src('floor.html');
-const high=vm.runInNewContext('('+html.match(/const barIDs=(\{[\s\S]*?\});/)[1]+')').hbar;
-const pages=vm.runInNewContext(html.match(/const pages=(\[.*?\]);/)[1]);
-for(const id of new Set(Object.values(high).flat())){
-  if(api.read().pin===id)api.pin(id);
-  api.pin(id);
-  for(let page=0;page<pages.length;page++){
-    const cue=api.hint('hbar',page);
-    const taps=Number(cue.match(/Switch ×(\d+)/)?.[1] || 0);
-    assert.ok(high[pages[(page+taps)%pages.length]].includes(id),id+' '+page+' '+cue);
-    assert.ok(cue.endsWith(api.command(id).name));
-  }
+for(const [id,cue] of Object.entries({hbKip:'More · Kip cast',hbFlyawayPike:'Finish · Pike',
+  hbGripChange:'More · Regrip',hbDoubleBack:'More · Dismounts · Double'})){
+  assert.equal(api.command(id).input,cue);
 }
 api.pin('backPike');
 assert.equal(api.hint(),'Back pike · Down + Flip');
 assert.equal(api.hint('vault'),'');
 api.pin('vaultTsuk');
-assert.equal(api.hint('vault'),'Pinned · Left + Tsuk tuck');
+assert.equal(api.hint('vault'),'Pinned · More · Tsuk tuck');
 assert.equal(open().api.hint('vault'),api.hint('vault'));
 api.pin('vaultTsuk');
 assert.equal(api.hint('vault'),'');

@@ -55,7 +55,7 @@
       function refresh(){
         for(const el of f.querySelectorAll('input[type=range]'))el.nextElementSibling.value=el.value+'%';
         dialog.querySelector('p').textContent=({
-          buttons:'Use the stick to move. Slide or tap the wheel for tricks. Switch changes the moves. In Free Play, watch the rim. Solid green is good, amber dashes are risky and red dots mean a long shot.',
+          buttons:'Use the stick to move. Slide or tap the wheel for tricks. Down opens Finish. Tap the centre to cancel. More lists every trick. In Free Play, watch the rim. Solid green is good, amber dashes are risky and red dots mean a long shot.',
           gestures:'Swipe up to jump. Draw a circle to flip.',
           balloons:'Tap a balloon to perform its move.'
         })[f.elements.mode.value] + ' Tap Slow-mo to buy time. Tap again to stop. Tricks refill it.';
@@ -138,6 +138,7 @@
   function keyEvent(e){
     if(!visible||isOpen()||e.metaKey||e.altKey||e.ctrlKey||e.target.closest?.('input,textarea,select,dialog,[contenteditable]'))return;
     const id=e.code, down=e.type==='keydown';
+    if(id==='Escape' && api.finishing?.()){api.cancel();e.stopImmediatePropagation();paint();return}
     if(!(id in dkeys || id in akeys))return;
     if(id==='Space' && e.target.closest?.('button') && !ui.contains(e.target))return;
     e.stopImmediatePropagation();e.preventDefault();
@@ -158,6 +159,7 @@
     const d=b(12)?'up':b(13)?'down':b(14)?'left':b(15)?'right':
       Math.max(Math.abs(x),Math.abs(y))<.5?'':Math.abs(x)>Math.abs(y)?x<0?'left':'right':y<0?'up':'down';
     if(d)aim('stick',d);else unAim('stick');
+    if(b(1) && api.finishing?.())api.cancel();
     [0,2,1,7].forEach((n,i)=>b(n)?hit('pad'+i,i):lift('pad'+i));
   }
   // Side-on key poses. The dark silhouette stays readable on each button colour.
@@ -186,7 +188,7 @@
     if (/swing|hang|grab|catch/i.test(label)) return 'swing';
     if (/fly|launch|release| off|tkatchev/i.test(label)) return 'fly';
     if (/spring|tsukahara|tumble|round-off/i.test(label)) return 'spring';
-    if (/flip|roll|double|giant|kovacs/i.test(label)) return 'flip';
+    if (/flip|roll|double|dbl|full-in|roche|giant|kovacs/i.test(label)) return 'flip';
     if (/twist|turn|spin|pirouette|gienger/i.test(label)) return 'twist';
     if (/circle|flair|stalder|endo/i.test(label)) return 'circle';
     if (/tuck/i.test(label)) return 'tuck';
@@ -215,6 +217,10 @@
     if(!visible)return;
     light();
     const names=api.labels(dir);
+    const choosing=!!api.finishing?.();
+    wheel.classList.toggle('choosingFinish',choosing);
+    if(choosing)wheel.style.setProperty('--finishArc',Math.ceil(api.remaining()*180)+'deg');
+    wheel.classList.toggle('linked',!!api.linked?.());
     const locked=api.locked?.();
     const next=api.queued?.() || '';
     if(queue.textContent!==next)queue.textContent=next;
@@ -236,7 +242,7 @@
         btn.dataset.move=label;
         btn.dataset.long=String(label.length>7);
         btn.querySelector('strong').textContent=label;
-        const icon=label==='Switch'?window.icon('next',26):/hold|grip|balance|tap|start|salute|kick|board|table|sprint/i.test(label) ? window.icon('tap',26) : poseSVG(poses[art(label)]);
+        const icon=label==='Finish'?window.icon('finish',26):/hold|grip|balance|tap|start|salute|kick|board|table|sprint/i.test(label) ? window.icon('tap',26) : poseSVG(poses[art(label)]);
         btn.querySelector(':scope > svg').outerHTML=icon;
       }
       const disabled=!label || (!!locked && i!==3);
@@ -296,12 +302,15 @@
       return;
     }
     if(distance<.16)return;
+    stroke.cancel=false;
     const i=Math.abs(dx)>Math.abs(dy)?dx<0?1:2:dy<0?0:3;
     stroke.locked=true;
     hit(e.pointerId,i);
   }
   function endSlide(e){
+    const stroke=strokes.get(e.pointerId);
     if(!strokes.delete(e.pointerId))return;
+    if(stroke.cancel && e.type==='pointerup'){api.cancel();paint()}
     lift(e.pointerId);
     if(!strokes.size){
       balance=0;
@@ -347,7 +356,7 @@
       if(e.button!==0 || !visible)return;
       capture(e);
       const r=wheel.getBoundingClientRect();
-      strokes.set(e.pointerId,{x:r.x+r.width/2,y:r.y+r.height/2,size:r.width,locked:false,balance:wheel.classList.contains('balancing')});
+      strokes.set(e.pointerId,{x:r.x+r.width/2,y:r.y+r.height/2,size:r.width,cancel:!!api.finishing?.(),locked:false,balance:wheel.classList.contains('balancing')});
       slide(e);
     };
     wheel.onpointermove=slide;

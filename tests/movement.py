@@ -90,7 +90,7 @@ with game_url() as url, sync_playwright() as pw:
         if app in ('hbar','rings','pbars','pommel'):
             start = step(1)
             assert start['phase']=='swing' and not page.locator('#fade').count(), (app,start)
-        moving = step(180 if app in ('floor', 'vault') else 400)
+        moving = step(110 if app == 'vault' else 180 if app == 'floor' else 400)
         assert moving['axis'] > .5 and 'Kick' not in moving['labels'], (app, moving)
         if app == 'floor':
             assert moving['pose'] == 'jog' and moving['labels'] == initial['labels'], moving
@@ -109,17 +109,15 @@ with game_url() as url, sync_playwright() as pw:
             assert 0 < step(500)['points'] == step(500)['points']
         else:
             assert moving['pose'] == 'circle' and moving['kicks'] >= 1, moving
-        if app in ('hbar','pbars','rings'):
-            assert moving['labels'][3]=='Switch'
-            switch=target('[data-pad="3"]',2)
-            for i in range(5):
-                touch(stick,switch)
-                session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[switch]})
-                changed=step(2)
-                assert changed['axis']>.5 and changed['labels'][3]=='Switch', changed
-                if i==1:
-                    assert changed['labels']!=moving['labels'],changed
-            assert changed['labels']==moving['labels']
+        assert moving['labels'][3]=='Finish', moving
+        second=target('[data-pad="3"]',2);touch(stick,second)
+        session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[second]})
+        changed=step(2)
+        assert changed['axis']>.5 and 'Finish' not in changed['labels'] and all(changed['labels']), changed
+        second=target('.padPuck',2);touch(stick,second)
+        session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[second]})
+        assert step(2)['labels']==moving['labels'], moving
+        if app == 'vault': step(66)
         slot = 1 if app in ('hbar', 'rings', 'pbars', 'pommel') else 0
         touch(stick, target(f'[data-pad="{slot}"]', 2))
         result = step(95 if app == 'floor' else 6)

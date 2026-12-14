@@ -39,8 +39,7 @@
   const known=id=>Object.hasOwn(controls,id);
   const valid=line=>Array.isArray(line)&&line.length>=2&&line.length<=5&&line.every(known);
   const actionNames=['Jump','Tumble','Flip'];
-  const pages=['','up','left','right','down'];
-  function command(id,current=0){
+  function command(id){
     if(Object.hasOwn(motion,id)){
       const [app,name,input]=motion[id];
       return {app,name,input,key:input,dir:'',button:null};
@@ -49,14 +48,11 @@
     if(!app)return;
     const [button,dir,name]=known(id)?controls[id]:[null,...events[app][id]];
     const key=actionNames[button]||name;
-    if(app==='highbar'){
-      // Regrip appears twice. Count from the live wheel to the next matching label.
-      const next=d=>(pages.indexOf(d)-current+pages.length)%pages.length;
-      const taps=id==='hbGripChange'?Math.min(next(dir),next('down')):next(dir);
-      return {name,app,button,dir,key,input:taps?'Switch ×'+taps+' · '+key:key};
-    }
-    if(['rings','pbars'].includes(app) && dir)
-      return {name,app,button,dir,key,input:'More · '+key};
+    const finish={hbFlyaway:'Tuck',rgFlyaway:'Tuck',hbFlyawayPike:'Pike',rgFlyawayPike:'Pike',
+      hbFullTwist:'Full twist',pbBackPike:'Pike',pbDismount:'Step off',pbBackSalto:'Back tuck',phScissors4:'4 scissors'}[id];
+    if(finish)return {name,app,button,dir,key,input:'Finish · '+finish};
+    if(['highbar','rings','pbars','vault'].includes(app) && dir)
+      return {name,app,button,dir,key,input:(app==='highbar' && /Double|Layout/.test(key)?'More · Dismounts · ':'More · ')+key};
     return {name,app,button,dir,key,input:dir?dir[0].toUpperCase()+dir.slice(1)+' + '+key:key};
   }
   function read(){
@@ -102,9 +98,9 @@
     else if(data.active>index)data.active--;
     store();
   }
-  function hint(app='floor',page=0){
+  function hint(app='floor'){
     if(playback)return 'Demo · '+command(playback.line[playback.index]).name;
-    const c=command(data.pin,page);
+    const c=command(data.pin);
     if(!c||c.app!==(app==='hbar'?'highbar':app))return '';
     return known(data.pin)?c.name+' · '+c.input:'Pinned · '+c.input;
   }

@@ -55,24 +55,26 @@ Practise on Easy or Normal to use your training bonuses. Competitions, Expert an
 
 ## Controls
 
-Try First flip in Training to learn on the mat. Slide out from the centre of the action wheel or tap a labelled sector. Return to the centre before sliding again. On Floor, slide up to Jump, left to Tumble, right to Flip and down to Hold. Hold left or right to run. A quick direction tap selects a variation for your next trick.
+Try First flip in Training to learn on the mat. Slide out from the centre of the action wheel or tap a labelled sector. Return to the centre before sliding again. On Floor, slide up to Jump, left to Tumble, right to Flip and down to Finish when you’re ready to land a pass. In the air, use Open to prepare for landing. Hold left or right to run. A quick direction tap selects a variation for your next trick.
 
 | Apparatus | Movement stick | Trick wheel |
 | --- | --- | --- |
-| Floor | Run left or right | Jump, tumble, flip or hold |
+| Floor | Run left or right | Jump, tumble, flip or finish |
 | High Bar | Build your swing and turn all the way around for a giant | Release, circle, turn, kip or fly off |
 | Rings | Build swing and steer balance | Invert, muscle-up or fly off |
 | Parallel Bars | Swing in support | Handstand, L-sit or dismount |
 | Pommel Horse | Trace circles in either direction | Flairs or scissors |
 | Vault | Push right to accelerate after choosing a vault | Tap Board, hold Table and release to land |
 
-In Free Play, the game recognises your swings on High Bar, Rings and Parallel Bars, and counts circles on Pommel Horse. Keep going around High Bar to link giants. To reverse, hold down on the movement stick briefly, then build your swing in the other direction. For a release and catch, slide up to **Tkatchev** as you rise above the bar. Your gymnast lets go as you press. To dismount, tap **Fly off** on green.
+In Free Play, the game recognises your swings on High Bar, Rings and Parallel Bars, and counts circles on Pommel Horse. Keep going around High Bar to link giants. To reverse, hold down on the movement stick briefly, then build your swing in the other direction. For a release and catch, slide up to **Tkatchev** as you rise above the bar. Your gymnast lets go as you press. To dismount, tap **Finish**, then pick your release on green.
 
-On High Bar, tap **Kip** as you swing through the bottom and start to rise. For a handstand, build speed, tap **Switch** and choose **Kip cast** on green. A lower cast still counts as a kip. If the lift stalls, keep swinging and try again.
+On High Bar, tap **Kip** as you swing through the bottom and start to rise. For a handstand, build speed, choose **Kip cast** on green. A lower cast still counts as a kip. If the lift stalls, keep swinging and try again.
 
 Tap **More** on High Bar to see all nine connected tricks. Green marks a good time to tap. Choose **Dismounts** when you’re ready to fly off.
 
-Tap **Switch** to cycle through High Bar moves. From the starting wheel, one tap gives you Kovacs, two give you Gienger and Regrip, three give you Stalder and Endo, and four give you Pirouette. A fifth tap returns you to the starting wheel. You can also pin a move in the Trick Book to see its shortcut.
+In Free Play, tap **Finish** at the bottom of the wheel. The game slows for up to two seconds. Tap the centre to cancel or slide to a finish. The ring shows how much time is left. You can reopen the wheel immediately, and the slowdown recharges in six seconds. It leaves your Slow-mo meter alone.
+
+The top choice depends on your approach. Build speed on Floor, run hard before the Vault hurdle, or swing high for a full-in. On Pommel, keep circling through the last move or choose **Step off**. On bars and rings, watch the timing colours as you swing. After a catch, look right for a follow-up.
 
 **Slow-mo** gives you three seconds at one-third speed in Free Play and Flip Rush. Tap it again to save the rest, or press **Q** on a keyboard. It starts full. While off, it recharges in 24 seconds of play. A fresh scored landing adds 10%, or 20% if clean. Once the bar reaches 20% you can use it again. Pausing stops the effect. Training, timed races and judged competitions keep their own timing.
 
@@ -84,7 +86,7 @@ A big swing scores once. The first giant scores for form, the next earns half ba
 
 See [all 154 skills and controls](docs/move-audit.md).
 
-**Switch** shows another group of tricks. **More** opens the list. On High Bar and Rings, release the stick to coast. On Easy and Normal you can hold a side for a steady swing or follow the glow for more power. On Expert and in judged competitions, move with the rhythm. Pommel also accepts a hold in assisted play. Training starts High Bar with **Build your swing**.
+**More** opens the list. On High Bar and Rings, release the stick to coast. On Easy and Normal you can hold a side for a steady swing or follow the glow for more power. On Expert and in judged competitions, move with the rhythm. Pommel also accepts a hold in assisted play. Training starts High Bar with **Build your swing**.
 
 Open Controls to swap hands, change hints or enable vibration on supported devices.
 

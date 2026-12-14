@@ -26,9 +26,9 @@ HOOK = """window.__game = {test(app, difficulty, style) {
         if(style.rest ? G.time>5 : built && s.w>0 && s.x>=style.angle){
           at=i;
           grips={...GY.kit.grips};
-          if(style.cast){eventPad.action(3,'',true);eventPad.action(3,'',false)}
-          risk=eventPad.risk(1);
-          eventPad.action(1,'',true);eventPad.action(1,'',false);
+          const slot=style.cast?2:1;
+          risk=finale.risk(slot,finale.labels('')[slot]);
+          finale.action(slot,'',true);finale.action(slot,'',false);
         }
       }
       tick();

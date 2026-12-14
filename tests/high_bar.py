@@ -13,16 +13,6 @@ HOOK = """window.__game = {test(id, label) {
   GamePadUI.motion=()=>({x,y:0});
   embed.start({apparatus:'hbar', mode:'arcade', difficulty:'normal', play:'free', sound:false});
   const tap=i=>{eventPad.action(i,'',true);eventPad.action(i,'',false)};
-  function locate(name) {
-    for(let i=0;i<5;i++){
-      const names=eventPad.labels();
-      const index=names.indexOf(name);
-      if(index>=0)return index;
-      if(names[3]!=='Switch')break;
-      tap(3);
-    }
-    throw Error('Missing '+name+' on wheel: '+eventPad.labels());
-  }
   let button, selected=false, linked=false, handsOff=0, oneHand=0;
   const phases=new Set();
   let start,turn=0,rotation=0,split=0;
@@ -55,19 +45,18 @@ HOOK = """window.__game = {test(id, label) {
         pick('Dismounts').click();
         if(tray.querySelectorAll('.dis').length!==13)throw Error('Missing dismount');
         pick('Back').click();
-        pick('Close').click();
-        button=locate(label);
+        button=pick(label);
       }
       if(!G.landed?.some(m=>m.id==='hbGiant') || s.w<=0)continue;
-      if(eventPad.risk(button)!=='green')continue;
+      if(swingAttempt(id,s,'normal').q<.62)continue;
       if(['hbKovacs','hbGienger'].includes(id) && s.x<2.06)continue;
       if(['hbStalder','hbEndo','hbPirouette'].includes(id) && (s.E<.95 || s.x<2.7))continue;
       if(id==='hbGripChange' && Math.abs(s.x)>.04)continue;
-      tap(button);
+      button.click();
       selected=true;
     }else if(!linked){
       if(!G.landed?.some(m=>m.id===id && m.success))continue;
-      const kip=locate('Kip');
+      const kip=finale.labels('').indexOf('Kip');
       if(eventPad.risk(kip)!=='green')continue;
       tap(kip);
       linked=true;
