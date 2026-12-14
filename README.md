@@ -10,7 +10,24 @@ To install it on an iPad or iPhone, open the deployed HTTPS site in Safari, tap 
 
 This repository contains a static release with changes applied after generation. Running the separate source project’s `release/build.mjs` alone will overwrite those changes. See the rebuild instructions below.
 
-## Journey edition
+## Your first session
+
+Follow the big card on Home. First flip earns a Training Bag. Open it, link a jump and flip, then try a Floor run. You can skip the guided start. Existing players keep their modes.
+
+All six events are open from day one. Crazy opens after First flip or medals on two different skills. Time Attack opens after you score in Flip Rush or finish two lessons. You can try either early.
+
+Earn medals on different moves to change the view from your gym.
+
+| Different skills with medals | Venue |
+| --- | --- |
+| 3 | Sunset Bay |
+| 12 | Aurora Peak |
+| 30 | Orbit Arena |
+| 75 | Victory City |
+
+Pin a prize in Gymnast. See how it looks on your gymnast and follow the goal to earn it. You can switch targets and keep progress. Daily challenges can point you towards a new event for your prize or a skill close to its next medal.
+
+## Playing again
 
 Start in **Training** with First flip. Choose **Control wheel** or **Gestures** at the top of Training. Your choice carries into Floor Free Play. Follow the animated hand, then try Skill School, Combo Training or Technique drills. Skill School groups moves into Beginner, Intermediate, Advanced and Elite. Pick any move or follow the next lesson at the top. Open the Trick Book to watch a move and check your medals.
 
@@ -48,11 +65,19 @@ For the wheel use arrows or WASD and 1, 2, 3, Space. A standard gamepad uses the
 
 Repeating a move pays less. A third use in the last eight breaks the combo. Change apparatus, land new skills and stick the dismount for bonuses. Time Attack counts metres for five seconds after each qualifying trick.
 
-A 5-move combo unlocks Quiff. Reach 15 for Crest. Equip them in Gymnast under Style. Flip Rush codes start with R- and challenge friends to beat your best combo on the same course. Original codes still open Time Attack, which tracks distance. Both modes retain their own score records.
+A 5-move combo unlocks Quiff. Reach 15 for Crest. Equip them in Gymnast under Style. New Flip Rush codes start with R2- and challenge friends to beat your best combo on the same course. Earlier R- codes still work. Original timed codes open Time Attack, which tracks distance. Both modes retain their own score records.
+
+Collect up to three badges per world. Unlock Sunny Beach at 1 badge, Jungle Ruins at 3, Snowy Peaks at 5, Candy Land at 8 and Space Station at 11.
+
+## Routine Studio
+
+Pick two to five Floor skills in Arcade. Name your routine, practise it and try to beat your best. Replay the run or follow your ghost. Send an F1- code to challenge a friend to the same moves and score. These codes travel as text and need no account.
 
 ## Career
 
 Age groups belong to Career. Start at Under 8, learn set routines and work towards senior competition. Tap the next unlock on the map to preview new moves, equipment or meets. Each graduation shows your next goals. Practising advanced moves elsewhere builds mastery without skipping qualifications.
+
+Check the rival to beat and the gap to qualification. From the results you can practise a weak spot, then return to the meet.
 
 Compete in 25 meets across ten stages. The first club meet has three events. Later meets bring tougher routines, stronger rivals and closer scores. Finish in the top four to qualify, then complete each season final to move up. The Champions League Final and Legends Final both require gold.
 
