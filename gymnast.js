@@ -529,7 +529,7 @@ export function createGymnast(R, world, opts = {}) {
       cb.applyImpulse({ x: F[0] * dt, y: F[1] * dt, z: F[2] * dt }, true);
     }
     if (as.drive) { // gentle horizontal speed guidance along the lane while supported
-      const c = com(), v = toLane(c.v), f = fromLane([clamp(-MASS * 5 * v[0], -300, 300), 0, clamp(MASS * 6 * (as.drive.vz - v[2]), -as.drive.max, as.drive.max)]);
+      const c = com(), v = toLane(c.v), f = fromLane([clamp(MASS * 5 * ((as.drive.vx ?? 0) - v[0]), -300, 300), 0, clamp(MASS * 6 * (as.drive.vz - v[2]), -as.drive.max, as.drive.max)]);
       parts.pelvis.body.applyImpulse({ x: f[0] * dt, y: 0, z: f[2] * dt }, true);
     }
     if (as.lift > 0) {
@@ -891,7 +891,7 @@ export function createGymnast(R, world, opts = {}) {
     if (wasFwd) return nextTakes('rebound') ? 'rebound' : 'stand'; // now travelling backward
     return nextTakes('punchF') ? 'punchF' : nextTakes('hurdle') ? 'hurdle' : 'stand';
   }
-  const LINKS = { turn: { id: 'turnLink', name: 'Half turn', entry: ['stand', 'rebound', 'punchF', 'hurdle'], run: turnLink, link: true } };
+  const LINKS = { jog: { id: 'jogBack', run: jogBack, link: true }, turn: { id: 'turnLink', name: 'Half turn', entry: ['stand', 'rebound', 'punchF', 'hurdle'], run: turnLink, link: true } };
   function* saltoSkill(def, o, ctx) {
     const back = def.saltos <= 0 && !def.front, shape = o.shape || def.shape;
     const pw = clamp(typeof o.power === 'function' ? o.power() : o.power ?? 1, 0, 1); // take-off quality from the player's timing
@@ -1280,15 +1280,59 @@ export function createGymnast(R, world, opts = {}) {
     pose.spine = 0.1; pose.neck = -0.12 - 0.5 * lean;
     return { f, sf };
   }
+  function runningPose() {
+    as.att = 'full'; as.thetaRef = upright(st.theta); as.strength = 2.4; as.com = 0; as.steer = null; as.on = 'feet';
+    as.hover = 1; as.lift = 1; as.liftY = 0.9;
+    const pose = { ...cmd.pose }; cmd.pose = pose; cmd.gain = 1.5; cmd.w = 6 / RUNB; cmd.track = RUNTRACK; st.pose = 'run'; // track: the legs follow the gait exactly (a stance foot must stand still on the floor), no easing
+    for (const J of joints) J.boostTo = 1;
+    return pose;
+  }
+  // Unscored transition. Keep the body in the same world and steer back
+  // towards the lane, including after a sideways landing.
+  function* jogBack({ targetZ, direction }) {
+    const [x,,z] = toLane(com().p);
+    const dz = targetZ - z, dist = Math.hypot(x, dz);
+    const heading = Math.atan2(-x, dz);
+    const start = as.phiRef;
+    const turn = heading - start - TAU * Math.round((heading - start) / TAU);
+    const pivot = Math.abs(turn) * 0.16;
+    const finishYaw = start + turn;
+    const inward = direction > 0 ? 0 : Math.PI;
+    const align = inward - finishYaw - TAU * Math.round((inward - finishYaw) / TAU);
+    const previous = cmd.pose, pose = runningPose();
+    let phase = 0, speed = 0;
+    for (let t = 0; t < pivot + dist / 2 + 2; t += dt) {
+      const c = com(), pos = toLane(c.p);
+      const left = ((targetZ - pos[2]) * dz + pos[0] * x) / dist;
+      if (left < 0.15 && speed < 0.5) break;
+      // Short steps through the turn, then accelerate and brake with the
+      // remaining distance. Allow for the lag in the horizontal drive.
+      const turning = t < pivot;
+      st.phase = turning ? 'pivot' : 'jog';
+      const target = t < pivot - 0.1 ? 0 : clamp(3.2 * left, 0, 4.3);
+      speed += clamp(target - speed, -12 * dt, 10 * dt);
+      as.phiRef = turning ? start + turn * smooth(t / pivot) : finishYaw + align * smooth(1 - left / 1.3);
+      as.drive = { vx: -speed * x / dist, vz: speed * dz / dist, max: 1100 };
+      as.lean = 0.045 * speed;
+      const stride = gait(pose, phase, turning ? 0.4 : speed, as.lean, as.liftY - RUNHO);
+      if (t < 0.16) {
+        const blend = smooth(t / 0.16);
+        for (const key in previous) pose[key] = previous[key] + blend * (pose[key] - previous[key]);
+      }
+      phase += stride.f * dt;
+      as.liftY = 0.935 - 0.012 * speed + (0.012 + 0.006 * speed) * Math.cos(2 * TAU * (phase - (stride.sf + 0.5) / 2));
+      yield;
+    }
+    as.phiRef = finishYaw + align;
+    yield* recover('stand', 0.32);
+    return 'stand';
+  }
   // opts: speed (m/s number, or a function read every tick), dist (metres, default 5). Ends in a hurdle if the next move wants one.
   function* runSkill(def, o) {
     const d = face(), dist = o.dist ?? def.dist ?? 5, speedOf = () => clamp(typeof o.speed === 'function' ? o.speed() : o.speed ?? 5, 0.5, 7.5) * (mode.power > 1 ? 1.15 : 1);
     const lz = () => toLane(com().p)[2] * d;
     st.phase = 'run'; legsCollide(RUNCOL && o.to === undefined); // not on a run-up to a board: the feet would clip its edge
-    as.att = 'full'; as.thetaRef = upright(st.theta); as.strength = 2.4; as.com = 0; as.steer = null; as.on = 'feet';
-    as.hover = 1; as.lift = 1; as.liftY = 0.9;
-    const pose = { ...cmd.pose }; cmd.pose = pose; cmd.gain = 1.5; cmd.w = 6 / RUNB; cmd.track = RUNTRACK; st.pose = 'run'; // track: the legs follow the gait exactly (a stance foot must stand still on the floor), no easing
-    for (const J of joints) J.boostTo = 1;
+    const pose = runningPose();
     let p = 0.1, v = toLane(com().v)[2] * d, z0 = lz(), f = 1, leanS = 0.05;
     const tick = vt => {
       const acc = clamp(vt - v, -9 * dt, 9 * dt); v += acc;
@@ -1894,7 +1938,7 @@ export function createGymnast(R, world, opts = {}) {
     st.allowBody = false;
     // A standing transition can consume the queue in this same physics step.
     // Let the host stop here without interrupting a rebound, punch or hurdle.
-    if (queue.length && entry === 'stand' && opts.stopAtStand?.()) queue.length = 0;
+    if (queue.length && !queue[0].link && entry === 'stand' && opts.stopAtStand?.()) queue.length = 0;
     if (queue.length) {
       const nd = SKILLS[queue[0].id];
       if (nd && !nd.apparatus && (entry === 'rebound' || entry === 'punchF' || entry === 'hurdle')) { // keep the momentum: link moves that travel opposite ways
@@ -1967,6 +2011,7 @@ export function createGymnast(R, world, opts = {}) {
     /** queue one or more skills: perform('backHandspring', 'backTuck') or perform({id, opts}) */
     perform(...ids) { for (const i of ids.flat()) { const q = typeof i === 'string' ? { id: i } : i; if (!SKILLS[q.id]) throw new Error('unknown skill ' + q.id); queue.push(q); } return api; },
     clearQueue() { queue.length = 0; },
+    jogTo(targetZ, direction) { queue.push({ link: 'jog', targetZ, direction }); },
     /** Switch to another move right now, from wherever he is, instead of finishing the current one. item = id or {id, opts}.
      *  Wind-up: the take-off is swapped without restarting the dip. In the air: the flight changes (extra salto if the height
      *  allows, more twist, new shape). Landing or recovering: straight into the new move as a rebound, no stand. Mid-tumble

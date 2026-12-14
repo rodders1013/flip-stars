@@ -1979,10 +1979,10 @@ function liveTakeoffFail(q, why = 'No push!', force) {
   return true;
 }
 const holdHint = () => 'Hold and <b>slide</b> to centre the dot';
-function placeAt(go, inset = 0.4) {
+function placeAt(go) {
   if (BARS_APPS.has(APP)) return apPlace();
   if (APP === 'vault') return v2VaultPlace();
-  fs = go; fo = go * (inset - line.len);
+  fs = go; fo = go * (0.4 - line.len);
   GY.reset([0, 0, 0]);
   for (let i = 0; i < 20; i++) { GY.step(); W2.step(); }
   GY.events.length = 0;
@@ -4241,8 +4241,9 @@ function floorBlocked() {
 }
 function checkFloorReturn(p) {
   GZ.cur = null;
-  if (GZ.returning || !outsideFloor(p)) return;
-  const session = G.mv, go = uOf(p[2]) > 0 ? -1 : 1;
+  GZ.returning = false;
+  if (!outsideFloor(p)) return;
+  const u = uOf(p[2]), go = u > 0 ? -1 : 1;
   GZ.returning = true;
   GZ.pending = GZ.ptr = GZ.padId = null;
   GZ.held = GZ.pike = false;
@@ -4251,12 +4252,10 @@ function checkFloorReturn(p) {
     Signatures.reset();
     Signatures.mount();
   }
-  gzFlash(GICON[go > 0 ? 'right' : 'left'], 'Back to the mat', 'hint');
-  fadeCut(() => {
-    if (G.mv !== session || G.phase !== 'freeLive') return;
-    placeAt(go, 2);
-    GZ.returning = false;
-  });
+  // Stay in the same camera frame. Aim two metres inside the line, or a
+  // couple of strides towards centre when he crossed a side marking.
+  const target = go * Math.max(2 - line.len, 1.6 - Math.abs(u));
+  GY.jogTo((target - fo) * fs, go * fs);
 }
 let gzFrame;
 function gzTick() {
