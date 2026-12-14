@@ -94,3 +94,9 @@ Run `python tools/benchmark.py http://127.0.0.1:8765/` with the game server runn
 For now, publish completed, tested game updates to `main`. Run `python tools/cache.py` before committing, include the resulting `sw.js`, then verify the public `index.html`, `sw.js` and game assets against the commit once Pages has deployed. A push to another branch leaves the public game unchanged.
 
 The game checks for a new release on load, when returning to the tab, on reconnect and every five minutes while visible. It refreshes on the home screen. Players with an older cached build can [update Flip Stars](https://rodders1013.github.io/flip-stars/update.html) in the same browser without clearing saved progress.
+
+### Save recovery and release checks
+
+In Options, hold the Grown-ups button for two seconds to save a backup file or load a trusted backup. Current exports include control preferences, the course editor and ghosts. A restore replaces game data and keeps one local undo point. Legacy exports merge because older versions omitted some keys. A local recovery point cannot survive clearing site data. Keep a downloaded copy when changing devices.
+
+Run `python tools/release_check.py` before pushing. It verifies the offline manifest without rewriting the game, then runs the Node suites. With the local server running on 8765 and Chromium and Python Playwright installed, use `python tools/release_check.py --browser` for integration tests. After a release, `python tools/verify_pages.py HEAD` compares the deployed files with the exact Git commit while other development continues.

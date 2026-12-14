@@ -134,33 +134,6 @@
 
   /* ---------- save: keep it safe, backup and restore for grown-ups ---------- */
   try { navigator.storage?.persist?.(); } catch (e) {}
-  const KEYS = k => /^(gymui-|floor-|fs-(?:rush-(?:combo|links|control|best)|endless-best|trick-best)$)/.test(k);
-  function dump() { const o = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (KEYS(k)) o[k] = localStorage.getItem(k); } return { game: 'flip-stars', v: 1, at: new Date().toISOString(), data: o }; }
-  try { if (!localStorage.getItem('gymui-v')) localStorage.setItem('gymui-v', '1'); } catch (e) {}
-  function addBackup() {
-    const g = $('#grown'); if (!g || $('#bkRow')) return;
-    const row = document.createElement('div'); row.className = 'row'; row.id = 'bkRow';
-    row.innerHTML = '<button class="btn" id="bkSave">Save a backup</button><button class="btn" id="bkLoad">Load a backup</button><input type="file" id="bkFile" accept=".json,application/json" hidden>';
-    g.appendChild(row);
-    $('#bkSave').onclick = async () => {
-      const txt = JSON.stringify(dump(), null, 1), name = 'flip-stars-save-' + new Date().toISOString().slice(0, 10) + '.json';
-      const file = new File([txt], name, { type: 'application/json' });
-      try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'Flip Stars save' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
-      const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
-    };
-    $('#bkLoad').onclick = () => $('#bkFile').click();
-    $('#bkFile').onchange = async e => {
-      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-      try {
-        const o = JSON.parse(await f.text());
-        if (!o || o.game !== 'flip-stars' || typeof o.data !== 'object') throw new Error('not a save');
-        for (const [k, v] of Object.entries(o.data)) if (KEYS(k) && typeof v === 'string') localStorage.setItem(k, v);
-        SH().toast?.('Backup loaded'); setTimeout(() => location.reload(), 700);
-      } catch (err) { SH().toast?.('That file is not a game backup'); }
-    };
-  }
-  addBackup();
-
   /* ---------- small things ---------- */
   // stop the page bouncing and the long-press menu on iPad
   document.addEventListener('contextmenu', e => { if (!e.target.closest('input,textarea')) e.preventDefault(); });
