@@ -18,3 +18,91 @@
  #home .duo.three .hubAction{padding:4px 0;gap:2px}
  #pathGo small{font-size:13px}
 }
+#games .pathLocked{position:relative}
+#games .pathLocked i{
+ position:absolute;right:7px;top:6px;display:grid;place-items:center;
+ border-radius:50%;width:27px;height:27px;background:#122966
+}
+#games .gameTile.pathLocked i svg:first-child{display:block;width:20px;height:20px}
+#games .pathLocked>svg:last-of-type{visibility:hidden}
+#clubInvite{
+ margin:auto;color:#10275f;text-align:center;border:0;border-radius:28px;
+ width:min(390px,92vw);max-height:92dvh;overflow:auto;
+ background:#fff;box-shadow:0 8px 0 #7395e2;padding:21px 24px;
+}
+#clubInvite::backdrop{background:#071b57c9}
+#clubInvite h2{font-size:32px}
+#clubInvite p{font-size:18px;line-height:1.3;font-weight:500;margin:.4em 0 1em}
+#clubInvite button{
+ color:#10275f;display:flex;align-items:center;justify-content:center;
+ min-height:44px;font-size:18px;gap:8px;border-radius:22px;width:100%;font-weight:600
+}
+#clubInvite .clubGo{background:#ffd347;box-shadow:0 4px 0 #df8805;min-height:52px;font-size:21px}
+#clubInvite .clubBack{position:absolute;top:12px;left:12px;background:#e6eeff;width:44px}
+#clubInvite .clubTry{margin-top:11px;color:#2651ae}
+@media(max-height:390px){
+ #clubInvite{padding-block:12px}
+ #clubInvite .clubIcon svg{height:42px}
+ #clubInvite p{font-size:16px;margin:.4em 0 1em}
+}
+#venueTag{
+ position:absolute;left:10px;bottom:12px;min-height:44px;
+ display:flex;align-items:center;gap:5px;padding:6px 11px;
+ font-size:15px;font-weight:600;background:#102863ed;color:white;
+ border-radius:25px;box-shadow:0 3px #0718499e
+}
+#venueTag[hidden]{display:none}
+#venueTag.fresh{color:#14275a;background:#ffd54c;box-shadow:0 3px #c37513}
+#gymHall .hallVenues{padding:9px 13px;border-radius:24px;background:#ffdf55;color:#132859;font-weight:700;min-height:44px}
+#venueMap{
+ color:#fff;background:linear-gradient(165deg,#215ed6,#092574 65%,#071f5c);
+ border-radius:28px;width:min(620px,96vw);padding:16px;
+ max-height:94dvh;margin:auto;border:2px solid #79aaff;overscroll-behavior:contain
+}
+#venueMap::backdrop{background:#030f3acc}
+#venueMap header,#venueMap header b,#venueMap header button,#venueMap .venueGrid button,#venueMap small{
+ display:flex;align-items:center;gap:10px
+}
+#venueMap header h2{flex:1;font-size:29px}
+#venueMap header button,#venueMap header b{
+ min-width:44px;min-height:44px;justify-content:center;
+ background:white;border-radius:24px;color:#132d6e
+}
+#venueMap header b{background:#0a1d58;color:#ffd54c;gap:5px;font-size:19px;padding:4px 12px}
+#venueMap p{font-size:16px;font-weight:500;line-height:1.15;margin:14px 0}
+#venueMap .venueGrid{display:grid;gap:12px;padding-bottom:6px}
+#venueMap .venueGrid button{
+ overflow:hidden;min-height:80px;background:white;border-radius:18px;
+ box-shadow:0 4px #6a91d5;color:#122860;padding:0 10px 0 0;
+ font-weight:600;text-align:left;font-size:20px
+}
+#venueMap .venueGrid button[aria-pressed=true]{background:#ffe47b;box-shadow:0 4px #d78402}
+#venueMap .venueArt{
+ position:relative;width:30%;aspect-ratio:2;align-self:stretch;
+ overflow:hidden;border-radius:0 18px 18px 0;background:#2d85e1
+}
+#venueMap .venueArt img,#venueMap .venueArt svg{
+ position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover
+}
+#venueMap .venueArt img{object-position:19% 50%}
+#venueMap .venueGrid span{flex:1;line-height:1.1}
+#venueMap .venueGrid small{color:#12337d;font-size:14px;gap:3px;font-weight:500;margin-top:6px}
+#venueMap .venueGrid strong{
+ background:#e6efff;color:#123780;font-size:15px;
+ padding:10px 12px;border-radius:20px;text-align:center;font-weight:600
+}
+#venueMap .venueGrid [aria-pressed=true] strong{background:#fff4b9;color:#654600}
+@media(max-height:440px),(max-width:490px){
+ #venueTag{font-size:13px;left:6px;bottom:7px;padding:4px 8px}
+ #venueTag svg{width:19px}
+ #gymHall header{gap:6px}
+ #gymHall .hallVenues{padding:7px 9px;font-size:14px}
+ #gymHall header b{font-size:14px;padding:7px 9px}
+ #venueMap{padding:11px}
+ #venueMap header h2{font-size:23px}
+ #venueMap p{font-size:15px}
+ #venueMap .venueGrid button{min-height:72px;font-size:16px;gap:7px;padding-right:6px}
+ #venueMap .venueGrid small{font-size:13px}
+ #venueMap .venueGrid strong{font-size:14px;padding:8px;width:75px;line-height:1.1}
+ #venueMap .venueArt{width:27%}
+}

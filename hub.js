@@ -66,6 +66,7 @@
       games.map(([key,name,tip,art])=>`<button class="gameTile" data-hub="${key}">${button(art,name,tip,50)}${icon('next',22)}</button>`).join('');
     window.Studio?.tile();
     $('#games [data-controls]').onclick=()=>GamePadUI.open();
+    ClubPath.arcade();
   }
   $('#games').onclick=e=>{
     const app=e.target.closest('[data-free]')?.dataset.free;
@@ -76,7 +77,7 @@
   $$('button[data-icon]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon,el.closest('.dock')?32:25)));
   document.addEventListener('click',e=>{
     const key=e.target.closest('button[data-hub]')?.dataset.hub;
-    if(key && Object.hasOwn(routes,key))routes[key]();
+    if(key && Object.hasOwn(routes,key))ClubPath.play(key,routes);
     const i=e.target.closest('[data-goal]')?.dataset.goal;
     if(i!=null){
       const goal=__daily.target(Number(i));

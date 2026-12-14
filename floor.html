@@ -249,7 +249,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 <div id="sheet" class="ovl" hidden><div class="card"><div id="sheetBody"></div><div id="sheetBtns"><button id="again">Go again</button><button id="toMenu">Menu</button></div></div></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script src="gymsound.js"></script>
-<script src="freestyle.js"></script><script src="perf.js"></script><script src="icons.js"></script><script src="controls.js"></script><script src="airtime.js"></script><script src="studio-run.js"></script><script src="training.js"></script><script src="coach.js"></script><script src="signatures.js"></script><script src="play-guide.js"></script><script type="module">
+<script src="venues.js"></script><script src="freestyle.js"></script><script src="perf.js"></script><script src="icons.js"></script><script src="controls.js"></script><script src="airtime.js"></script><script src="studio-run.js"></script><script src="training.js"></script><script src="coach.js"></script><script src="signatures.js"></script><script src="play-guide.js"></script><script type="module">
 import * as GYM2 from './gymnast.js';
 import { createGymnastView } from './gymnast-view.js';
 import { installApparatus } from './apparatus.js';
@@ -5480,15 +5480,17 @@ function lookFor() { return lookPick === 'auto' ? { arcade: 'comic', realistic: 
 
 // ---------- floor / arena ----------
 function buildEnv(rules) {
-  const key = [look, APP, appLevel(), rules.floor, APP === 'pommel' ? pommelType() : ''].join('|');
+  const venue = Venues.current(readPlayer('journey'));
+  const key = [look, venue.id, APP, appLevel(), rules.floor, APP === 'pommel' ? pommelType() : ''].join('|');
   if (env && envKey === key) return;
   if (env) { scene.remove(env); FSPerf.disposeGroup(env); }
   envKey = key;
   APPOBJ = null;
   VAULT.spring = null;
-  const L = LOOKS[look];
+  const L = venue.sky ? {...LOOKS[look], ...venue} : LOOKS[look];
   env = new THREE.Group();
-  scene.background = new THREE.Color(L.bg);
+  if(venue.sky)Venues.surround(THREE,env,venue);
+  scene.background = new THREE.Color(L.sky?.[0] || L.bg);
   scene.fog = new THREE.Fog(...L.fog);
   hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2];
   sun.intensity = L.sun;

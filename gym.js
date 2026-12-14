@@ -46,8 +46,9 @@
       (chalk?group(91,381, `<ellipse rx="28" ry="6" fill="#0b275f55"/>`+box(-20,-37,40,37,9,chalk)+box(-22,-36,44,7,2,ink)+box(-18,-40,36,6,3,'#f0f9ff')+star(0,-17,7,'white')+times(5,i=>`<circle cx="${i*7-13}" cy="${-44-(i*11)%14}" r="${i%3+1}" fill="#fff"/>`)):'');
   }
   let serial=0;
-  function scene(level=levelNow()){
+  function scene(level=levelNow(),showVenue=true){
     const n=tierAt(level), e=window.Journey?.state?.equipped||{}, m=stats();
+    const venue=showVenue && !e.backdrop && window.Venues?.current(window.Journey?.state||{});
     const aurora=!!e.backdrop && e.backdrop===window.Gear?.prize(8).color;
     const final=n===7, night=n>=6||aurora, pro=n>=2, accent=gearColor(e.backdrop)||(final?'#ffb721':night?'#9044df':n>=4?'#14c6be':'#3287e9');
     const id='fsGym'+(++serial)+'_';
@@ -61,6 +62,7 @@
       path('M27 210Q97 155 180 205T363 196T573 196V264H27Z','#80c7e7')+
       path('M27 240Q111 178 245 231T445 217T573 232V264H27Z','#4497cd')+
       times(3,i=>group(70+i*167,122+i%2*40,path('M0 0Q0 -15 22 -14C33 -43 71 -35 72 -15Q103 -20 108 0Z','#ffffffb8'))))+
+      (venue?.sky?`<image x="27" y="69" width="546" height="195" preserveAspectRatio="none" href="${Venues.postcard(venue)}"/>`:'')+
       times(6,i=>box(99+i*79,68,6,198,0,'#1e4b89'))+box(24,181,552,6,0,'#1e4b89')+
       path('M30 70H186L95 263H30ZM208 70H243L151 263H117Z','#ffffff25');
     const roof = path('M0 0H600V96L300 26L0 96Z',fill('roof'))+
@@ -101,7 +103,7 @@
     el.id='gymHall';
     el.setAttribute('aria-labelledby','gymTitle');
     const total = m.g+m.s+m.b;
-    el.innerHTML=`<div class="hallInner"><header><button aria-label="Back" class="hallExit">${icon('back',25)}</button><h2 id="gymTitle">My gym</h2><b>Level ${lv}</b></header>
+    el.innerHTML=`<div class="hallInner"><header><button aria-label="Back" class="hallExit">${icon('back',25)}</button><h2 id="gymTitle">My gym</h2><button class="hallVenues">Venues</button><b>Level ${lv}</b></header>
       <section class="hallMain"><div class="hallPreview"><div class="hallImage"></div><h3></h3><p aria-live="polite"></p>
       <div class="hallMedals"><span>${icon('trophy',28)}${m.wins} ${m.wins===1?'win':'wins'}</span><span>${icon('medal',28)}${total} ${total===1?'medal':'medals'}</span></div></div>
       <div class="hallLadder">${tiers.map(([level,name],i)=>`<button data-gym="${i}"><strong>${level}</strong><span>${name}</span>${icon(i===now?'gym':i<now?'check':'lock',24)}</button>`).join('')}</div></section></div>`;
@@ -113,6 +115,7 @@
       el.querySelector('p').textContent=(i>now?'Level '+required+' unlock · ':i===now?'Your gym · ':'')+detail;
       list.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.gym===i)));
     }
+    el.querySelector('.hallVenues').onclick=()=>{el.close();ClubPath.venues()};
     el.querySelector('.hallExit').onclick=()=>el.close();
     list.addEventListener('click',event=>{const b=event.target.closest('button'); if(b)preview(+b.dataset.gym)});
     el.addEventListener('click',e=>{if(e.target===el)el.close()});
