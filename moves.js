@@ -222,7 +222,9 @@ export const MAKERS = {
   ringHold: K => function* ringHold(def, o) {
     const { as, st, cmd, joints, ARMS, expandPose, swingTick, balanceHold, holdResult, setPose, hangAssist, barState, finish, face, upright, math: { smooth } } = K, dt = K.dt;
     const bar = K.hangBar, sg = face(); let t = 0; st.phase = 'settle'; hangAssist();
-    while (t < 5) { const b = swingTick(bar, sg, 0, 0.8, false); t += dt; if (Math.abs(b.w) < 0.35 && Math.abs(Math.sin(b.psi)) < 0.12 && t > 0.2) break; yield; }
+    const pull=yield* K.gripPull(def,o);
+    if(pull!==true)return pull || 'fall';
+    while (!o.attempt && t < 5) { const b = swingTick(bar, sg, 0, 0.8, false); t += dt; if (Math.abs(b.w) < 0.35 && Math.abs(Math.sin(b.psi)) < 0.12 && t > 0.2) break; yield; }
     const th0 = upright(st.theta), d = face(), U = def.u, PI = Math.PI;
     const shape = (u, fold, w = 0) => {
       as.att = 'full'; as.strength = 2.8; as.com = 0; as.lean = 0; as.lift = 0; as.steer = null;
@@ -248,7 +250,9 @@ export const MAKERS = {
   ringSupport: K => function* ringSupport(def, o) {
     const { as, st, cmd, joints, ARMS, expandPose, swingTick, balanceHold, holdResult, setPose, hangAssist, barState, ringBarUpdate, finish, face, upright, math: { smooth } } = K, dt = K.dt;
     const bar = K.hangBar, sg = face(); let t = 0; st.phase = 'settle'; hangAssist();
-    while (t < 5) { const b = swingTick(bar, sg, 0, 0.8, false); t += dt; if (Math.abs(b.w) < 0.35 && Math.abs(Math.sin(b.psi)) < 0.12 && t > 0.2) break; yield; }
+    const pull=yield* K.gripPull(def,o);
+    if(pull!==true)return pull || 'fall';
+    while (!o.attempt && t < 5) { const b = swingTick(bar, sg, 0, 0.8, false); t += dt; if (Math.abs(b.w) < 0.35 && Math.abs(Math.sin(b.psi)) < 0.12 && t > 0.2) break; yield; }
     const th0 = upright(st.theta), d = face(), sup = def.sup || 'support';
     const sh0 = () => { const a = K.parts.slL.body.translation(), b = K.parts.slR.body.translation(); return [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2]; };
     const P = { hang: { sh: -3.05, el: -0.03, hip: 0, an: 1.2, up: null }, pull: { sh: -0.35, el: -2.3, hip: -0.45, kn: 0.15, spine: 0.15, neck: 0.1, an: 1.2, up: 0.12 },
@@ -281,17 +285,20 @@ export const MAKERS = {
   // catch on the far side and swing on down. The flight is ballistic; a light guide keeps the hands on course for the catch.
   barRelease: K => function* barRelease(def, o) {
     const { as, st, cmd, joints, ARMS, expandPose, swingTick, giantE, barState, kickCue, hangAssist, grab, releaseAll, emit, finish, quality, face, handPos, com, spin, nudge, toLane, math: { smooth, TAU } } = K, dt = K.dt, G = K.G;
-    const bar = K.hangBar, sg = face(); hangAssist(); st.phase = 'giant';
-    const relAt = def.relAt ?? 2.05, Tf = def.tf ?? 0.62, Rc = def.rc ?? 0.86, psiC = Math.PI + (def.catchAt ?? 0.8);
+    const live=o.attempt;
+    const bar = K.hangBar, sg = face()*(live?.dir??1); hangAssist(); st.phase = 'giant';
+    const relAt = def.relAt ?? 2.05, Tf = (def.tf ?? 0.62)*(live ? .84+.16*live.energy : 1), Rc = def.rc ?? 0.86, psiC = Math.PI + (def.catchAt ?? 0.8);
     let t = 0, tops = 0, lastX = 0, prevTh = st.theta, b;
-    while (t < 16) { // at least one full giant, then let go at relAt on the way up in front
+    while (!live && t < 16) { // at least one full giant, then let go at relAt on the way up in front
       b = swingTick(bar, sg, giantE(barState(bar)) * 1.02, K.mode.assist / 1.8); kickCue(b, sg);
       const x = (((b.psi * sg) % TAU) + TAU) % TAU;
       if (lastX > 4 && x < 1) tops++;
       if (tops >= 1 && b.w * sg > 1.8 && x >= relAt && x < relAt + 0.4) break;
       lastX = x; prevTh = st.theta; t += dt; yield;
     }
-    const thRate = (st.theta - prevTh) / dt, c0 = com(), w0 = spin(c0).w, kw = Math.abs(thRate) > 0.3 ? w0 / thRate : 1;
+    // Take the real spin and position on transfer. No extra winding lap.
+    if(live)b=barState(bar);
+    const thRate = live ? spin(com()).w : (st.theta - prevTh) / dt, c0 = com(), w0 = spin(c0).w, kw = Math.abs(thRate) > 0.3 ? w0 / thRate : 1;
     const psi0 = b.psi, th0 = st.theta, dPsi = (psiC - ((((psi0 * sg) % TAU) + TAU) % TAU)) * sg; // psi still to go, signed
     const P0 = toLane([c0.p[0] - bar.p[0], c0.p[1] - bar.p[1], c0.p[2] - bar.p[2]]);
     const Pc = [P0[0], -Rc * Math.cos(psiC), Rc * Math.sin(psiC) * sg]; // lane offsets from the bar
@@ -305,22 +312,29 @@ export const MAKERS = {
       for (const J of joints) J.boostTo = ARMS[J.name.replace(/[LR]$/, '')] ?? 1;
     };
     as.att = 'air'; as.strength = 1.4; as.com = 0; as.lift = 0; as.lean = null; as.steer = null;
-    { const v = vAt(P0, Tf); nudge({ vx: 0, vy: v[0], vz: v[1], w: kw * (thC - th0) / Tf }, 1); }
+    // The shoulders can redirect a strong swing. A mistimed push carries
+    // the gymnast past the bar or drops them short of the catch.
+    const push=live ? Math.min(1,live.q*(1.3+.46*live.ease)) : 1;
+    const reach=live ? .18+.06*live.ease : .2;
+    { const v = vAt(P0, Tf); nudge({ vx: 0, vy: v[0], vz: v[1], w: kw * (thC - th0) / Tf }, push); }
     const near = sd => { const h = handPos(sd), r = toLane([h[0] - bar.p[0], h[1] - bar.p[1], h[2] - bar.p[2]]); return Math.hypot(r[1], r[2]); };
-    let got = false; t = 0;
+    let got = false, cleared = !live; t = 0;
     for (; t < Tf + 0.35; t += dt) {
       ph(t / Tf);
       const c = com(), P = toLane([c.p[0] - bar.p[0], c.p[1] - bar.p[1], c.p[2] - bar.p[2]]), tl = Tf - t;
-      if (tl > 0.06) { const v = vAt(P, tl), th = st.theta; nudge({ vx: 0, vy: v[0], vz: v[1], w: kw * (thC - th) / tl }, 0.08 * K.mode.assist); }
-      if (t > Tf * 0.6 && near('L') < 0.2 && near('R') < 0.2) { got = true; break; }
+      if (tl > 0.06) { const v = vAt(P, tl), th = st.theta; nudge({ vx: 0, vy: v[0], vz: v[1], w: kw * (thC - th) / tl }, 0.08 * K.mode.assist * push**3); }
+      // A close brush with the underside of the bar isn't a release trick.
+      if(P[1]>.22 && P[2]*sg<0)cleared=true;
+      if (cleared && t > Tf * 0.6 && near('L') < reach && near('R') < reach) { got = true; break; }
       yield;
     }
-    if (!got && near('L') < 0.45 && near('R') < 0.45) got = true; // the grip closes softly over a small gap
+    if (!live && !got && near('L') < 0.45 && near('R') < 0.45) got = true; // the grip closes softly over a small gap
     if (!got) { st.allowBody = false; finish(def, { shape: 'release', landing: 'fall', ded: 1, missed: true, ok: false }); return 'fall'; }
     grab('L', bar); grab('R', bar); emit('catch', {}); st.allowBody = false;
     hangAssist(); st.phase = 'giant'; barState(bar);
     const res = quality({ shape: def.shape || 'straddle', release: true }, Math.max(near('L'), near('R')) * 0.5);
-    for (t = 0; t < 1.0; t += dt) { const bb = swingTick(bar, sg, giantE(barState(bar)), K.mode.assist / 1.8); kickCue(bb, sg); yield; }
+    if(live && live.q<.62){res.recovery='Wild catch';res.ded=Math.max(.1,res.ded);}
+    for (t = 0; t < (live?0:1.0); t += dt) { const bb = swingTick(bar, sg, giantE(barState(bar)), K.mode.assist / 1.8); kickCue(bb, sg); yield; }
     finish(def, res);
     return 'hang';
   },
@@ -329,7 +343,9 @@ export const MAKERS = {
   barKip: K => function* barKip(def, o) {
     const { as, st, cmd, joints, ARMS, expandPose, swingTick, giantE, barState, hangAssist, finish, quality, face, upright, com, nudge, toLane, legsCollide, math: { smooth, TAU } } = K, dt = K.dt;
     const bar = K.hangBar, sg = face(); let t = 0; st.phase = 'settle'; hangAssist();
-    while (t < 5) { const b = swingTick(bar, sg, 0, 0.8, false); t += dt; if (Math.abs(b.w) < 0.4 && Math.abs(Math.sin(b.psi)) < 0.15 && t > 0.2) break; yield; }
+    const pull=yield* K.gripPull(def,o);
+    if(pull!==true)return pull || 'fall';
+    while (!o.attempt && t < 5) { const b = swingTick(bar, sg, 0, 0.8, false); t += dt; if (Math.abs(b.w) < 0.4 && Math.abs(Math.sin(b.psi)) < 0.15 && t > 0.2) break; yield; }
     const th0 = upright(st.theta), d = face(), PI = Math.PI, B = bar.p;
     const fz = z => { const v = K.fromLane([0, 0, z * d]); return v; };
     let A = { th: 0, sh: -3.05, hip: 0, kn: 0, up: null, fwd: 0, spine: 0 }, hy0 = null;
@@ -375,9 +391,8 @@ export const MAKERS = {
   pbTurn: K => function* pbTurn(def, o) {
     const { as, st, cmd, pb, supportTick, supportShape, pbCue, balanceHold, holdResult, finish, quality, release, grab, handPos, emit, armsCollide, math: { smooth, TAU } } = K, dt = K.dt, PI = Math.PI;
     const B = st.pbars; st.phase = 'swing'; let t = 0;
-    while (t < 9) { const sw = supportTick(2.3); pbCue(sw); t += dt; if (pb.A > 2.2 && sw.sn > 0.995) break; yield; }
-    st.phase = 'press'; const a0 = pb.th;
-    for (t = 0; t < 0.55; t += dt) { supportShape(a0 + (PI - a0) * smooth(t / 0.5)); yield; }
+    while (!Number.isFinite(o.liveSupport) && t < 9) { const sw = supportTick(2.3); pbCue(sw); t += dt; if (pb.A > 2.2 && sw.sn > 0.995) break; yield; }
+    if (!(yield* K.pbPress(def, o))) return 'support';
     for (t = 0; t < 0.3; t += dt) { supportShape(PI); yield; }
     const free = def.hand || 'R', ph0 = as.phiRef, turn = TAU * (def.turn ?? 1), T = def.turnT ?? 1.1;
     st.phase = 'turn'; armsCollide(false); release(free); emit('cue', { what: 'turn', in: 0 });
@@ -407,9 +422,12 @@ export const MAKERS = {
     const { st, pb, supportTick, pbCue, releaseAll, launch, flight, land, finish, recover, com, face, planSpin, poseInertia, math: { TAU } } = K, dt = K.dt, G = K.G;
     const d = face(), side = o.side ?? 1, shape = o.shape || def.shape || 'tuck', n = def.saltos || 2; let t = 0;
     st.phase = 'swing';
-    while (t < 9) { const sw = supportTick(def.amp ?? 1.6); pbCue(sw); t += dt; if (pb.A > (def.amp ?? 1.6) - 0.1 && sw.canDismount) break; yield; }
+    while (!Number.isFinite(o.liveSupport) && t < 9) { const sw = supportTick(def.amp ?? 1.6); pbCue(sw); t += dt; if (pb.A > (def.amp ?? 1.6) - 0.1 && sw.canDismount) break; yield; }
+    const q = Number.isFinite(o.liveSupport) ? K.pbReadiness(def.id) : 1;
+    if (q < .25) { yield; return 'fall'; }
+    if (Number.isFinite(o.liveSupport)) yield* K.pbPush(def, q);
     releaseAll();
-    const vy = (def.vy ?? 4.6) * Math.min(Math.max(K.mode.power, 1), 1.15), T = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(0.05, com().p[1] - K.groundY - K.LAND_H))) / G;
+    const vy = Math.min(1, .65 + .5*q) * (def.vy ?? 4.6) * Math.min(Math.max(K.mode.power, 1), 1.15), T = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(0.05, com().p[1] - K.groundY - K.LAND_H))) / G;
     const need = pb.th0 - d * (TAU * n + 0.2 + (def.more ?? 0)) - st.theta;
     yield* launch({ vy, vx: (def.vx ?? 0.95) * side, vz: 0.5 * d, L: planSpin({ need, T, shape, I0: poseInertia('layout') }) }, 0.08);
     const res = yield* flight({ saltos: -d * n, twists: def.twists || 0, shape, aim: (def.aim ?? -0.2) * d, input: o.input, from: pb.th0 });

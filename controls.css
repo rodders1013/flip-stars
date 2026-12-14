@@ -154,4 +154,13 @@ body.pad-active.lefty #tray:has(> button:only-child){
 #gymPad .padStick.pumped [data-dir=""]{background:#75ffcb;box-shadow:0 0 20px #63ffdd,inset 0 -4px #23ae9c}
 
 /* The release cue stays inside the existing action, without moving its label. */
-.padMoves.releaseReady:has([data-pad="2"][data-move="Fly off"]) .sector2{fill:#52f596;stroke:white;stroke-width:4}
+.padMoves.releaseReady:has([data-pad="2"][data-move="Fly off"]):has(.padEdge:nth-of-type(3)[data-risk=""]) .sector2{fill:#52f596;stroke:white;stroke-width:4}
+
+/* Distinguish timing by line pattern as well as hue. No fades or pulses
+   here, so the displayed window matches the current physics frame. */
+.padRing{overflow:visible}
+.padEdge{fill:none;stroke:#081c46;stroke-width:9;stroke-linecap:round}
+.padEdge[data-risk=""]{display:none}
+.padEdge path+path{stroke-width:5.5;stroke:#69ffac}
+.padEdge[data-risk=amber] path+path{stroke:#ffbf32;stroke-dasharray:12 10}
+.padEdge[data-risk=red] path+path{stroke:#ff7079;stroke-dasharray:1 11}

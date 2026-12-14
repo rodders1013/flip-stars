@@ -88,6 +88,14 @@ export function installApparatus(gym, cfg = {}) {
     st.phase = 'circle'; as.com = 0; as.strength = cfg.circleTrunk ?? 2.2; as.lift = 0;
     let phi = Math.PI, w = 0, turns = 0, err = 0, cnt = 0, qPrev = null, cued = false, lost = 0, tc = 0, tEnd = 0;
     const rolling = !!from && !from.sciss && from.w > 0; if (rolling) { w = from.w; tc = 1; } // circles into circles or flairs: the swing never stops
+    // A live leg change starts at the current angle. Count complete flairs
+    // from the next front support so a partial turn never earns credit.
+    if (from?.phi != null) {
+      const completed = (from.phi - Math.PI) / TAU;
+      turns = completed - Math.ceil(completed - 1e-6);
+      phi = Math.PI + turns * TAU;
+      tc = from.tc;
+    }
     let onward = false; // the next element is another one on the hands: no feet down in between
     const w0 = TAU / (o.period ?? def.period ?? 1.0), habLim = JN.habL.lim.slice();
     const setHab = lo => { for (const n of ['habL', 'habR']) { JN[n].lim[0] = lo; JN[n].j.setLimits(lo, JN[n].lim[1]); } };
@@ -102,7 +110,7 @@ export function installApparatus(gym, cfg = {}) {
     if (sciss) {
       // Scissors: the body swings from side to side over the horse like a pendulum hung from the shoulders, one leg in front of
       // the horse and one behind; at the top of each side swing the hand on that side lifts and the legs change places.
-      const B = cfg.scB ?? 1.45, om = TAU / (o.period ?? def.period ?? 1.9), S = cfg.scSplit ?? 0.8, Te = 0.6, sdir = cfg.scSign ?? 1;
+      const B = cfg.scB ?? 1.45, om = TAU / (o.period ?? def.period ?? 1.9), S = cfg.scSplit ?? 0.8, Te = 0.6, sdir = from?.phi != null ? Math.sign(Math.sin(from.phi * dirn)) || 1 : cfg.scSign ?? 1;
       const q0 = coneQ(Math.PI, a0), sideQ = be => qmul(qF, qaxis(0, 0, 1, be * sdir));
       const nl = (qa, qb, u) => { const dp = qa.x * qb.x + qa.y * qb.y + qa.z * qb.z + qa.w * qb.w, f = dp < 0 ? -1 : 1, q = { x: qa.x + (f * qb.x - qa.x) * u, y: qa.y + (f * qb.y - qa.y) * u, z: qa.z + (f * qb.z - qa.z) * u, w: qa.w + (f * qb.w - qa.w) * u }, m = Math.hypot(q.x, q.y, q.z, q.w); return { x: q.x / m, y: q.y / m, z: q.z / m, w: q.w / m }; };
       pelG = parts.pelvis.collider.collisionGroups();
@@ -150,8 +158,16 @@ export function installApparatus(gym, cfg = {}) {
       }
     }
     while (!sciss && tEnd < 0.4) {
+      // Switch in the next physics step, keeping the actual grip and
+      // momentum. Opening on one arm costs more speed than on two.
+      if (o.stopCircles && queue[0]?.opts?.liveLegs && flowNext(M)) {
+        carry = { phi, tc, w: w * (1 - .3 * Math.abs(Math.sin(phi))) };
+        n = Math.floor(turns);
+        onward = true;
+        break;
+      }
       // Finish the current revolution in front support when the player
-      // lets go or queues a trick. Fixed routines keep their original count.
+      // lets go. Fixed routines keep their original count.
       if (o.stopCircles?.()) n = Math.min(n, Math.max(1, Math.ceil(turns)));
       const q = pass ? Math.max(kickOf(o), 0.5) : kickOf(o), going = turns < n - 1e-6; tc += dt; if (!going) tEnd += dt; // a course pass always gets round: poor timing only makes it lower
       const nd = flowNext(M) ? SKILLS[queue[0].id] : null, roll = !!nd && !(queue[0].opts?.scissors ?? nd.scissors) && (queue[0].opts?.dir ?? 1) === dirn; // circles or flairs next: keep swinging
@@ -327,7 +343,9 @@ export function installApparatus(gym, cfg = {}) {
     // Let go when the spin he carries fits the dismount: enough to finish in the shape, not more than opening out can absorb.
     // The spin on offer falls as he rises, so a swing with too much is ridden a little higher before letting go. If nothing on
     // this swing fits, he builds or eases the swing by what was missing and goes round again.
-    while (t < 20) {
+    // A live choice commits now. Only prescribed routines build to a target.
+    if(o.attempt)Ek=o.attempt.energy;
+    while (!o.attempt && t < 20) {
       const Et = giantE(barState(bar)) * Ek;
       const b = swingTick(bar, sg, Et, mode.assist / 1.8, def.saltos > 1), x = (((b.psi * sg) % TAU) + TAU) % TAU; kickCue(b, sg); // only kick through the bottom for doubles
       if (b.w * sg > 1.5 && x > relAt && x < relAt + 0.75) {
@@ -367,7 +385,7 @@ export function installApparatus(gym, cfg = {}) {
     }
     releaseAll(); emit('takeoff', { from: 'bar', energy: Ek, waited: t });
     const fullIn = saltos === 2 && twists === 1 && shape === 'tuck';
-    const res = yield* flight({ saltos: -saltos * sg, twists, shape, fullIn, aim: (def.aim ?? -0.2) * sg, input: o.input });
+    const res = yield* flight({ saltos: -saltos * sg * (o.attempt?.dir??1), twists, shape, fullIn, aim: (def.aim ?? -0.2) * sg, input: o.input });
     res.saltos = -saltos; if (down) { res.twists = twists; res.shape = shape; res.downgraded = true; }
     yield* land(res);
     finish(def, res);
@@ -429,6 +447,21 @@ export function installApparatus(gym, cfg = {}) {
   function* pbUprise(def, o) {
     const back = !!def.back, dipMax = (o.dip ?? def.dip ?? 1) * (cfg.upDip ?? 1.9); let t = 0, stage = 0, dip = 0, peak = 0; st.phase = 'swing';
     const amp = o.amp ?? def.amp ?? 1.0;
+    if (Number.isFinite(o.liveSupport)) {
+      const q = K.pbReadiness(def.id);
+      // Start dipping immediately. A shallow swing stalls on bent arms.
+      for (; t < 1.22; t += dt) {
+        const sw = K.supportTick(q < .25 ? 0 : amp);
+        const k = Math.sin(Math.PI * t / 1.22);
+        cmd.pose.elL = cmd.pose.elR = -.03 - dipMax * k;
+        cmd.pose.shL += .55 * k; cmd.pose.shR += .55 * k;
+        peak = Math.max(peak, (back ? sw.sn : -sw.sn) * pb.A);
+        yield;
+      }
+      const lost = peak < .35;
+      finish(def, { shape:'uprise', landing:lost ? 'low swing' : 'stuck', lost, ded:lost ? .3 : 0 });
+      return 'support';
+    }
     while (t < 12) {
       const sw = K.supportTick(stage === 2 && back ? amp + 0.35 : amp); K.pbCue(sw); t += dt;
       const atEnd = back ? sw.sn < -0.8 : sw.sn > 0.8, coming = back ? sw.cs > 0 : sw.cs < 0; // the end of the swing he sinks from, and travelling toward the other end

@@ -66,7 +66,11 @@ Try First flip in Training to learn on the mat. Slide out from the centre of the
 | Pommel Horse | Trace circles in either direction | Flairs or scissors |
 | Vault | Push right to accelerate after choosing a vault | Tap Board, hold Table and release to land |
 
-In Free Play, the game recognises your swings on High Bar, Rings and Parallel Bars, and counts circles on Pommel Horse. Keep going around High Bar to link giants. To reverse, hold down on the movement stick briefly, then build your swing in the other direction. For a release and catch, slide up to **Tkatchev**. To dismount, tap **Fly off** on green.
+In Free Play, the game recognises your swings on High Bar, Rings and Parallel Bars, and counts circles on Pommel Horse. Keep going around High Bar to link giants. To reverse, hold down on the movement stick briefly, then build your swing in the other direction. For a release and catch, slide up to **Tkatchev** as you rise above the bar. Your gymnast lets go as you press. To dismount, tap **Fly off** on green.
+
+Watch the wheel rim in Free Play. Solid green means good timing, amber dashes mean risky and red dots mean a long shot. Try any colour. Turn off move tips in Controls to hide the hints.
+
+On the wheel, timing changes the move. Try the same release from a small swing and a giant. Catch with both hands to stay on the bar. A wild catch, a lunge or a roll-out can save an attempt with a deduction. Floor and bar follow-ups have 100–150 ms of grace in game time. Training drills and named practice setups keep their lead-ins.
 
 A big swing scores once. The first giant scores for form, the next earns half base points, and further turns keep the counter going. Score a different trick to earn movement points again. Forward and reverse giants share a medal. On Pommel, complete one circle and five in a row for two separate medals.
 
@@ -76,7 +80,7 @@ See [all 148 skills and controls](docs/move-audit.md).
 
 Open Controls to swap hands, change hints or enable vibration on supported devices.
 
-Try **Training → Combo Training → Jump to flip**. On the wheel, jump, tap Flip in the air, then tap Tumble to queue a round-off. With gestures, swipe up, draw a circle in the air and swipe right. The lesson waits near the top of the jump until you choose. In assisted Free Play, a late Flip queues a back tuck after landing. Use Up + Tumble to pike in the air. Expert and Lab keep the direct Pike control.
+Try **Training → Combo Training → Jump to flip**. On the wheel, jump, tap Flip in the air, then tap Tumble to queue a round-off. With gestures, swipe up, draw a circle in the air and swipe right. The lesson waits near the top of the jump until you choose. In Free Play, tap Flip while rising. A late tap pulls you in. Tap Tumble near touchdown to link the next move. Use Up + Tumble to pike in the air. Expert and Lab keep the direct Pike control.
 
 Try Tumble, then Left + Tumble, then Flip. Use Left or Right + Flip to twist while you still have height. During a handstand or a strength hold the centre becomes Balance. Keep your thumb there and slide gently to steady the dot. The Trick Book lets you pin a move, save a sequence of two to five landed skills, and replay a signature for practice without earning extra points.
 

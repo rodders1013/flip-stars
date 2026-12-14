@@ -737,6 +737,25 @@ export function createGymnast(R, world, opts = {}) {
       }
       st.phase = 'land';
     }
+    // A feet-first overrotation can run straight into a roll. Preserve the
+    // measured flight, never credit a second trick or rescue a head-first miss.
+    const live = opts.livePlay?.() && opts.landingSteps !== false;
+    const forgiveness = clamp((mode.tol - 1) / 0.4, 0, 1);
+    if (live && touch.feet && !touch.body && res.saltos && !curDef?.apparatus && !queue.length) {
+      const pitch = (st.theta - upright(st.theta)) * face(), c = com();
+      if (pitch > 0.72 && pitch < 0.91 + 0.3 * forgiveness &&
+          Math.abs(st.tilt) < 0.23 && toLane(c.v)[2] * face() > 0.55 &&
+          spin(c).w * face() > 0.25) {
+        ground();
+        yield* rollSkill({ dir: 1, save: true });
+        for (let t = 0; t < 0.35 && !touch.feet; t += dt) yield;
+        const up = touch.feet && !touch.body && Math.abs(st.theta - upright(st.theta)) < 0.5;
+        res.peak = pitch;
+        if (up) Object.assign(res, { landing: 'large step', ded: 0.5, recovery: 'Great save', rollOut: true });
+        else Object.assign(res, { landing: 'fall', ded: 1 });
+        return res;
+      }
+    }
     // Load the knees on impact before rising to the finish.
     const load = clamp((-com().v[1] - 1.2) / 4.8, 0, 1);
     setPose({ ...POSES.land, hip: -0.68 - 0.18 * load, kn: 0.98 + 0.23 * load,
@@ -762,13 +781,21 @@ export function createGymnast(R, world, opts = {}) {
       if (up && !fin && t > (adj ? 0.5 : 0.34) && peak < 0.3 * mode.tol && !queue.length) { fin = true; setPose('salute', { gain: 1.2, blend: 0.34 }); }
       const err = Math.abs((st.theta - as.thetaRef) * face() - as.leanNow) + Math.abs(st.tilt);
       if (t > 0.05 && err > peak) { peak = err; dir = Math.sign((st.theta - as.thetaRef) * face() - as.leanNow) || 1; }
+      // Catch a steep lean earlier with a long lunge. A sideways collapse
+      // or a completely missed rotation still trips the normal fall check.
+      if (live && t > 0.05 && peak > 0.76 && peak < 0.94 + 0.26 * forgiveness &&
+          Math.abs(st.tilt) < 0.28 && touch.feet && !touch.body && !res.hands) {
+        stepped = true;
+        res.recovery = 'Recovered';
+        break;
+      }
       if (t > STEP_T && peak >= Math.min(0.4 * mode.tol, STEP_E) && opts.landingSteps !== false) { stepped = true; break; } // off balance: a foot goes out to catch him straight away, before the lean looks impossible
       if (peak > Math.min(mode.fall + 0.35, mode.power > 1.2 ? 1.2 : 1.05)) { res.landing = 'fall'; res.ded = 1.0; res.peak = peak; return res; }
       t += dt; yield;
     }
     res.peak = peak;
     if (peak < 0.4 * mode.tol && !stepped) { res.landing = 'stuck'; res.ded = 0; }
-    else if (peak < 0.65 * mode.tol) { res.landing = 'small step'; res.ded = 0.1; }
+    else if (!res.recovery && peak < 0.65 * mode.tol) { res.landing = 'small step'; res.ded = 0.1; }
     else { res.landing = 'large step'; res.ded = 0.3; }
     if (res.landing !== 'stuck' && opts.landingSteps !== false) yield* landingStep(dir * face(), res.landing === 'large step');
     return res;
@@ -1066,10 +1093,11 @@ export function createGymnast(R, world, opts = {}) {
       st.phase = 'air'; as.att = 'air'; as.strength = 1; as.steer = { target: th0 + d * 0.2, h: groundY + 0.82, k: Math.max(0.6, mode.air) };
       for (t = 0; !(touch.feet && t > 0.05) && t < 0.7; t += dt) yield;
       const res = holdResult({ shape: 'handstand', hold, snapDown: true }, bal, dev);
-      if (reboundNext()) { finish(def, { ...res, landing: 'rebound', ded: 0 }); return 'rebound'; }
+      if (reboundNext()) { finish(def, { ...res, landing: 'rebound', ded: res.recovery ? res.ded : 0 }); return 'rebound'; }
       const q0 = { landing: res.landing, ded: res.ded };
       yield* land(res, { lean: SNAP.lean });
-      if (res.landing !== 'fall') Object.assign(res, q0);
+      if (res.landing === 'fall') delete res.recovery;
+      else if (!res.recovery || q0.ded > res.ded) Object.assign(res, q0);
       finish(def, res);
       if (res.landing === 'fall') return 'fall';
       yield* recover('stand', 0.35);
@@ -1091,6 +1119,8 @@ export function createGymnast(R, world, opts = {}) {
   // (o.input().balance, -1..1) or the built-in balancer pushes it back. apply(w) moves the body. Past 1 the balance is lost.
   function* balanceHold(hold, o, apply) {
     let w = 0, vw = 0, peak = 0, t = 0; const ph = st.t * 1.7;
+    const live = opts.livePlay?.();
+    let corrected = false;
     emit('cue', { what: 'hold', in: 0, hold });
     for (; t < hold; t += dt) {
       const { balance: u0, steady = 0 } = o.input?.() ?? {}, player = u0 !== undefined;
@@ -1100,16 +1130,22 @@ export function createGymnast(R, world, opts = {}) {
       const auto = clamp(-3 * w - 1.2 * vw, -1, 1);
       const assist = player ? steady * (1 - Math.abs(u0)) : 1;
       const u = player ? clamp(u0 + assist * auto, -1, 1) : auto;
-      vw += (2.2 * w + 1.5 * hard * n + 5 * u - 1.0 * vw) * dt; w += vw * dt;
+      // Push against a severe lean to brake the fall. Assistance fades
+      // toward centre and never acts for a passive or wrong-way thumb.
+      const counter = live && player && w * u0 < 0 && Math.abs(u0) > 0.15;
+      if (counter && Math.abs(w) > 0.62) corrected = true;
+      const brake = counter ? clamp((Math.abs(w) - 0.35) * 3, 0, 1) * Math.max(0, mode.tol - 1) : 0;
+      vw += (2.2 * w + 1.5 * hard * n + 5 * u - vw + brake * (6 * u - 3 * vw)) * dt; w += vw * dt;
       peak = Math.max(peak, Math.abs(w)); st.wobble = clamp(w, -1, 1); apply(st.wobble);
       if (Math.abs(w) > 1 || cut) break;
       yield;
     }
     const lost = Math.abs(w) > 1; st.wobble = 0;
-    return { peak: Math.min(1, peak), lost, held: Math.min(hold, t) };
+    return { peak: Math.min(1, peak), lost, recovered: corrected && !lost && !cut && Math.abs(w) < 0.3, held: Math.min(hold, t) };
   }
   const holdResult = (res, bal, dev) => {
     quality(res, Math.max(dev * 0.6, bal.peak * 0.4 * mode.tol)); res.wobble = bal.peak; res.held = bal.held;
+    if (bal.recovered) res.recovery = 'Recovered';
     if (bal.lost) { res.landing = 'large step'; res.ded = 0.3; res.lost = true; }
     return res;
   };
@@ -1186,7 +1222,7 @@ export function createGymnast(R, world, opts = {}) {
   }
   function* rollSkill(def) {
     const d = face() * def.dir, th0 = upright(st.theta);
-    st.phase = 'set'; ground(1.6); setPose('squat', { blend: 0.32 }); yield* wait(0.34);
+    if (!def.save) { st.phase = 'set'; ground(1.6); setPose('squat', { blend: 0.32 }); yield* wait(0.34); }
     st.phase = 'roll'; st.allowBody = true; as.com = 0; as.lean = 0; as.strength = 2.2;
     setPose('ball', { gain: 1.5, blend: 0.25 });
     as.drive = { vz: 1.9 * d, max: 500 };
@@ -1200,13 +1236,14 @@ export function createGymnast(R, world, opts = {}) {
     ground(2.0); as.lift = 0.6; as.liftY = 0.55; yield* wait(0.15);
     const dev = Math.abs((st.theta - as.thetaRef) * face() - 0.75) + Math.abs(st.tilt);
     const res = quality({ shape: 'roll' }, dev * 0.5);
-    if (queue.length && !def.quiet) { finish(def, res); return yield* rollExit(def.dir); } // the legs push straight up into the next move
+    if (queue.length && !def.quiet && !def.save) { finish(def, res); return yield* rollExit(def.dir); } // the legs push straight up into the next move
     if (def.quiet) { // straight up into a folded straddle stand, weight still helped, ready to press
       setPose('pressFold', { gain: 1.3, blend: 0.4 }); as.lift = 0.9; as.lean = 0; const a0 = as.thetaRef;
       for (t = 0; t < 0.42; t += dt) { const k = smooth(t / 0.38); as.liftY = 0.55 + 0.17 * k; as.thetaRef = a0 + face() * 1.3 * k; yield; }
       return 'stand';
     }
     setPose('stick', { blend: 0.32 }); as.liftY = 0.9; yield* wait(0.34); as.lift = 0;
+    if (def.save) return;
     finish(def, res);
     yield* recover('stand', 0.35);
     return 'stand';
@@ -1542,9 +1579,26 @@ export function createGymnast(R, world, opts = {}) {
   let hangBar = null;
   function ringBarUpdate(bar) { const a = st.rings.L.body.translation(), b = st.rings.R.body.translation(); bar.p[0] = (a.x + b.x) / 2; bar.p[1] = (a.y + b.y) / 2; bar.p[2] = (a.z + b.z) / 2; }
   // Rings: lift from a still hang to an inverted hang, hold it (wobble as for floor holds), lower again
+  // A pull made far from hang loads the grip. Let a strained pull cost
+  // stability and a completely missed one swing out or slip.
+  function* gripPull(def, o) {
+    const a=o.attempt;
+    if(!a || a.q>=.25)return true;
+    st.phase='pull';
+    for(let t=0;t<.1;t+=dt){
+      swingTick(hangBar,face(),0,.45,false);
+      cmd.pose.hipL=cmd.pose.hipR=-.85;
+      yield;
+    }
+    if(a.q<.08 && a.speed>2.9+a.ease*1.5)return false;
+    finish(def,{landing:'short pull',lost:true,held:0,ded:.3});
+    return 'hang';
+  }
   function* ringInverted(def, o) {
     const bar = hangBar, sg = face(); let t = 0; st.phase = 'settle'; hangAssist();
-    while (t < 5) { const b = swingTick(bar, sg, 0, 0.8, false); t += dt; if (Math.abs(b.w) < 0.35 && Math.abs(Math.sin(b.psi)) < 0.12 && t > 0.2) break; yield; }
+    const pull=yield* gripPull(def,o);
+    if(pull!==true)return pull || 'fall';
+    while (!o.attempt && t < 5) { const b = swingTick(bar, sg, 0, 0.8, false); t += dt; if (Math.abs(b.w) < 0.35 && Math.abs(Math.sin(b.psi)) < 0.12 && t > 0.2) break; yield; }
     const th0 = upright(st.theta), d = face(), straight = def.straight;
     const shape = (u, w = 0) => {
       as.att = 'full'; as.strength = 2.6; as.com = 0; as.lean = 0; as.lift = 0; as.steer = null;
@@ -1708,11 +1762,53 @@ export function createGymnast(R, world, opts = {}) {
     return 'support';
   }
   // swing up to handstand, hold (opts.hold, default 2 s, with the same wobble as floor holds), swing down
+  // Wheel play samples the current support arc. Rising toward the right
+  // end of the swing gives a longer opportunity than dropping away from it.
+  function pbReadiness(id) {
+    const reach = mode.normal ? 1 : mode.tol > 1 ? 1.18 : .85;
+    if (id === 'pbLsit') return clamp(1 - (pb.A + pb.th) * .52 / reach, 0, 1);
+    const front = /^pb(Back|Double)/.test(id);
+    const sign = front ? -1 : 1;
+    const lift = sign * pb.th, rising = sign * Math.cos(pb.phi);
+    return clamp((lift + .42 * pb.A * rising) * reach, 0, 1);
+  }
+  // Drive straight into the push from the present angle. Keep the hands
+  // planted just long enough to lift the feet clear of the near rail.
+  function* pbPush(def, q) {
+    const a = pb.th, back = def.id === 'pbDismount';
+    const k = Math.min(1, q / .68);
+    const target = back ? 1.55 + .4 * k : -.95;
+    const duration = .18 + .11 * Math.abs(target-a);
+    st.phase = 'push';
+    for (let t = 0; t < duration; t += dt) {
+      const u = smooth(t / (duration * .82));
+      supportShape(a + (target-a)*u, back ? .05*u : -(.4 + .26*k)*u);
+      yield;
+    }
+  }
+  function* pbPress(def, o) {
+    const q = Number.isFinite(o.liveSupport) ? pbReadiness(def.id) : 1;
+    st.phase = 'press';
+    const a0 = pb.th, missed = q < .25;
+    const target = missed ? a0 + .38 + q : Math.PI;
+    const time = missed ? .22 : .5 + .26 * (1 - q);
+    for (let t = 0; t < time + .05; t += dt) {
+      supportShape(a0 + (target - a0) * smooth(t / time));
+      yield;
+    }
+    if (missed) {
+      // Keep the grip and swing back out of an underpowered press.
+      pb.A = Math.abs(target);
+      pb.phi = Math.sign(target) * Math.PI / 2;
+      finish(def, { landing:'short press', lost:true, held:0, ded:.3 });
+      return false;
+    }
+    return true;
+  }
   function* pbHandstand(def, o) {
     st.phase = 'swing'; let t = 0;
-    while (t < 9) { const sw = supportTick(2.3); pbCue(sw); t += dt; if (pb.A > 2.2 && sw.sn > 0.995) break; yield; }
-    st.phase = 'press'; const a0 = pb.th;
-    for (t = 0; t < 0.55; t += dt) { supportShape(a0 + (Math.PI - a0) * smooth(t / 0.5)); yield; }
+    while (!Number.isFinite(o.liveSupport) && t < 9) { const sw = supportTick(2.3); pbCue(sw); t += dt; if (pb.A > 2.2 && sw.sn > 0.995) break; yield; }
+    if (!(yield* pbPress(def, o))) return 'support';
     st.phase = 'hold'; let dev = 0;
     const bal = yield* balanceHold(o.hold ?? def.hold ?? 2, o, w => { supportShape(Math.PI + 0.2 * w); dev = Math.max(dev, Math.abs(st.theta - as.thetaRef) + Math.abs(st.tilt)); });
     pb.A = Math.PI; pb.phi = Math.PI / 2;
@@ -1721,7 +1817,23 @@ export function createGymnast(R, world, opts = {}) {
   }
   function* pbLsit(def, o) {
     st.phase = 'swing'; let t = 0;
-    while (pb.A > 0.12 && t < 6) { supportTick(0); t += dt; yield; }
+    while (!Number.isFinite(o.liveSupport) && pb.A > 0.12 && t < 6) { supportTick(0); t += dt; yield; }
+    if (Number.isFinite(o.liveSupport)) {
+      const q = pbReadiness(def.id);
+      o = { ...o, wobble:(o.wobble ?? 1) * (2 - q) };
+      if (q < .25) {
+        // Bend the hips to brake, then swing through instead of freezing.
+        const a = pb.th;
+        for (; t < .32; t += dt) {
+          supportShape(a - .45 * smooth(t/.32), -.9 * Math.sin(Math.PI*t/.32));
+          yield;
+        }
+        pb.A = Math.abs(pb.th);
+        pb.phi = Math.sign(pb.th) * Math.PI / 2;
+        finish(def, { landing:'lost support', lost:true, held:0, ded:.3 });
+        return 'support';
+      }
+    }
     st.phase = 'hold'; const a0 = pb.th;
     for (t = 0; t < 0.7; t += dt) { const k = smooth(t / 0.6); supportShape(a0 + (-0.1 - a0) * k, -1.6 * k); yield; }
     let dev = 0;
@@ -1735,10 +1847,14 @@ export function createGymnast(R, world, opts = {}) {
   function* pbDismount(def, o) {
     const d = face(), side = o.side ?? 1, shape = o.shape || def.shape || 'tuck'; let t = 0;
     st.phase = 'swing';
+    const q = Number.isFinite(o.liveSupport) ? pbReadiness(def.id) : 1;
+    if (q < .25) { yield; return 'fall'; }
+    if (Number.isFinite(o.liveSupport)) yield* pbPush(def, q);
+    const push = Math.min(1, .65 + .5*q);
     if (def.saltos) {
-      while (t < 9) { const sw = supportTick(1.5); pbCue(sw); t += dt; if (pb.A > 1.4 && sw.canDismount) break; yield; }
+      while (!Number.isFinite(o.liveSupport) && t < 9) { const sw = supportTick(1.5); pbCue(sw); t += dt; if (pb.A > 1.4 && sw.canDismount) break; yield; }
       releaseAll();
-      const vy = 3.4 * Math.min(mode.power, 1.15), T = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(0.05, com().p[1] - groundY - LAND_H))) / G;
+      const vy = 3.4 * push * Math.min(mode.power, 1.15), T = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(0.05, com().p[1] - groundY - LAND_H))) / G;
       const need = pb.th0 - d * (TAU + 0.2) - st.theta;
       yield* launch({ vy, vx: 1.25 * side, vz: 0.5 * d, L: planSpin({ need, T, shape, I0: poseInertia('layout') }) }, 0.08);
       const res = yield* flight({ saltos: -d, shape, aim: -0.2 * d, input: o.input, from: pb.th0 });
@@ -1746,9 +1862,9 @@ export function createGymnast(R, world, opts = {}) {
       yield* land(res); finish(def, res);
       if (res.landing === 'fall') return 'fall';
     } else {
-      while (t < 9) { const sw = supportTick(1.92); pbCue(sw); t += dt; if (pb.A > 1.82 && sw.sn > 0.985) break; yield; }
+      while (!Number.isFinite(o.liveSupport) && t < 9) { const sw = supportTick(1.92); pbCue(sw); t += dt; if (pb.A > 1.82 && sw.sn > 0.985) break; yield; }
       releaseAll();
-      const vy = 2.25, T = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(0.05, com().p[1] - groundY - LAND_H))) / G;
+      const vy = 2.25 * push, T = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(0.05, com().p[1] - groundY - LAND_H))) / G;
       yield* launch({ vy, vx: 1.35 * side, vz: 0, w: (pb.th0 - st.theta) / (T * 0.85) }, 0.08);
       st.phase = 'air'; as.att = 'full'; as.strength = 1.4; as.com = 0; as.lean = 0; as.thetaRef = st.theta;
       // Hold the top of the backswing until both legs pass the near rail.
@@ -2058,7 +2174,7 @@ export function createGymnast(R, world, opts = {}) {
     R, world, dt, opts, mode, sb, parts, list, joints, st, cmd, as, touch, grips, sliding, queue, events, SKILLS, POSES, MASS, ARMS, pb, eX, laneQ,
     math: { TAU, clamp, smooth, qmul, qconj, qaxis, qrot, rotvec, dot, cross },
     expandPose, poseInertia, toLane, fromLane, emit, setPose, setPoseOnce, com, spin, timeTo, torqueBoth, nudge, wait, launch, ground, flight, land, recover, finish, quality,
-    face, upright, handPos, grab, release, releaseAll, barState, swingTick, kickOf, kickCue, giantE, hangAssist, ringBarUpdate, supportShape, supportTick, armAim, armsCollide, legsCollide, slideGrips, balanceHold, holdResult, planSpin, pbCue, LAND_H, I_PREP,
+    face, upright, handPos, grab, release, releaseAll, barState, swingTick, kickOf, kickCue, giantE, hangAssist, ringBarUpdate, supportShape, supportTick, armAim, armsCollide, legsCollide, slideGrips, balanceHold, holdResult, planSpin, pbCue, pbReadiness, pbPress, pbPush, gripPull, LAND_H, I_PREP,
     idles: {}, // idles.hang / idles.support: generator functions that replace the built-in waiting on the bar / in support
     over: {},  // over.supportShape / over.supportTick / over.swingTick: replace those built-in helpers (same arguments), so the built-in runners use them too
     hooks: {}, // hooks.step(): called every tick after the joints and assists, for extra forces
@@ -2093,7 +2209,11 @@ export function createGymnast(R, world, opts = {}) {
       const ph = st.phase;
       if (ph === 'set' || ph === 'push' || ph === 'punch') { swap(q, ctxEntry, st.t - skillT0); return true; }
       if (ph === 'land' || ph === 'recover' || ph === 'step' || ph === 'bounce') {
-        if (!resultDone) finish(curDef, { ...(landRes || {}), landing: 'rebound', ded: 0, interrupted: true });
+        if (!resultDone) {
+          // Chaining out of a stumble must keep its landing deduction.
+          const score = ph === 'step' && landRes?.recovery ? {} : { landing: 'rebound', ded: 0 };
+          finish(curDef, { ...landRes, ...score, interrupted: true });
+        }
         const vr = toLane(com().v)[2] * face();
         if (opts.autoLink !== false && travelOf(def) * vr < 0 && Math.abs(vr) > 0.6) { // still travelling the other way: bounce, turn (or round-off) and carry on
           if (cur) cur.return(); queue.length = 0; queue.push(q); entry = vr > 0 ? 'punchF' : 'rebound'; lateRebound = false; st.adjust = null; legsCollide(true); as.hover = 0; as.drive = null; as.lift = 0; startNext(); return true;

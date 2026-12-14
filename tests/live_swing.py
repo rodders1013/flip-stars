@@ -14,6 +14,47 @@ HOOK = """window.__game = {test(app, difficulty, style) {
   GamePadUI.motion = () => ({x, y:0});
   embed.start({apparatus:app, mode:expert?'realistic':'arcade',
     difficulty, play:'free', sound:false});
+  if(style==='weak' || style==='strong'){
+    let at,latency;
+    for(let i=0;i<16/DT;i++){
+      if(at==null && GY.st.phase==='liveSwing'){
+        const s=GY.liveSwing();
+        x=s.dir;
+        if(s.w>0 && s.x>=0 && (style==='weak'||(s.x>=1 && s.E>.9))){
+          at=i;
+          eventPad.action(2,'up',true);
+        }
+      }
+      if(at!=null && input.main && canOpen(GY.st.livePe))eventPad.action(2,'up',false);
+      tick();
+      if(at==null)continue;
+      if(GY.st.phase==='air')latency??=i-at;
+      const move=G.landed?.find(m=>m.id.endsWith('DoubleBack'));
+      if(move)return {latency,...move};
+    }
+    throw Error('Double back never finished');
+  }
+  if(typeof style==='number'){
+    // Same thumb and same swing. Change only the angle at the press.
+    let shot;
+    for(let i=0;i<18/DT;i++){
+      if(!shot && GY.st.phase==='liveSwing'){
+        const s=GY.liveSwing();
+        x=s.dir;
+        if(s.w>0 && s.x>=style && G.landed?.some(m=>m.id==='hbGiant')){
+          shot={at:i,risk:eventPad.risk(0)};
+          eventPad.action(0,'',true);
+          eventPad.action(0,'',false);
+        }
+      }
+      tick();
+      if(!shot)continue;
+      if(GY.st.phase==='air')shot.latency??=i-shot.at;
+      const move=G.landed.find(m=>m.id==='hbTkatchev');
+      if(move)return {...shot,...move};
+    }
+    return shot;
+  }
   if(style==='line'){
     const tap=i=>{eventPad.action(i,'',true);eventPad.action(i,'',false)};
     let caught=false,selected=false,released=false;
@@ -21,7 +62,7 @@ HOOK = """window.__game = {test(app, difficulty, style) {
       if(GY.st.phase==='liveSwing'){
         const s=GY.liveSwing();
         x=s.dir;
-        if(!selected && (G.landed||[]).filter(m=>m.id==='hbGiant').length>=2){
+        if(!selected && s.x>=2 && eventPad.risk(0)==='green' && (G.landed||[]).filter(m=>m.id==='hbGiant').length>=2){
           selected=true;
           tap(0);
         }
@@ -102,6 +143,13 @@ def run(url):
                 return result
 
             if app=='hbar':
+                early=test('easy',.01)
+                assert early['latency']<=2 and early['risk']=='red' and early['fall'] and not early['scored']
+                scrape=test('easy',1.5)
+                assert scrape['latency']<=2 and scrape['success'] and not scrape['clean'] and scrape['recovery']=='Wild catch'
+                for level in ('easy','normal','expert'):
+                    clean=test(level,2.05)
+                    assert clean['latency']<=2 and clean['risk']=='green' and clean['clean']
                 line=test('easy','line')
                 ids=[m[0] for m in line if m[1] and m[2]]
                 assert ids==['hbSwing','hbGiant','hbGiant','hbTkatchev','hbSwing','hbGiant','hbLive'],line
@@ -118,6 +166,9 @@ def run(url):
                     assert giant['paid']==['pbSwing' if app=='pbars' else 'rgSwing']
             if app=='pbars':
                 continue
+            weak, strong=test('easy','weak'), test('easy','strong')
+            assert weak['latency']<=2 and strong['latency']<=2
+            assert weak['fall'] and not weak['scored'] and strong['success']
             assert test('normal', 'idle')['pumps'] == 0
             manual = test('expert', 'hold')
             assert manual['mounted'] and not manual['top']

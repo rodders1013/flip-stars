@@ -14,12 +14,21 @@ with sync_playwright() as pw:
         page.add_script_tag(path=src)
     page.evaluate("""()=>{
       window.events=[];
-      GamePadUI.mount({active:()=>true,balancing:()=>window.testingBalance,labels:d=>window.testingBalance?['','','','Balance']:[d==='up'?'Star jump':'Jump','Tumble','Flip','Hold'],
+      GamePadUI.mount({risk:i=>['green','amber','red',''][i],active:()=>true,balancing:()=>window.testingBalance,labels:d=>window.testingBalance?['','','','Balance']:[d==='up'?'Star jump':'Jump','Tumble','Flip','Hold'],
         action:(i,d,down)=>events.push([i,d,down])});
     }""")
     def events():
         return page.evaluate('events.splice(0)')
     wheel=page.locator('#gymPad .padMoves')
+    page.wait_for_selector('.padEdge[data-risk=green]')
+    assert page.locator('.padEdge').evaluate_all('(a)=>a.map(e=>e.dataset.risk)')==['green','amber','red','']
+    assert page.locator('[data-pad="2"]').is_enabled()
+    assert page.locator('[data-pad="2"]').get_attribute('aria-description')=='Long shot'
+    page.evaluate('GamePadUI.set({hints:false})')
+    page.wait_for_selector('.padEdge[data-risk=red]',state='detached')
+    assert page.locator('[data-pad="2"]').get_attribute('aria-description') is None
+    page.evaluate('GamePadUI.set({hints:true})')
+    page.wait_for_selector('.padEdge[data-risk=red]')
     for w,h in [(320,568),(390,844),(667,375),(844,390),(1024,768)]:
         page.set_viewport_size({'width':w,'height':h})
         for size in [85,115]:

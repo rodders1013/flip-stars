@@ -30,6 +30,7 @@
     }
     if(body.phase==='liveSwing' && swing){
       if(committed||p?.salto)return 1;
+      if(swing.catchPace)return swing.catchPace;
       // Give space around a kick or release, not at the stationary apex.
       if(Math.abs(swing.w)>1 && (swing.sweet||swing.release))return lesson ? .55 : .7;
     }

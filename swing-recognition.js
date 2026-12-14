@@ -84,3 +84,25 @@ window.SwingRecognition=class SwingRecognition {
       form,clean:form>=.78,linked:this.linked,reverse:dir<0};
   }
 };
+
+// Snapshot at thumb-down. The wheel and the physics read the same opportunity.
+// x is measured from the bottom of the swing, w is angular speed in rad/s.
+window.swingAttempt=function(id,s,level){
+  const ease=level==='easy'?1:level==='expert'?0:.5;
+  const x=s.x*(s.w<0?-1:1), speed=Math.abs(s.w);
+  const width=.76+.56*ease;
+  let q;
+  if(id==='hbTkatchev'){
+    // Release on the rise. A high but stationary swing has too little lift.
+    q=Math.min(1-Math.abs(x-2.08)/width,(speed-1.05+.32*ease)/1.35,
+      (s.E-.43+.1*ease)/.46);
+  }else if(/Flyaway|Twist|Double|Full|Layout|PikeOff/.test(id)){
+    const need=/Double|FullIn/.test(id)?.86:.48;
+    q=Math.min(1-Math.abs(x-1.1)/(.58+.38*ease),speed/2.4,s.E/need);
+  }else{
+    // A quiet hang gives the best leverage. At speed the pull has to
+    // arrest both the travelling body and the offset of the shoulders.
+    q=1-(Math.abs(s.x)*.46+speed*.11)/width;
+  }
+  return {q:Math.max(0,Math.min(1,q)),ease,x,speed,energy:s.E,dir:s.w<0?-1:1};
+};

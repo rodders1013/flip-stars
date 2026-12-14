@@ -5,7 +5,15 @@ import shutil
 from playwright.sync_api import sync_playwright
 
 
-HOOK = """window.__game = {embed, boundary(go, follow, strip) {
+HOOK = """function startFloor(){
+  embed.start({apparatus:'floor',mode:'arcade',difficulty:'easy',play:'free',sound:false});
+  for(let i=0;i<550;i++){
+    if(G.onTap || G.onPress){press('main',true);press('main',false)}
+    tick();
+  }
+  fo=0;
+}
+window.__game = {embed, boundary(go, follow, strip) {
   embed.start({apparatus:'floor', mode:'arcade', difficulty:'easy', play:'free', sound:false});
   for (let i=0; i<550; i++) {
     if (G.onTap || G.onPress) { press('main',false); press('main',true); }
@@ -33,7 +41,10 @@ HOOK = """window.__game = {embed, boundary(go, follow, strip) {
   let crossed=false, returning=false;
   for (let i=0; i<1500; i++) {
     tick();
-    if (i===8 && !side && !inward && !near && follow) check(floorPad.action(1,follow,true), 'queue refused too early');
+    // An authored rebound already in progress must reach a safe exit.
+    if (i===8 && follow==='right') GY.perform({id:'frontHandspring',opts:{quick:true}});
+    if (i===8 && follow==='down') check(floorPad.action(1,follow,true), 'input refused');
+    if (i===30 && follow==='down') check(!floorPad.queued(),'stale input after 150ms');
     if (floorBlocked()) {
       crossed=true;
       check(!floorPad.ready(), 'ready outside');
@@ -75,6 +86,36 @@ HOOK = """window.__game = {embed, boundary(go, follow, strip) {
   check(floorPad.action(0,'',true), 'controls stuck');
   for (let i=0; i<500; i++) tick();
   check(G.landed.length===expected+1 && G.landed.at(-1).id==='jump', 'stale queue');
+  paused=true;
+}, flight(late){
+  startFloor();
+  floorPad.action(0,'',true);
+  let tried=false;
+  for(let i=0;i<650;i++){
+    tick();
+    if(!tried && floorPad.air() && (!late || GY.com().v[1]<-1.5)){
+      floorPad.action(2,'',true);
+      if(floorPad.queued()) throw Error('Flip deferred until next jump');
+      tried=true;
+    }
+  }
+  const landed=G.landed;
+  if(!tried || landed.length!==1 || (late?landed[0].id==='backTuck':landed[0].id!=='backTuck'))
+    throw Error('Wrong flight '+JSON.stringify(landed));
+  paused=true;
+}, link(){
+  startFloor();
+  floorPad.action(1,'right',true);
+  let linked=false;
+  for(let i=0;i<850;i++){
+    tick();
+    if(!linked && GY.st.phase==='air' && GY.com().v[1]<0 && GY.timeTo(.93)<.1){
+      if(!floorPad.action(1,'right',true)) throw Error('Input refused near touchdown');
+      linked=true;
+    }
+  }
+  if(!linked || G.landed.length!==2 || !G.landed.every(x=>x.id==='frontHandspring' && x.success))
+    throw Error('Missed link '+JSON.stringify(G.landed));
   paused=true;
 }, approach(app,side,corner){
   const original=GamePadUI.motion;
@@ -129,6 +170,11 @@ with sync_playwright() as w:
     page.route('**/floor.html*', lambda r: r.fulfill(content_type='text/html', body=html))
     page.goto(os.environ.get('GAME_URL', 'http://127.0.0.1:8765')+'/floor.html#embed')
     page.wait_for_function('() => !!window.__game', timeout=90000)
+    for late in (False, True):
+        page.evaluate('late=>__game.flight(late)', late)
+        print('Passed flight timing, late', late)
+    page.evaluate('()=>__game.link()')
+    print('Passed timed link')
     for case in [(1, '', False), (-1, 'down', False), (1, 'right', False), (-1, 'right', True),
                  (1, 'near', False), (-1, 'near', True), (1, 'close', False),
                  (1, 'side', True), (-1, 'inward', False)]:

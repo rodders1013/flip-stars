@@ -55,7 +55,7 @@
       function refresh(){
         for(const el of f.querySelectorAll('input[type=range]'))el.nextElementSibling.value=el.value+'%';
         dialog.querySelector('p').textContent=({
-          buttons:'Use the stick to move. Slide or tap the wheel for tricks. Switch changes the moves.',
+          buttons:'Use the stick to move. Slide or tap the wheel for tricks. Switch changes the moves. In Free Play, watch the rim. Solid green is good, amber dashes are risky and red dots mean a long shot.',
           gestures:'Swipe up to jump. Draw a circle to flip.',
           balloons:'Tap a balloon to perform its move.'
         })[f.elements.mode.value];
@@ -83,7 +83,7 @@
     if(isOpen())return;
     reset();dialog.fill(prefs);dialog.showModal();
   }
-  let keys=[],directions=[],tip,queue,pad,puck,wheel,balance=0;
+  let keys=[],edges=[],directions=[],tip,queue,pad,puck,wheel,balance=0;
   function reset(){
     held.clear();arrows.clear();strokes.clear();latched=dir='';
     balance=0;
@@ -241,6 +241,14 @@
       }
       const disabled=!label || (!!locked && i!==3);
       if(btn.disabled!==disabled)btn.disabled=disabled;
+      // A hint only. Even a very risky attempt stays playable.
+      const risk=!disabled && !balancing && prefs.hints && api.risk?.(i,label) || '';
+      const edge=edges[i];
+      if(edge.dataset.risk!==risk){
+        edge.dataset.risk=risk;
+        if(risk)btn.setAttribute('aria-description',risk==='green'?'Good timing':risk==='amber'?'Risky':'Long shot');
+        else btn.removeAttribute('aria-description');
+      }
     });
     for(const b of directions){
       const on=b.dataset.dir===(motion().value??dir);
@@ -266,6 +274,7 @@
   // sector on the way back never fires it until the thumb is re-centred.
   const wheelArt='<svg class="padRing" aria-hidden="true" viewBox="0 0 200 200">'+
     [0,-90,90,180].map((angle,i)=>'<path class="sector'+i+'" transform="rotate('+angle+' 100 100)" d="M32 30 A97.6 97.6 0 0 1 168 30 L119 79 A28 28 0 0 0 81 79 Z"/>').join('')+
+    [0,-90,90,180].map(angle=>'<g transform="rotate('+angle+' 100 100)" class="padEdge" data-risk=""><path d="M49 16 A98 98 0 0 1 151 16"/><path d="M49 16 A98 98 0 0 1 151 16"/></g>').join('')+
     '</svg><i class="padPuck" aria-hidden="true"></i>';
   function slide(e){
     const stroke=strokes.get(e.pointerId);
@@ -309,6 +318,7 @@
       '<button data-dir="" aria-label="Centre"></button></div><div class="padTip"></div><div class="padQueue" role="status" aria-label="Next move"></div><div class="padMoves" role="group" aria-label="Slide from the centre or tap a move">'+wheelArt+
       [0,1,2,3].map(i=>'<button data-pad="'+i+'">'+window.icon('tap',26)+'<strong></strong></button>').join('')+'</div>';
     document.body.append(ui);
+    edges=[...ui.querySelectorAll('.padEdge')];
     keys=[...ui.querySelectorAll('[data-pad]')];
     directions=[...ui.querySelectorAll('[data-dir]')];
     queue=ui.querySelector('.padQueue');

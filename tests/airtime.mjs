@@ -22,6 +22,8 @@ assert.equal(pace({body:{phase:'run'}}),1);
 assert.equal(pace({body:{phase:'hold',wobble:.42},held:true}),.68);
 assert.equal(pace({body:{phase:'liveSwing'},swing:{w:1.8,release:true}}),.7);
 assert.equal(pace({body:{phase:'air',livePe:-1},held:true}),.58);
+assert.ok(Math.abs(pace({body:{phase:'liveSwing'},swing:{w:4,catchPace:.46}})-.46)<1e-6);
+assert.equal(pace({body:{phase:'liveSwing'},swing:{w:4,catchPace:.46},queued:true}),1);
 const ring={body:{phase:'circle'},g:{time:3,qs:[.8,1]},beat:{at:3.25,lead:.4}};
 assert.equal(pace(ring),1);
 ring.g.qs.push(0);

@@ -111,7 +111,10 @@ with game_url() as url, sync_playwright() as pw:
         if app == 'vault':
             assert result['board'] and 'Table' in result['labels'], result
         elif app == 'pommel':
-            assert result['queue'] == moving['labels'][slot] and result['queue'], result
+            assert not result['queue'] and result['skill'] in ('phFlairs3','mrFlairs3'), result
+            assert result['pose']=='circle', result
+            finish=step(900)
+            assert result['skill'] in finish['paid'], finish
         else:
             expected = dict(floor='jump', hbar='hbKipCast', rings='rgSupport', pbars='pbLsit')
             assert result['skill'] == expected[app], result
@@ -122,6 +125,17 @@ with game_url() as url, sync_playwright() as pw:
         touch()
         if app=='pommel':
             touch(stick)
+            before=step(455)
+            if before['labels'][2]:
+                touch(stick, target('[data-pad="2"]', 2))
+                changed=step(6)
+                assert changed['skill']=='phScissors2' and not changed['queue'], changed
+                finish=step(900)
+                assert 'phScissors2' in finish['paid'], finish
+                page.evaluate('__game.embed.restart()')
+                touch()
+                step(450)
+                touch(stick)
             circles=step(3600)
             assert circles['paid']==['mrCircles','phCircles5'], circles
             touch()
