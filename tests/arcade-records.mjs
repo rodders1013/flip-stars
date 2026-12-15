@@ -33,4 +33,6 @@ assert.equal(book.read().combo,5);
 slots.set('gymui-arcade-records','broken');
 assert.equal(launch().count(),0);
 assert.equal(book.record({recovery:25}).gained,1);
-console.log('Passed Arcade record persistence, milestones, duplicate credit, reset and damaged saves');
+
+assert.equal(book.record({airtime:1.3-1e-14}).gained,2);
+console.log('Passed record persistence, medal boundaries, reset and damaged saves');

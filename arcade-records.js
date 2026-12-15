@@ -13,7 +13,8 @@
   ];
   const total=tracks.length*3;
   const safe=n=>Number.isFinite(n) && n>0?n:0;
-  const tier=(value,goals)=>goals.filter(goal=>value>=goal).length;
+  // Allow for accumulated physics timestep error at exact medal boundaries.
+  const tier=(value,goals)=>goals.filter(goal=>value+1e-9>=goal).length;
   const count=book=>Object.values(book.stamps).reduce((sum,n)=>sum+n,0);
   function load(){
     let saved;
@@ -50,7 +51,8 @@
     if(!n)return '—';
     if(id==='recovery')return n>=100?'Lucky save':n>=50?'Saved':'Rollout';
     if(id==='combo')return '×'+n;
-    return (unit===' s' || unit===' m'?Math.floor(n*100)/100:n)+unit;
+    if(id==='streak' && n===1)return '1 move';
+    return (unit===' s' || unit===' m'?Math.floor((n+1e-9)*100)/100:n)+unit;
   };
   function render(selected){
     const {items,on}=window.ArcadeRewards;
