@@ -37,6 +37,19 @@ HOOK = """window.__game = {run(entry, sequence){
   finale.action(entrySlot,'',false);
   const poses=[];
   for(const action of sequence){
+    if(action.startsWith('early')){
+      const [,label,delay]=action.split(':');
+      wait(()=>P.connection.approach && !P.connection.pick && finale.labels('').includes(label));
+      for(let i=0;i<Number(delay);i++){tick();check()}
+      const slot=finale.labels('').indexOf(label);
+      if(P.connection.state || slot<0 || finale.locked())throw Error('Window closed '+action);
+      if(label==='Handstand' && GY.st.skill!=='hbCast')throw Error('Cast already finished');
+      if(label==='Pirouette' && GY.st.skill!=='hbCastHS')throw Error('Missed extension');
+      finale.action(slot,'',true);
+      finale.action(slot,'',false);
+      if(!P.connection.pick || finale.locked()!=='all')throw Error('Input lost '+action);
+      continue;
+    }
     wait(()=>P.connection.state);
     const state=P.connection.state, scores=G.landed.length;
     const before=GY.st.theta;
@@ -69,7 +82,7 @@ HOOK = """window.__game = {run(entry, sequence){
   }
   wait(swing);
   if(sequence.includes('finish'))wait(()=>finale.finishing());
-  if(!sequence.includes('turn'))check();
+  if(!sequence.some(a=>a==='turn' || a.includes('Pirouette')))check();
   return {poses, moves:G.landed.filter(m=>m.success && !m.automatic).map(m=>m.id)};
 }};"""
 
@@ -88,6 +101,10 @@ def run():
         for entry, path, expected in [
             ('hbKipCast', ['cast','back','front','extend','turn'],
              ['hbCast','hbBackHip','hbFrontHip','hbCastHS','hbPirouette']),
+            *[('hbKipCast', ['early:Cast:12',f'early:Handstand:{delay}','early:Pirouette:18'],
+               ['hbCastHS','hbPirouette']) for delay in [5,50,80,102,123,151]],
+            ('hbPullover', ['early:Back hip:8','early:Cast:10','early:Back hip:24','drop'],
+             ['hbBackHip','hbCast','hbBackHip']),
             ('hbPullover', ['drop'], []),
             ('hbKipCast', ['finish'], []),
             ('hbKipCast', ['up','finish'], ['hbCastHS']),

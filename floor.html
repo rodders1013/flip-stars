@@ -3508,7 +3508,7 @@ const eventPad = window.eventPad = (() => {
   function skill(o){
     const P=G.pass2;
     if(!P?.live || P.salto || !safe(P))return;
-    if(P.connection?.state){
+    if(P.connection?.state || P.connection?.approach){
       if(!finale.selectHeld(o.id))flash('Return to swing first');
       return;
     }
@@ -7272,12 +7272,13 @@ const finale=(()=>{
   let view, releases=new Map();
   const layouts=()=>G.links?.selector;
   const family=()=>layouts()?.family||'';
-  const state=()=>G?.links && G.pass2?.live && !GY.st.ragdoll && G.pass2.connection?.state;
+  const state=()=>G?.links && G.pass2?.live && !GY.st.ragdoll && (G.pass2.connection?.state || G.pass2.connection?.approach);
   const drop=s=>s==='support'?'hbDrop':s==='handstand'?'hbGiantExit':'swing';
   function selectHeld(id){
     const s=state();
     if(!s || id===s || G.pass2.connection.pick)return false;
     const c=G.pass2.connection;
+    if(c.approach && id===GY.st.skill)return false;
     const exits=APP==='hbar'?(s==='support'?['hbCastHS','hbFrontHip','hbBackHip','hbCast']:['hbPirouette','hbStalder','hbEndo']):
       APP==='rings'?['rgSupport','rgInverted','rgPikeInverted','rgLsit','rgRearLever','rgFrontLever','rgCross','rgStar']:
       s==='pbUpper'?['pbFrontUprise1','pbBackUprise1','pbLsit']:['pbHandstand','pbLsit','pbHealy','pbDiamidov','pbTransfer'];
@@ -7347,6 +7348,10 @@ const finale=(()=>{
     if(!s && !available())return;
     const [title,...ids]=LinkedWheel.slots(APP,{dir,tier:layouts()?.tier,state:s,last:G.time<p.linkUntil?p.lastLink:null,
       level:arcadeLevel(),legs:p.legState,mush:AP?.mush});
+    if(p.connection?.approach){
+      const current=ids.indexOf(GY.st.skill);
+      if(current>=0)ids[current]=null;
+    }
     const names=ids.map(id=>id && (s || APP==='pommel'||p.padCards[id])?
       LinkedWheel.labels[id]||p.padCards?.[id]?.name||p.padCards?.[id]?.label||GY.SKILLS[id]?.name||'':'');
     return {name:title,ids,labels:[...names,'Finish'],action(i,down){
@@ -7447,7 +7452,7 @@ const finale=(()=>{
   const lifting=()=>APP==='hbar' && G.links && G.pass2?.connection && !state() && !GY.st.ragdoll &&
     GY.busy && ['hbKip','hbKipCast','hbPullover','hbCast','hbCastHS','hbFrontHip','hbBackHip'].includes(GY.st.skill);
   function labels(d){
-    if(lifting() && view?.owner===G.pass2)return view.labels;
+    if(lifting() && view && view.owner===G.pass2)return view.labels;
     const previous=view;
     view=null;
     if(choosing())return menu.items.map(o=>o?.label||'');
@@ -7456,7 +7461,8 @@ const finale=(()=>{
     if(view){
       view.pose=state();
       view.owner=G.pass2;
-      if(previous && GamePadUI.aiming() && previous.owner===view.owner &&
+      view.transition=G.pass2?.connection?.approach && GY.st.skill;
+      if(previous && previous.transition===view.transition && GamePadUI.aiming() && previous.owner===view.owner &&
          previous.pose===view.pose && (bars() || APP==='pommel'))view=previous;
     }
     const names=(view?.labels||playPad.labels(d)).slice();
@@ -7537,7 +7543,12 @@ const finale=(()=>{
     if(air && big.beat>0){big.beat-=dt;return Math.min(base,.55)}
     return boost?Math.min(base,rate):Math.min(rate,slowMo.advance(dt,base));
   }
-  return {pace,labels,action,risk,cancel,tick,selectHeld,finishing:choosing,locked:()=>lifting()?'all':eventPad.locked(),
+  function locked(){
+    const c=G?.pass2?.connection;
+    if(lifting() || (c?.approach && c.pick))return 'all';
+    return eventPad.locked();
+  }
+  return {pace,labels,action,risk,cancel,tick,selectHeld,finishing:choosing,locked,
     linked:()=>bars() && !menu && available() && (G.time<G.pass2.linkUntil || G.flow?.level>=4),
     special:i=>menu?!!menu.items[i]?.super:!!superBase[view?.ids?.[i]],
     family:()=>menu?APP==='vault'?vaultFinishName(menu.direction,G):({up:'Flips',left:'Twists',right:'Power',down:'Technique'}[menu.direction]||'Finish'):view?.name||'',
@@ -7545,6 +7556,11 @@ const finale=(()=>{
     slow:()=>G?.finishClock?.remaining>0 || playPad.slow(),
     hint(){
       if(menu)return menu.items.some(o=>o?.super)?'Gold trick · Centre cancels':'Pick a finish · Centre cancels';
+      if(state() && G.pass2.connection.approach){
+        const id=G.pass2.connection.pick;
+        if(id)return LinkedWheel.labels[id] || GY.SKILLS[id]?.name || 'Returning to swing';
+        return state()==='handstand'?'Choose a turn or circle':GY.st.skill==='hbCast'?'Up to handstand':'Choose your next move';
+      }
       if(lifting())return G.pass2.finishOnReturn?'Returning to swing':LinkedWheel.labels[GY.st.skill];
       if(state())return Math.abs(G.pass2.connection.lean||0)>.5?'Centre the stick':state()==='support'?'Up to cast · Down to swing':'Down to swing';
       if(G.pass2?.finishOnReturn)return 'Returning to swing';

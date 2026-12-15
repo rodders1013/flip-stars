@@ -87,7 +87,7 @@ In Free Play, hold the left stick in a direction for about a third of a second t
 | Pommel Horse | Flairs | Scissors | Transitions | Power |
 | Vault entry | Height | Technique | Tsukahara | Yurchenko |
 
-Your position comes first. On High Bar, swing through the bottom and choose **Kip** as you rise. Stay in front support as long as you like. Choose **Back hip**, then **Handstand** and **Pirouette**. To try a front hip circle, hold left in support. To return to a swing, centre the stick and pull down. From a swing, hold down briefly to reverse, then build speed the other way. A full turn counts as a giant.
+Your position comes first. On High Bar, swing through the bottom and choose **Kip** as you rise. Stay in front support as long as you like, or tap **Cast** as the kip rises. Tap **Handstand** during the cast to keep rising. You can pick **Pirouette** before reaching vertical. Leave the wheel alone to finish the cast in support. To try a front hip circle, hold left in support. To return to a swing, centre the stick and pull down. From a swing, hold down briefly to reverse, then build speed the other way. A full turn counts as a giant.
 
 On Rings and Parallel Bars, steady the hold and pick your next skill or pull down to swing again. On Pommel, keep circling as you change leg positions. On Floor, try **Roundoff → Back spring → Back tuck**. On Vault, choose your entry before you run. The wheel follows you from board to table to flight.
 

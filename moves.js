@@ -637,12 +637,50 @@ export const MAKERS = {
     const connection=o.connection;
     const support={th:.2,sh:.3,hip:-.15,kn:0,spine:.05,up:.5,fwd:.1};
     const atTop={th:PI,sh:-3.05,hip:0,kn:0,spine:0,up:.62,fwd:0};
-    function* castUp(){
+    // Expose only the next physical exit. The same pick is consumed at
+    // the crossover, so an early touch cannot start a second routine.
+    const approach=pose=>{if(connection)connection.approach=pose};
+    let full=def.cast==='hs' && (!live || live.cast>=.65);
+    function* castUp(speed=null){
       st.phase='cast';
-      yield* go({th:1.2,sh:-.9,hip:-.2,spine:0,up:.5,fwd:.12},.5);
-      yield* go({...atTop,sh:-3,up:.6},.8);
+      if(speed===null)yield* go({th:1.2,sh:-.9,hip:-.2,spine:0,up:.5,fwd:.12},.5);
+      approach('handstand');
+      const target={...atTop,sh:-3,up:.6};
+      if(speed===null)yield* go(target,.8);
+      else{
+        // Preserve angular velocity at the crossover, then ease to vertical.
+        // Late presses need a longer drive from lower down. Let the
+        // downswing brake naturally without dipping below front support.
+        const duration=.8+.45*Math.max(0,1-A.th/1.2);
+        const slope=Math.max(speed*duration,-3*(A.th-support.th))/(PI-A.th);
+        for(let v=0;v<1;v+=dt/duration){
+          apply(A,target,smooth(v)+slope*v*(1-v)**2);
+          yield;
+        }
+        A=target;
+      }
       st.phase='handstand';
-      yield* go(atTop,.35);
+      if(!connection?.pick)yield* go(atTop,.35);
+    }
+    function* cast(){
+      st.phase='cast';
+      approach('support');
+      const peak={...support,th:1.42,sh:-1.1,hip:0,spine:0,up:.55,fwd:.14};
+      // Round the apex so the player can extend on the way up or just
+      // past horizontal. Carry the actual pose into the vertical drive.
+      for(let u=0;u<1;u+=dt/1.32){
+        const height=Math.sin(Math.PI*u)**2;
+        A=apply(support,peak,height);
+        yield;
+        if(connection.pick==='hbCastHS' && u>=.34){
+          connection.pick=null;
+          st.skill='hbCastHS';
+          full=true;
+          yield* castUp((peak.th-support.th)*PI*Math.sin(2*PI*u)/1.32);
+          return;
+        }
+      }
+      A=support;
     }
     function* hipCircle(sign,pullover=false){
       st.phase=pullover?'pullover':'hipCircle';
@@ -651,6 +689,7 @@ export const MAKERS = {
       const T=pullover?1.45:1.32;
       const from=pullover?-PI:0;
       for(let u=0;u<1;u+=dt/T){
+        if(u>.5)approach('support');
         const angle=from+(sign*TAU-from)*smooth(u);
         const fold=Math.sin(u*PI)**2;
         const pose={...support,th:.2+angle,up:.5*Math.cos(angle)-.1*Math.sin(angle),
@@ -660,7 +699,7 @@ export const MAKERS = {
       }
       th0+=sign*TAU*d;
       A=support;
-      yield* go(support,.23);
+      if(!connection?.pick)yield* go(support,.23);
     }
     if(def.id==='hbPullover'){
       legsCollide(false);
@@ -673,19 +712,20 @@ export const MAKERS = {
       yield* go({th:-.55,sh:-2.7,hip:-2.5,kn:0,spine:.2,up:null,fwd:0},.8*tempo);
       legsCollide(false);
       st.phase='kip';
+      if(!full)approach('support');
       yield* go({th:.15,sh:.25,hip:-.35,kn:0,spine:.05,up:.48,fwd:.08},.75*tempo);
       st.phase='support';
-      yield* go(support,.4);
+      yield* go(support,connection?.pick ? .09 : .4);
     }
     legsCollide(true);
     const res=quality({shape:def.id==='hbPullover'?'pullover':'kip'},Math.abs(st.tilt)*.5);
-    let full=def.cast==='hs' && (!live || live.cast>=.65);
     if(live && !full && def.cast==='hs')res.shortCast=true;
     if(full)yield* castUp();
     if(connection){
       finish(def,res);
       try {
         while(true){
+          connection.approach=null;
           st.phase=connection.state=full?'handstand':'support';
           // Don't turn a held pump into an immediate overbalance. A short
           // family selection is safe. Release to centre, or countersteer.
@@ -723,16 +763,15 @@ export const MAKERS = {
             break;
           }
           if(!['hbCast','hbCastHS','hbBackHip','hbFrontHip'].includes(id))break;
-          const next=K.SKILLS[id];
+          let next=K.SKILLS[id];
           st.skill=id;
           K.emit('skillStart',{id,name:next.name,entry:'support'});
           if(id==='hbCastHS'){
             yield* castUp();
             full=true;
           }else if(id==='hbCast'){
-            st.phase='cast';
-            yield* go({th:1.42,sh:-1.1,hip:0,spine:0,up:.55,fwd:.14},.55);
-            yield* go(support,.55);
+            yield* cast();
+            if(full)next=K.SKILLS.hbCastHS;
           }else{
             yield* hipCircle(id==='hbBackHip'?-1:1);
           }
@@ -744,7 +783,7 @@ export const MAKERS = {
           finish(next,quality({shape:next.name},miss*.5+Math.abs(st.tilt)*.5));
         }
       }finally{
-        connection.pick=connection.state=null;
+        connection.approach=connection.pick=connection.state=null;
         connection.lean=0;
       }
     }
