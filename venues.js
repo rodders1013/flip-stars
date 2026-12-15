@@ -101,6 +101,27 @@
         for(let k=0;k<4;k++)poly('#17285d',x,y+k*17,x+9+k*4,y+36+k*17,x-9-k*4,y+36+k*17);
       }
     }
+    if(venue.id==='eclipse'){
+      // Low on the horizon so the corona frames the gymnast on close shots.
+      for(const x of [353,1121]){
+        const y=315;
+        glow(x,y,248,'#ff8830cc');
+        for(let i=0;i<96;i++){
+          const a=i*Math.PI/48,r=114+rand()*84;
+          poly('#ffca771e',x,y,x+r*Math.cos(a),y+r*Math.sin(a),
+            x+98*Math.cos(a+.14),y+98*Math.sin(a+.14));
+        }
+        disc(x,y,94,gradient(y-94,y+94,'#ffedba','#ffa446'));
+        disc(x+2,y-2,89,gradient(y-90,y+90,'#0a0b34','#2d1544'));
+        glow(x-67,y+62,58,'#ffdb70f0');
+        disc(x-67,y+62,6,'#fff8dc');
+      }
+      for(let i=0;i<32;i++){
+        const x=i*48,y=350+rand()*110;
+        poly('#27103e',x-78,512,x,y,x+79,512);
+        poly('#7a3159',x,y,x+79,512,x+33,512);
+      }
+    }
     if(venue.id==='orbit'){
       for(const [x,y,r] of [[420,290,107],[1175,304,78]]){
         glow(x,y,r+119,'#40c1ff80');

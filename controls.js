@@ -238,6 +238,7 @@
     }
     keys.forEach((btn,i)=>{
       const label=names[i]||'';
+      btn.classList.toggle('goldTrick',!!api.special?.(i));
       if(btn.dataset.move!==label){
         btn.dataset.move=label;
         btn.dataset.long=String(label.length>7);

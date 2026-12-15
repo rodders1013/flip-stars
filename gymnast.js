@@ -98,6 +98,7 @@ export const POSES = {
   set:      { spine: -0.12, neck: -0.1, sh: -2.9, ab: 0.12, el: -0.1, hip: 0.08, an: 1.2 },
   tuck:     { spine: 0.62, neck: 0.38, sh: -0.65, el: -1.0, ab: 0.15, hip: -2.48, kn: 2.48, an: 1.2 }, // hands on the shins
   pike:     { spine: 0.55, neck: 0.25, sh: -1.25, hip: -2.45, an: 1.2 },
+  superman: { spine: -0.31, neck: -0.15, sh: -3.02, ab: 0.2, el: -0.03, hip: 0.18, an: 1.2 },
   layout:   { spine: -0.1, neck: -0.05, sh: -0.25, hip: 0.05, an: 1.2 },
   straddle: { spine: 0.45, neck: 0.1, sh: -1.5, ab: 0.35, hip: -1.75, hab: 0.85, an: 1.2 },
   star:     { sh: -2.6, ab: 0.7, hab: 0.55, an: 1.2 },
@@ -621,7 +622,8 @@ export function createGymnast(R, world, opts = {}) {
   const [LW0, LW1, LK0, LK1] = opts.liveK ?? [0.3, 1.2, 0.2, 1.2]; // live play: steer window (rad) = LW0 + LW1 * forgive, steer strength = LK0 + LK1 * forgive
   const LAND_H = 0.93; // COM height when the feet reach the floor in the landing-ready shape
   // Airborne phase: hold a shape, twist, open at the right moment. Ends when the feet touch.
-  function* flight({ saltos = 0, twists = 0, shape = 'layout', aim = 0, input = null, from = null, morphable = false, spring = 0, fullIn = false }) {
+  function* flight({ saltos = 0, twists = 0, shape = 'layout', aim = 0, input = null, from = null, morphable = false, spring = 0, fullIn = false, superman = false, bonusTwist = null }) {
+    const arcade = morphable ? opts.arcadeLevel?.() || 0 : 0;
     const T = timeTo(groundY + LAND_H), th0 = from ?? upright(st.theta); let target = th0 + TAU * saltos + aim;
     const ph0 = as.phiRef; let ph1 = ph0 + TAU * twists, sg = Math.sign(saltos), phA = ph0, tw0 = 0, twT = T * (fullIn ? 0.4 : 0.74);
     as.att = 'air'; as.strength = 1; as.com = 0; as.lean = null;
@@ -659,7 +661,8 @@ export function createGymnast(R, world, opts = {}) {
           const Lneed = dir * (contact - thB) * Is / (duration - 0.16);
           return { dir, tgt2: contact, sh, Lneed, Lcur: 0, vy };
         }
-        const boost = mode.tol > 1 ? (mode.power > 1.2 ? 3 : 1.7) : 1.08, wMax = mode.tol > 1 ? (mode.power > 1.2 ? 18 : 15.5) : 0, Lcur = Math.max(0, dir * sp.L);
+        const spinBudget = arcade ? 1.18 + arcade * 0.02 : 1;
+        const boost = mode.tol > 1 ? (mode.power > 1.2 ? 3 : 1.7) : 1.08, wMax = mode.tol > 1 ? (mode.power > 1.2 ? 18 : 15.5 * spinBudget) : 0, Lcur = Math.max(0, dir * sp.L);
         let tA = tr - 0.14, vy = null;
         if (tA >= 0.2) { const Ln = dir * (tgt2 - thB) * Is / tA; if (Ln <= Lcur * boost || Ln / Is <= wMax) return { dir, tgt2, sh, Lneed: Ln, Lcur, vy }; }
         if (!wMax || c.v[1] <= 0.5) return null;
@@ -718,6 +721,13 @@ export function createGymnast(R, world, opts = {}) {
         const wo = sp.L / I_PREP, pred = thB + wo * tr + (sp.w - wo) * OPENT; // 0.08 s: extra turn while opening
         if (saltos === 0 ? tr < 0.2 : (sg * (pred - target) >= 0 && t > 0.12) || tr < 0.13) { open = true; res.opened = t; }
       }
+      // A second-flight tap can spend the remaining rise on one axial turn.
+      // Leave the somersault target and the player's opening timing alone.
+      if (bonusTwist && !twists && !open && c.v[1] > 0 && tr >= 0.48 && bonusTwist()) {
+        phA = as.phiRef; ph1 = phA + TAU;
+        tw0 = t; twT = tr * 0.68;
+        twists = res.twists = 1;
+      }
       // twist reference
       let twisting = false;
       if (twists && !(input && input().twist !== undefined)) {
@@ -737,7 +747,10 @@ export function createGymnast(R, world, opts = {}) {
       // In a full-in dismount, twist on a long axis during the first flip.
       // Draw the knees in as that twist finishes to speed up the second flip.
       const twistPose = fullIn ? t < T * 0.35 : twisting && shape === 'layout';
-      const want = open ? (again ? shape : half ? pending : 'prep') : t < 0.07 ? 'set' : twistPose ? 'twist' : shape;
+      // Keep the long reaching line visible even on an immediate twist.
+      const reach = superman && t < T * (twistPose ? 0.28 : 0.62);
+      const want = open ? (again ? shape : half ? pending : 'prep') :
+        t < 0.07 ? 'set' : reach ? 'superman' : twistPose ? 'twist' : shape;
       if (want !== cur) { cur = want; setPose(want, { gain: want === 'prep' ? 1.3 : 1.7, blend: want === 'prep' || want === 'halfOpen' ? 0.16 : want === 'set' ? 0.08 : 0.2 }); }
       if (!open) { res.shapeTime += dt; if (t > 0.07) shapeT[shape] = (shapeT[shape] || 0) + dt; }
       t += dt; yield;
@@ -767,12 +780,17 @@ export function createGymnast(R, world, opts = {}) {
     }
     // A feet-first overrotation can run straight into a roll. Preserve the
     // measured flight, never credit a second trick or rescue a head-first miss.
-    const live = opts.livePlay?.() && opts.landingSteps !== false;
+    const arcade = opts.arcadeLevel?.() > 0;
+    const live = (arcade || opts.livePlay?.()) && opts.landingSteps !== false;
+    // Extra room for feet-first landings. Wall, body and shin collisions
+    // still interrupt the runner, even while the athlete tries to save it.
+    const stepLimit = Math.min(0.4 * mode.tol, STEP_E) * (arcade ? 1.6 : 1);
+    const tiltLimit = arcade ? 0.36 : 0.28;
     const forgiveness = clamp((mode.tol - 1) / 0.4, 0, 1);
     if (live && touch.feet && !touch.body && res.saltos && !curDef?.apparatus && !queue.length) {
       const pitch = (st.theta - upright(st.theta)) * face(), c = com();
-      if (pitch > 0.72 && pitch < 0.91 + 0.3 * forgiveness &&
-          Math.abs(st.tilt) < 0.23 && toLane(c.v)[2] * face() > 0.55 &&
+      if (pitch > (arcade ? 0.66 : 0.72) && pitch < (arcade ? 1.32 : 0.91 + 0.3 * forgiveness) &&
+          Math.abs(st.tilt) < (arcade ? 0.3 : 0.23) && toLane(c.v)[2] * face() > (arcade ? 0.35 : 0.55) &&
           spin(c).w * face() > 0.25) {
         ground();
         yield* rollSkill({ dir: 1, save: true });
@@ -811,18 +829,19 @@ export function createGymnast(R, world, opts = {}) {
       if (t > 0.05 && err > peak) { peak = err; dir = Math.sign((st.theta - as.thetaRef) * face() - as.leanNow) || 1; }
       // Catch a steep lean earlier with a long lunge. A sideways collapse
       // or a completely missed rotation still trips the normal fall check.
-      if (live && t > 0.05 && peak > 0.76 && peak < 0.94 + 0.26 * forgiveness &&
-          Math.abs(st.tilt) < 0.28 && touch.feet && !touch.body && !res.hands) {
+      if (live && t > 0.05 && peak > 0.76 && peak < (arcade ? 1.4 : 0.94 + 0.26 * forgiveness) &&
+          Math.abs(st.tilt) < tiltLimit && touch.feet && !touch.body && !res.hands) {
         stepped = true;
-        res.recovery = 'Recovered';
+        res.recovery = arcade ? 'Lucky Save' : 'Recovered';
+        if (arcade) res.luckySave = true;
         break;
       }
-      if (t > STEP_T && peak >= Math.min(0.4 * mode.tol, STEP_E) && opts.landingSteps !== false) { stepped = true; break; } // off balance: a foot goes out to catch him straight away, before the lean looks impossible
-      if (peak > Math.min(mode.fall + 0.35, mode.power > 1.2 ? 1.2 : 1.05)) { res.landing = 'fall'; res.ded = 1.0; res.peak = peak; return res; }
+      if (t > STEP_T && peak >= stepLimit && opts.landingSteps !== false) { stepped = true; break; } // off balance: a foot goes out to catch him straight away, before the lean looks impossible
+      if (peak > (arcade ? 1.4 : Math.min(mode.fall + 0.35, mode.power > 1.2 ? 1.2 : 1.05))) { res.landing = 'fall'; res.ded = 1.0; res.peak = peak; return res; }
       t += dt; yield;
     }
     res.peak = peak;
-    if (peak < 0.4 * mode.tol && !stepped) { res.landing = 'stuck'; res.ded = 0; }
+    if (peak < (arcade ? stepLimit : 0.4 * mode.tol) && !stepped) { res.landing = 'stuck'; res.ded = 0; }
     else if (!res.recovery && peak < 0.65 * mode.tol) { res.landing = 'small step'; res.ded = 0.1; }
     else { res.landing = 'large step'; res.ded = 0.3; }
     if (res.landing !== 'stuck' && opts.landingSteps !== false) yield* landingStep(dir * face(), res.landing === 'large step');
@@ -832,7 +851,8 @@ export function createGymnast(R, world, opts = {}) {
   function* landingStep(s, big) {
     // two quick walking steps in the direction he is falling: the first catches him, the second brings the feet together
     st.phase = 'step'; st.stumble = s; emit('step', { big, dir: s }); // st.stumble: +1 stepping forward (over-rotated), -1 back (under-rotated), 0 otherwise; the view shows its oops cues while it is set
-    const f = s * face(), v0 = big ? 1.5 : 1.0, T = big ? 0.62 : 0.5;
+    const scramble = big && opts.arcadeLevel?.() > 0;
+    const f = s * face(), v0 = scramble ? 2.25 : big ? 1.5 : 1.0, T = scramble ? 0.82 : big ? 0.62 : 0.5;
     legsCollide(true); as.att = 'full'; as.strength = 2.2; as.com = 0; as.steer = null; as.on = 'feet'; as.thetaRef = upright(st.theta);
     // Catch the balance from the actual hip height after compression.
     as.hover = 0; as.lift = 0.25;
@@ -843,7 +863,7 @@ export function createGymnast(R, world, opts = {}) {
     for (let t = 0; t < T; t += dt) {
       const k = t / T, v = v0 * Math.sin(Math.PI * Math.min(1, k * 1.15)) ** 0.7 * (k < 0.87 ? 1 : 0);
       as.lean = 0.04 * f; as.drive = { vz: v * s, max: 700 }; as.liftY = y0 + (0.9 - y0) * smooth(k);
-      gait(pose, p, Math.max(0.05, v), as.lean, as.liftY - 0.165, f); p += 1 / T * dt;
+      gait(pose, p, Math.max(0.05, v), as.lean, as.liftY - 0.165, f); p += (scramble ? 2 : 1) / T * dt;
       // arms out for balance; stepping backward they circle back and up, one a little after the other
       for (const [sd, ph] of [['L', 0], ['R', 0.9]]) { const c = f < 0 ? Math.sin(TAU * 1.3 * k + ph) * (1 - k) : 0; const m = smooth(t / 0.28); pose['sh' + sd] = arm0['sh' + sd] + (-1.9 + 0.8 * c - arm0['sh' + sd]) * m; pose['ab' + sd] = arm0['ab' + sd] + (0.55 + 0.25 * Math.abs(c) - arm0['ab' + sd]) * m; pose['el' + sd] = arm0['el' + sd] + (-0.25 - 0.3 * Math.abs(c) - arm0['el' + sd]) * m; } // the arms travel there from where they were, they do not jump
       pose.spine = 0.05; pose.neck = 0;
@@ -865,6 +885,18 @@ export function createGymnast(R, world, opts = {}) {
   }
   function finish(def, res) {
     res.id = def.id; res.name = def.name; res.fig = def.fig; if (linkNow) res.link = true;
+    // Keep scoring tied to the original skill. Neither a rescue roll nor
+    // the extra steps award their own trick or recharge the meter twice.
+    if (opts.arcadeLevel?.() > 0) {
+      if (res.landing === 'fall') {
+        res.grade = 'Crash';
+        delete res.luckySave;
+      } else if (res.rollOut) res.grade = 'Rollout';
+      else if (res.peak != null && ['stuck','small step','large step'].includes(res.landing)) {
+        res.grade = res.hands || res.recovery || res.landing !== 'stuck' ? 'Saved'
+          : res.peak < 0.21 && !res.ded && Math.abs(res.twistErr || 0) < 0.35 ? 'Perfect' : 'Stuck';
+      }
+    }
     res.ok = res.landing !== 'fall'; st.lastResult = res; resultDone = true;
     emit('result', { result: res });
     return res;
@@ -877,11 +909,27 @@ export function createGymnast(R, world, opts = {}) {
     as.att = 'off'; as.steer = null; as.lift = 0;
     let still = 0, t = 0, down = false; const ph = rnd() * 3, fun = opts.funnyFalls !== false;
     const pose = { ...cmd.pose }; cmd.pose = pose; st.pose = 'flail';
+    const arcade = opts.arcadeLevel?.() > 0;
+    let drop = 0, impactAt = 0;
     while (t < 5 && (still < FALL.still || t < FALL.tmin)) {
       const c = com(); still = down && Math.hypot(...c.v) < FALL.v ? still + dt : 0;
-      if (!down && (touch.body || touch.hands) && t > 0.05) { down = true; emit('splat', { impact: Math.hypot(...c.v) }); }
+      if (!down) drop = Math.max(drop, -c.v[1]);
+      if (!down && (touch.body || touch.hands) && t > 0.05) {
+        down = true;
+        if (arcade) {
+          impactAt = t;
+          // One elastic return, capped at 32 cm. Apply the same delta-v
+          // to all segments so the joints keep their angular momentum.
+          const kick = clamp(drop * 0.52 - Math.max(0, c.v[1]), 0, 2.5);
+          if (drop > 1.5 && kick > 0) {
+            for (const p of list) p.body.applyImpulse({ x: 0, y: p.mass * kick, z: 0 }, true);
+            emit('bounce', { speed: kick });
+          }
+        }
+        emit('splat', { impact: Math.hypot(...c.v) });
+      }
       // going over: arms windmill and legs pedal, each side out of step, until he hits the floor; then he flops, with one last twitch of the legs
-      const k = fun ? (down ? Math.max(0, 1 - (t - 0) * 2.2) * 0.35 : 1) : 0;
+      const k = fun ? (down ? Math.max(0, 1 - (t - impactAt) * 2.2) * (arcade ? 0.62 : 0.35) : 1) : 0;
       cmd.gain = 0.012 + 0.2 * k;
       for (const [sd, o] of [['L', 0], ['R', 2.1]]) {
         pose['sh' + sd] = -0.3 + k * (-1.3 + 1.5 * Math.sin(19 * t + ph + o)); pose['el' + sd] = -0.4 - 0.5 * k * (1 + Math.sin(23 * t + o));
@@ -901,7 +949,8 @@ export function createGymnast(R, world, opts = {}) {
     const d = face(), up = upright(st.theta), e0 = clamp(st.theta - up, -1.9, 1.9), prone = e0 * d > 0;
     const y0 = Math.max(0.1, parts.pelvis.body.translation().y - groundY);
     as.att = 'full'; as.thetaRef = st.theta; as.lean = 0; as.com = 0; as.steer = null; as.on = 'feet'; as.liftY = y0; as.lift = 0; as.strength = 0;
-    const ramp = function* (T, f) { for (let t = 0; t < T; t += dt) { f(smooth(t / T), t); yield; } f(1, T); };
+    const pace = opts.arcadeLevel?.() > 0 ? 0.55 : 1;
+    const ramp = function* (T, f) { T *= pace; for (let t = 0; t < T; t += dt) { f(smooth(t / T), t); yield; } f(1, T); };
     emit('getUp', { from: prone ? 'front' : 'back' });
     if (prone) {
       // hands under the shoulders, press the chest up
@@ -930,7 +979,7 @@ export function createGymnast(R, world, opts = {}) {
     emit('gotUp', {}); st.phase = 'recover';
     if (opts.funnyFalls !== false) { // shakes his head clear as he straightens (does not hold anything up: a queued move starts over it)
       const p2 = { ...cmd.pose }; cmd.pose = p2;
-      for (let t = 0; t < 0.4 && !queue.length; t += dt) { p2.neck = 0.3 * Math.sin(t * 34) * (1 - t / 0.4); yield; }
+      for (let t = 0; t < 0.4 * pace && !queue.length; t += dt) { p2.neck = 0.3 * Math.sin(t * 34) * (1 - t / (0.4 * pace)); yield; }
       p2.neck = 0;
     }
   }
@@ -979,8 +1028,14 @@ export function createGymnast(R, world, opts = {}) {
       vy *= 1 + 0.065 * spring;
       if (!vz) vz = 0.32 * spring;
     }
+    // Sample momentum at the punch. Extra height comes from launch velocity,
+    // with slightly lower gravity for longer trick windows on the way down.
+    const arcade = opts.arcadeLevel?.() || 0;
+    const scale = (1 - 0.05 * spring) * (arcade ? 0.90 : 1);
+    if (arcade) vy *= 1.115 + 0.025 * arcade;
     const need = TAU * saltos + aim - (st.theta - upright(st.theta));
-    const flightT = (vy + Math.sqrt(vy * vy + 2 * G * 0.16)) / G;
+    const flightG = G * (arcade ? scale : 1);
+    const flightT = (vy + Math.sqrt(vy * vy + 2 * flightG * 0.16)) / flightG;
     const L = def.saltos ? planSpin({ need, T: flightT, shape, I0: poseInertia('set') }) : 0;
     yield* launch({ vy, vz: vz * d, L }, T);
     // Keep the controller's ballistic forecast and Rapier in sync. Restore gravity
@@ -988,14 +1043,13 @@ export function createGymnast(R, world, opts = {}) {
     const gravity = G;
     let res;
     try {
-      if (spring) {
-        const scale = 1 - 0.05 * spring;
+      if (scale !== 1) {
         G *= scale;
         for (const p of list) p.body.setGravityScale(scale, true);
       }
       res = yield* flight({ saltos, twists: def.twists || 0, shape, aim, input: o.input, morphable: true, spring });
     } finally {
-      if (spring) {
+      if (scale !== 1) {
         G = gravity;
         fl = null; st.livePe = null;
         for (const p of list) p.body.setGravityScale(1, true);
@@ -2072,11 +2126,20 @@ export function createGymnast(R, world, opts = {}) {
     const bl = num(o.block); // table block timing 0..1, read as the hands arrive
     const loss = ((1 - pw) * 0.2 + (1 - bl) * 0.3) * (mode.tol > 1 ? 0.5 : 0.7) * (def.saltos > 1 ? 0.5 : 1); // poor timing = a lower, shorter second flight
     const lowTable = def.saltos > 1 ? clamp((1.15 - (v.tableY - v.matY)) * 2, 0, 0.6) : 0; // a low table leaves less height for the salto: block harder
-    const vy2 = ((def.vy ?? 3.3) + lowTable + 0.16 * bl * pw) * (mode.lift ?? 1) * (0.9 + 0.1 * mode.power) * (1 - loss), T2 = (vy2 + Math.sqrt(vy2 * vy2 + 2 * G * Math.max(0.2, com().p[1] - (groundY + LAND_H)))) / G;
+    // The approach and board-to-table arc still need to hit the hands.
+    // Add the bounce after the table, weighted by both timing grades.
+    const arcade = opts.arcadeLevel?.() || 0;
+    const bounce = arcade ? 1 + (0.18 + 0.025 * arcade) * Math.sqrt(pw * bl) : 1;
+    const vy2 = bounce * ((def.vy ?? 3.3) + lowTable + 0.16 * bl * pw) * (mode.lift ?? 1) * (0.9 + 0.1 * mode.power) * (1 - loss), T2 = (vy2 + Math.sqrt(vy2 * vy2 + 2 * G * Math.max(0.2, com().p[1] - (groundY + LAND_H)))) / G;
     const target = th0 + d * TAU * def.saltos, need = target + (def.aim ?? -0.1) * d - st.theta;
     const L = planSpin({ need, T: T2, shape, I0: poseInertia('handstand') });
     yield* launch({ vy: vy2, vz: Math.min(speed, 3.6) * d, L }, 0.09);
-    const res = yield* flight({ saltos: def.saltos * d, twists: def.twists || 0, shape, aim: (def.aim ?? -0.1) * d, input: o.input, from: th0 });
+    const res = yield* flight({ saltos: def.saltos * d, twists: def.twists || 0, shape, aim: (def.aim ?? -0.1) * d, input: o.input, from: th0, superman: def.id === 'vaultSuperman',
+      bonusTwist: arcade && !ro && shape === 'layout' && !def.twists ? o.bonusTwist : null });
+    if (arcade) {
+      res.distance = Math.max(0, toLane(com().p)[2] * d - v.matZ);
+      res.bonusTwist = !def.twists && res.twists === 1 && Math.abs(res.twistErr) < 0.8;
+    }
     res.saltos = def.saltos; res.power = pw; res.block = bl;
     yield* land(res, { lean: ro ? YLEAN : 0.15 });
     finish(def, res);
@@ -2096,6 +2159,8 @@ export function createGymnast(R, world, opts = {}) {
     S('backLayout', 'Back layout', 'Salto backward stretched', { shape: 'layout', vy: 4.7, aim: -0.25 }),
     S('backFull', 'Back full', 'Salto backward stretched with 1/1 twist', { shape: 'layout', twists: 1, vy: 4.8, aim: -0.25, aimR: 0.02 }),
     S('backDoubleFull', 'Double full', 'Salto backward stretched with 2/1 twist', { shape: 'layout', twists: 2, vy: 5.0, aim: -0.15 }),
+    S('quadBack', 'Quad back', 'Quadruple back tuck', { saltos: -4, vy: 7.6, aim: -0.25 }),
+    S('tripleBackFull', 'Twisting triple', 'Triple back tuck with full twist', { saltos: -3, twists: 1, vy: 6.9, aim: -0.25 }),
     S('doubleBack', 'Double back tuck', 'Double salto backward tucked', { saltos: -2, vy: 5.6, aim: -0.25 }),
     S('frontTuck', 'Front tuck', 'Salto forward tucked', { saltos: 1, front: true, vy: 4.4, vz: 1.0, vzR: 0.8, aim: -0.12 }),
     S('frontPike', 'Front pike', 'Salto forward piked', { saltos: 1, front: true, shape: 'pike', vy: 4.6, vz: 1.0, aim: -0.06 }),
@@ -2113,6 +2178,7 @@ export function createGymnast(R, world, opts = {}) {
     { id: 'roundoff', dir: 1, name: 'Round-off', fig: 'Round-off', entry: ['stand', 'hurdle'], run: wheelSkill, round: true },
     { id: 'frontHandspring', dir: 1, name: 'Front handspring', fig: 'Handspring forward', entry: ['stand', 'hurdle'], run: handspringFront },
     { id: 'run', dir: 1, name: 'Run', fig: 'Run', entry: ['stand'], run: runSkill },
+    { id: 'vaultSuperman', name: 'Superman', fig: 'Flying handspring', entry: ['punchF'], run: vaultSkill, apparatus: 'vault', saltos: 1, shape: 'layout', vy: 4.4 },
     { id: 'vaultHandspring', name: 'Handspring vault', fig: 'Handspring forward', entry: ['punchF'], run: vaultSkill, apparatus: 'vault', saltos: 1, shape: 'layout' },
     { id: 'vaultYurchenkoTuck', name: 'Yurchenko tuck', fig: 'Round-off, flic-flac on and salto backward tucked off', entry: ['hurdle'], run: vaultSkill, apparatus: 'vault', roundoff: true, saltos: 2, shape: 'tuck', vy: 3.9 },
     { id: 'vaultYurchenkoLayout', name: 'Yurchenko layout', fig: 'Round-off, flic-flac on and salto backward stretched off', entry: ['hurdle'], run: vaultSkill, apparatus: 'vault', roundoff: true, saltos: 2, shape: 'layout', vy: 4.6 },

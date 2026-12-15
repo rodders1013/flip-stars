@@ -18,13 +18,16 @@ export function installApparatus(gym, cfg = {}) {
   const norm = v => { const n = Math.hypot(...v) || 1; return v.map(c => c / n); };
 
   let carry = null; // set when one pommel element hands straight over to the next: { w, sciss }
-  const flowNext = M => { const nd = queue.length && queue[0].id ? SKILLS[queue[0].id] : null; return !!nd && nd.run === circleSkill && cfg.flow !== false && (nd.apparatus === 'horse') === !!M.horse; };
+  const flowNext = M => { const nd = queue.length && queue[0].id ? SKILLS[queue[0].id] : null; return !!nd && nd.run === circleSkill && cfg.flow !== false && (nd.id==='phHelicopter' || (nd.apparatus === 'horse') === !!M.horse); };
   function* circleSkill(def, o, ctx) {
     const G = K.G, M = st.mushroom; if (!M) throw new Error('no mushroom set: call gym.useMushroom(mushroom) first');
     const pass = !!(o.pass ?? def.pass); // course move: half a circle round the side and off the far side, facing the way he was going
     const d = face(), th0 = upright(st.theta), dirn = o.dir ?? 1;
     let n = o.n ?? def.n ?? 3;
-    const a0 = M.horse ? M.lean : Math.acos(clamp((M.height - K.groundY + 0.56) / 1.38, 0.3, 0.98)), a1 = def.tilt ?? 1.33;
+    const level = K.opts.arcadeLevel?.() || 0;
+    const helicopter = def.id==='phHelicopter';
+    const lift = helicopter ? .32 : level ? .07+.014*level : 0;
+    const a0 = M.horse ? M.lean : Math.acos(clamp((M.height - K.groundY + 0.56) / 1.38, 0.3, 0.98)), a1 = (def.tilt ?? 1.33) + lift;
     const qF = qmul(laneQ, qaxis(0, 1, 0, as.phiRef)), G_ = { L: d > 0 ? M.L : M.R, R: d > 0 ? M.R : M.L }; // his left hand takes the grip on his left
     const tgt = { L: G_.L.p, R: G_.R.p }, mid = [M.p[0], M.p[1] + 0.02, M.p[2]];
     const hS = 0.58, ffH = M.horse ? (o.ff ?? 0.6) : 0, beMax = M.horse ? (o.be ?? 0.5) : 0.3; // shoulder height over the hands: lower on the wider pommels so the free hand can reach back down
@@ -97,14 +100,14 @@ export function installApparatus(gym, cfg = {}) {
       tc = from.tc;
     }
     let onward = false; // the next element is another one on the hands: no feet down in between
-    const w0 = TAU / (o.period ?? def.period ?? 1.0), habLim = JN.habL.lim.slice();
+    const w0 = TAU * (helicopter ? 1.28 : level ? 1.05+.016*level : 1) / (o.period ?? def.period ?? 1.0), habLim = JN.habL.lim.slice();
     const setHab = lo => { for (const n of ['habL', 'habR']) { JN[n].lim[0] = lo; JN[n].j.setLimits(lo, JN[n].lim[1]); } };
     setHab(-0.6); // both legs may swing to one side together
     const SOFT = { el: 5, sh: 3, ab: 3, hip: cfg.circleHip ?? 0.8, hab: cfg.circleHip ?? 0.8, spine: 0.7, neck: 0.6 };
     const lagA = cfg.circleLag ?? 0.26, sagA = cfg.circleSag ?? 0.15, armT = { L: 0, R: 0 }, hipShare = cfg.circleShare ?? 0.75;
     const dropMax = clamp(a1 - (Math.acos(clamp((M.height - K.groundY + 0.36) / 1.4, 0, 1)) + 0.14), 0.04, 0.35); // on a low mushroom poor timing may not put the feet on the floor
     const coneQ = (p, a) => qmul(qF, qaxis(-Math.cos(p), 0, Math.sin(p), a));
-    const strad = (o.legs ?? def.legs) === 'straddle' ? cfg.flairStraddle ?? 0.66 : 0, RO = strad ? 0.3 : 0.42; // flairs: the same circle with the legs wide apart, so each hand lifts a little sooner
+    const strad = (o.legs ?? def.legs) === 'straddle' ? (cfg.flairStraddle ?? 0.66) + lift*.65 : 0, RO = strad ? 0.3 : 0.42; // flairs: the same circle with the legs wide apart, so each hand lifts a little sooner
     const sciss = M.horse && !!(o.scissors ?? def.scissors); let pelG = null;
     try {
     if (sciss) {
@@ -240,6 +243,22 @@ export function installApparatus(gym, cfg = {}) {
       if (!queue.length) yield* recover('salute', 0.5);
       return 'stand';
     }
+    // Close the last helicopter into a straddled press. Both hands must
+    // be planted before the hips can rise over the shoulders.
+    if(helicopter && grips.L && grips.R){
+      st.phase='handstand';
+      as.wRef=null;
+      as.hold={p:[mid[0],mid[1]+hS,mid[2]],k:1.1,ff:.65};
+      for(t=0;t<1.55;t+=dt){
+        const rise=smooth(t/.6), lower=smooth((t-.9)/.65), u=rise-lower;
+        as.qRef=coneQ(Math.PI,a0+(Math.PI-a0)*u);
+        const split=.92*Math.sin(Math.PI*u);
+        pose.habL=pose.habR=split;
+        for(const sd of ['L','R'])armAim(pose,sd,tgt[sd],true);
+        usePose(1.8);
+        yield;
+      }
+    }
     // 3. feet down, push back up to stand
     as.qRef = null; as.wRef = null;
     const thE = TAU * Math.round((st.theta - d * a0) / TAU);
@@ -316,6 +335,11 @@ export function installApparatus(gym, cfg = {}) {
     p.hipL += split; p.hipR -= split;
     cmd.pose = p; cmd.gain = 1.6; cmd.w = 6 / 0.1; st.pose = 'swing'; stiffen({});
     let push = clamp(1.4 * (Et - b.E), -380, 380) * k;
+    // Extra torque on the player's pump, never on a coast or a reversal.
+    if (st.phase==='liveSwing' && tap && push>0) {
+      const level = K.opts.arcadeLevel?.() || 0;
+      if(level)push *= 1.17+.026*level;
+    }
     // Brake on the climb and let gravity reverse the gymnast. Scripted
     // routines keep the original winding, even after a Free Play reversal.
     if (big && dirn !== sg*winding) push = b.E > MASS * G * b.R * 1.5 && xw * b.w * sg > 0 ? -380 * k : Math.min(push, 0);
@@ -384,6 +408,15 @@ export function installApparatus(gym, cfg = {}) {
       t += dt; yield;
     }
     releaseAll(); emit('takeoff', { from: 'bar', energy: Ek, waited: t });
+    // The double-twisting dismount rises off both rings. Redirect the
+    // push toward the mat only on a timed release and keep the real carry.
+    if(def.id==='rgStarDoubleFull' && o.attempt?.q>.25){
+      const {q,dir}=o.attempt, c=com(), v=toLane(c.v), vy=v[1]+1.15;
+      const T=(vy+Math.sqrt(vy*vy+2*K.G*Math.max(.05,c.p[1]-groundY-LAND_H)))/K.G;
+      const need=upright(st.theta)-st.theta-sg*dir*TAU*saltos;
+      const L=K.planSpin({need,T,shape,I0:poseInertia('layout')});
+      nudge({vx:v[0],vy,vz:v[2],L},clamp((q-.25)/.35,0,1));
+    }
     const fullIn = saltos === 2 && twists === 1 && shape === 'tuck';
     const res = yield* flight({ saltos: -saltos * sg * (o.attempt?.dir??1), twists, shape, fullIn, aim: (def.aim ?? -0.2) * sg, input: o.input });
     res.saltos = -saltos; if (down) { res.twists = twists; res.shape = shape; res.downgraded = true; }

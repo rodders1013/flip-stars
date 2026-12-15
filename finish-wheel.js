@@ -1,6 +1,6 @@
 // Choices are sampled once. Release quality is always checked again on input.
 // Slots run up, left, right, down, matching the shared thumb wheel.
-window.finishChoices=function(app,{swing,quality=0,speed=0,combo=0,mush=false}={}){
+function standardFinish(app,{swing,quality=0,speed=0,combo=0,mush=false}={}){
   const choice=(id,label,big=false)=>({id,label,big});
   if(app==='floor'){
     const fast=speed>1.6 || combo>=2;
@@ -26,6 +26,23 @@ window.finishChoices=function(app,{swing,quality=0,speed=0,combo=0,mush=false}={
   return [strong?choice(prefix+'FullIn','Full-in',true):choice(prefix+'DoubleBack','Double',true),
     choice(prefix+'FlyawayPike','Pike'),choice(prefix+'FullTwist','Full twist',true),
     choice(prefix+'Flyaway','Tuck')];
+};
+
+window.finishChoices=function(app,context={}){
+  const picks=standardFinish(app,context);
+  const {level=1,speed=0,combo=0,quality=0,swing}=context;
+  if(level<4)return picks;
+  const gold=(i,id,label)=>{picks[i]={id,label,big:true,super:true}};
+  if(app==='floor' && (speed>1.6 || combo>=2)){
+    gold(2,'tripleBackFull','Twist triple');
+    if(level===5)gold(0,'quadBack','Quad');
+  }
+  if(app==='vault' && speed>.72)gold(0,'vaultSuperman','Superman');
+  if(app==='pommel')gold(0,'phHelicopter','Helicopter');
+  if(level===5 && app==='pbars' && quality>=.75)gold(0,'pbDoubleFull','Dbl full');
+  if(level===5 && app==='rings' && swing.E>.9)gold(0,'rgStarDoubleFull','Dbl full');
+  if(level===5 && app==='hbar' && swing.E>.95)gold(0,'hbDoubleDouble','Dbl double');
+  return picks;
 };
 
 // Rings move with the shoulders. Rotations with a twist or a second

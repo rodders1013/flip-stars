@@ -205,7 +205,13 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 #landingGuide.ready i{outline:2px solid #081a52}
 #landingGuide.miss{color:#ffd23f}
 @media(prefers-reduced-motion:reduce){#landingGuide i{display:none}#landingGuide{padding-block:8px}}
-</style><link rel="stylesheet" href="controls.css"><link rel="stylesheet" href="coach.css"><link rel="stylesheet" href="hud.css"><link rel="stylesheet" href="training.css"></head>
+</style><link rel="stylesheet" href="controls.css"><link rel="stylesheet" href="coach.css"><link rel="stylesheet" href="hud.css"><link rel="stylesheet" href="training.css"><style>
+#score .momentum{display:flex;height:18px;gap:2px;padding:3px;transform:skew(-12deg);justify-content:center}
+#score .momentum i{width:9px;border-radius:2px;background:#385080}
+#score .momentum i.lit{background:#57edce}
+#score .momentum i:nth-child(n+4).lit{background:#ffd253;box-shadow:0 0 6px #ffbb3688}
+</style>
+</head>
 <body>
 <div id="load"><div><h2>Floor</h2><p id="lmsg">Loading the physics engine (about 2 MB)…</p><div id="bar"><i></i></div></div></div>
 <div id="hud">
@@ -248,7 +254,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 <div id="sheet" class="ovl" hidden><div class="card"><div id="sheetBody"></div><div id="sheetBtns"><button id="again">Go again</button><button id="toMenu">Menu</button></div></div></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script src="gymsound.js"></script>
-<script src="venues.js"></script><script src="freestyle.js"></script><script src="perf.js"></script><script src="icons.js"></script><script src="swing-recognition.js"></script><script src="horse-motion.js"></script><script src="controls.js"></script><script src="slowmo.js"></script><script src="finish-wheel.js"></script><script src="airtime.js"></script><script src="studio-run.js"></script><script src="training.js"></script><script src="coach.js"></script><script src="signatures.js"></script><script src="play-guide.js"></script><script type="module">
+<script src="venues.js"></script><script src="freestyle.js"></script><script src="perf.js"></script><script src="icons.js"></script><script src="swing-recognition.js"></script><script src="horse-motion.js"></script><script src="controls.js"></script><script src="slowmo.js"></script><script src="finish-wheel.js"></script><script src="arcade-flow.js"></script><script src="arcade-records.js"></script><script src="arcade-rewards.js"></script><script src="arcade-show.js"></script><script src="airtime.js"></script><script src="studio-run.js"></script><script src="training.js"></script><script src="coach.js"></script><script src="signatures.js"></script><script src="play-guide.js"></script><script type="module">
 import * as GYM2 from './gymnast.js';
 import { BOARD_Z, buildHall, installHallPhysics } from './arena-hall.js';
 import { createGymnastView } from './gymnast-view.js';
@@ -1824,6 +1830,7 @@ function appMaterials(L) {
   if (look === 'comic') { set('mat', 0x3d7bff); set('matSupp', 0x5b93ff); set('pad', 0xff5d5d); set('board', 0xffc93c); set('runway', 0x2f7bff); set('metal', 0xdddddd); set('steel', 0xeeeeee); set('mark', 0xffffff); }
   else if (look === 'neon') { set('mat', 0x1b0f4a, { ei: 0.3 }); set('matSupp', 0x23125e, { ei: 0.3 }); set('pad', 0xff2bd6, { ei: 0.6 }); set('board', 0x29f3ff, { ei: 0.6 }); set('runway', 0x140b3a, { ei: 0.2 }); set('metal', 0x8a7dff, { ei: 0.4 }); set('steel', 0xd8d4ff, { ei: 0.5 }); }
   else { set('mat', 0x2a5bd7); set('matSupp', 0x3a6be0); set('pad', 0x3a3d45); set('board', 0xd8d2c4); set('runway', 0x2457c8); }
+  window.ArcadeRewards?.equipment(selection?.gear,set);
   return M;
 }
 function buildAppEnv(L, box) {
@@ -1930,6 +1937,11 @@ function physicsStep() {
   syncHall(lineYaw() + (fs < 0 ? Math.PI : 0), fs * fo, yOff);
   GY.step(); W2.step();
 }
+function arcadeLevel(){
+  if(!G || careerRun || competition || SANDBOX || modeKey==='realistic')return 0;
+  if(Training.active)return 1;
+  return G.flow?.level || 0;
+}
 function newRun2() {
   if (W2) { try { W2.free(); } catch {} }
   W2 = GYM2.createWorld(RAPIER, { floor: false });
@@ -1937,7 +1949,7 @@ function newRun2() {
   AP = null;
   if (BARS_APPS.has(APP)) apSetup();      // apparatus first, so the gymnast is never created inside it
   if (APP === 'vault') v2VaultSetup();
-  GY = GYM2.createGymnast(RAPIER, W2, { mode: modeKey, modeOverrides: selection.physics, livePlay:()=>!!G?.free && !competition && !Training.active && !TRICK, stopAtStand: stopFloorQueue, position: AP ? AP.start : [0, 0, 0], heading: 0 });
+  GY = GYM2.createGymnast(RAPIER, W2, { mode: modeKey, modeOverrides: selection.physics, arcadeLevel, livePlay:()=>!!G?.free && !competition && !Training.active && !TRICK, stopAtStand: stopFloorQueue, position: AP ? AP.start : [0, 0, 0], heading: 0 });
   if (AP && AP.use) GY[AP.use[0]](AP.use[1]);
   installApparatus(GY);
   if(APP==='pbars')installSupportMotion(GY.kit);
@@ -2117,6 +2129,7 @@ function tick2() {
   if (GZ.on) floorControls.expire();
   physicsStep();
   const c = GY.com();
+  if(G.flow?.sample(G.time,DT,GY.st,c.p[1]))paintMomentum();
   G.maxH = Math.max(G.maxH || 0, c.p[1]);
   // A pause-menu finish can interrupt a trick. Freeze the score at that instant.
   if(G.free && G.phase==='end'){GY.events.length=0;return;}
@@ -2135,6 +2148,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 // A big impact alone doesn't mean the gymnast took a step.
 const gripSound = { pommel: 'pommel.grip', pbars: 'pbars.knock', hbar: 'highbar.regrip', rings: 'rings.jingle' };
 function showContact(ev) {
+  if(arcadeLevel() && !reducedMotion.matches)arcadeShow?.contact(ev);
   const visual = view2 && !reducedMotion.matches;
   if (ev.type === 'step') return sfx('landing.step', {big: ev.big});
   if (ev.type === 'takeoff' && APP === 'floor') return sfx('floor.tumble', {speed: ev.vy});
@@ -2168,6 +2182,11 @@ function showContact(ev) {
   G.contactTime = G.time;
 }
 function onGymEvent(ev) {
+  if(G.flow && ev.type==='skillStart'){
+    G.flow.begin(REPLAY.cursor);
+    G.physical=null;
+  }
+  if(G.flow && ev.type==='result' && !ev.result?.link)G.physical=ev.result;
   showContact(ev);
   if (ev.type === 'touchdown' && !ev.bounce) startLandingWave();
   const P = G.pass2;
@@ -2677,7 +2696,7 @@ function installSupportMotion({st,queue,idles,supportTick,pb}){
     while(!queue.length){
       const P=G.pass2;
       const r=P?.free && P.live && !P.salto && P.motion;
-      const sw=supportTick(r ? r.drive : 0);
+      const sw=supportTick(r ? r.drive*(arcadeLevel()?1.1+.02*arcadeLevel():1) : 0);
       if(r){
         const move=recognise.sample(pb.th,!!r.last,GY.parts);
         if(move)awardMotion(move);
@@ -2777,7 +2796,7 @@ function apReady(choice) {
       P.circles=new CircleSeries();
       moves[0].opts.stopCircles=()=>P.finishCircles || G.time-G.horseMotion.lastHeld>G.horseMotion.buffer;
       P.changeLegs=id=>{
-        const card=pommelCards().find(f=>f.id===id);
+        const card=pommelCards().find(f=>f.id===(superBase[id]||id));
         if(!card || P.switchingLegs || GY.st.phase!=='circle')return;
         P.switchingLegs=id;
         P.choice.els={...P.choice.els,[id]:card.lib};
@@ -2853,7 +2872,7 @@ function apResult(id, r) {
   if (isDis && r.downgraded) s = disDowngraded(r, s);
   if (isDis) P.judged = true;
   // Pommel series share a judging code but count separately for season goals.
-  const name = /^ph(Flairs|Circles|Scissors)\d+$/.test(id) ? GY.SKILLS[id].name : s?.name || GY.SKILLS[id]?.name || id;
+  const name = superBase[id] || /^ph(Flairs|Circles|Scissors)\d+$/.test(id) ? GY.SKILLS[id].name : s?.name || GY.SKILLS[id]?.name || id;
   if (isDis && r.downgraded && !fell) flash('SAFER DISMOUNT', 'bad');
   const swingDrill = Training.drill===id && /Swing$/.test(id);
   let noKick=swingDrill && !(P.elKicks>0);
@@ -2939,6 +2958,7 @@ function v2VaultPlace() {
 }
 function v2VaultRoutine() { return [{ kind: 'salute2', label: 'Salute' }, { kind: 'vault2', label: 'Vault' }, { kind: 'finish2', label: 'Finish' }]; }
 function vaultRec(move) {
+  if(move==='vaultSuperman')return {...vaultRec('vaultHandspring'),name:'Superman',fig:'Superman vault',value:5};
   const d = GY.SKILLS[move];
   // other vault families from the moves library (e.g. Tsukahara, family 'tsuk'): name, FIG text and value come from MOVES, not the handspring table
   const m = MOVESMOD.MOVES.find(x => x.id === move) || (typeof YUR_BASE !== 'undefined' && YUR_BASE[move]);
@@ -2979,7 +2999,7 @@ function v2VaultReady(choice) {
       } else setPower(-1);
     };
     const playerIn = () => ({ live: true, open: !input.main, shape: input.main ? undefined : 'layout' }); /* live-play: his thumb decides the landing */
-    const vOpts = {};
+    const vOpts = {bonusTwist:()=>P.bonusTwist};
     // Round-off vaults (Tsukahara, Yurchenko): stay closed through the board/table contacts; his let-go only counts once he
     // has left the table (physics 01:12: pe moves only while tucked, let go ~0.6-0.8 s after the table lands it)
     const roVault = vaultRec(choice.move).family !== 'hs', needBlocks = /Yurchenko/i.test(choice.move) ? 2 : 1;
@@ -3131,6 +3151,8 @@ const FREE_ELS = {
 
 const vaultCards = () => [...VAULT_LIB, ...(movesExtra('vault') || [])].filter(eligible);
 const movementSkills=new Set(['hbSwing','hbGiant','rgSwing','pbSwing']);
+const superBase={hbOneArm:'hbPirouette',hbTriple:'hbKovacs',rgStar:'rgCross',
+  pbTransfer:'pbHealy',pbDoubleFull:'pbDoubleBack',rgStarDoubleFull:'rgFullIn',phHelicopter:'phFlairs5'};
 const barCards = () => [...FREE_BARS[APP], ...(movesExtra('free')[APP] || [])].filter(eligible);
 const circleCounts = () => eligible({min:'u12'})?[5,10,20]:[5,10];
 const pommelCards = () => (movesAdapt().freePommel || []).filter(f=>eligible(f) && (!careerRun || f.on===(AP.mush?'mush':'horse')));
@@ -3404,12 +3426,19 @@ const eventPad = window.eventPad = (() => {
         }
       };
     }
+    // Super moves are live wheel choices, never part of the ranked catalogue.
+    for(const [id,base] of Object.entries(superBase)){
+      if(!G.flow || !P.padCards[base] || !GY.SKILLS[id])continue;
+      const o={id,label:GY.SKILLS[id].name,d:id.endsWith('DoubleFull'),hold:id==='rgStar'};
+      P.choice.els={...P.choice.els,[id]:P.choice.els[base]};
+      Object.defineProperty(P.padCards,id,{value:{id,label:o.label,name:o.label,cls:o.d?'dis':'',go:()=>skill(o)}});
+    }
     choices(Object.values(P.padCards));
     if(wanted())prompt('','');
   }
   const swinging=()=>GY.st.phase==='liveSwing' && LB?.P===G.pass2;
   function attempt(id,s=GY.liveSwing()){
-    if(s)return swingAttempt(id,s,modeKey==='realistic'?'expert':selection.difficulty);
+    if(s)return swingAttempt(superBase[id]||id,s,modeKey==='realistic'?'expert':selection.difficulty);
   }
   function risk(i){
     if(!active() || i>2 || !barIDs[APP])return '';
@@ -3761,8 +3790,10 @@ function freePoints(rec, r, landingTxt) {
   // shorter chain, so alternating two easy tricks can never earn x5.
   const name = rec.name;
   const chain = F.chain ||= [];
-  if (!verdict.clean) chain.length = 0;
-  else {
+  const saved=G.flow && !rec.motion && verdict.success && G.physical?.grade==='Saved';
+  // A save preserves the chain without extending it.
+  if (!saved && !verdict.clean) chain.length = 0;
+  else if(!saved) {
     const last = chain.indexOf(name);
     if (last !== -1) chain.splice(0, last + 1);
     chain.push(name);
@@ -3795,9 +3826,12 @@ function freePoints(rec, r, landingTxt) {
   const stuck = verdict.clean && /^stuck!?$/i.test(r?.landing);
   const tq = qs.length ? qs.reduce((a,b)=>a+b,0)/qs.length : 1;
   const form=rec.motion ? .7+.3*rec.form : 1;
-  const pts = Math.round(base * form * (stuck ? 1.5 : 1) * (repeat ? 0.5 : 1) *
+  const physical=G.flow && !rec.motion ? G.physical : null;
+  const bonus=repeat?0:(physical?.luckySave?50:0)+(physical?.bonusTwist?100:0)+
+    (physical?.distance?Math.round(Math.max(0,Math.min(6,physical.distance)-1)*10):0);
+  const pts = bonus+Math.round(base * form * (stuck ? 1.5 : 1) * (repeat ? 0.5 : 1) *
     (verdict.clean ? 1 : 0.5) * (0.4 + 0.6 * tq) * mult);
-  const how = [r?.recovery||r?.highlight||'', repeat ? 'Repeat' : '', stuck ? 'Stuck!' : '', mult > 1 ? '×'+mult : ''].filter(Boolean).join(' ');
+  const how = [physical?.luckySave?'Lucky Save':physical?.bonusTwist?'Bonus twist':physical?.grade||r?.recovery||r?.highlight||'', repeat ? 'Repeat' : '', stuck && !physical?.grade ? 'Stuck!' : '', mult > 1 ? '×'+mult : ''].filter(Boolean).join(' ');
   F.points += pts;
   if(!rec.motion)F.motionCounts=null;
   F.log.push({name,pts,how,repeat,clean:verdict.clean});
@@ -3810,11 +3844,18 @@ function freePoints(rec, r, landingTxt) {
   updateScore();
   return {...verdict, repeat, scored:true};
 }
+function paintMomentum(){
+  const level=G.flow.level, meter=$('sb');
+  const name=ArcadeFlow.names[level];
+  meter.innerHTML='<small>'+name+'</small><span class="momentum" aria-label="Momentum '+level+' of 5">'+
+    [1,2,3,4,5].map(n=>'<i class="'+(n<=level?'lit':'')+'"></i>').join('')+'</span>';
+}
 function freeHud() {
   const F = G.fp;
   Freestyle.update(F);
   $('sa').innerHTML = `<small>Combo</small>×${Math.max(1, Math.min(5, F.combo))}`;
-  $('sb').innerHTML = `<small>Moves</small>${F.scoredMoves || 0}`;
+  if(G.flow)paintMomentum();
+  else $('sb').innerHTML = `<small>Moves</small>${F.scoredMoves || 0}`;
   $('st').innerHTML = `<small>Points</small>${StudioRun.performing?StudioRun.score():F.points}`;
   $('hype').hidden = true;
   $('rulesTag').textContent = mode.name;
@@ -3841,7 +3882,9 @@ function showFreeResults() {
   $('st').innerHTML = '<small>Final</small>'+F.points;
   $('sheetBody').innerHTML = h;
   if (!EMBED) { $('sheet').hidden = false; sfx('score.reveal'); }
-  post({ type: 'gym:result', apparatus: APP, free: true, ...(F.arcade ? {freestyle: Freestyle.result()} : {}), points: F.points, final: F.points, scoredMoves: F.scoredMoves || 0, differentMoves: F.different?.size || 0, bestCombo: Math.min(5, F.best), best: isBest, label: 'Free play', modeKey, deds: [] });
+  const bestClip=G.flow?.best;
+  const highlight=!reducedMotion.matches && bestClip && bestClip.worth>=200 && bestClip.start>=REPLAY.cursor-REPLAY.frames && bestClip.end-bestClip.start>15 ? bestClip : null;
+  post({ type: 'gym:result', apparatus: APP, free: true,highlight,stamps:G.stamps||0, ...(F.arcade ? {freestyle: Freestyle.result()} : {}), points: F.points, final: F.points, scoredMoves: F.scoredMoves || 0, differentMoves: F.different?.size || 0, bestCombo: Math.min(5, F.best), best: isBest, label: 'Free play', modeKey, deds: [] });
 }
 
 // ---------- the moves thread's library (physics/moves.js): turned into pass cards, vaults, bar cards, skills and free-play chips ----------
@@ -4549,6 +4592,7 @@ const floorControls = (() => {
     const twist = dir === 'left' || dir === 'right';
     if (active.open || (twist ? active.twisted : active.extra)) return false;
     const def = GY.SKILLS[active.id];
+    if(!twist && Math.abs(def.saltos)>=3)return false;
     let id = def.saltos ? active.id : 'backTuck';
     const opts = {};
     if (twist) {
@@ -4735,11 +4779,10 @@ function gzEvent(ev) {
       if (r.twists && !n) G.lastResId = 'jumpFullTurn';
       if (r.twists && r.saltos === -1) G.lastResId = 'backFull';
     }
-    const count = G.fp.log.length;
+    rec.floorResult=r;
     const extra = !fell && n >= 2 && n > Math.abs(d.saltos || 0) && Math.abs(r.actual?.saltos) >= n - .25;
     if(r.lost)showCall(rec,null,'Lost balance');
     else showCall(rec, { recovery:r.recovery, highlight:extra ? 'Extra rotation' : undefined, landing: cap1(r.landing === 'rebound' ? 'flowing' : r.landing || 'done'), ded: r.landing === 'rebound' ? 0 : r.ded || 0, kind: fell ? 'fall' : 'ok' });
-    if (G.fp.log.length > count) gestureBonus(rec, r);
     if (r.landing==='rebound' && GY.kit.queue[0]?.floorUntil)delete GY.kit.queue[0].floorUntil;
     if (buttons) floorControls.result(r.id, !fell && !r.lost, G.lastResId);
     if (!fell && !r.lost && r.landing !== 'rebound') sfx('crowd.applause');
@@ -5371,6 +5414,7 @@ body.replaying #rpl{display:block}
     makeUI(); playing = true; pt = from; endT = 0; slow = false; closeVid(); sndK = 0;
     const trim=selection?.gear?.landing;
     const equipped=/^#[\da-f]{6}$/i.test(trim);
+    ui.querySelector('.tag').firstChild.textContent=opts.highlight?'BEST TRICK':'REPLAY';
     ui.classList.toggle('teamReplay',equipped);
     if(equipped)ui.style.setProperty('--team',trim);
     ui.querySelector('.slow').classList.remove('on');
@@ -5777,6 +5821,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
+const arcadeShow=window.ArcadeShow?.(THREE,scene);
 const landingWave = new THREE.Group();
 landingWave.name = 'Landing wave';
 landingWave.visible = false;
@@ -5835,8 +5880,9 @@ function lookFor() { return lookPick === 'auto' ? { arcade: 'comic', realistic: 
 
 // ---------- floor / arena ----------
 function buildEnv(rules) {
-  const venue = Venues.current(readPlayer('journey'));
-  const key = [look, venue.id, APP, appLevel(), rules.floor, APP === 'pommel' ? pommelType() : ''].join('|');
+  const standard = Venues.current(readPlayer('journey'));
+  const venue = window.ArcadeRewards?.venue(selection?.gear,standard) || standard;
+  const key = [!!selection?.gear.arcadeKit,look, venue.id, APP, appLevel(), rules.floor, APP === 'pommel' ? pommelType() : ''].join('|');
   if (env && envKey === key) return;
   if (env) { scene.remove(env); FSPerf.disposeGroup(env); }
   envKey = key;
@@ -5926,10 +5972,11 @@ function dressGymnast() {
   const col = { top: KIT.top, shorts: KIT.shorts, skin: KIT.skin, hair: KIT.hair, sock: 0xf4f4f4 };
   if (look === 'neon') Object.assign(col, { top: 0xff2bd6, shorts: 0x2b1a8a, sock: 0x29f3ff });
   const mats = {};
+  if(selection?.gear.arcadeSuit)Object.assign(col,selection.gear.arcadeSuit);
   if (parts3.length) for (const k in col) mats[k] = L.mat(col[k], { r: k === 'top' ? 0.45 : 0.6, ei: look === 'neon' ? (k === 'skin' ? 0.12 : 0.6) : 0 });
   for (const p of parts3) for (const m of p.meshes) { m.mesh.material = mats[m.role]; m.outline.visible = L.outline; }
   if (view2) {
-    view2.setLook?.(look); view2.setHair?.(KIT.hs || 'short'); view2.setLegwear?.(APP === 'floor' || APP === 'vault' ? 'shorts' : 'longs'); view2.setDesign?.(KIT.design || 'classic'); /* gymnast look thread: long gym pants on pommel, rings, p-bars and high bar */
+    view2.setLook?.(look); view2.setHair?.(KIT.hs || 'short'); view2.setLegwear?.(APP === 'floor' || APP === 'vault' ? 'shorts' : 'longs'); view2.setDesign?.(selection?.gear.arcadeSuit?'lightning':KIT.design || 'classic'); /* gymnast look thread: long gym pants on pommel, rings, p-bars and high bar */
     const VM = view2.materials;
     for (const k in col) if (VM[k]) { VM[k].color.set(col[k]); if (VM[k].emissive) VM[k].emissive.set(look === 'neon' ? col[k] : 0x000000); VM[k].emissiveIntensity = look === 'neon' ? (k === 'skin' ? 0.12 : 0.6) : 0; }
   }
@@ -6151,6 +6198,7 @@ function newRun(retry=false) {
     GY.st.livePe=null;
   }else{
     selection = playerSetup(modeKey, EMBED && (runDifficulty || readPlayer('s').difficulty) === 'normal', competition, readPlayer('journey'));
+    if(freestyleEnabled && modeKey==='arcade' && window.ArcadeRewards)selection.gear=ArcadeRewards.gear(selection.gear);
     mode = selection.settings;
     rules = modeKey === 'crazy' ? RULESETS.crazy : careerRun ? RULESETS[ageId] : setRoutine ? SET_RULES : OPEN_RULES;
     look = lookFor();
@@ -6173,6 +6221,8 @@ function newRun(retry=false) {
     hype: 1, wow: 0, streak: 0, phase: '', wait: 0, seed: (Math.random() * 1e6) | 0, maxH: 0, v2: true,
     free: FREE, fp: { points: 0, combo: 0, best: 0, log: [] },
   };
+  if(FREE && !TRICK && !Training.active && !careerRun && !competition && !SANDBOX &&
+     (freestyleEnabled && modeKey==='arcade' || modeKey==='crazy'))G.flow=new ArcadeFlow();
   if(prior){
     G.landed=prior.landed;
     G.fp={...prior.fp,qi:0,extra:0,chain:[],combo:0};
@@ -6247,6 +6297,21 @@ function landedPost(rec, verdict) {
   if (!G || !rec?.name) return;
   const move = { id:rec.id || G.lastResId || '', name:rec.name, ...verdict };
   (G.landed ||= []).push(move);
+  if(G.flow && !StudioRun.performing){
+    const flow=G.flow, old=flow.level;
+    const exit=APP==='vault' || G.pass2?.salto===move.id || G.finishId===move.id;
+    const result=move.automatic?null:G.physical;
+    const stats=flow.land(move,G.time,G.fp.log.at(-1)?.pts||0,G.fp.combo,REPLAY.cursor,result,exit);
+    if(!move.automatic)G.finishId=null;
+    if(stats && modeKey==='arcade'){
+      const award=window.ArcadeRecords?.record(stats);
+      if(award?.gained)G.stamps=(G.stamps||0)+award.gained;
+    }
+    if(old!==flow.level){
+      paintMomentum();
+      if(flow.level>=4 && old<flow.level)sfx('crowd.roar');
+    }
+  }
   const linked=G.pass2?.padCards?.[move.id];
   if(move.success && linked && linked.cls!=='dis')G.pass2.lastLink=move.id;
   if(G.bigFinish?.id===move.id){
@@ -6266,9 +6331,17 @@ function showCall(rec, r, landingTxt) {
   if (/^(MISS|GOOD|PERFECT|EARLY|LATE|TOO EARLY|TOO LATE)$/.test($('flash').textContent)) {
     $('flash').className = ''; $('flash').textContent = ''; flashT = 0;
   }
-  const verdict = freePoints(rec, r, landingTxt) || moveVerdict(rec, r, landingTxt);
+  const points = freePoints(rec, r, landingTxt);
+  if(points && rec.floorResult)gestureBonus(rec,rec.floorResult);
+  const verdict = points || moveVerdict(rec, r, landingTxt);
   if(r?.recovery && verdict.success)verdict.recovery=r.recovery;
   landedPost(rec, verdict);
+  if(G.flow && r){
+    const physical=G.physical;
+    if(verdict.fall)r.landing='Crash';
+    else if(physical?.grade)r.landing=physical.luckySave?'Lucky Save':physical.grade;
+    if(verdict.success && physical?.distance)r.landing+=' · '+physical.distance.toFixed(1)+' m';
+  }
   sk.innerHTML = rec.name + (rec.letter ? ` <span class="letter">${rec.letter}</span>` : '');
   fig.textContent = rec.fig || '';
   land.hidden = false;
@@ -6501,6 +6574,8 @@ function render(dt) {
   }
   const c = G && G.v2 && GY ? place2() : placeOld();
   placeRig(c, dt);
+  arcadeShow?.update({dt,game:G,gym:GY,env,app:APP,apparatus:APPOBJ,rig,gear:selection?.gear,
+    level:G?.v2 && !reducedMotion.matches && !REPLAY.playing ? arcadeLevel() : 0,paused});
 }
 function placeOld() {
   // place meshes: local physics -> yaw/twist about the pelvis -> line frame -> world
@@ -6663,7 +6738,7 @@ function placeCam(c, wc, side, dt) {
   }
   if (!best || !Number.isFinite(best.d)) { camInit = false; return; }
   let d = camView === 'close' ? Math.max(2.2, best.d * 0.62) : Math.max(3, best.d * 1.04), fov = 42;
-  d *= 1+(G?.finishZoom||0);
+  d *= 1+(G?.finishZoom||0)+(G?.flow && !reducedMotion.matches ? .017*(G.flow.level-1) : 0);
   // the stands sit at |z| >= 10 on both sides: if the camera would have to back into them, stay in front and widen the lens instead
   const dMax = Math.min(16, Math.abs(back.z) > 0.02 ? (fence - Math.sign(back.z) * look.z) / Math.abs(back.z) : 16);
   if (d > dMax) {
@@ -7045,7 +7120,7 @@ const finale=(()=>{
   }
   function open(){
     const clock=G.finishClock ||=new FinishClock();
-    const items=finishChoices(APP,{swing:GY.liveSwing?.(),quality:APP==='pbars'?GY.kit.pbReadiness('pbDoublePike'):0,
+    const items=finishChoices(APP,{level:G.flow?.level,swing:GY.liveSwing?.(),quality:APP==='pbars'?GY.kit.pbReadiness('pbDoublePike'):0,
       speed:APP==='vault'?(G.phase==='choose'?0:G.pass2.speedK):Math.abs(GY.com().v[2]),combo:G.fp.combo,mush:AP?.mush});
     menu={items,clock,game:G,pass:G.pass2};
     clock.start();
@@ -7070,7 +7145,7 @@ const finale=(()=>{
         const q=queuedVault(p);
         if(!q)return;
         q.id=p.salto=id;
-        p.choice=vaultCards().find(c=>c.move===id);
+        p.choice=id==='vaultSuperman'?{move:id,label:'Superman'}:vaultCards().find(c=>c.move===id);
         p.layoutVault=GY.SKILLS[id].shape==='layout';
         flash(p.choice.label);
       }
@@ -7079,20 +7154,32 @@ const finale=(()=>{
       p.finishInput=()=>({shape:p.airShape,open:p.airOpen,live:manual});
       p.padCards[id].go();
     }
+    G.finishId=id;
     G.bigFinish=big?{id,until:G.time+6}:null;
     if(big)sfx('crowd.gasp');
   }
   function flying(){return G?.pass2?.finishInput && G.pass2.live && !G.pass2.judged && !GY.st.ragdoll}
   // Only the right slot recommends a follow-up. Keep Up and Left familiar.
   function link(){
+    const level=G.flow?.level||0;
+    if(level>=4){
+      const id=APP==='hbar'?(level===5?'hbTriple':'hbOneArm'):APP==='rings'?'rgStar':'pbTransfer';
+      if(G.pass2.padCards[id])return id;
+    }
     const last=G.pass2.lastLink;
     return APP==='hbar'?({hbKipCast:'hbKip',hbKip:'hbStalder',hbStalder:'hbEndo',hbTkatchev:'hbGienger',hbGienger:'hbKovacs'}[last]||'hbKip'):
       APP==='rings'?(last==='rgCross'?'rgFrontLever':'rgCross'):(last==='pbHealy'?'pbDiamidov':'pbHealy');
+  }
+  function canTwist(){
+    const p=G?.pass2;
+    return APP==='vault' && G.flow && p?.tookOff && p.layoutVault && !GY.SKILLS[p.salto].twists &&
+      !p.roVault && !p.bonusTwist && GY.st.phase==='air' && GY.com().v[1]>.35;
   }
   function labels(d){
     if(choosing())return menu.items.map(o=>o.label);
     if(flying())return ['Tuck','Pike','Layout','Open'];
     const names=playPad.labels(d).slice();
+    if(canTwist())names[0]='Twist';
     if(available())names[3]='Finish';
     // The buffered right slot must never turn into an exit during a catch.
     if(connecting() && names[2]){
@@ -7104,6 +7191,7 @@ const finale=(()=>{
   function action(i,d,down){
     if(!down && floorKey===i){floorKey=null;return floorPad.action(2,'',false)}
     if(down){
+      if(i===0 && canTwist()){G.pass2.bonusTwist=true;return}
       if(menu)return choosing()?commit(i):cancel();
       if(flying()){
         if(i===3)G.pass2.airOpen=true;
@@ -7125,8 +7213,8 @@ const finale=(()=>{
     if(APP==='floor')return id==='doubleBack' && Math.abs(GY.com().v[2])<1.6?'amber':'green';
     if(APP==='vault' && G.phase==='choose')return '';
     const level=modeKey==='realistic'?'expert':selection.difficulty;
-    const q=APP==='vault'?G.pass2.speedK:APP==='pbars'?GY.kit.pbReadiness(id):
-      finishReadiness(id,GY.liveSwing(),level);
+    const q=APP==='vault'?G.pass2.speedK:APP==='pbars'?GY.kit.pbReadiness(superBase[id]||id):
+      finishReadiness(superBase[id]||id,GY.liveSwing(),level);
     return q<.25?'red':q<.62?'amber':'green';
   }
   function pace(dt,base){
@@ -7148,11 +7236,18 @@ const finale=(()=>{
     return boost?Math.min(base,rate):Math.min(rate,slowMo.advance(dt,base));
   }
   return {pace,labels,action,risk,cancel,finishing:choosing,
-    linked:()=>bars() && !menu && available() && !!G.pass2.lastLink,
+    linked:()=>bars() && !menu && available() && (!!G.pass2.lastLink || G.flow?.level>=4),
+    special:i=>menu?!!menu.items[i].super:i===2 && bars() && connecting() && !!superBase[link()],
     remaining:()=>menu?.clock.remaining||0,
     slow:()=>G?.finishClock?.remaining>0 || playPad.slow(),
     hint(){
-      if(menu)return 'Pick a finish · Centre cancels';
+      if(menu)return menu.items.some(o=>o.super)?'Gold trick ready · Centre cancels':'Pick a finish · Centre cancels';
+      if(G.flow?.level===2 && available() && G.flow.decay-G.time>10 && !Signatures.hint(APP))return 'Link different tricks for more power';
+      if(G.flow?.level>=4 && available()){
+        if(APP==='vault')return G.phase==='run' && G.pass2?.speedK>.72?'Finish · Superman':'Sprint for Superman';
+        if(APP==='floor' && G.fp.combo<2 && Math.abs(GY.com().v[2])<1.6)return 'Run for a gold finish';
+        if(!bars())return 'Tap Finish for a gold trick';
+      }
       if(flying())return G.pass2.airOpen?'Landing':G.pass2.finishInput().live?'Tap Open to land':'Shape in air · Auto landing';
       return playPad.hint();
     },

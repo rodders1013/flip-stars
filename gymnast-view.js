@@ -337,6 +337,7 @@ void main() {`)
   const chGeo = new THREE.BufferGeometry(); chGeo.setAttribute('position', new THREE.BufferAttribute(chPos, 3));
   const chalk = new THREE.Points(chGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.035, transparent: true, opacity: 0.8, depthWrite: false }));
   chalk.frustumCulled = false; chalk.visible = false; group.add(chalk);
+  let chalkColor = opts.gear?.arcadeChalk || 0xffffff;
   let chT = 0, chLast = 0;
   const hand = (sd, out) => { const b = P['farm' + sd].body, t = b.translation(), q = b.rotation(); out.set(0, -0.19, 0).applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w)); out.x += t.x; out.y += t.y; out.z += t.z; return out; };
   function puff(spot = 'hands', amount = 1) {
@@ -350,7 +351,7 @@ void main() {`)
       chPos[i * 3] = h.x + r() * 0.06; chPos[i * 3 + 1] = h.y + r() * 0.06; chPos[i * 3 + 2] = h.z + r() * 0.06;
       chVel[i * 3] = r() * spread; chVel[i * 3 + 1] = 0.15 + Math.random() * (feet ? 0.2 : 0.5); chVel[i * 3 + 2] = r() * spread; chAge[i] = 0;
     }
-    chalk.visible = true; chT = 0; chLast = performance.now(); chalk.material.color.set(0xffffff);
+    chalk.visible = true; chT = 0; chLast = performance.now(); chalk.material.color.set(chalkColor);
   }
   function chalkStep() {
     if (!chalk.visible) return;
@@ -648,6 +649,7 @@ void main() {`)
     for (const k of ['skin', 'top', 'shorts', 'sock', 'hair', 'trim']) if (M[k]) { if (M[k].color !== C[k]) M[k].color.copy(C[k]); if (look === 'neon') M[k].emissive.copy(C[k]); }
   }
   function setGear(data) {
+    chalkColor = data?.arcadeChalk || 0xffffff;
     const next = gearColors(data);
     if (opts.style === 'blocks' || JSON.stringify(next) === JSON.stringify(gear)) return;
     const old = gear;

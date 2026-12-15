@@ -183,6 +183,67 @@ export const LIB_EXTRA = {
 // ---------- brand-new motions, built on gym.kit (physics 0.19+) ----------
 // Each MAKERS entry: (K) => generator(def, o, ctx), K = gym.kit. They return the exit state like built-in runners.
 export const MAKERS = {
+  oneArm: K => function* oneArm(def,o) {
+    const {st,dt,hangBar:bar,hangAssist,face,math:{TAU},barState,swingTick,
+      giantE,release,grab,finish,cmd,handPos,toLane}=K;
+    const a=o.attempt, sg=face()*(a?.dir??1);
+    hangAssist(); st.phase='giant';
+    if(!a || a.q<.32 || a.energy<.8){
+      finish(def,{landing:'short pull',lost:true,held:0,ded:.3});
+      return 'hang';
+    }
+    const start=barState(bar).psi;
+    release('R');
+    for(let t=0;t<3.2;t+=dt){
+      const b=swingTick(bar,sg,giantE(barState(bar))*1.06,1.15);
+      const arc=(b.psi-start)*sg;
+      const spread=Math.sin(Math.PI*Math.max(0,Math.min(1,arc/TAU)))**2;
+      cmd.pose.abR+=spread*1.1;
+      cmd.pose.shR+=spread*1.4;
+      if(arc>=TAU){
+        const h=toLane(handPos('R').map((v,i)=>v-bar.p[i]));
+        if(Math.hypot(h[1],h[2])<.29){
+          grab('R',bar); K.emit('catch',{});
+          finish(def,K.quality({shape:'one arm',turns:1},0));
+          return 'hang';
+        }
+      }
+      yield;
+    }
+    K.releaseAll();
+    return 'fall';
+  },
+  transfer: K => function* transfer(def,o) {
+    const {st,dt,supportShape,handPos,releaseAll,grab,finish,pb,as,face,math:{smooth}}=K;
+    if(!(yield* K.pbPress(def,o)))return 'support';
+    const B=st.pbars;
+    for(let t=0;t<.35;t+=dt){supportShape(Math.PI);yield;}
+    // Launch in handstand, straddle, then catch farther along both rails.
+    releaseAll(); st.phase='air'; K.emit('takeoff',{from:'pbars',release:true});
+    const T=.68, vz=.9*face();
+    K.nudge({vy:K.G*T/2,vz,w:0},1);
+    for(let t=0;t<T+.25;t+=dt){
+      supportShape(Math.PI);
+      as.hold=null; as.lift=0;
+      const spread=.92*Math.sin(Math.PI*Math.min(1,t/T))**2;
+      K.cmd.pose.habL=K.cmd.pose.habR=spread;
+      if(t>.5){
+        const close=side=>{
+          const p=handPos(side), rail=B[side], r=K.toLane(p.map((v,i)=>v-rail.p[i]));
+          return Math.hypot(r[0],r[1])<.24 && Math.abs(r[2])<rail.half;
+        };
+        if(close('L') && close('R')){
+          grab('L',B.L); grab('R',B.R); K.emit('catch',{}); st.phase='support';
+          for(let u=0;u<.55;u+=dt){supportShape(Math.PI-.98*smooth(u/.55));yield;}
+          pb.A=Math.PI-.98;pb.phi=Math.PI/2;
+          finish(def,K.quality({shape:'transfer',release:true},0));
+          return 'support';
+        }
+      }
+      yield;
+    }
+    return 'fall';
+  },
   // Opposite windings around two fixed grips. Drive the fold from the
   // measured orbit so the entry, pace and opening follow the moving body.
   barCircle: K => function* barCircle(def, o) {
@@ -311,10 +372,13 @@ export const MAKERS = {
     const P = { hang: { sh: -3.05, el: -0.03, hip: 0, an: 1.2, up: null }, pull: { sh: -0.35, el: -2.3, hip: -0.45, kn: 0.15, spine: 0.15, neck: 0.1, an: 1.2, up: 0.12 },
       support: { sh: 0.08, el: -0.03, ab: 0.06, hip: 0, an: 1.2, up: 0.56 }, lsit: { sh: 0.12, el: -0.03, ab: 0.06, hip: -1.62, kn: 0, an: 1.2, spine: 0.1, up: 0.56 },
       cross: { sh: 0, ab: 1.5, el: -0.03, hip: 0, an: 1.2, up: 0.03 } };
+    const level = K.opts.arcadeLevel?.() || 0;
+    if(def.id==='rgStar')Object.assign(P.cross,{hab:1.08,hip:-.25,neck:.22});
+    else if(level)P.cross.neck=.14;
     let cur = { ...P.hang }, hy0 = null;
     const apply = (a, b, k, w = 0) => {
       ringBarUpdate(bar); const m = bar.p; cur = {};
-      for (const key of ['sh', 'el', 'ab', 'hip', 'kn', 'an', 'spine', 'neck']) cur[key] = (a[key] ?? 0) + ((b[key] ?? 0) - (a[key] ?? 0)) * k;
+      for (const key of ['sh', 'el', 'ab', 'hip', 'hab', 'kn', 'an', 'spine', 'neck']) cur[key] = (a[key] ?? 0) + ((b[key] ?? 0) - (a[key] ?? 0)) * k;
       as.att = 'full'; as.strength = 2.8; as.com = 0; as.lean = 0; as.lift = 0; as.steer = null; as.thetaRef = th0 + d * 0.06 * w;
       const ua = a.up ?? hy0, ub = b.up ?? hy0, up = ua + (ub - ua) * k;
       as.hold = { p: [m[0], m[1] + up, m[2]], k: 1.2, ff: 0.9 };
@@ -322,7 +386,10 @@ export const MAKERS = {
       for (const J of joints) J.boostTo = ARMS[J.name.replace(/[LR]$/, '')] ?? 1;
     };
     ringBarUpdate(bar); hy0 = sh0()[1] - bar.p[1];
-    const go = function* (a, b, T) { for (let t = 0; t < T; t += dt) { apply(a, b, smooth(t / (T * 0.9))); yield; } };
+    const go = function* (a, b, T) {
+      if(level)T *= .89-.026*level;
+      for (let t = 0; t < T; t += dt) { apply(a, b, smooth(t / (T * 0.9))); yield; }
+    };
     st.phase = 'pull'; yield* go(P.hang, P.pull, 0.9);
     st.phase = 'press'; yield* go(P.pull, P.support, 0.7);
     if (sup !== 'support') { st.phase = 'set'; yield* go(P.support, P[sup], sup === 'cross' ? 1.4 : 0.6); }
@@ -339,7 +406,8 @@ export const MAKERS = {
     const { as, st, cmd, joints, ARMS, expandPose, swingTick, giantE, barState, kickCue, hangAssist, grab, releaseAll, emit, finish, quality, face, handPos, com, spin, nudge, toLane, math: { smooth, TAU } } = K, dt = K.dt, G = K.G;
     const live=o.attempt;
     const bar = K.hangBar, sg = face()*(live?.dir??1); hangAssist(); st.phase = 'giant';
-    const relAt = def.relAt ?? 2.05, Tf = (def.tf ?? 0.62)*(live ? .84+.16*live.energy : 1), Rc = def.rc ?? 0.86, psiC = Math.PI + (def.catchAt ?? 0.8);
+    const level = K.opts.arcadeLevel?.() || 0;
+    const relAt = def.relAt ?? 2.05, Tf = (def.tf ?? 0.62)*(level ? 1.08+.015*level : 1)*(live ? .84+.16*live.energy : 1), Rc = def.rc ?? 0.86, psiC = Math.PI + (def.catchAt ?? 0.8);
     let t = 0, tops = 0, lastX = 0, prevTh = st.theta, b;
     while (!live && t < 16) { // at least one full giant, then let go at relAt on the way up in front
       b = swingTick(bar, sg, giantE(barState(bar)) * 1.02, K.mode.assist / 1.8); kickCue(b, sg);
@@ -358,7 +426,7 @@ export const MAKERS = {
     const Pc = [P0[0], -Rc * Math.cos(psiC), Rc * Math.sin(psiC) * sg]; // lane offsets from the bar
     const vAt = (P, tl) => [(Pc[1] - P[1]) / tl + 0.5 * G * tl, (Pc[2] - P[2]) / tl];
     // The body turns one extra revolution relative to its orbit around the bar.
-    const thC = salto ? -sg * psiC + TAU * (Math.round((th0 - dPsi + sg * psiC) / TAU) - sg) : th0 - dPsi;
+    const thC = salto ? -sg * psiC + TAU * (Math.round((th0 - dPsi + sg * psiC) / TAU) - sg*(def.id==='hbTriple'?2:1)) : th0 - dPsi;
     releaseAll(); emit('takeoff', { from: 'bar', release: true }); st.phase = 'air'; st.allowBody = true;
     const ph = (u) => { // straddle / pike with the arms reaching for the bar
       if (salto) {
@@ -383,7 +451,7 @@ export const MAKERS = {
     const reach=live ? .18+.06*live.ease : .2;
     { const v = vAt(P0, Tf); nudge({ vx: 0, vy: v[0], vz: v[1], w: kw * (thC - th0) / Tf }, push); }
     const near = sd => { const h = handPos(sd), r = toLane([h[0] - bar.p[0], h[1] - bar.p[1], h[2] - bar.p[2]]); return Math.hypot(r[1], r[2]); };
-    let got = false, cleared = !live; t = 0;
+    let got = false, saved = false, cleared = !live; t = 0;
     for (; t < Tf + 0.35; t += dt) {
       ph(t / Tf);
       const c = com(), P = toLane([c.p[0] - bar.p[0], c.p[1] - bar.p[1], c.p[2] - bar.p[2]]), tl = Tf - t;
@@ -391,7 +459,23 @@ export const MAKERS = {
       // A close brush with the underside of the bar isn't a release trick.
       if(P[1]>.22 && (def.twists ? P[2]*sg>0 : P[2]*sg<0))cleared=true;
       const rotated = !salto || (Math.abs(thC-st.theta)<.8 && Math.abs(st.phi-as.phiRef)<.4);
-      if (cleared && rotated && t > Tf * (salto ? .8 : .6) && near('L') < reach && near('R') < reach) { got = true; break; }
+      if (cleared && rotated && t > Tf * (salto ? .8 : .6)) {
+        const l = near('L'), r = near('R');
+        if(Math.max(l,r)<reach){got=true;break;}
+        // A grazed catch can load the nearest hand and swing the other back
+        // to the bar. The second grip still has to close before the drop.
+        if(level && live && live.q>=.36 && Math.min(l,r)<reach && Math.max(l,r)<.38){
+          const hand = l<r?'L':'R', other = l<r?'R':'L';
+          grab(hand,bar); hangAssist(); st.phase='regrip';
+          for(let a=0;a<.32;a+=dt){
+            swingTick(bar,sg,barState(bar).E,.65,false);
+            yield;
+            if(a>.065 && near(other)<reach){saved=got=true;break;}
+          }
+          if(!got)releaseAll();
+          break;
+        }
+      }
       yield;
     }
     if (!live && !salto && !got && near('L') < 0.45 && near('R') < 0.45) got = true; // the grip closes softly over a small gap
@@ -399,7 +483,8 @@ export const MAKERS = {
     grab('L', bar); grab('R', bar); emit('catch', {}); st.allowBody = false;
     hangAssist(); st.phase = 'giant'; barState(bar);
     const res = quality({ shape: def.shape || 'straddle', release: true }, Math.max(near('L'), near('R')) * 0.5);
-    if(live && live.q<.62){res.recovery='Wild catch';res.ded=Math.max(.1,res.ded);}
+    if(saved){res.grade='Saved';res.recovery='One-hand save';res.ded=Math.max(.1,res.ded);}
+    else if(live && live.q<.62){res.recovery='Wild catch';res.ded=Math.max(.1,res.ded);}
     for (t = 0; t < (live?0:1.0); t += dt) { const bb = swingTick(bar, sg, giantE(barState(bar)), K.mode.assist / 1.8); kickCue(bb, sg); yield; }
     finish(def, res);
     return 'hang';
@@ -592,7 +677,8 @@ export const MAKERS = {
     if (q < .25) { yield; return 'fall'; }
     if (Number.isFinite(o.liveSupport)) yield* K.pbPush(def, q);
     releaseAll();
-    const vy = Math.min(1, .65 + .5*q) * (def.vy ?? 4.6) * Math.min(Math.max(K.mode.power, 1), 1.15), T = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(0.05, com().p[1] - K.groundY - K.LAND_H))) / G;
+    const level = K.opts.arcadeLevel?.() || 0;
+    const vy = (level ? 1.05+.018*level : 1) * Math.min(1, .65 + .5*q) * (def.vy ?? 4.6) * Math.min(Math.max(K.mode.power, 1), 1.15), T = (vy + Math.sqrt(vy * vy + 2 * G * Math.max(0.05, com().p[1] - K.groundY - K.LAND_H))) / G;
     const need = pb.th0 - d * (TAU * n + 0.2 + (def.more ?? 0)) - st.theta;
     yield* launch({ vy, vx: (def.vx ?? 0.95) * side, vz: 0.5 * d, L: planSpin({ need, T, shape, I0: poseInertia('layout') }) }, 0.08);
     const res = yield* flight({ saltos: -d * n, twists: def.twists || 0, shape, aim: (def.aim ?? -0.2) * d, input: o.input, from: pb.th0 });
@@ -731,6 +817,19 @@ export function installMoves(gym, POSES, { wip = false } = {}) {
     if (m.make) { if (!gym.kit || !MAKERS[m.make]) continue; def.run = MAKERS[m.make](gym.kit); }
     for (const k of COPY) if (m[k] !== undefined) def[k] = m[k];
     gym.SKILLS[m.id] = def; added.push(m.id);
+  }
+  // Free Play variants reuse the apparatus contacts and remain outside the
+  // ranked move list, routine generator and Career medal catalogue.
+  for(const [id,base,name,extra] of [
+    ['hbOneArm','hbPirouette','One-arm giant',{run:MAKERS.oneArm(gym.kit)}],
+    ['hbTriple','hbKovacs','Triple catch',{tf:1.16}],
+    ['phHelicopter','phFlairs5','Helicopter',{}],
+    ['rgStar','rgCross','Star cross',{}],
+    ['rgStarDoubleFull','rgFullIn','Double full',{twists:2,shape:'layout'}],
+    ['pbTransfer','pbHealy','Air transfer',{run:MAKERS.transfer(gym.kit)}],
+    ['pbDoubleFull','pbDoubleBack','Double full',{twists:2,vy:5.3,more:0}]
+  ]){
+    if(gym.SKILLS[base] && !gym.SKILLS[id])gym.SKILLS[id]={...gym.SKILLS[base],id,name,fig:name,...extra};
   }
   return added;
 }

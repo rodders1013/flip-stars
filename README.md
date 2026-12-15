@@ -47,7 +47,17 @@ Use Slow to practise at half speed and Retry to reset a lesson. Training counts 
 
 After setting a Free Play best, tap **Race my best** to see your recorded gymnast alongside you. Your first input starts the race. The ghost is local to the apparatus and matching play settings. Reduced motion hides it.
 
-Free Play starts with Normal physics. Switch on **Realistic Free Play** in Options for Expert physics. The Career and routines difficulty setting is separate.
+### Arcade momentum
+
+Land different moves to fill the five bars beside your combo. Ready, Flow, Flying, Superstar and Unstoppable give you progressively more power. Repeat moves give diminishing points. Alternating the same two tricks stops building momentum. After 14 seconds without a fresh skill you start losing power, and a crash empties the meter.
+
+At Superstar, look for gold on the wheel. On Floor, build speed or a combo and tap **Finish**. On Vault, sprint and choose **Finish** before the hurdle. With enough height on a straight flight, tap **Twist**. Keep circling on Pommel to try a Helicopter. On the bars and rings watch the right sector for special moves. Green timing still matters.
+
+Perfect and Stuck landings build your combo. A Save protects it. A Rollout keeps part of the score and costs momentum. A Crash ends the chain. End a strong run to watch the best trick again. Reduced motion skips the automatic replay.
+
+Open **Records** on the Arcade page. Seven records have three medals each. Earn Comet chalk at 1 medal, Nova burst at 7, the Solar suit at 11, Tidal equipment at 15 and Eclipse Arena at 18. Tap any earned reward in Records to switch it on or off. These records live on this device.
+
+Switch on **Realistic Free Play** in Options for Expert physics. Training uses the starting Arcade assistance without the momentum rewards. Career and routines keep their own difficulty settings.
 
 Earn coins and XP, choose gear from bags and upgrade your gym through level 50. Earn a training bag every three scored routines. Challenges rotate on your local calendar. Weekly cups use the three best attempts and the attendance bonus needs any three days in the week. Progress lives in browser storage on each device and site. Clearing site data clears the save.
 

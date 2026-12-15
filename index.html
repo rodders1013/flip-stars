@@ -271,6 +271,52 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
  #pause .btn{min-height:44px}
  #pause .go{height:52px;min-height:52px;font-size:26px}
 }
+/* Arcade record book */
+#arcade [data-go="arcade-records"]{background:#ffdb61;color:#102459}
+#arcade .top h2{min-width:0}
+#arcade-records .top,#arcade-records .body{width:min(100%,990px);margin-inline:auto}
+#arcade-records .top b{color:#ffe268}
+#arcade-records .body{display:grid;grid-template-columns:2fr 3fr;align-content:safe center;align-items:start;gap:20px}
+#recordPrizes{padding:16px;border-radius:24px;background:linear-gradient(145deg,#153f9d,#081a55);box-shadow:0 5px 0 #081441;border:2px solid #7cc8ff}
+.arHeading,.arDetail,.arPath,.arRow,.arMarks,.arHeading b,.arPath span{display:flex;align-items:center}
+.arHeading,.arDetail,.arPath{justify-content:space-between;gap:6px}
+.arHeading b{color:#ffdf61;gap:5px}
+.arPath{margin:15px 0}
+.arPath button{display:grid;justify-items:center;gap:4px;flex:1;background:#476bc1;border-radius:16px;padding:8px 0 5px;color:#fff;font-weight:600;font-size:14px}
+.arPath button.won{background:#56efce;color:var(--ink)}
+.arPath button[aria-pressed=true]{background:#ffd65c;color:var(--ink);box-shadow:0 0 0 3px #fff}
+.arDetail{min-height:68px;padding:10px 12px;background:#07194a;border-radius:16px}
+.arDetail b{color:#ffdf61}
+.arDetail small,.arRow small{display:block;font-size:14px;font-weight:500}
+.arDetail strong,#arToggle{flex:none;font-size:15px}
+#arToggle{border-radius:24px;min-height:44px;padding:0 15px;background:#4868b0;font-weight:700}
+#arToggle[aria-pressed=true]{background:#69f4ce;color:#0b2552}
+#recordStats{border-radius:22px;overflow:hidden;box-shadow:0 5px 0 #9eb9ec}
+.arRow{background:white;color:#142b5e;padding:12px 14px;gap:10px;font-weight:600;line-height:1.18}
+.arRow:nth-child(even){background:#eaf2ff}
+.arRow small{color:#3a5595}
+.arRow strong{margin-left:auto;color:#123dba;font-size:19px}
+.arMarks span:not(.earned){filter:grayscale(1);opacity:.25}
+@media(max-width:840px){
+ #arcade-records .body{grid-template-columns:1fr;gap:13px;max-width:550px}
+ #recordPrizes{padding:11px}
+ .arPath{margin:10px 0;gap:8px}
+ .arPath button{padding:4px 0;gap:0}
+ .arDetail{min-height:55px;padding:6px 10px}
+ .arRow{padding:9px;gap:6px;font-size:16px}
+ .arRow strong{font-size:17px}
+}
+@media(max-width:460px){
+ #arcade .top{gap:6px}
+ #arcade .top .chip{padding:0 9px;gap:3px;font-size:15px}
+ #arcade .top h2{font-size:22px}
+ #arcade-records .top h2{font-size:24px}
+ #arcade-records .top b{font-size:14px}
+}
+@media(max-width:365px){
+ #arcade .top .chip svg,.arRow>svg{display:none}
+ #arcade-records .top b{display:none}
+}
 </style>
 <script src="icons.js"></script>
 <link rel="stylesheet" href="path.css">
@@ -318,8 +364,15 @@ body:has(#results.on) .toast{top:max(12px,env(safe-area-inset-top));bottom:auto}
     <button data-hub="trophies" data-icon="trophy">Trophies</button>
   </nav>
 </section>
+<section class="scr" id="arcade-records" aria-label="Arcade records">
+  <div class="top"><button class="back" aria-label="Back"></button><h2>Record Book</h2><b>Free Play</b></div>
+  <div class="body">
+    <div id="recordPrizes"></div>
+    <div id="recordStats"></div>
+  </div>
+</section>
 <section class="scr" id="arcade" aria-label="Arcade">
-  <div class="top"><button class="back" aria-label="Back"></button><h2>Arcade</h2><button class="chip" data-hub="lab" data-icon="lab">Lab</button></div>
+  <div class="top"><button class="back" aria-label="Back"></button><h2>Arcade</h2><button class="chip" data-go="arcade-records" data-icon="medal">Records</button><button class="chip" data-hub="lab" data-icon="lab">Lab</button></div>
   <div class="body arcadeGrid" id="games"></div>
 </section>
 <section class="scr" id="school" aria-label="Training">
@@ -781,7 +834,9 @@ addEventListener('message',ev=>{
     }else if(m.training?.complete && m.training.advance){
       School.advance();
     }else{
-      lastRes=m;show('results',false);
+      lastRes=m;
+      const clip=m.freestyle && route==='free' && m.highlight;
+      if(!clip || !E()?.replay({...clip,highlight:true}))show('results',false);
     }
     document.dispatchEvent(new CustomEvent('journey-result',{detail:m}));
   }
@@ -967,7 +1022,7 @@ function drawRes0(){
   $('#results').classList.toggle('freeRecords',!!r.freestyle && !r.training);
   $('#results').classList.toggle('lessonResult',!!r.training);
   if(r.training)return Records.lesson(r);
-  if(r.free && r.freestyle)return Records.result(r);
+  if(r.free && r.freestyle){ Records.result(r); ArcadeRecords.awards(r); return; }
   if(r.free){const pts=Math.round(+r.points||+r.final||0),c=+r.bestCombo||1;
     $('#resStars').innerHTML=[1,2,3].map(i=>star(i<=(c>=4?3:c>=2?2:1))).join('');
     $('#resTot').textContent=pts;$('#resNew').style.display=(r.best||r.mine)?'inline-block':'none';
@@ -1108,10 +1163,10 @@ Object.assign(window.__shell,{E,
 });
 Object.assign(window.__shell,{resStarsN,isLab:()=>labRun});
 /* boot */
-const valid=['home','arcade','school','events','pick','my-gymnast','skills','trophies','career','options'];
+const valid=['home','arcade','arcade-records','school','events','pick','my-gymnast','skills','trophies','career','options'];
 const start=valid.includes(location.hash.slice(1))?location.hash.slice(1):'home';
 show(start,false);
-if(start!=='home')hist=['home'];
+if(start!=='home')hist=start==='arcade-records'?['home','arcade']:['home'];
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if($('#play.on')||window.__party?.on()){
     history.replaceState(null,'','#'+$('.scr.on').id);
     return;
@@ -1168,6 +1223,7 @@ try {
 <script src="rush-tour.js"></script>
 <script src="hub.js"></script>
 <link rel="stylesheet" href="studio.css"><script src="studio.js"></script>
+<script src="arcade-records.js"></script><script src="arcade-rewards.js"></script>
 <script src="updates.js"></script>
 </body>
 </html>
