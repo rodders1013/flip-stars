@@ -339,7 +339,9 @@ export const MAKERS = {
     const pull=yield* K.gripPull(def,o);
     if(pull!==true)return pull;
     while (!o.attempt && t < 5) { const b = swingTick(bar, sg, 0, 0.8, false); t += dt; if (Math.abs(b.w) < 0.35 && Math.abs(Math.sin(b.psi)) < 0.12 && t > 0.2) break; yield; }
-    const th0 = upright(st.theta), d = face(), U = def.u, PI = Math.PI;
+    const U = def.u, PI = Math.PI, d = face(), from = o.fromHold;
+    const start = from==='rgFrontLever' ? .5:from==='rgRearLever'?1.5:['rgInverted','rgPikeInverted'].includes(from)?1:0;
+    const th0 = upright(st.theta + d*PI*start);
     const shape = (u, fold, w = 0) => {
       as.att = 'full'; as.strength = 2.8; as.com = 0; as.lean = 0; as.lift = 0; as.steer = null;
       as.thetaRef = th0 - d * (PI * u + 0.12 * w);
@@ -350,13 +352,25 @@ export const MAKERS = {
     const fold1 = u => U > 1 ? Math.sin(PI * Math.min(1, u * 0.5)) * (u < 1 ? 1 : Math.max(0, 1 - (u - 1) * 4)) : 0; // pike on the way up to inverted only
     const path = U > 1 ? [[0, 1, 1.4], [1, U, 1.1]] : [[0, U, 1.3]];
     st.phase = 'lift';
-    for (const [a, b, T] of path) for (t = 0; t < T; t += dt) { const u = a + (b - a) * smooth(t / (T * 0.92)); shape(u, fold1(u)); yield; }
+    if(start){
+      const T=.52+Math.abs(U-start);
+      for(t=0;t<T;t+=dt){
+        const k=smooth(t/(T*.95));
+        shape(start+(U-start)*k,from==='rgPikeInverted'?1-k:0);
+        yield;
+      }
+    }else for (const [a, b, T] of path) for (t = 0; t < T; t += dt) { const u = a + (b - a) * smooth(t / (T * 0.92)); shape(u, fold1(u)); yield; }
     st.phase = 'hold'; let dev = 0;
     const bal = yield* balanceHold(o.hold ?? def.hold ?? 2, o, w => { shape(U, 0, w); dev = Math.max(dev, Math.abs(st.tilt)); });
+    const result=holdResult({ shape: def.holdName || 'lever', hold: o.hold ?? def.hold ?? 2 }, bal, dev);
+    if(o.connection){
+      const next=yield* K.postHold(def,o,def.id,result,()=>shape(U,0));
+      if(['rgInverted','rgPikeInverted','rgFrontLever','rgRearLever'].includes(next))return 'hang';
+    }
     st.phase = 'lower';
     for (const [b, a, T] of [...path].reverse()) for (t = 0; t < T; t += dt) { const u = a + (b - a) * smooth(t / (T * 0.92)); shape(u, fold1(u)); yield; }
     setPose('hang', { gain: 1.5, blend: 0.2 }); hangAssist(); st.psi = 0; K.psiRaw = 0; barState(bar);
-    finish(def, holdResult({ shape: def.holdName || 'lever', hold: o.hold ?? def.hold ?? 2 }, bal, dev));
+    if (!o.connection) finish(def,result);
     return 'hang';
   },
   // Rings support elements from a still hang: pull up through bent arms to support (a muscle-up style kip), then def.sup = 'support' | 'lsit' | 'cross',
@@ -390,15 +404,26 @@ export const MAKERS = {
       if(level)T *= .89-.026*level;
       for (let t = 0; t < T; t += dt) { apply(a, b, smooth(t / (T * 0.9))); yield; }
     };
-    st.phase = 'pull'; yield* go(P.hang, P.pull, 0.9);
-    st.phase = 'press'; yield* go(P.pull, P.support, 0.7);
+    const supports=['rgSupport','rgCross','rgLsit','rgStar'];
+    if(supports.includes(o.fromHold)){
+      // The run began below the rings. Reusing that height keeps the
+      // eventual descent going all the way to hang after several holds.
+      hy0=o.connection.hangOffset;
+    } else {
+      if(o.connection)o.connection.hangOffset=hy0;
+      st.phase = 'pull'; yield* go(P.hang, P.pull, 0.9);
+      st.phase = 'press'; yield* go(P.pull, P.support, 0.7);
+    }
     if (sup !== 'support') { st.phase = 'set'; yield* go(P.support, P[sup], sup === 'cross' ? 1.4 : 0.6); }
     st.phase = 'hold'; let dev = 0;
     const bal = yield* balanceHold(o.hold ?? def.hold ?? 2, o, w => { apply(P[sup], P[sup], 1, w); dev = Math.max(dev, Math.abs(st.tilt)); });
+    const result=holdResult({ shape: def.holdName || sup, hold: o.hold ?? def.hold ?? 2 }, bal, dev);
+    const next=o.connection && (yield* K.postHold(def,o,def.id,result,()=>apply(P[sup],P[sup],1)));
     if (sup !== 'support') { st.phase = 'back'; yield* go(P[sup], P.support, sup === 'cross' ? 1.2 : 0.5); }
+    if(supports.includes(next))return 'hang';
     st.phase = 'lower'; yield* go(P.support, P.pull, 0.8); yield* go(P.pull, P.hang, 0.8);
     as.hold = null; setPose('hang', { gain: 1.5, blend: 0.2 }); hangAssist(); st.psi = 0; K.psiRaw = 0; barState(bar);
-    finish(def, holdResult({ shape: def.holdName || sup, hold: o.hold ?? def.hold ?? 2 }, bal, dev));
+    if (!o.connection) finish(def,result);
     return 'hang';
   },
   // A Tkatchev and Kovacs cross the bar. The Gienger turns back to catch on the takeoff side.
@@ -586,7 +611,7 @@ export const MAKERS = {
     const pull=yield* K.gripPull(def,o);
     if(pull!==true)return pull;
     while (!o.attempt && t < 5) { const b = swingTick(bar, sg, 0, 0.8, false); t += dt; if (Math.abs(b.w) < 0.4 && Math.abs(Math.sin(b.psi)) < 0.15 && t > 0.2) break; yield; }
-    const th0 = upright(st.theta), d = face(), PI = Math.PI, B = bar.p;
+    let th0 = upright(st.theta); const d = face(), PI = Math.PI, B = bar.p;
     const fz = z => { const v = K.fromLane([0, 0, z * d]); return v; };
     let A = { th: 0, sh: -3.05, hip: 0, kn: 0, up: null, fwd: 0, spine: 0 }, hy0 = null;
     const sh0 = () => { const a = K.parts.slL.body.translation(), b = K.parts.slR.body.translation(); return [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2]; };
@@ -607,33 +632,144 @@ export const MAKERS = {
       hy0=-.58; // lower back to arm length even from a high entry
     }
     const tempo=live ? 1.25-.25*live.lift-.29*live.cast : 1;
-    st.phase = 'pike'; yield* go({ th: -0.55, sh: -2.7, hip: -2.5, kn: 0, spine: 0.2, up: null, fwd: 0 }, 0.8*tempo); // ankles to the bar
-    legsCollide(false);
-    st.phase = 'kip'; yield* go({ th: 0.15, sh: 0.25, hip: -0.35, kn: 0, spine: 0.05, up: 0.48, fwd: 0.08 }, 0.75*tempo); // pull the bar up the legs into front support
-    st.phase = 'support'; yield* go({ th: 0.2, sh: 0.3, hip: -0.15, up: 0.5, fwd: 0.1 }, 0.4);
+    // Connected Free Play keeps both grips and the current shoulder target.
+    // A completed element is credited once, irrespective of how long we wait.
+    const connection=o.connection;
+    const support={th:.2,sh:.3,hip:-.15,kn:0,spine:.05,up:.5,fwd:.1};
+    const atTop={th:PI,sh:-3.05,hip:0,kn:0,spine:0,up:.62,fwd:0};
+    function* castUp(){
+      st.phase='cast';
+      yield* go({th:1.2,sh:-.9,hip:-.2,spine:0,up:.5,fwd:.12},.5);
+      yield* go({...atTop,sh:-3,up:.6},.8);
+      st.phase='handstand';
+      yield* go(atTop,.35);
+    }
+    function* hipCircle(sign,pullover=false){
+      st.phase=pullover?'pullover':'hipCircle';
+      // Rotate the shoulder target and body together around the fixed bar.
+      // Leave the hip folded on the downswing and extend through support.
+      const T=pullover?1.45:1.32;
+      const from=pullover?-PI:0;
+      for(let u=0;u<1;u+=dt/T){
+        const angle=from+(sign*TAU-from)*smooth(u);
+        const fold=Math.sin(u*PI)**2;
+        const pose={...support,th:.2+angle,up:.5*Math.cos(angle)-.1*Math.sin(angle),
+          fwd:.1*Math.cos(angle)+.5*Math.sin(angle),hip:-.15-(pullover ? .65*(1-smooth(u)):.68*fold),kn:-.04*fold};
+        apply(pose,pose,1);
+        yield;
+      }
+      th0+=sign*TAU*d;
+      A=support;
+      yield* go(support,.23);
+    }
+    if(def.id==='hbPullover'){
+      legsCollide(false);
+      st.phase='pull';
+      yield* go({th:-1.35,sh:-1.35,hip:-2.1,kn:0,spine:.15,up:-.35,fwd:-.32},.55);
+      yield* go({...support,th:-PI+.2,up:-.5,fwd:-.1,hip:-.8},.55);
+      yield* hipCircle(-1,true);
+    }else{
+      st.phase='pike';
+      yield* go({th:-.55,sh:-2.7,hip:-2.5,kn:0,spine:.2,up:null,fwd:0},.8*tempo);
+      legsCollide(false);
+      st.phase='kip';
+      yield* go({th:.15,sh:.25,hip:-.35,kn:0,spine:.05,up:.48,fwd:.08},.75*tempo);
+      st.phase='support';
+      yield* go(support,.4);
+    }
     legsCollide(true);
-    const res = quality({ shape: 'kip' }, Math.abs(st.tilt) * 0.5);
-    const full=def.cast==='hs' && (!live || live.cast>=.65);
+    const res=quality({shape:def.id==='hbPullover'?'pullover':'kip'},Math.abs(st.tilt)*.5);
+    let full=def.cast==='hs' && (!live || live.cast>=.65);
     if(live && !full && def.cast==='hs')res.shortCast=true;
-    if (full) {
-      st.phase = 'cast'; yield* go({ th: 1.2, sh: -0.9, hip: -0.2, spine: 0, up: 0.5, fwd: 0.12 }, 0.5);
-      yield* go({ th: PI, sh: -3.0, hip: 0, up: 0.6, fwd: 0 }, 0.8);
-      st.phase = 'handstand'; yield* go({ th: PI, sh: -3.05, hip: 0, up: 0.62, fwd: 0 }, 0.35);
+    if(full)yield* castUp();
+    if(connection){
+      finish(def,res);
+      try {
+        while(true){
+          st.phase=connection.state=full?'handstand':'support';
+          // Don't turn a held pump into an immediate overbalance. A short
+          // family selection is safe. Release to centre, or countersteer.
+          let armed=false;
+          connection.lean=0;
+          while(!connection.pick){
+            if(!K.grips.L || !K.grips.R || Math.abs(st.tilt)>.7)return 'fall';
+            if(full){
+              const x=connection.axis?.x || 0;
+              if(Math.abs(x)<.25)armed=true;
+              if(armed){
+                const force=Math.abs(x)>.35 ? x*.54 : -connection.lean*2.8;
+                connection.lean+=force*dt;
+                as.thetaRef=th0+d*(PI-connection.lean*.61);
+                if(Math.abs(st.theta-th0-d*PI)>.59){
+                  connection.pick='hbGiantExit';
+                  break;
+                }
+              }
+            }
+            barState(bar);
+            yield;
+          }
+          const id=connection.pick;
+          connection.pick=connection.state=null;
+          if(full){
+            if(['hbPirouette','hbStalder','hbEndo'].includes(id)){
+              // The next physics runner takes over at the actual top angle.
+              as.hold=null;
+              st.allowBody=false;
+              hangAssist();
+              K.queue.unshift({id,opts:{attempt:{q:1,dir:1}}});
+              return 'hang';
+            }
+            break;
+          }
+          if(!['hbCast','hbCastHS','hbBackHip','hbFrontHip'].includes(id))break;
+          const next=K.SKILLS[id];
+          st.skill=id;
+          K.emit('skillStart',{id,name:next.name,entry:'support'});
+          if(id==='hbCastHS'){
+            yield* castUp();
+            full=true;
+          }else if(id==='hbCast'){
+            st.phase='cast';
+            yield* go({th:1.42,sh:-1.1,hip:0,spine:0,up:.55,fwd:.14},.55);
+            yield* go(support,.55);
+          }else{
+            yield* hipCircle(id==='hbBackHip'?-1:1);
+          }
+          const miss=Math.abs(st.theta-(th0+(full?PI:.2)*d));
+          if(miss>.75 || Math.abs(st.tilt)>.65){
+            finish(next,{landing:'fall',ded:1});
+            return 'fall';
+          }
+          finish(next,quality({shape:next.name},miss*.5+Math.abs(st.tilt)*.5));
+        }
+      }finally{
+        connection.pick=connection.state=null;
+        connection.lean=0;
+      }
+    }
+    if(full){
       as.hold = null; hangAssist(); st.allowBody = false;
       const c = com(), rl = toLane([c.p[0] - B[0], c.p[1] - B[1], c.p[2] - B[2]]); K.psiRaw = Math.atan2(rl[2], -rl[1]); st.psi = K.psiRaw + TAU * Math.round((PI * sg - K.psiRaw) / TAU);
       nudge({ vx: 0, vy: 0, vz: -0.5 * sg, w: 0 }, 0.3);
       st.phase = 'giant'; for (t = 0; t < (live ? .35 : 1.6); t += dt) { swingTick(bar, sg, giantE(barState(bar)), K.mode.assist / 1.8); yield; }
     } else {
-      const height=!live ? .75 : .52+live.cast*(res.shortCast?2.45:.63);
-      st.phase = 'cast'; yield* go({ th: height, sh: -.45-(height-.75)*.86, hip: 0, spine: 0, up: 0.5, fwd: 0.12 }, 0.5); // a small cast, back to the bar
-      yield* go({ th: 0.2, sh: 0.3, hip: -0.15, up: 0.5, fwd: 0.1 }, 0.5);
+      if(!connection){
+        const height=!live ? .75 : .52+live.cast*(res.shortCast?2.45:.63);
+        st.phase = 'cast'; yield* go({ th: height, sh: -.45-(height-.75)*.86, hip: 0, spine: 0, up: 0.5, fwd: 0.12 }, 0.5); // a small cast, back to the bar
+        yield* go({ th: 0.2, sh: 0.3, hip: -0.15, up: 0.5, fwd: 0.1 }, 0.5);
+      }
       st.phase = 'lower'; legsCollide(false);
       yield* go({ th: -0.5, sh: -2.6, hip: -2.3, kn: 0, spine: 0.2, up: hy0 + 0.25, fwd: 0 }, live ? .62 : .9);
-      legsCollide(true); yield* go({ th: 0, sh: -3.05, hip: 0, kn: 0, spine: 0, up: hy0, fwd: 0 }, live ? .42 : .7);
+      legsCollide(true);
+      // Open forward into the arc. The held hips and shoulders supply the
+      // initial height, so the incoming swing runner can use the real energy.
+      const angle=connection ? .55 : 0;
+      yield* go({th:-angle,sh:-3.05,hip:0,kn:0,spine:0,up:hy0*Math.cos(angle),fwd:-hy0*Math.sin(angle)}, live ? .42 : .7);
       as.hold = null; hangAssist(); st.allowBody = false; K.psiRaw = 0; st.psi = 0; barState(bar);
       for (t = 0; !live && t < 0.6; t += dt) { swingTick(bar, sg, 0, 0.8, false); yield; }
     }
-    finish(def, res);
+    if(!connection)finish(def,res);
     return 'hang';
   },
   // Parallel bars pirouette in handstand (Diamidov = def.turn 1, full turn): swing up to handstand, let go with one hand, turn round the
@@ -664,7 +800,7 @@ export const MAKERS = {
     st.phase = 'hold';
     const bal = yield* balanceHold(o.hold ?? def.hold ?? 1, o, w => { supportShape(PI + 0.2 * w); dev = Math.max(dev, Math.abs(st.tilt)); });
     pb.A = PI; pb.phi = PI / 2;
-    finish(def, holdResult({ shape: 'pirouette', turns: def.turn ?? 1, hold: o.hold ?? def.hold ?? 1 }, bal, dev));
+    yield* K.postHold(def,o,'pbHandstand',holdResult({ shape: 'pirouette', turns: def.turn ?? 1, hold: o.hold ?? def.hold ?? 1 }, bal, dev),()=>supportShape(PI));
     return 'support';
   },
   // Parallel bars salto dismount off the front swing to the side, any number of saltos (built-in pbDismount does one).
@@ -821,6 +957,11 @@ export function installMoves(gym, POSES, { wip = false } = {}) {
   // Free Play variants reuse the apparatus contacts and remain outside the
   // ranked move list, routine generator and Career medal catalogue.
   for(const [id,base,name,extra] of [
+    ['hbPullover','hbKipCast','Pullover',{}],
+    ['hbCastHS','hbKipCast','Cast to handstand',{}],
+    ['hbBackHip','hbKipCast','Back hip circle',{}],
+    ['hbFrontHip','hbKipCast','Front hip circle',{}],
+    ['hbCast','hbKipCast','Cast',{}],
     ['hbOneArm','hbPirouette','One-arm giant',{run:MAKERS.oneArm(gym.kit)}],
     ['hbTriple','hbKovacs','Triple catch',{tf:1.16}],
     ['phHelicopter','phFlairs5','Helicopter',{}],

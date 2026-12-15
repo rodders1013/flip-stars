@@ -1153,7 +1153,10 @@ export function createGymnast(R, world, opts = {}) {
     st.phase = 'hold';
     const bal = yield* balanceHold(hold, o, w => { as.thetaRef = th0 + d * (Math.PI + 0.22 * w); dev = Math.max(dev, Math.abs(st.theta - as.thetaRef) + Math.abs(st.tilt)); });
     as.thetaRef = th0 + d * Math.PI;
-    if (def.rollOut) { // tuck the head and roll forward out of the handstand
+    const exit=o.floorBridge?.exit;
+    const holdData={shape:'handstand',hold};
+    if(o.floorBridge && bal.held<hold)holdData.shortHold=true;
+    if (def.rollOut || exit==='roll') { // tuck the head and roll forward out of the handstand
       st.phase = 'roll'; st.allowBody = true; as.com = 0; as.lean = 0; as.strength = 2.3; as.lift = 0.5; as.liftY = 0.6;
       setPose('ball', { gain: 1.4, blend: 0.42 }); as.drive = { vz: 1.7 * d, max: 500 };
       const T = 0.75;
@@ -1163,18 +1166,18 @@ export function createGymnast(R, world, opts = {}) {
       for (t = 0; t < 0.6 && !(touch.feet && !touch.body && t > 0.12); t += dt) yield;
       as.drive = null; st.allowBody = false; as.lean = null;
       ground(2.0); as.lift = 0.6; as.liftY = 0.55; yield* wait(0.15);
-      if (queue.length) { finish(def, holdResult({ shape: 'handstand', hold }, bal, dev)); return yield* rollExit(1); }
+      if (queue.length) { finish(def, holdResult(holdData, bal, dev)); return yield* rollExit(1); }
       setPose('stick', { blend: 0.32 }); as.liftY = 0.9; yield* wait(0.34); as.lift = 0;
-      finish(def, holdResult({ shape: 'handstand', hold }, bal, dev));
+      finish(def, holdResult(holdData, bal, dev));
       yield* recover('stand', 0.35);
       return 'stand';
     }
-    if ((cut || back || (def.backRoll && queue.length)) && !bal.lost) { // a new move was asked for: snap down off the hands onto both feet and bounce straight into it
+    if ((cut || exit==='snap' || (back && !exit) || (def.backRoll && queue.length)) && !bal.lost) { // a new move was asked for: snap down off the hands onto both feet and bounce straight into it
       st.phase = 'block'; as.lift = 0; setPose('snap', { gain: 2.2, blend: 0.16, stiff: ARMS });
       yield* launch({ vy: SNAP.vy, vz: -SNAP.vz * d, w: -SNAP.w * d }, 0.08);
       st.phase = 'air'; as.att = 'air'; as.strength = 1; as.steer = { target: th0 + d * 0.2, h: groundY + 0.82, k: Math.max(0.6, mode.air) };
       for (t = 0; !(touch.feet && t > 0.05) && t < 0.7; t += dt) yield;
-      const res = holdResult({ shape: 'handstand', hold, snapDown: true }, bal, dev);
+      const res = holdResult({ ...holdData, snapDown: true }, bal, dev);
       if (reboundNext()) { finish(def, { ...res, landing: 'rebound', ded: res.recovery ? res.ded : 0 }); return 'rebound'; }
       const q0 = { landing: res.landing, ded: res.ded };
       yield* land(res, { lean: SNAP.lean });
@@ -1192,7 +1195,7 @@ export function createGymnast(R, world, opts = {}) {
     setPose(def.backRoll ? 'stick' : 'lunge', { gain: 1.2, blend: 0.5 });
     for (t = 0; t < 0.6; t += dt * (cut ? 1.6 : 1)) { as.thetaRef = a1 + (th0 - a1) * smooth(t / 0.48); as.lift = 0.9 * (1 - smooth((t - 0.35) / 0.25)); yield; }
     as.lift = 0;
-    const res = holdResult({ shape: 'handstand', hold }, bal, dev);
+    const res = holdResult(holdData, bal, dev);
     finish(def, res);
     yield* recover(queue.length ? 'stand' : 'salute', queue.length ? 0.35 : 0.6);
     return 'stand';
@@ -1204,7 +1207,7 @@ export function createGymnast(R, world, opts = {}) {
     const live = opts.livePlay?.();
     let corrected = false;
     emit('cue', { what: 'hold', in: 0, hold });
-    for (; t < hold; t += dt) {
+    for (; o.floorBridge ? !o.floorBridge.exit : t < hold; t += dt) {
       const { balance: u0, steady = 0 } = o.input?.() ?? {}, player = u0 !== undefined;
       const hard = (o.wobble ?? (player ? 1 : 0.45)) * (mode.balanceLoad ?? 1) / mode.tol;
       const n = 0.6 * Math.sin(3.1 * t + ph) + 0.4 * Math.sin(7.3 * t + 2.3 * ph);
@@ -1681,28 +1684,72 @@ export function createGymnast(R, world, opts = {}) {
     finish(def,{landing:'short pull',lost:true,held:0,ded:.3});
     return 'hang';
   }
+  // Score a balance exactly once, then keep its loaded grips until the player
+  // exits. Feed the next pose into the normal runner so it gets its own
+  // skillStart/result, fall handling and balance clock. No recursive generators.
+  const ringTargets = new Set(['rgSupport','rgLsit','rgStar','rgCross','rgInverted','rgPikeInverted','rgFrontLever','rgRearLever']);
+  const railTargets = new Set(['pbLsit','pbHandstand','pbHealy','pbDiamidov','pbTransfer']);
+  const upperTargets = new Set(['pbFrontUprise1','pbBackUprise1','pbLsit']);
+  function* postHold(def, o, state, result, sustain) {
+    const link = o.connection;
+    finish(def,result);
+    if (!link || link.disabled || result.lost || cut) return;
+    const rail = state.startsWith('pb');
+    link.state = state;
+    link.pick = '';
+    try {
+      while (!link.disabled && !link.pick && !cut && !queue.length) {
+        sustain();
+        yield;
+      }
+      const id = link.pick;
+      const targets = state==='pbUpper' ? upperTargets : rail ? railTargets : ringTargets;
+      if (link.disabled || queue.length || cut || id === state || !targets.has(id) || !SKILLS[id]) return;
+      if ((id === 'pbTransfer' || id === 'rgStar') && !(opts.arcadeLevel?.() >= 4)) return;
+      const next = {connection:link, fromHold:state, input:link.input || o.input, wobble:o.wobble};
+      if (rail) next.liveSupport = 1;
+      else next.attempt = {q:1}; // Releasing from a stable grip needs no pump.
+      queue.push({id,opts:next});
+      return id;
+    } finally {
+      link.state = link.pick = '';
+    }
+  }
   function* ringInverted(def, o) {
     const bar = hangBar, sg = face(); let t = 0; st.phase = 'settle'; hangAssist();
     const pull=yield* gripPull(def,o);
     if(pull!==true)return pull;
     while (!o.attempt && t < 5) { const b = swingTick(bar, sg, 0, 0.8, false); t += dt; if (Math.abs(b.w) < 0.35 && Math.abs(Math.sin(b.psi)) < 0.12 && t > 0.2) break; yield; }
-    const th0 = upright(st.theta), d = face(), straight = def.straight;
-    const shape = (u, w = 0) => {
+    const from = o.fromHold;
+    const start = from === 'rgFrontLever' ? .5 : from === 'rgRearLever' ? 1.5 : ['rgInverted','rgPikeInverted'].includes(from) ? 1 : 0;
+    const d = face(), straight = def.straight, th0 = upright(st.theta + d*Math.PI*start);
+    const shape = (u, w = 0, blend) => {
       as.att = 'full'; as.strength = 2.6; as.com = 0; as.lean = 0; as.lift = 0; as.steer = null;
       as.thetaRef = th0 - d * (Math.PI * u + 0.15 * w);
-      const fold = Math.sin(Math.PI * Math.min(1, u * (straight ? 1 : 0.5)));
+      const fold = blend ?? Math.sin(Math.PI * Math.min(1, u * (straight ? 1 : 0.5)));
       cmd.pose = expandPose({ sh: -3.05 * (1 - u), ab: 0.03, el: -0.03, spine: 0.25 * fold, neck: 0.1 * fold, hip: -(straight ? 1.9 : 1.75) * fold, kn: straight ? 0 : 0.1 * fold, an: 1.2 });
       cmd.gain = 1.7; cmd.w = 6 / 0.09; st.pose = 'inverted';
       for (const J of joints) J.boostTo = ARMS[J.name.replace(/[LR]$/, '')] ?? 1;
     };
     st.phase = 'lift';
-    for (t = 0; t < 1.5; t += dt) { shape(smooth(t / 1.4)); yield; }
+    if (start) {
+      for (t = 0; t < .86; t += dt) {
+        const k=smooth(t/.8);
+        shape(start+(1-start)*k,0,(from==='rgPikeInverted'?1-k:0)+(straight?0:k));
+        yield;
+      }
+    } else for (t = 0; t < 1.5; t += dt) { shape(smooth(t / 1.4)); yield; }
     st.phase = 'hold'; let dev = 0;
     const bal = yield* balanceHold(o.hold ?? def.hold ?? 2, o, w => { shape(1, w); dev = Math.max(dev, Math.abs(st.tilt)); });
+    const result=holdResult({ shape: straight ? 'inverted' : 'piked inverted', hold: o.hold ?? def.hold ?? 2 }, bal, dev);
+    if (o.connection) {
+      const next = yield* postHold(def,o,def.id,result,()=>shape(1));
+      if (['rgInverted','rgPikeInverted','rgFrontLever','rgRearLever'].includes(next))return 'hang';
+    }
     st.phase = 'lower';
     for (t = 0; t < 1.4; t += dt) { shape(1 - smooth(t / 1.3)); yield; }
     setPose('hang', { gain: 1.5, blend: 0.2 }); hangAssist(); st.psi = 0; psiRaw = 0; barState(bar);
-    finish(def, holdResult({ shape: straight ? 'inverted' : 'piked inverted', hold: o.hold ?? def.hold ?? 2 }, bal, dev));
+    if (!o.connection) finish(def,result);
     return 'hang';
   }
   function* barMount(def, o) {
@@ -1877,6 +1924,16 @@ export function createGymnast(R, world, opts = {}) {
     }
   }
   function* pbPress(def, o) {
+    if (o.fromHold==='pbHandstand')return true;
+    if (o.fromHold==='pbLsit') {
+      st.phase='press';
+      for(let t=0;t<1.35;t+=dt) {
+        const k=smooth(t/1.3);
+        supportShape(-.1+(Math.PI+.1)*k,-1.6*(1-k));
+        yield;
+      }
+      return true;
+    }
     const q = Number.isFinite(o.liveSupport) ? pbReadiness(def.id) : 1;
     st.phase = 'press';
     const a0 = pb.th, missed = q < .25;
@@ -1902,13 +1959,13 @@ export function createGymnast(R, world, opts = {}) {
     st.phase = 'hold'; let dev = 0;
     const bal = yield* balanceHold(o.hold ?? def.hold ?? 2, o, w => { supportShape(Math.PI + 0.2 * w); dev = Math.max(dev, Math.abs(st.theta - as.thetaRef) + Math.abs(st.tilt)); });
     pb.A = Math.PI; pb.phi = Math.PI / 2;
-    finish(def, holdResult({ shape: 'handstand', hold: o.hold ?? def.hold ?? 2 }, bal, dev));
+    yield* postHold(def,o,'pbHandstand',holdResult({ shape: 'handstand', hold: o.hold ?? def.hold ?? 2 }, bal, dev),()=>supportShape(Math.PI));
     return 'support';
   }
   function* pbLsit(def, o) {
     st.phase = 'swing'; let t = 0;
     while (!Number.isFinite(o.liveSupport) && pb.A > 0.12 && t < 6) { supportTick(0); t += dt; yield; }
-    if (Number.isFinite(o.liveSupport)) {
+    if (!o.fromHold && Number.isFinite(o.liveSupport)) {
       const q = pbReadiness(def.id);
       o = { ...o, wobble:(o.wobble ?? 1) * (2 - q) };
       if (q < .25) {
@@ -1925,12 +1982,15 @@ export function createGymnast(R, world, opts = {}) {
       }
     }
     st.phase = 'hold'; const a0 = pb.th;
-    for (t = 0; t < 0.7; t += dt) { const k = smooth(t / 0.6); supportShape(a0 + (-0.1 - a0) * k, -1.6 * k); yield; }
+    const T=o.fromHold ? 1.3 : .6;
+    for (t = 0; t < T+.1; t += dt) { const k = smooth(t / T); supportShape(a0 + (-0.1 - a0) * k, -1.6 * k); yield; }
     let dev = 0;
     const bal = yield* balanceHold(o.hold ?? def.hold ?? 2, o, w => { supportShape(-0.1 + 0.1 * w, -1.6 + 0.35 * Math.abs(w)); dev = Math.max(dev, Math.abs(st.tilt)); });
+    const result=holdResult({ shape: 'lsit', hold: o.hold ?? def.hold ?? 2 }, bal, dev);
+    if (o.connection && (yield* postHold(def,o,def.id,result,()=>supportShape(-.1,-1.6))))return 'support';
     for (t = 0; t < 0.6; t += dt) { const k = 1 - smooth(t / 0.5); supportShape(-0.1 * k, -1.6 * k); yield; }
     pb.A = 0; pb.phi = 0;
-    finish(def, holdResult({ shape: 'lsit', hold: o.hold ?? def.hold ?? 2 }, bal, dev));
+    if (!o.connection) finish(def,result);
     return 'support';
   }
   // dismounts: off the back swing with a push to the side, or a back salto off the front swing. opts.side: +1 / -1
@@ -2277,7 +2337,7 @@ export function createGymnast(R, world, opts = {}) {
     GROUP_REACH, R, world, dt, opts, mode, sb, parts, list, joints, st, cmd, as, touch, grips, sliding, queue, events, SKILLS, POSES, MASS, ARMS, pb, eX, laneQ,
     math: { TAU, clamp, smooth, qmul, qconj, qaxis, qrot, rotvec, dot, cross },
     expandPose, poseInertia, toLane, fromLane, emit, setPose, setPoseOnce, com, spin, timeTo, torqueBoth, nudge, wait, launch, ground, flight, land, recover, finish, quality,
-    face, upright, handPos, grab, release, releaseAll, barState, swingTick, kickOf, kickCue, giantE, hangAssist, ringBarUpdate, supportShape, supportTick, armAim, armsCollide, legsCollide, slideGrips, balanceHold, holdResult, planSpin, pbCue, pbReadiness, pbPress, pbPush, gripPull, LAND_H, I_PREP,
+    face, upright, handPos, grab, release, releaseAll, barState, swingTick, kickOf, kickCue, giantE, hangAssist, ringBarUpdate, supportShape, supportTick, armAim, armsCollide, legsCollide, slideGrips, balanceHold, holdResult, postHold, planSpin, pbCue, pbReadiness, pbPress, pbPush, gripPull, LAND_H, I_PREP,
     idles: {}, // idles.hang / idles.support: generator functions that replace the built-in waiting on the bar / in support
     over: {},  // over.supportShape / over.supportTick / over.swingTick: replace those built-in helpers (same arguments), so the built-in runners use them too
     hooks: {}, // hooks.step(): called every tick after the joints and assists, for extra forces

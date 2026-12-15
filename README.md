@@ -76,15 +76,24 @@ Try First flip in Training to learn on the mat. Slide out from the centre of the
 | Pommel Horse | Trace circles in either direction | Flairs or scissors |
 | Vault | Push right to accelerate after choosing a vault | Tap Board, hold Table and release to land |
 
-In Free Play, the game recognises your swings on High Bar, Rings and Parallel Bars, and counts circles on Pommel Horse. Keep going around High Bar to link giants. To reverse, hold down on the movement stick briefly, then build your swing in the other direction. For a release and catch, slide up to **Tkatchev** as you rise above the bar. Your gymnast lets go as you press. To dismount, tap **Finish**, then pick your release on green.
+In Free Play, hold the left stick in a direction for about a third of a second to see related tricks. Centre it for a second to get suggestions for your current position. Use the right wheel to pick a move. A change of direction won’t swap your bar tricks while your right thumb is aiming.
 
-On High Bar, tap **Kip** as you swing through the bottom and start to rise. For a handstand, build speed, choose **Kip cast** on green. A lower cast still counts as a kip. If the lift stalls, keep swinging and try again.
+| Apparatus | Up | Down | Left | Right |
+| --- | --- | --- | --- | --- |
+| Floor | Aerials | Strength | Backwards | Forwards |
+| High Bar | Releases | Circles | Technique | Power |
+| Rings | Strength | Holds | Levers | Power |
+| Parallel Bars | Turns | Holds | Technique | Power |
+| Pommel Horse | Flairs | Scissors | Transitions | Power |
+| Vault entry | Height | Technique | Tsukahara | Yurchenko |
 
-Tap **More** on High Bar to see all nine connected tricks. Green marks a good time to tap. Choose **Dismounts** when you’re ready to fly off.
+Your position comes first. On High Bar, swing through the bottom and choose **Kip** as you rise. Stay in front support as long as you like. Choose **Back hip**, then **Handstand** and **Pirouette**. To try a front hip circle, hold left in support. To return to a swing, centre the stick and pull down. From a swing, hold down briefly to reverse, then build speed the other way. A full turn counts as a giant.
 
-In Free Play, tap **Finish** at the bottom of the wheel. The game slows for up to two seconds. Tap the centre to cancel or slide to a finish. The ring shows how much time is left. You can reopen the wheel immediately, and the slowdown recharges in six seconds. It leaves your Slow-mo meter alone.
+On Rings and Parallel Bars, steady the hold and pick your next skill or pull down to swing again. On Pommel, keep circling as you change leg positions. On Floor, try **Roundoff → Back spring → Back tuck**. On Vault, choose your entry before you run. The wheel follows you from board to table to flight.
 
-The top choice depends on your approach. Build speed on Floor, run hard before the Vault hurdle, or swing high for a full-in. On Pommel, keep circling through the last move or choose **Step off**. On bars and rings, watch the timing colours as you swing. After a catch, look right for a follow-up.
+A clean connection adds **100 points**, or **200** for harder links. Each ordered pair pays once per run. Floor needs a continuous rebound. Vault rewards a fast approach with good board and table timing, once per qualifying vault skill.
+
+Tap **Finish** at the bottom of the wheel to see dismounts. From a supported hold on bars or rings, your gymnast returns to swing first. Hold a new direction after opening Finish for other options. Tap the centre to cancel or slide to a finish. Gold choices depend on momentum and approach. The game slows for up to two seconds. You can reopen the wheel immediately, and the slowdown recharges in six seconds. It leaves your Slow-mo meter alone.
 
 **Slow-mo** gives you three seconds at one-third speed in Free Play and Flip Rush. Tap it again to save the rest, or press **Q** on a keyboard. It starts full. While off, it recharges in 24 seconds of play. A fresh scored landing adds 10%, or 20% if clean. Once the bar reaches 20% you can use it again. Pausing stops the effect. Training, timed races and judged competitions keep their own timing.
 

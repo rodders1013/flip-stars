@@ -55,7 +55,7 @@
       function refresh(){
         for(const el of f.querySelectorAll('input[type=range]'))el.nextElementSibling.value=el.value+'%';
         dialog.querySelector('p').textContent=({
-          buttons:'Use the stick to move. Slide or tap the wheel for tricks. Down opens Finish. Tap the centre to cancel. More lists every trick. In Free Play, watch the rim. Solid green is good, amber dashes are risky and red dots mean a long shot.',
+          buttons:'Move with the left stick. Hold a direction in Free Play for more tricks. Tap or slide on the right wheel. Down opens Finish. Tap the centre to cancel. More lists every trick. In Free Play, watch the rim. Solid green is good, amber dashes are risky and red dots mean a long shot.',
           gestures:'Swipe up to jump. Draw a circle to flip.',
           balloons:'Tap a balloon to perform its move.'
         })[f.elements.mode.value] + ' Tap Slow-mo to buy time. Tap again to stop. Tricks refill it.';
@@ -246,7 +246,7 @@
         const icon=label==='Finish'?window.icon('finish',26):/hold|grip|balance|tap|start|salute|kick|board|table|sprint/i.test(label) ? window.icon('tap',26) : poseSVG(poses[art(label)]);
         btn.querySelector(':scope > svg').outerHTML=icon;
       }
-      const disabled=!label || (!!locked && i!==3);
+      const disabled=!label || locked==='all' || (!!locked && i!==3);
       if(btn.disabled!==disabled)btn.disabled=disabled;
       // A hint only. Even a very risky attempt stays playable.
       const risk=!disabled && !balancing && prefs.hints && api.risk?.(i,label) || '';
@@ -261,6 +261,8 @@
       const on=b.dataset.dir===(motion().value??dir);
       if(b.classList.contains('picked')!==on){b.classList.toggle('picked',on);b.setAttribute('aria-pressed',on);}
     }
+    const family=api.family?.()||'';
+    if(tip.dataset.family!==family)tip.dataset.family=family;
     const text=prefs.hints?api.hint?.()||'':'';
     if(text!==tip.textContent)tip.textContent=text;
   }
@@ -374,5 +376,5 @@
     }
     apply(prefs);padFrame();
   }
-  window.GamePadUI={mount,motion,balance:()=>balance,direction:()=>dir,prefs:()=>prefs,open,isOpen,set,reset};
+  window.GamePadUI={mount,motion,aiming:()=>strokes.size>0 || held.size>0,balance:()=>balance,direction:()=>dir,prefs:()=>prefs,open,isOpen,set,reset};
 })();

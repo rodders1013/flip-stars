@@ -93,15 +93,18 @@ with game_url() as url, sync_playwright() as pw:
         moving = step(110 if app == 'vault' else 180 if app == 'floor' else 400)
         assert moving['axis'] > .5 and 'Kick' not in moving['labels'], (app, moving)
         if app == 'floor':
-            assert moving['pose'] == 'jog' and moving['labels'] == initial['labels'], moving
+            assert moving['pose'] == 'jog' and moving['labels'] == ['Jump','Front spring','Front tuck','Finish'], moving
         elif app == 'vault':
             assert moving['speed'] > .8 and moving['labels'][0] == 'Board', moving
         elif app in ('hbar', 'rings'):
             # A held direction should build a big swing within ten seconds
-            # without shuffling the action wheel or paying unlimited points.
+            # without paying unlimited points or shuffling on each turn.
             assert moving['pose'] == 'liveSwing' and moving['live'] > .2, moving
             high = step(800)
-            assert high['live'] > .8 and high['labels'] == moving['labels'], high
+            assert high['live'] > .8 and high['labels'][3]=='Finish', high
+            if app=='hbar':
+                assert high['labels']==['Tkatchev','Kip','Kovacs','Finish'],high
+            moving=high
             assert high['points'] > 0, high
             assert step(800)['points'] == step(500)['points']
         elif app == 'pbars':
@@ -156,6 +159,13 @@ with game_url() as url, sync_playwright() as pw:
             touch(stick)
             forward=step(1500)
             assert forward['paid']==['hbSwing','hbGiant','hbGiant'], forward
+            # A change on the stick must not replace a target under the other thumb.
+            centre=target('.padPuck',2)
+            touch(stick,centre)
+            session.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[target('[data-dir=up]',1),centre]})
+            assert step(60)['labels']==forward['labels']
+            session.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[centre]})
+            assert step(3)['labels']==['Kovacs','Gienger','Tkatchev','Finish']
             def slide(point):
                 session.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[point]})
             slide(target('[data-dir=down]',1))

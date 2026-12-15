@@ -18,7 +18,7 @@ export function installApparatus(gym, cfg = {}) {
   const norm = v => { const n = Math.hypot(...v) || 1; return v.map(c => c / n); };
 
   let carry = null; // set when one pommel element hands straight over to the next: { w, sciss }
-  const flowNext = M => { const nd = queue.length && queue[0].id ? SKILLS[queue[0].id] : null; return !!nd && nd.run === circleSkill && cfg.flow !== false && (nd.id==='phHelicopter' || (nd.apparatus === 'horse') === !!M.horse); };
+  const flowNext = M => { const nd = queue.length && queue[0].id ? SKILLS[queue[0].id] : null; return !!nd && nd.run === circleSkill && cfg.flow !== false && (nd.id==='phPress' || nd.id==='phHelicopter' || (nd.apparatus === 'horse') === !!M.horse); };
   function* circleSkill(def, o, ctx) {
     const G = K.G, M = st.mushroom; if (!M) throw new Error('no mushroom set: call gym.useMushroom(mushroom) first');
     const pass = !!(o.pass ?? def.pass); // course move: half a circle round the side and off the far side, facing the way he was going
@@ -26,6 +26,7 @@ export function installApparatus(gym, cfg = {}) {
     let n = o.n ?? def.n ?? 3;
     const level = K.opts.arcadeLevel?.() || 0;
     const helicopter = def.id==='phHelicopter';
+    const press = helicopter || def.id==='phPress';
     const lift = helicopter ? .32 : level ? .07+.014*level : 0;
     const a0 = M.horse ? M.lean : Math.acos(clamp((M.height - K.groundY + 0.56) / 1.38, 0.3, 0.98)), a1 = (def.tilt ?? 1.33) + lift;
     const qF = qmul(laneQ, qaxis(0, 1, 0, as.phiRef)), G_ = { L: d > 0 ? M.L : M.R, R: d > 0 ? M.R : M.L }; // his left hand takes the grip on his left
@@ -173,6 +174,9 @@ export function installApparatus(gym, cfg = {}) {
       // lets go. Fixed routines keep their original count.
       if (o.stopCircles?.()) n = Math.min(n, Math.max(1, Math.ceil(turns)));
       const q = pass ? Math.max(kickOf(o), 0.5) : kickOf(o), going = turns < n - 1e-6; tc += dt; if (!going) tEnd += dt; // a course pass always gets round: poor timing only makes it lower
+      // Finish whole repetitions before changing patterns. A direct
+      // flair-to-flair connection keeps the real angular velocity.
+      if(!going && !press && tEnd===dt)o.nextLeg?.();
       const nd = flowNext(M) ? SKILLS[queue[0].id] : null, roll = !!nd && !(queue[0].opts?.scissors ?? nd.scissors) && (queue[0].opts?.dir ?? 1) === dirn; // circles or flairs next: keep swinging
       if (!going && roll) { onward = true; carry = { w, sciss: false }; break; }
       if (!going && pass && !sciss) break;
@@ -224,6 +228,9 @@ export function installApparatus(gym, cfg = {}) {
       yield;
     }
     } finally { setHab(habLim[0]); legsCollide(true); if (pelG !== null) parts.pelvis.collider.setCollisionGroups(pelG); }
+    // A late pick can arrive during the final slowdown when the
+    // player wasn't driving through the end of the last rotation.
+    if(!press && !queue.length)o.nextLeg?.();
     if (!onward && flowNext(M)) { onward = true; carry = { w: 0, sciss }; } // stopped in front support with another element to come
     if (onward) { // hand over on the hands: the next element carries on from here
       finish(def, quality(sciss ? { shape: 'scissor', scissors: n, circles: 0, track: err / Math.max(1, cnt) } : { shape: 'circle', circles: n, track: err / Math.max(1, cnt) }, err / Math.max(1, cnt) * 0.5));
@@ -243,20 +250,33 @@ export function installApparatus(gym, cfg = {}) {
       if (!queue.length) yield* recover('salute', 0.5);
       return 'stand';
     }
-    // Close the last helicopter into a straddled press. Both hands must
+    // Close a circle or the last helicopter into a straddled press. Both hands must
     // be planted before the hips can rise over the shoulders.
-    if(helicopter && grips.L && grips.R){
+    if(press && !(grips.L && grips.R)){
+      st.allowBody=false; as.hold=as.qRef=as.wRef=null;
+      return 'fall';
+    }
+    if(press){
       st.phase='handstand';
       as.wRef=null;
       as.hold={p:[mid[0],mid[1]+hS,mid[2]],k:1.1,ff:.65};
-      for(t=0;t<1.55;t+=dt){
+      let elapsed=0;
+      for(t=0;t<1.55;){
         const rise=smooth(t/.6), lower=smooth((t-.9)/.65), u=rise-lower;
         as.qRef=coneQ(Math.PI,a0+(Math.PI-a0)*u);
         const split=.92*Math.sin(Math.PI*u);
         pose.habL=pose.habR=split;
         for(const sd of ['L','R'])armAim(pose,sd,tgt[sd],true);
         usePose(1.8);
+        if(t<.9 && t+dt>=.9 && o.holdPress?.(elapsed))elapsed+=dt;
+        else t+=dt;
         yield;
+      }
+      o.nextLeg?.();
+      if(flowNext(M)){
+        carry={w:0};
+        finish(def,quality({shape:'handstand',circles:n,held:elapsed+.3},err/Math.max(1,cnt)*.5));
+        return 'circle';
       }
     }
     // 3. feet down, push back up to stand
@@ -432,6 +452,7 @@ export function installApparatus(gym, cfg = {}) {
   if (SKILLS.mrCircles && !SKILLS.mrFlairs) SKILLS.mrFlairs = { ...SKILLS.mrCircles, id: 'mrFlairs', name: 'Flairs', fig: 'Flairs (straddled circles) on the mushroom', legs: 'straddle', n: 3 };
   if (SKILLS.phCircles && !SKILLS.phFlairs) SKILLS.phFlairs = { ...SKILLS.phCircles, id: 'phFlairs', name: 'Flairs', fig: 'Thomas flairs on the pommels', legs: 'straddle', n: 3 };
   if (SKILLS.phCircles && !SKILLS.phScissors) SKILLS.phScissors = { ...SKILLS.phCircles, id: 'phScissors', name: 'Scissors', fig: 'Scissor forward', scissors: true, n: 2 };
+  if(SKILLS.phCircles)SKILLS.phPress={...SKILLS.phCircles,id:'phPress',name:'Press to handstand',fig:'Circle to handstand',n:1};
   // ----- p-bars for courses: on at one end straight out of a run, off the far end into a run (Endless / Build) -----
   // pbRunOn: jumps forward between the rails to support (opts.fromEnd: how far the hands land before the far end, default 0.75 m;
   // the jump carries at most 1.7 m, so short rails of about 2 m look best). The run's speed goes into the first forward swing.
@@ -480,9 +501,48 @@ export function installApparatus(gym, cfg = {}) {
   // Uprises: a swing in support that sinks onto bent arms through the bottom (the under-swing) and rises back to straight arms
   // at the end of it. Front uprise: sinks coming down from the back swing, rises at the front. Back uprise: the other way, and the
   // rise carries the back swing higher. opts.dip 0..1 how deep (default 1).
+  // The upper arms carry the shoulders while the legs continue to swing.
+  // Lowering is an unscored stance, even after a long wait between pushes.
+  function upperDip(k){
+    cmd.pose.elL = cmd.pose.elR = -.03 - (cfg.upDip ?? 1.9) * k;
+    cmd.pose.shL += .55*k;
+    cmd.pose.shR += .55*k;
+  }
+  function* pbUpper(def,o) {
+    const load = k => {
+      K.supportTick(.48+.32*Math.min(1,Math.abs(o.connection?.axis?.x||0)));
+      upperDip(k);
+    };
+    st.phase='dip';
+    for(let t=0;t<.58;t+=dt){load(smooth(t/.55));yield;}
+    st.phase='upper';
+    const next=yield* K.postHold(def,o,def.id,{link:true,shape:'upper arms'},()=>load(1));
+    if(!next || next==='pbLsit'){
+      st.phase='rise';
+      for(let t=0;t<.5;t+=dt){load(1-smooth(t/.48));yield;}
+    }
+    return 'support';
+  }
+  if(SKILLS.pbSwing)SKILLS.pbUpper={id:'pbUpper',name:'Upper arms',fig:'Upper arm support',entry:['support'],run:pbUpper,apparatus:'pbars'};
   function* pbUprise(def, o) {
     const back = !!def.back, dipMax = (o.dip ?? def.dip ?? 1) * (cfg.upDip ?? 1.9); let t = 0, stage = 0, dip = 0, peak = 0; st.phase = 'swing';
     const amp = o.amp ?? def.amp ?? 1.0;
+    if(o.fromHold==='pbUpper'){
+      // Carry the actual angle into the selected uprise. Lift only as the
+      // legs sweep toward that side, so neither leg nor grip reverses.
+      st.phase='rise';
+      let rise=0;
+      for(;t<2.8;t+=dt){
+        const sw=K.supportTick(amp);
+        const side=(back?1:-1)*sw.sn;
+        if(rise>0 || (side>-.3 && (back?sw.cs>0:sw.cs<0)))rise+=dt;
+        upperDip(1-smooth(rise/.46));
+        if(rise>=.46)break;
+        yield;
+      }
+      finish(def, K.quality({shape:'uprise',dip:1},Math.abs(st.tilt)));
+      return 'support';
+    }
     if (Number.isFinite(o.liveSupport)) {
       const q = K.pbReadiness(def.id);
       // Start dipping immediately. A shallow swing stalls on bent arms.

@@ -254,7 +254,7 @@ button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 <div id="sheet" class="ovl" hidden><div class="card"><div id="sheetBody"></div><div id="sheetBtns"><button id="again">Go again</button><button id="toMenu">Menu</button></div></div></div>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <script src="gymsound.js"></script>
-<script src="venues.js"></script><script src="freestyle.js"></script><script src="perf.js"></script><script src="icons.js"></script><script src="swing-recognition.js"></script><script src="horse-motion.js"></script><script src="controls.js"></script><script src="slowmo.js"></script><script src="finish-wheel.js"></script><script src="arcade-flow.js"></script><script src="arcade-records.js"></script><script src="arcade-rewards.js"></script><script src="arcade-show.js"></script><script src="airtime.js"></script><script src="studio-run.js"></script><script src="training.js"></script><script src="coach.js"></script><script src="signatures.js"></script><script src="play-guide.js"></script><script type="module">
+<script src="venues.js"></script><script src="freestyle.js"></script><script src="perf.js"></script><script src="icons.js"></script><script src="swing-recognition.js"></script><script src="horse-motion.js"></script><script src="controls.js"></script><script src="slowmo.js"></script><script src="finish-wheel.js"></script><script src="connections-score.js"></script><script src="linked-wheel.js"></script><script src="vault-links.js"></script><script src="arcade-flow.js"></script><script src="arcade-records.js"></script><script src="arcade-rewards.js"></script><script src="arcade-show.js"></script><script src="airtime.js"></script><script src="studio-run.js"></script><script src="training.js"></script><script src="coach.js"></script><script src="signatures.js"></script><script src="play-guide.js"></script><script type="module">
 import * as GYM2 from './gymnast.js';
 import { BOARD_Z, buildHall, installHallPhysics } from './arena-hall.js';
 import { createGymnastView } from './gymnast-view.js';
@@ -1979,8 +1979,15 @@ function steadyHold(steer, easy) {
   return { balance, steady: easy ? 1 : .65 };
 }
 function stickBalance(){
-  const slide=GamePadUI.balance();
-  return Math.abs(slide)>.08 ? slide : GamePadUI.motion().x*.65;
+  const slide=GamePadUI.balance(), axis=GamePadUI.motion().x;
+  // A held family direction is not a request to lean into a fall. The
+  // right thumb can still balance immediately, and recentering frees the stick.
+  const c=G?.pass2?.connection;
+  if(c?.steerAfterCentre){
+    if(axis*c.steerAfterCentre>.2)return slide;
+    c.steerAfterCentre=0;
+  }
+  return Math.abs(slide)>.08 ? slide : axis*.65;
 }
 function holdInput() {
   if(eventPad.active() || scriptedPad()){
@@ -2046,6 +2053,8 @@ function releaseProgress(pe) {
 }
 function releaseWindow() {
   if (openAtApex()) return [0, 2.5];
+  // The Yurchenko pike needs another beat of rotation on the Arcade bounce.
+  if (G.flow && G.pass2?.salto === 'vaultYurchenkoPike') return [-1.5, -0.3];
   // Half-turn front tucks need time to open before facing the table.
   if (G.pass2?.salto === 'vaultFrontTuckHalf' || G.pass2?.salto === 'vaultRocheHalf') return [-1.75, -0.3];
   if (G.pass2?.layoutDismount) return [0.4, 0.65];
@@ -2657,6 +2666,7 @@ function horseTick(){
   }
   if(G.phase==='ready' && stick.held && G.onPress)G.onPress();
   if(G.phase!=='swing')return;
+  if(G.pass2?.changeLegs && GY.st.phase==='handstand')G.pass2.legState='handstand';
   const series=G.pass2?.circles;
   if(series && GY.st.phase==='circle' && !GY.st.ragdoll){
     const milestone=series.advance(GY.st.circlePhi);
@@ -2793,15 +2803,38 @@ function apReady(choice) {
     Object.defineProperty(dOpts, 'input', { get: () => playerIn }); /* live-play: no auto-open in Fun */
     const moves = choice.moves.map(m => m.id === 'mrCircles' ? { ...m, id: AP.circles } : m).map(m => APP_HOLDS.has(m.id) ? { id: m.id, opts: { hold: 2, wobble: wob, input: holdIn, ...m.opts } } : { id: m.id, opts: { kick, ...m.opts } });
     if(choice.autoCircles){
+      P.legState='circles';
       P.circles=new CircleSeries();
-      moves[0].opts.stopCircles=()=>P.finishCircles || G.time-G.horseMotion.lastHeld>G.horseMotion.buffer;
-      P.changeLegs=id=>{
+      const driving=()=>G.time-G.horseMotion.lastHeld<=G.horseMotion.buffer;
+      moves[0].opts.stopCircles=()=>P.finishCircles || !driving();
+      // The runner asks at the actual transfer of weight. Continue on the
+      // same hands, even when returning to the movement loop.
+      const nextLeg=()=>{
+        if(P.nextLeg)startLeg(P.nextLeg);
+        else if(!P.finishCircles && driving())GY.perform(moves[0]);
+      };
+      const holdPress=elapsed=>{
+        if(P.nextLeg || P.finishCircles)return false;
+        const {x,y}=GamePadUI.motion();
+        return y<-.45 || (Math.hypot(x,y)<.32 && elapsed<2);
+      };
+      function startLeg(id){
+        GY.perform({id,opts:{kick,dir:P.winding,liveLegs:true,nextLeg,holdPress}});
+      }
+      P.changeLegs=(id,finishing=false)=>{
+        if(!P.live || P.nextLeg || P.finishCircles || GY.st.ragdoll ||
+           !['circle','handstand'].includes(GY.st.phase))return false;
         const card=pommelCards().find(f=>f.id===(superBase[id]||id));
-        if(!card || P.switchingLegs || GY.st.phase!=='circle')return;
-        P.switchingLegs=id;
-        P.choice.els={...P.choice.els,[id]:card.lib};
-        cancelPendingKick(P);
-        GY.perform({id,opts:{kick,dir:P.winding,liveLegs:true}});
+        if(id==='phHelicopter' && !(G.flow?.level>=4))return false;
+        if(id!=='phPress' && (!card || (id!=='phHelicopter' && (card.on==='mush')!==!!AP.mush)))return false;
+        if(card)P.choice.els={...P.choice.els,[id]:card.lib};
+        P.finishCircles=finishing;
+        if(P.circles && !P.switchingLegs){
+          P.switchingLegs=id;
+          cancelPendingKick(P);
+          startLeg(id);
+        }else P.nextLeg=id; // One follow-up, no skipping unfinished rotations.
+        return true;
       };
     }
     if(APP==='pommel' && G.horseMotion?.held){
@@ -2830,7 +2863,20 @@ function cancelPendingKick(P) {
 function app2Event(ev) {
   const P = G.pass2;
   if (ev.type === 'skillStart') {
-    if(P.switchingLegs===ev.id)P.circles=null;
+    if(P.changeLegs){
+      if(ev.id===AP.circles){
+        P.legState='circles';
+        P.switchingLegs=null;
+        P.circles=new CircleSeries();
+        P.circles.paid=P.paidCircles||0;
+      }else{
+        P.paidCircles=P.circles?.paid??P.paidCircles;
+        P.switchingLegs=ev.id;
+        P.nextLeg=null;
+        P.circles=null;
+        P.legState=ev.id.includes('Scissors')?'scissors':ev.id==='phPress'?'press':'flairs';
+      }
+    }
     P.cur = ev.id; P.elKicks = 0; P.elCues = 0; /* live-play: kicks counted per element */
     if (ev.id === P.salto) { cancelPendingKick(P); P.inSalto = true; P.holding = false; if(!P.finishInput)prompt('HOLD', '<b>Hold</b> to spin · <b>Release</b> to land', 'main'); }
   } else if (ev.type === 'cue') {
@@ -2844,10 +2890,10 @@ function app2Event(ev) {
       if (P.fellOn === r.id) return;
       P.fellOn = r.id;
     }
-    if (APP_HOLDS.has(r.id)) { P.holding = false; prompt('SWING', 'Rock the stick · Follow the glow', 'main'); }
+    if (APP_HOLDS.has(r.id) || (P.connection && P.holding)) { P.holding = false; prompt('SWING', 'Rock the stick · Follow the glow', 'main'); }
     if(!P.circles || r.landing==='fall')apResult(r.id, r);
   } else if (ev.type === 'fall') {
-    if (!P.judged && !P.fellOn) { P.fellOn = P.inSalto ? P.salto : P.cur; apResult(P.fellOn, { landing: 'fall' }); }
+    if ((!P.judged || P.changeLegs) && !P.fellOn) { P.fellOn = P.inSalto ? P.salto : P.cur; apResult(P.fellOn, { landing: 'fall' }); }
     sfx('landing.fall');
   }
 }
@@ -3250,6 +3296,11 @@ const eventPad = window.eventPad = (() => {
   // Swap only the controls when preferences change. Keep the current routine and its points.
   addEventListener('padprefs',()=>{
     pending=null;
+    const c=G?.pass2?.connection;
+    if(c && !wanted()){
+      c.disabled=true;
+      c.pick=c.state==='support'?'hbDrop':c.state==='handstand'?'hbGiantExit':'swing';
+    }
     if(!G?.free || TRICK || G.retry || APP==='floor' || G.phase==='end')return;
     if(G.phase==='choose'){stFree();return;}
     const P=G.pass2;
@@ -3364,9 +3415,9 @@ const eventPad = window.eventPad = (() => {
     const compact=()=>trayShow(cards.length?[{label:'More',go:expand}]:[]);
     const expand=()=>{
       if(APP!=='hbar')return trayShow([{label:'Back',go:compact},...cards]);
-      // Group the nine connected tricks by action. Leave finishes on their
+      // Group the connected tricks by action. Leave finishes on their
       // own strip so a child looking for a catch doesn't end the run.
-      const tricks=['hbKipCast','hbKip','hbGripChange','hbStalder','hbEndo','hbPirouette',
+      const tricks=['hbKipCast','hbKip','hbPullover','hbGripChange','hbStalder','hbEndo','hbPirouette',
         'hbTkatchev','hbGienger','hbKovacs'].map(id=>G.pass2.padCards[id]).filter(Boolean);
       const finishes=()=>trayShow([{label:'Back',go:expand},...cards.filter(c=>c.cls==='dis')]);
       trayShow([...tricks.map(c=>({...c,label:c.name})),
@@ -3426,6 +3477,14 @@ const eventPad = window.eventPad = (() => {
         }
       };
     }
+    if(G.links && APP==='pbars' && GY.SKILLS.pbUpper){
+      const upper={id:'pbUpper',label:'Upper arms'};
+      P.padCards.pbUpper={...upper,go:()=>skill(upper)};
+    }
+    if(G.links && APP==='hbar' && GY.SKILLS.hbPullover){
+      const pull={id:'hbPullover',label:'Pullover',name:'Pullover'};
+      P.padCards.hbPullover={...pull,go:()=>skill(pull)};
+    }
     // Super moves are live wheel choices, never part of the ranked catalogue.
     for(const [id,base] of Object.entries(superBase)){
       if(!G.flow || !P.padCards[base] || !GY.SKILLS[id])continue;
@@ -3438,7 +3497,7 @@ const eventPad = window.eventPad = (() => {
   }
   const swinging=()=>GY.st.phase==='liveSwing' && LB?.P===G.pass2;
   function attempt(id,s=GY.liveSwing()){
-    if(s)return swingAttempt(superBase[id]||id,s,modeKey==='realistic'?'expert':selection.difficulty);
+    if(s)return swingAttempt(id==='hbPullover'?'hbKipCast':superBase[id]||id,s,modeKey==='realistic'?'expert':selection.difficulty);
   }
   function risk(i){
     if(!active() || i>2 || !barIDs[APP])return '';
@@ -3449,6 +3508,10 @@ const eventPad = window.eventPad = (() => {
   function skill(o){
     const P=G.pass2;
     if(!P?.live || P.salto || !safe(P))return;
+    if(P.connection?.state){
+      if(!finale.selectHeld(o.id))flash('Return to swing first');
+      return;
+    }
     if(swinging()?LB.transfer:GY.busy || APP!=='pbars'){
       if(canQueue(P))queue(o.id,P.padCards[o.id]);
       else flash('Finish this move first');
@@ -3475,6 +3538,10 @@ const eventPad = window.eventPad = (() => {
     }else{
       const kick=()=>modeKey==='realistic'?P.kickQ:Math.max(.2,P.kickQ);
       const opts=o.hold?{hold:GY.SKILLS[o.id]?.hold??2,wobble:modeKey==='crazy'?0.8:1,input:holdInput}:{kick,...o.opts};
+      if(G.links && wanted()){
+        P.connection={input:holdInput,axis:GamePadUI.motion(),steerAfterCentre:Math.sign(GamePadUI.motion().x)};
+        opts.connection=P.connection;
+      }
       GY.perform({id:o.id,opts:{...opts,...live}});
       choices(Object.values(P.padCards));
     }
@@ -4520,7 +4587,68 @@ const floorControls = (() => {
     if(waiting?.id===next.id)waiting=null;
     if(GZ.pending===next.id)GZ.pending=null;
   }
-  const balancing = () => active?.id==='handstand' && !active.playback && ['kick','support','hold'].includes(GY.st.phase);
+  function freeWheel(){
+    return GZ.on && !Training.active && !TRICK && !competition && !BL.on &&
+      floorStyle()==='buttons' && !window.Signatures?.playing?.() && !active?.playback;
+  }
+  // The wheel reflects the direction of travel at the next contact. Link
+  // one named element to that contact, never a whole pre-programmed pass.
+  const families={
+    left:['Backwards',['Split leap','Back spring','Back tuck'],['splitJump','backHandspring','backTuck']],
+    right:['Forwards',['Jump','Front spring','Front tuck'],['jump','frontHandspring','frontTuck']],
+    up:['Aerials',['Star jump','Aerial','Layout'],['starJump','aerial','backLayout']],
+    down:['Strength',['Press up','Handstand','Pike'],['pressHandstand','handstand','backPike']]
+  };
+  const backward=['Rebound',['Handstand','Back spring','Back tuck'],['handstand','backHandspring','backTuck']];
+  const forward=['Punch',['Front pike','Dive roll','Front tuck'],['frontPike','diveRoll','frontTuck']];
+  function connected(family=''){
+    if(!freeWheel() || paused || G.phase!=='freeLive' || GY.st.ragdoll || GZ.returning)return null;
+    const owner=active;
+    if(owner?.bridge){
+      const bridge=owner.bridge;
+      const live=GY.st.phase==='hold' && !bridge.exit;
+      return {name:'Handstand',ids:[null,'backHandspring','backTuck',null],
+        labels:live?['Roll out','Back spring','Back tuck','Step down']:['','','',''],
+        action(i,down){
+          if(!down)return release(i);
+          if(!live || owner!==active || GY.st.phase!=='hold' || bridge.exit)return false;
+          if(i===0 || i===3){
+            bridge.exit=i===0?'roll':'step';
+            return true;
+          }
+          return action(i,'left',true,null,'snap');
+        }};
+    }
+    if(air()){
+      // The thumb may already be steering a running approach. Release
+      // that direction for neutral shapes or use either side for twist.
+      const dir=family||'';
+      const names=labels(dir);
+      const turns=Math.abs(GY.SKILLS[owner.id].saltos||0);
+      if(owner.open)names[2]='';
+      else if(owner.extra || turns>=2)names[2]=owner.twisted?'':'Twist';
+      else if(names[2]==='Flip' && turns===1)names[2]='Double';
+      else if(names[2]==='Twist' && owner.twisted)names[2]='';
+      return {name:'In flight',labels:names,action(i,down){
+        if(down && (owner!==active || !air()))return false;
+        if(down && !names[i])return false;
+        return action(i,i===2 && names[i]==='Twist' && dir!=='left'?'right':dir,down);
+      }};
+    }
+    const rebound=owner?.id==='roundoff'||owner?.id==='backHandspring';
+    const punch=owner?.id==='frontHandspring';
+    const line=rebound?backward:punch?forward:null;
+    const group=line||families[family];
+    if(!group)return null;
+    const [name,titles,ids]=group;
+    return {name,ids,labels:[...titles,'Hold'],action(i,down){
+      if(!down)return release(i);
+      if(i===3)return action(i,'',true);
+      if(line && owner!==active)return false;
+      return action(i,'',true,ids[i],line?'rebound':'family');
+    }};
+  }
+  const balancing = () => !active?.bridge && active?.id==='handstand' && !active.playback && ['kick','support','hold'].includes(GY.st.phase);
   const air = () => !!(active && GY?.canMorph && !GY.st.ragdoll);
   // Pre-flight input belongs to this jump only. A move chosen on the way
   // down belongs to the next landing. Never morph a queued ground skill.
@@ -4558,6 +4686,7 @@ const floorControls = (() => {
   }
   function hint() {
     if (GY?.st.ragdoll || GY?.st.phase === 'getup') return 'Back up in a moment';
+    if(active?.bridge && !active.bridge.exit)return GY.st.phase==='hold'?'Balance with the stick · Choose an exit':'Rise onto your hands';
     if (balancing())return 'Hold centre · Slide to balance';
     if (active?.manual && active.held) {
       if(modeKey==='realistic')return 'Release to land';
@@ -4569,7 +4698,7 @@ const floorControls = (() => {
     const signature = window.Signatures?.hint?.();
     if (signature && (!dailyGoal || Signatures.playing())) return signature;
     if (air() && assisted() && !active.playback) {
-      if (active.jump && !active.decided) return 'Tap Flip in the air';
+      if (active.jump && !active.decided) return freeWheel()?'Choose your shape or rotation':'Tap Flip in the air';
       if (active.extra) return 'Tap Tumble at touchdown';
       return 'Tumble at touchdown · Up + Tumble to pike';
     }
@@ -4578,6 +4707,10 @@ const floorControls = (() => {
     const guide=PlayGuide.text(dailyGoal,G.fp,false,false);
     if(guide)return guide;
     const from = active?.id || last;
+    if (freeWheel() && active){
+      if(from==='roundoff' || from==='backHandspring')return 'Pick your rebound before touchdown';
+      if(from==='frontHandspring')return 'Pick a front flip before touchdown';
+    }
     if (from === 'roundoff') return 'Link a back handspring · Left + Tumble';
     if (from === 'backHandspring') return 'Finish with Flip';
     if (from === 'frontHandspring') return 'Try a front tuck · Right + Flip';
@@ -4629,7 +4762,7 @@ const floorControls = (() => {
       if (move === active) GZ.padHeld = false;
     }
   }
-  function action(i, dir, down, finishId) {
+  function action(i, dir, down, finishId, link) {
     if (!down) {
       release(i);
       return true;
@@ -4678,11 +4811,21 @@ const floorControls = (() => {
     if (!ready()) return false;
     const id = finishId || (inAir && !tumble ? 'backTuck' : moves[dir || '']?.[i]);
     if (!id || !GY.SKILLS[id]) return false;
-    const manual = i === 2 && !playback && (holding || competition || modeKey === 'realistic' || (!Training.active && !window.GamePadUI.prefs().landing));
-    const move = {id, gymnast:GY, buffered:!!active, jump:i === 0, manual, held:manual, playback, release:holding ? 3 : 2};
+    const jumpSlot=link ? /Jump$|^jump$/.test(id) : i===0;
+    const flipSlot=link ? !!GY.SKILLS[id].saltos && id!=='diveRoll' : i===2;
+    const manual = flipSlot && !playback && (holding || competition || modeKey === 'realistic' || (!Training.active && !window.GamePadUI.prefs().landing));
+    const move = {id, gymnast:GY, buffered:!!active, jump:jumpSlot, manual, held:manual, playback, release:holding ? 3 : i};
     const opts = {quick:true, power:1};
-    if (i === 0 || i === 2) opts.input = () => flight(move);
-    if (id === 'handstand') {
+    if (jumpSlot || flipSlot) opts.input = () => flight(move);
+    if ((id==='handstand' || id==='pressHandstand') && freeWheel()) {
+      opts.hold=2;
+      opts.floorBridge=move.bridge={};
+      opts.input=()=>{
+        move.balanceStart ??= G.time;
+        const steer=GamePadUI.motion().x*.65;
+        return modeKey==='realistic'?{balance:steer}:steadyHold(steer,selection.difficulty==='easy');
+      };
+    } else if (id === 'handstand') {
       opts.hold = 2;
       if(!playback)opts.input=()=>{
         move.balanceStart ??= G.time;
@@ -4703,7 +4846,8 @@ const floorControls = (() => {
     // the landing judge short to convert a wobble into a clean rebound.
     if (!playback && !Training.active && GY.st.phase==='recover' && GY.interrupt({id,opts})) return true;
     GY.perform({id, opts});
-    if (active && !playback) buffer();
+    if(link==='snap')active.bridge.exit='snap';
+    if (active && !playback && link!=='snap' && link!=='rebound') buffer();
     return true;
   }
   function launch() {
@@ -4735,12 +4879,16 @@ const floorControls = (() => {
   }
   // Opening the controls or pausing releases held keys, but the flight and
   // any no-score preview remain tied to the current physical move.
-  window.floorPad = {action, labels, hint, air, ready, balancing, queued, decided, flipped:()=>!!active?.extra, holding:()=>holding, idle:()=>ready() && !active,
-    reset(){ release(2); release(3); clearBuffer(); }};
+  window.floorPad = {action, connected, labels, hint, air, ready, balancing, queued, decided, flipped:()=>!!active?.extra, holding:()=>holding, idle:()=>ready() && !active,
+    reset(){
+      release(0);release(2);release(3);
+      if(active?.bridge && !freeWheel())active.bridge.exit='step';
+      clearBuffer();
+    }};
   function meter(){
-    const on=balancing();
+    const on=balancing() || (active?.bridge && GY.st.phase==='hold');
     $('wob').hidden=!on;
-    if(on)setWobble(GY.st.wobble||0, (G.time-(active.balanceStart??G.time))/2);
+    if(on)setWobble(GY.st.wobble||0, Math.min(1,(G.time-(active.balanceStart??G.time))/2));
   }
   return {start, result, reset, meter, launch, buffer, expire, get failed(){return failed}, get playback(){return active?.playback},
     get inProgress(){return !!(active || waiting)}};
@@ -4764,6 +4912,12 @@ function gzEvent(ev) {
       if (n === 1) name = (r.saltos < 0 ? 'Back ' : 'Front ') + r.shape;
       if (!n && r.shaped) name = cap1(r.shape) + ' jump';
       if (r.twists) name = n ? name + ' · Full twist' : 'Jump full turn';
+    }
+    // A brief pass through handstand can connect moves, but does not
+    // earn the hold medal or extra points.
+    if(r.shortHold && r.landing!=='fall'){
+      if(buttons)floorControls.result(r.id,!r.lost,null);
+      return;
     }
     const fell = r.landing === 'fall';
     GZ.reportedFall = fell;
@@ -6223,6 +6377,7 @@ function newRun(retry=false) {
   };
   if(FREE && !TRICK && !Training.active && !careerRun && !competition && !SANDBOX &&
      (freestyleEnabled && modeKey==='arcade' || modeKey==='crazy'))G.flow=new ArcadeFlow();
+  if(FREE && (freestyleEnabled || modeKey==='crazy') && !TRICK && !Training.active && !careerRun && !competition && !SANDBOX)G.links={};
   if(prior){
     G.landed=prior.landed;
     G.fp={...prior.fp,qi:0,extra:0,chain:[],combo:0};
@@ -6296,6 +6451,22 @@ function renderChecklist() {
 function landedPost(rec, verdict) {
   if (!G || !rec?.name) return;
   const move = { id:rec.id || G.lastResId || '', name:rec.name, ...verdict };
+  // Include the connection once in the move total before records and
+  // replays sample it. It is never another move, multiplier or medal.
+  if(G.links && !StudioRun.performing && !TRICK){
+    const result=move.automatic?null:rec.floorResult || G.physical || GY.st.lastResult;
+    const bonus=connectionBonus(G.links,APP,G.time,G.pass2,move,result);
+    if(bonus){
+      const entry=G.fp.log.at(-1);
+      move.connection=bonus;
+      entry.pts+=bonus;
+      entry.how=(entry.how+' Link +'+bonus).trim();
+      G.fp.points+=bonus;
+      updateScore();
+      flash('+'+entry.pts,'good');
+      $('flash').dataset.streak='Link +'+bonus;
+    }
+  }
   (G.landed ||= []).push(move);
   if(G.flow && !StudioRun.performing){
     const flow=G.flow, old=flow.level;
@@ -6313,7 +6484,10 @@ function landedPost(rec, verdict) {
     }
   }
   const linked=G.pass2?.padCards?.[move.id];
-  if(move.success && linked && linked.cls!=='dis')G.pass2.lastLink=move.id;
+  if(move.success && linked && linked.cls!=='dis'){
+    G.pass2.lastLink=move.id;
+    G.pass2.linkUntil=G.time+6;
+  }
   if(G.bigFinish?.id===move.id){
     if(move.clean && APP!=='vault')sfx('crowd.roar');
     G.bigFinish=null;
@@ -6556,6 +6730,7 @@ function tick() {
   G.time += DT;
   if (G.clock && !['waitTap', 'ready', 'waitPress'].includes(G.phase)) G.routineT += DT;
   while (pressQ.length) handleFresh(pressQ.shift());
+  if(G.links)finale.tick();
   eventPad.drive();
   barMotionTick();
   beatTick();
@@ -7094,6 +7269,94 @@ const playPad={
 // One exit slot. Keep the left stick, physics, and landing controls live.
 const finale=(()=>{
   let menu, floorKey;
+  let view, releases=new Map();
+  const layouts=()=>G.links?.selector;
+  const family=()=>layouts()?.family||'';
+  const state=()=>G?.links && G.pass2?.live && !GY.st.ragdoll && G.pass2.connection?.state;
+  const drop=s=>s==='support'?'hbDrop':s==='handstand'?'hbGiantExit':'swing';
+  function selectHeld(id){
+    const s=state();
+    if(!s || id===s || G.pass2.connection.pick)return false;
+    const c=G.pass2.connection;
+    const exits=APP==='hbar'?(s==='support'?['hbCastHS','hbFrontHip','hbBackHip','hbCast']:['hbPirouette','hbStalder','hbEndo']):
+      APP==='rings'?['rgSupport','rgInverted','rgPikeInverted','rgLsit','rgRearLever','rgFrontLever','rgCross','rgStar']:
+      s==='pbUpper'?['pbFrontUprise1','pbBackUprise1','pbLsit']:['pbHandstand','pbLsit','pbHealy','pbDiamidov','pbTransfer'];
+    if(id!==drop(s) && !exits.includes(id))return false;
+    if((id==='pbTransfer'||id==='rgStar') && arcadeLevel()<4)return false;
+    c.steerAfterCentre=Math.sign(GamePadUI.motion().x);
+    c.pick=id;
+    return true;
+  }
+  function tick(){
+    const p=G.pass2, c=p?.connection, a=GamePadUI.motion();
+    const s=state(), links=G.links;
+    if(c)c.axis=a;
+    if(!playPad.active() || GamePadUI.isOpen()){
+      if(s && !playPad.active())selectHeld(drop(s));
+      return;
+    }
+    const selector=links.selector ||=new LinkedWheel.Selector();
+    const axis=a.value||'';
+    const busy=GamePadUI.aiming();
+    if(APP==='vault' && links.phase==='run' && G.phase!=='run')links.sprint=axis;
+    if(axis!==links.sprint)links.sprint=null;
+    links.phase=G.phase;
+    const power=APP==='pbars'?p?.motion?.power:LB?.P===p?LB?.rel?.E:0;
+    selector.step(menu?.clock.remaining>0?DT*4:DT,links.sprint?'':axis,power||0,busy);
+    if(!links.sprint && APP==='vault' && G.phase==='choose' && selector.axis==='')selector.family='';
+    if(s!==links.pose){
+      links.pose=s;
+      links.blockAxis=axis;
+      if(s)selector.family='';
+    }
+    if(axis!==links.blockAxis)links.blockAxis=null;
+    if(s && !busy && !links.blockAxis && selector.age>=.18){
+      if(axis==='down')selectHeld(drop(s));
+      if(axis==='up'){
+        if(s==='support')selectHeld('hbCastHS');
+        else if(APP==='rings')selectHeld(s==='rgSupport'?'rgInverted':'rgSupport');
+        else if(APP==='pbars' && s!=='pbUpper')selectHeld('pbHandstand');
+      }
+    }
+    if(p?.finishOnReturn && !s){
+      if(GY.st.ragdoll || !p.live || G.time>p.finishOnReturn)p.finishOnReturn=null;
+      else if(available()){
+        p.finishOnReturn=null;
+        open();
+      }
+    }
+    if(menu && !busy && selector.age>=(axis ? .3 : 1) && axis!==menu.axis){
+      menu.axis=axis;
+      menu.items=finishSet(menu,axis);
+      menu.direction=axis;
+    }
+  }
+  function finishSet(m,dir){
+    if(!G.links)return m.base;
+    return familyFinish(APP,dir,m.context,m.base,id=>APP==='floor'?GY.SKILLS[id]:APP==='pommel'||G.pass2?.padCards?.[id]);
+  }
+  function buildView(d){
+    const p=G.pass2, s=state(), dir=family();
+    if(!G.links || !playPad.active() || Signatures.playing() || GY.st.ragdoll)return;
+    if(APP==='floor'){
+      const v=floorPad.connected(dir);
+      if(d && !GamePadUI.motion().value && v?.name!=='Handstand')return;
+      return v;
+    }
+    if(APP==='vault')return vaultLinks({family:d && G.phase==='choose'?'':dir,G,GY,playPad});
+    if(!s && !available())return;
+    const [title,...ids]=LinkedWheel.slots(APP,{dir,tier:layouts()?.tier,state:s,last:G.time<p.linkUntil?p.lastLink:null,
+      level:arcadeLevel(),legs:p.legState,mush:AP?.mush});
+    const names=ids.map(id=>id && (s || APP==='pommel'||p.padCards[id])?
+      LinkedWheel.labels[id]||p.padCards?.[id]?.name||p.padCards?.[id]?.label||GY.SKILLS[id]?.name||'':'');
+    return {name:title,ids,labels:[...names,'Finish'],action(i,down){
+      if(!down || G.pass2!==p || state()!==s || !ids[i])return;
+      if(s)return selectHeld(ids[i]);
+      if(!available())return;
+      if(APP==='pommel')return p.changeLegs(ids[i]);
+      p.padCards[ids[i]]?.go();
+    }};
+  }
   const bars=()=>APP==='hbar' || APP==='rings' || APP==='pbars';
   const connecting=()=>bars() && G?.pass2?.live && G.pass2.padCards && !G.pass2.salto &&
     !G.pass2.holding && !GY.st.ragdoll && !Training.active && eventPad.active() && !competition &&
@@ -7105,13 +7368,13 @@ const finale=(()=>{
     if(APP==='floor')return floorPad.idle() && !floorPad.holding() && !floorPad.balancing();
     if(APP==='vault')return G.phase==='choose' || !!queuedVault(p);
     if(!p?.live || p.salto || p.holding)return false;
-    if(APP==='pommel')return p.circles && !p.finishCircles && !p.switchingLegs && GY.st.phase==='circle';
+    if(APP==='pommel')return (p.circles || (G.links && p.switchingLegs)) && !p.nextLeg && !p.finishCircles && ['circle','handstand'].includes(GY.st.phase);
     if(!p.padCards)return false;
     return APP==='pbars'? !GY.busy && GY.st.phase==='support':
       GY.st.phase==='liveSwing' && LB?.P===p && !LB.transfer && (eventPad.assist()||LB.latched);
   }
   function queuedVault(p){
-    if(p?.vault2 && !p.roVault && !p.boardGraded && GY.st.phase==='run')
+    if(p?.vault2 && !p.boardGraded && GY.st.phase==='run')
       return GY.kit.queue.find(q=>q.id===p.salto);
   }
   function cancel(){
@@ -7120,9 +7383,12 @@ const finale=(()=>{
   }
   function open(){
     const clock=G.finishClock ||=new FinishClock();
-    const items=finishChoices(APP,{level:G.flow?.level,swing:GY.liveSwing?.(),quality:APP==='pbars'?GY.kit.pbReadiness('pbDoublePike'):0,
-      speed:APP==='vault'?(G.phase==='choose'?0:G.pass2.speedK):Math.abs(GY.com().v[2]),combo:G.fp.combo,mush:AP?.mush});
-    menu={items,clock,game:G,pass:G.pass2};
+    const context={G,GY,level:G.flow?.level,swing:GY.liveSwing?.(),quality:APP==='pbars'?GY.kit.pbReadiness('pbDoublePike'):0,
+      speed:APP==='vault'?(G.phase==='choose'?0:G.pass2.speedK):Math.abs(GY.com().v[2]),combo:G.fp.combo,mush:AP?.mush};
+    const axis=GamePadUI.motion().value||'';
+    menu={base:finishChoices(APP,context),clock,game:G,pass:G.pass2,axis,context};
+    menu.direction=APP==='vault' && G.phase==='choose'?family():'';
+    menu.items=finishSet(menu,menu.direction);
     clock.start();
     sfx('ui.select');
   }
@@ -7131,6 +7397,7 @@ const finale=(()=>{
     return !!menu;
   }
   function commit(i){
+    if(!menu.items[i])return;
     const {id,big}=menu.items[i], p=G.pass2;
     cancel();
     if(APP==='floor'){
@@ -7138,7 +7405,7 @@ const finale=(()=>{
       floorKey=i;
     }else if(APP==='pommel'){
       if(id==='stop')p.finishCircles=true;
-      else p.changeLegs(id);
+      else p.changeLegs(id,true);
     }else if(APP==='vault'){
       if(G.phase==='choose')G.padCards[id].go();
       else{
@@ -7175,20 +7442,40 @@ const finale=(()=>{
     return APP==='vault' && G.flow && p?.tookOff && p.layoutVault && !GY.SKILLS[p.salto].twists &&
       !p.roVault && !p.bonusTwist && GY.st.phase==='air' && GY.com().v[1]>.35;
   }
+  // A lift or hip circle ends in support, not in a catch. Keep the old
+  // sectors dimmed instead of offering swing actions that cannot run.
+  const lifting=()=>APP==='hbar' && G.links && G.pass2?.connection && !state() && !GY.st.ragdoll &&
+    GY.busy && ['hbKip','hbKipCast','hbPullover','hbCast','hbCastHS','hbFrontHip','hbBackHip'].includes(GY.st.skill);
   function labels(d){
-    if(choosing())return menu.items.map(o=>o.label);
+    if(lifting() && view?.owner===G.pass2)return view.labels;
+    const previous=view;
+    view=null;
+    if(choosing())return menu.items.map(o=>o?.label||'');
     if(flying())return ['Tuck','Pike','Layout','Open'];
-    const names=playPad.labels(d).slice();
+    view=buildView(d);
+    if(view){
+      view.pose=state();
+      view.owner=G.pass2;
+      if(previous && GamePadUI.aiming() && previous.owner===view.owner &&
+         previous.pose===view.pose && (bars() || APP==='pommel'))view=previous;
+    }
+    const names=(view?.labels||playPad.labels(d)).slice();
     if(canTwist())names[0]='Twist';
     if(available())names[3]='Finish';
     // The buffered right slot must never turn into an exit during a catch.
-    if(connecting() && names[2]){
+    if(!view && connecting() && names[2]){
       const card=G.pass2.padCards[link()];
       names[2]=card.name||card.label;
     }
     return names;
   }
   function action(i,d,down){
+    if(down && lifting())return;
+    if(!down && releases.has(i)){
+      const release=releases.get(i);
+      releases.delete(i);
+      return release(i,false);
+    }
     if(!down && floorKey===i){floorKey=null;return floorPad.action(2,'',false)}
     if(down){
       if(i===0 && canTwist()){G.pass2.bonusTwist=true;return}
@@ -7198,7 +7485,19 @@ const finale=(()=>{
         else G.pass2.airShape=['tuck','pike','layout'][i];
         return;
       }
+      if(i===3 && state()){
+        if(selectHeld(drop(state())))G.pass2.finishOnReturn=G.time+4;
+        return;
+      }
       if(i===3 && available())return open();
+      // A balance prompt takes priority even if the previous skill was
+      // still painted on the last frame. Release the original button on up.
+      if(G.pass2?.holding && bars())return playPad.action(i,d,true);
+      const current=GamePadUI.aiming()?view:buildView(d);
+      if(current){
+        releases.set(i,current.action);
+        return current.action(i,true);
+      }
       if(i===2 && connecting())return G.pass2.padCards[link()].go();
     }
     playPad.action(i,d,down);
@@ -7206,15 +7505,18 @@ const finale=(()=>{
   function risk(i,label){
     if(label==='Finish')return '';
     if(flying())return i===3 ? wheelRisk(i,label) : '';
-    if(!menu && !(i===2 && connecting()))return wheelRisk(i,label);
+    if(!menu && state())return '';
+    if(!menu && !view?.ids && !(i===2 && connecting()))return wheelRisk(i,label);
+    if(!menu && view && !bars())return wheelRisk(i,label);
     if(!menu && !available())return '';
-    const id=menu?menu.items[i].id:link();
+    const id=menu?menu.items[i]?.id:view?.ids?.[i]||link();
+    if(!id)return '';
     if(APP==='pommel')return id==='stop'?'':wheelRisk(i,label);
     if(APP==='floor')return id==='doubleBack' && Math.abs(GY.com().v[2])<1.6?'amber':'green';
     if(APP==='vault' && G.phase==='choose')return '';
     const level=modeKey==='realistic'?'expert':selection.difficulty;
     const q=APP==='vault'?G.pass2.speedK:APP==='pbars'?GY.kit.pbReadiness(superBase[id]||id):
-      finishReadiness(superBase[id]||id,GY.liveSwing(),level);
+      finishReadiness(id==='hbPullover'?'hbKipCast':superBase[id]||id,GY.liveSwing(),level);
     return q<.25?'red':q<.62?'amber':'green';
   }
   function pace(dt,base){
@@ -7235,23 +7537,35 @@ const finale=(()=>{
     if(air && big.beat>0){big.beat-=dt;return Math.min(base,.55)}
     return boost?Math.min(base,rate):Math.min(rate,slowMo.advance(dt,base));
   }
-  return {pace,labels,action,risk,cancel,finishing:choosing,
-    linked:()=>bars() && !menu && available() && (!!G.pass2.lastLink || G.flow?.level>=4),
-    special:i=>menu?!!menu.items[i].super:i===2 && bars() && connecting() && !!superBase[link()],
+  return {pace,labels,action,risk,cancel,tick,selectHeld,finishing:choosing,locked:()=>lifting()?'all':eventPad.locked(),
+    linked:()=>bars() && !menu && available() && (G.time<G.pass2.linkUntil || G.flow?.level>=4),
+    special:i=>menu?!!menu.items[i]?.super:!!superBase[view?.ids?.[i]],
+    family:()=>menu?APP==='vault'?vaultFinishName(menu.direction,G):({up:'Flips',left:'Twists',right:'Power',down:'Technique'}[menu.direction]||'Finish'):view?.name||'',
     remaining:()=>menu?.clock.remaining||0,
     slow:()=>G?.finishClock?.remaining>0 || playPad.slow(),
     hint(){
-      if(menu)return menu.items.some(o=>o.super)?'Gold trick ready · Centre cancels':'Pick a finish · Centre cancels';
+      if(menu)return menu.items.some(o=>o?.super)?'Gold trick · Centre cancels':'Pick a finish · Centre cancels';
+      if(lifting())return G.pass2.finishOnReturn?'Returning to swing':LinkedWheel.labels[GY.st.skill];
+      if(state())return Math.abs(G.pass2.connection.lean||0)>.5?'Centre the stick':state()==='support'?'Up to cast · Down to swing':'Down to swing';
+      if(G.pass2?.finishOnReturn)return 'Returning to swing';
+      if(G.links && APP==='pommel' && G.pass2?.legState==='handstand')return 'Hold up to stay';
+      if(view?.name==='Handstand' && APP==='floor')return 'Choose your exit';
+      if(view && bars() && !family() && !Signatures.hint(APP))return 'Hold a direction for tricks';
       if(G.flow?.level===2 && available() && G.flow.decay-G.time>10 && !Signatures.hint(APP))return 'Link different tricks for more power';
       if(G.flow?.level>=4 && available()){
-        if(APP==='vault')return G.phase==='run' && G.pass2?.speedK>.72?'Finish · Superman':'Sprint for Superman';
+        if(APP==='vault' && !G.pass2?.roVault)return G.phase==='run' && G.pass2?.speedK>.72?'Finish · Superman':'Sprint for Superman';
         if(APP==='floor' && G.fp.combo<2 && Math.abs(GY.com().v[2])<1.6)return 'Run for a gold finish';
-        if(!bars())return 'Tap Finish for a gold trick';
+        if(APP==='floor'||APP==='pommel')return 'Tap Finish for a gold trick';
       }
       if(flying())return G.pass2.airOpen?'Landing':G.pass2.finishInput().live?'Tap Open to land':'Shape in air · Auto landing';
       return playPad.hint();
     },
-    reset(){cancel();floorKey=null;playPad.reset()}};
+    reset(){
+      cancel();floorKey=view=null;releases.clear();
+      if(G?.links)G.links.selector=null;
+      if(G?.pass2)G.pass2.finishOnReturn=null;
+      playPad.reset();
+    }};
 })();
 GamePadUI.mount({...playPad,...finale});
 window.__game = { embed };
